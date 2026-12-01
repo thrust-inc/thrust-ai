@@ -1,0 +1,27 @@
+{
+  "name": "@thrust/domain",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "prisma generate",
+    "db:migrate": "node --env-file-if-exists=../../.env scripts/migrar.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test:unit": "node --test \"src/**/*.test.ts\"",
+    "test:integration": "node --env-file-if-exists=../../.env --test --test-concurrency=1 \"test/**/*.test.ts\"",
+    "postinstall": "prisma generate"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "graphile-worker": "^0.18.0",
+    "pg": "^8.23.1",
+    "prisma": "^7.10.1"
+  }
+}

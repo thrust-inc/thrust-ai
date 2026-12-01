@@ -1,0 +1,17 @@
+{
+  "name": "@thrust/webhook",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env --watch src/index.ts",
+    "start": "node src/index.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test:unit": "node --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@thrust/domain": "^0.0.0",
+    "hono": "^4.13.23"
+  }
+}
