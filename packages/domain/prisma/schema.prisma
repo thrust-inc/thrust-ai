@@ -1,0 +1,784 @@
+// Schema da Fase 1. Referência: docs/plan/schema-fase-1.md
+// Convenções: tabelas em PascalCase, campos em camelCase sem @map, valores de enum em snake_case.
+// Índices únicos parciais e o trigger de Eventos ficam em SQL na migration.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = "ts"
+  moduleFormat        = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Enums ----------
+
+enum TipoTenant {
+  plataforma
+  incorporadora
+  imobiliaria
+  corretor
+}
+
+enum AtorEvento {
+  agente
+  usuario
+  sistema
+}
+
+enum MotivoAcesso {
+  qualificado
+  agendou
+  compartilhado
+}
+
+enum StatusConversa {
+  ativa
+  com_humano
+  encerrada
+}
+
+enum MotivoParada {
+  sem_resposta
+  desqualificado
+  qualificado_sem_visita
+  visita_sem_avanco
+  opt_out
+}
+
+enum DirecaoMensagem {
+  entrada
+  saida
+}
+
+enum OrigemMensagem {
+  lead
+  agente
+  template
+  fallback
+  humano
+  sistema
+}
+
+enum StatusMensagem {
+  pendente
+  enviando
+  enviada
+  falhou
+  incerta
+}
+
+enum StatusEntrega {
+  enviada
+  entregue
+  lida
+  falhou
+}
+
+enum DirecaoMidia {
+  recebida
+  enviada
+}
+
+enum TriggerTurn {
+  mensagem_lead
+  nudge
+  confirmacao
+  lembrete
+  verificacao
+}
+
+enum StatusTurn {
+  pendente
+  rodando
+  ok
+  falhou
+  substituido
+}
+
+enum StatusEventoMeta {
+  pendente
+  enviado
+  erro
+  nao_enviavel
+}
+
+enum TipoNotificacao {
+  handoff
+  visita_nova
+}
+
+enum StatusProduto {
+  rascunho
+  ativo
+  pausado
+  encerrado
+}
+
+enum EstagioObra {
+  pre_lancamento
+  lancamento
+  em_obra
+  pronto
+}
+
+enum Enquadramento {
+  his
+  hmp
+  mercado_livre
+}
+
+enum StatusTipologia {
+  disponivel
+  esgotada
+}
+
+enum StatusPerfilComprador {
+  confirmada
+  hipotese
+  inativa
+}
+
+enum TipoNota {
+  diferencial
+  objecao
+  restricao
+  proibido
+  faq
+}
+
+enum StatusNota {
+  confirmado
+  a_confirmar
+}
+
+enum StatusVisita {
+  agendada
+  realizada
+  nao_compareceu
+  cancelada
+  sem_resultado
+}
+
+enum OrigemResultado {
+  lead
+  equipe
+}
+
+enum Resultado {
+  realizada
+  nao_compareceu
+  cancelada
+  nao_informado
+}
+
+enum Impressao {
+  positiva
+  duvida
+  negativa
+}
+
+enum Finalidade {
+  morar
+  investir
+}
+
+enum StatusQualificacao {
+  em_andamento
+  qualificado
+  desqualificado
+}
+
+enum OrigemQualificacao {
+  agente
+  equipe
+  manual
+}
+
+// ---------- Acesso e auditoria ----------
+
+model Tenants {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  nome      String
+  tipo      TipoTenant
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @db.Timestamptz(3)
+
+  tenantUsers  TenantUsers[]
+  roles        Roles[]
+  produtos     Produtos[]
+  acessosLead  AcessosLead[]
+  notificacoes Notificacoes[]
+}
+
+model Users {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  nome      String
+  email     String   @unique
+  senhaHash String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  tenantUsers         TenantUsers[]
+  eventos             Eventos[]
+  acessosConcedidos   AcessosLead[]
+  notificacoesVistas  Notificacoes[]
+  visitasAgendadas    Visitas[]
+  resultadosRelatados ResultadosVisita[]
+  qualificacoesFeitas Qualificacoes[]
+}
+
+model TenantUsers {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @db.Uuid
+  tenantId  String   @db.Uuid
+  roleId    String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  user   Users   @relation(fields: [userId], references: [id])
+  tenant Tenants @relation(fields: [tenantId], references: [id])
+  role   Roles   @relation(fields: [roleId], references: [id])
+
+  @@unique([userId, tenantId])
+}
+
+model Roles {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String?  @db.Uuid
+  nome      String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  tenant      Tenants?      @relation(fields: [tenantId], references: [id])
+  permissions Permissions[]
+  tenantUsers TenantUsers[]
+}
+
+model Permissions {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  roleId    String   @db.Uuid
+  chave     String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  role Roles @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, chave])
+}
+
+/// Log de auditoria. Só recebe inserções (trigger na migration).
+model Eventos {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  tipo       String
+  entidade   String
+  entidadeId String
+  ator       AtorEvento
+  userId     String?    @db.Uuid
+  dados      Json?
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime   @default(now()) @db.Timestamptz(3)
+
+  user Users? @relation(fields: [userId], references: [id])
+
+  @@index([entidade, entidadeId])
+}
+
+// ---------- Canal e conversa ----------
+
+model WaAccounts {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  wabaId        String
+  phoneNumberId String   @unique
+  datasetId     String?
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  conversas Conversas[]
+  templates Templates[]
+}
+
+model Leads {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  telefone     String?  @unique
+  bsuid        String?  @unique
+  nomePerfil   String?
+  nomeCompleto String?
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  conversas     Conversas[]
+  acessos       AcessosLead[]
+  visitas       Visitas[]
+  dadosLead     DadosLead?
+  qualificacoes Qualificacoes[]
+}
+
+model AcessosLead {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  leadId       String       @db.Uuid
+  tenantId     String       @db.Uuid
+  motivo       MotivoAcesso
+  produtoId    String       @db.Uuid
+  concedidoPor String?      @db.Uuid
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @db.Timestamptz(3)
+
+  lead       Leads    @relation(fields: [leadId], references: [id])
+  tenant     Tenants  @relation(fields: [tenantId], references: [id])
+  produto    Produtos @relation(fields: [produtoId], references: [id])
+  concedente Users?   @relation(fields: [concedidoPor], references: [id])
+
+  @@index([tenantId, leadId])
+}
+
+model Conversas {
+  id                String         @id @default(uuid(7)) @db.Uuid
+  leadId            String         @db.Uuid
+  waAccountId       String         @db.Uuid
+  status            StatusConversa @default(ativa)
+  dataUltimaEntrada DateTime?      @db.Timestamptz(3)
+  dataOptOut        DateTime?      @db.Timestamptz(3)
+  atribuicaoAtivaId String?        @unique @db.Uuid
+  produtoAtivoId    String?        @db.Uuid
+  motivoParada      MotivoParada?
+  dataParada        DateTime?      @db.Timestamptz(3)
+  nudgesEnviados    Int            @default(0)
+  dataUltimoNudge   DateTime?      @db.Timestamptz(3)
+  createdAt         DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
+
+  lead            Leads               @relation(fields: [leadId], references: [id])
+  waAccount       WaAccounts          @relation(fields: [waAccountId], references: [id])
+  atribuicaoAtiva AtribuicoesAnuncio? @relation("AtribuicaoAtiva", fields: [atribuicaoAtivaId], references: [id])
+  produtoAtivo    Produtos?           @relation(fields: [produtoAtivoId], references: [id])
+
+  atribuicoes  AtribuicoesAnuncio[] @relation("AtribuicoesDaConversa")
+  mensagens    Mensagens[]
+  turns        Turns[]
+  eventosMeta  EventosMeta[]
+  notificacoes Notificacoes[]
+  visitas      Visitas[]
+
+  @@unique([leadId, waAccountId])
+}
+
+model AtribuicoesAnuncio {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  conversaId   String   @db.Uuid
+  anuncioId    String   @db.Uuid
+  ctwaClid     String?
+  sourceId     String
+  dataReferral DateTime @db.Timestamptz(3)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  conversa      Conversas     @relation("AtribuicoesDaConversa", fields: [conversaId], references: [id])
+  anuncio       AnunciosMeta  @relation(fields: [anuncioId], references: [id])
+  conversaAtiva Conversas?    @relation("AtribuicaoAtiva")
+  eventosMeta   EventosMeta[]
+
+  @@index([conversaId])
+}
+
+model Mensagens {
+  id            String          @id @default(uuid(7)) @db.Uuid
+  conversaId    String          @db.Uuid
+  turnId        String?         @db.Uuid
+  templateId    String?         @db.Uuid
+  direcao       DirecaoMensagem
+  origem        OrigemMensagem
+  texto         String?
+  waMessageId   String?         @unique
+  dataWhatsapp  DateTime?       @db.Timestamptz(3)
+  status        StatusMensagem?
+  lockedUntil   DateTime?       @db.Timestamptz(3)
+  statusEntrega StatusEntrega?
+  codigoErro    String?
+  interna       Boolean         @default(false)
+  createdAt     DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime        @updatedAt @db.Timestamptz(3)
+
+  conversa Conversas  @relation(fields: [conversaId], references: [id])
+  turn     Turns?     @relation(fields: [turnId], references: [id])
+  template Templates? @relation(fields: [templateId], references: [id])
+  midias   Midias[]
+
+  @@index([conversaId, createdAt])
+  @@index([status, lockedUntil])
+}
+
+/// Payload bruto do webhook. Processados são apagados 30 dias depois.
+model EventosEntrada {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  payload           Json
+  dataRecebimento   DateTime  @default(now()) @db.Timestamptz(3)
+  dataProcessamento DateTime? @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@index([dataProcessamento])
+}
+
+model Midias {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  direcao     DirecaoMidia
+  produtoId   String?      @db.Uuid
+  tipologiaId String?      @db.Uuid
+  mensagemId  String?      @db.Uuid
+  tipo        String
+  mime        String?
+  tamanho     Int?
+  storageKey  String?
+  waMediaId   String?
+  descricao   String?
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(3)
+
+  produto   Produtos?   @relation(fields: [produtoId], references: [id])
+  tipologia Tipologias? @relation(fields: [tipologiaId], references: [id])
+  mensagem  Mensagens?  @relation(fields: [mensagemId], references: [id])
+}
+
+// ---------- Agente e filas ----------
+
+model Turns {
+  id                 String      @id @default(uuid(7)) @db.Uuid
+  conversaId         String      @db.Uuid
+  visitaId           String?     @db.Uuid
+  trigger            TriggerTurn
+  status             StatusTurn  @default(pendente)
+  runAt              DateTime    @db.Timestamptz(3)
+  primeiraMensagemEm DateTime?   @db.Timestamptz(3)
+  startedAt          DateTime?   @db.Timestamptz(3)
+  lockedBy           String?
+  lockedUntil        DateTime?   @db.Timestamptz(3)
+  attempts           Int         @default(0)
+  lastError          String?
+  tokens             Int?
+  cost               Decimal?    @db.Decimal(12, 6)
+  promptVersion      String?
+  modelo             String?
+  createdAt          DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime    @updatedAt @db.Timestamptz(3)
+
+  conversa  Conversas   @relation(fields: [conversaId], references: [id])
+  visita    Visitas?    @relation(fields: [visitaId], references: [id])
+  toolCalls ToolCalls[]
+  mensagens Mensagens[]
+
+  @@index([status, runAt])
+  @@index([status, lockedUntil])
+}
+
+model ToolCalls {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  turnId    String   @db.Uuid
+  callId    String
+  tool      String
+  args      Json
+  result    Json?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  turn Turns @relation(fields: [turnId], references: [id])
+
+  @@index([turnId])
+}
+
+model Templates {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  waAccountId     String   @db.Uuid
+  nome            String
+  idioma          String
+  categoria       String
+  variaveis       Json?
+  statusAprovacao String
+  finalidade      String
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+
+  waAccount WaAccounts  @relation(fields: [waAccountId], references: [id])
+  mensagens Mensagens[]
+
+  @@unique([waAccountId, nome, idioma])
+}
+
+model EventosMeta {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  conversaId   String           @db.Uuid
+  atribuicaoId String           @db.Uuid
+  eventName    String
+  eventId      String           @unique
+  eventTime    DateTime         @db.Timestamptz(3)
+  status       StatusEventoMeta @default(pendente)
+  lastResponse Json?
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @db.Timestamptz(3)
+
+  conversa   Conversas          @relation(fields: [conversaId], references: [id])
+  atribuicao AtribuicoesAnuncio @relation(fields: [atribuicaoId], references: [id])
+}
+
+/// Avisos no painel (B5). Sem e-mail na Fase 1.
+model Notificacoes {
+  id         String          @id @default(uuid(7)) @db.Uuid
+  tenantId   String          @db.Uuid
+  conversaId String          @db.Uuid
+  visitaId   String?         @db.Uuid
+  tipo       TipoNotificacao
+  payload    Json?
+  vistaEm    DateTime?       @db.Timestamptz(3)
+  vistaPor   String?         @db.Uuid
+  createdAt  DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime        @updatedAt @db.Timestamptz(3)
+
+  tenant       Tenants   @relation(fields: [tenantId], references: [id])
+  conversa     Conversas @relation(fields: [conversaId], references: [id])
+  visita       Visitas?  @relation(fields: [visitaId], references: [id])
+  vistaPorUser Users?    @relation(fields: [vistaPor], references: [id])
+
+  @@index([tenantId, vistaEm])
+}
+
+// ---------- Produto ----------
+
+model Produtos {
+  id                    String        @id @default(uuid(7)) @db.Uuid
+  tenantId              String        @db.Uuid
+  nome                  String
+  status                StatusProduto @default(rascunho)
+  descricao             String?
+  endereco              String?
+  bairro                String?
+  cidade                String?
+  uf                    String?
+  latitude              Decimal?      @db.Decimal(9, 6)
+  longitude             Decimal?      @db.Decimal(9, 6)
+  fusoHorario           String        @default("America/Sao_Paulo")
+  estagioObra           EstagioObra?
+  dataPrevisaoEntrega   DateTime?     @db.Date
+  rendaMinima           Decimal?      @db.Decimal(12, 2)
+  entradaMinima         Decimal?      @db.Decimal(12, 2)
+  financiamentosAceitos String[]
+  regioesAtendidas      String[]
+  prazoMaximoMeses      Int?
+  siteUrl               String?
+  createdBy             String?       @db.Uuid
+  updatedBy             String?       @db.Uuid
+  createdAt             DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime      @updatedAt @db.Timestamptz(3)
+
+  tenant          Tenants           @relation(fields: [tenantId], references: [id])
+  tipologias      Tipologias[]
+  perfisComprador PerfisComprador[]
+  notas           NotasProduto[]
+  janelasVisita   JanelasVisita[]
+  bloqueiosVisita BloqueiosVisita[]
+  visitas         Visitas[]
+  qualificacoes   Qualificacoes[]
+  midias          Midias[]
+  acessosLead     AcessosLead[]
+  conversasAtivas Conversas[]
+}
+
+model Tipologias {
+  id                      String          @id @default(uuid(7)) @db.Uuid
+  produtoId               String          @db.Uuid
+  nome                    String
+  dormitorios             Int
+  suites                  Int?
+  areaMinM2               Decimal?        @db.Decimal(8, 2)
+  areaMaxM2               Decimal?        @db.Decimal(8, 2)
+  enquadramento           Enquadramento?
+  precoMin                Decimal?        @db.Decimal(12, 2)
+  precoMax                Decimal?        @db.Decimal(12, 2)
+  parcelaMin              Decimal?        @db.Decimal(12, 2)
+  rendaMinima             Decimal?        @db.Decimal(12, 2)
+  rendaMaxima             Decimal?        @db.Decimal(12, 2)
+  unidadesDisponiveis     Int?
+  dataAtualizacaoUnidades DateTime?       @db.Timestamptz(3)
+  status                  StatusTipologia @default(disponivel)
+  createdBy               String?         @db.Uuid
+  updatedBy               String?         @db.Uuid
+  createdAt               DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime        @updatedAt @db.Timestamptz(3)
+
+  produto Produtos          @relation(fields: [produtoId], references: [id])
+  perfis  PerfisComprador[]
+  notas   NotasProduto[]
+  midias  Midias[]
+
+  @@unique([produtoId, id])
+}
+
+model PerfisComprador {
+  id                   String                @id @default(uuid(7)) @db.Uuid
+  produtoId            String                @db.Uuid
+  tipologiaId          String?               @db.Uuid
+  codigo               String
+  nome                 String
+  descricao            String?
+  ganchoPrincipal      String?
+  objecaoCentral       String?
+  perguntaQualificacao String?
+  perfilFinanceiro     String?
+  status               StatusPerfilComprador @default(hipotese)
+  createdBy            String?               @db.Uuid
+  updatedBy            String?               @db.Uuid
+  createdAt            DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime              @updatedAt @db.Timestamptz(3)
+
+  produto       Produtos        @relation(fields: [produtoId], references: [id])
+  tipologia     Tipologias?     @relation(fields: [produtoId, tipologiaId], references: [produtoId, id], onDelete: Restrict, onUpdate: Restrict)
+  qualificacoes Qualificacoes[]
+
+  @@unique([produtoId, codigo])
+}
+
+model NotasProduto {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  produtoId   String     @db.Uuid
+  tipologiaId String?    @db.Uuid
+  tipo        TipoNota
+  titulo      String
+  texto       String
+  status      StatusNota @default(a_confirmar)
+  fonte       String?
+  createdBy   String?    @db.Uuid
+  updatedBy   String?    @db.Uuid
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @db.Timestamptz(3)
+
+  produto   Produtos    @relation(fields: [produtoId], references: [id])
+  tipologia Tipologias? @relation(fields: [produtoId, tipologiaId], references: [produtoId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([produtoId])
+}
+
+model AnunciosMeta {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  sourceId  String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  atribuicoes AtribuicoesAnuncio[]
+}
+
+// ---------- Visitas e qualificação ----------
+
+model JanelasVisita {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  produtoId      String   @db.Uuid
+  diaSemana      Int
+  horaInicio     DateTime @db.Time(0)
+  horaFim        DateTime @db.Time(0)
+  duracaoSlotMin Int      @default(60)
+  capacidade     Int?
+  createdBy      String?  @db.Uuid
+  updatedBy      String?  @db.Uuid
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+
+  produto Produtos @relation(fields: [produtoId], references: [id])
+
+  @@index([produtoId])
+}
+
+model BloqueiosVisita {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  produtoId String   @db.Uuid
+  inicio    DateTime @db.Timestamptz(3)
+  fim       DateTime @db.Timestamptz(3)
+  motivo    String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  produto Produtos @relation(fields: [produtoId], references: [id])
+
+  @@index([produtoId, inicio])
+}
+
+model Visitas {
+  id                    String       @id @default(uuid(7)) @db.Uuid
+  leadId                String       @db.Uuid
+  produtoId             String       @db.Uuid
+  conversaId            String       @db.Uuid
+  dataHora              DateTime     @db.Timestamptz(3)
+  status                StatusVisita @default(agendada)
+  agendadaPor           String?      @db.Uuid
+  dataEnvioConfirmacao  DateTime?    @db.Timestamptz(3)
+  dataEnvioLembrete     DateTime?    @db.Timestamptz(3)
+  dataEnvioVerificacao1 DateTime?    @db.Timestamptz(3)
+  dataEnvioVerificacao2 DateTime?    @db.Timestamptz(3)
+  createdAt             DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime     @updatedAt @db.Timestamptz(3)
+
+  lead         Leads              @relation(fields: [leadId], references: [id])
+  produto      Produtos           @relation(fields: [produtoId], references: [id])
+  conversa     Conversas          @relation(fields: [conversaId], references: [id])
+  agendador    Users?             @relation(fields: [agendadaPor], references: [id])
+  resultados   ResultadosVisita[]
+  turns        Turns[]
+  notificacoes Notificacoes[]
+
+  @@index([status, dataHora])
+}
+
+model ResultadosVisita {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  visitaId    String          @db.Uuid
+  origem      OrigemResultado
+  resultado   Resultado
+  impressao   Impressao?
+  motivo      String?
+  relatadoPor String?         @db.Uuid
+  dataRelato  DateTime        @db.Timestamptz(3)
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @db.Timestamptz(3)
+
+  visita  Visitas @relation(fields: [visitaId], references: [id])
+  relator Users?  @relation(fields: [relatadoPor], references: [id])
+
+  @@index([visitaId])
+}
+
+model DadosLead {
+  id              String      @id @default(uuid(7)) @db.Uuid
+  leadId          String      @unique @db.Uuid
+  finalidade      Finalidade?
+  regioes         String[]
+  renda           Decimal?    @db.Decimal(12, 2)
+  parcela         Decimal?    @db.Decimal(12, 2)
+  prazoMeses      Int?
+  quemDecideJunto String?
+  financiamento   String?
+  createdAt       DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime    @updatedAt @db.Timestamptz(3)
+
+  lead Leads @relation(fields: [leadId], references: [id])
+}
+
+model Qualificacoes {
+  id                    String             @id @default(uuid(7)) @db.Uuid
+  leadId                String             @db.Uuid
+  produtoId             String             @db.Uuid
+  status                StatusQualificacao @default(em_andamento)
+  motivoDesqualificacao String?
+  perfilCompradorId     String?            @db.Uuid
+  objecoes              Json?
+  origem                OrigemQualificacao @default(agente)
+  qualificadoPor        String?            @db.Uuid
+  motivoManual          String?
+  createdAt             DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime           @updatedAt @db.Timestamptz(3)
+
+  lead            Leads            @relation(fields: [leadId], references: [id])
+  produto         Produtos         @relation(fields: [produtoId], references: [id])
+  perfilComprador PerfisComprador? @relation(fields: [perfilCompradorId], references: [id])
+  qualificador    Users?           @relation(fields: [qualificadoPor], references: [id])
+
+  @@unique([leadId, produtoId])
+}
