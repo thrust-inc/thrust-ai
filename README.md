@@ -1,0 +1,41 @@
+# Thrust — módulo de atendimento
+
+Agente de WhatsApp da Thrust (Fase 1). Planos em [docs/plan](docs/plan), staging em [docs/staging.md](docs/staging.md).
+
+## Estrutura
+
+```
+apps/
+  web/        Next.js: painel (DASH e CHAT), API do painel e simulador
+  webhook/    servidor HTTP mínimo que recebe a Meta
+  worker/     Graphile Worker: tasks e crontab
+packages/
+  domain/     DOMAIN: serviços, fila, Prisma (único caminho de escrita)
+  agent/      runtime do agente
+  channel/    interface de canal e adaptadores
+```
+
+## Rodar local
+
+Requisitos: Node 24 e Docker.
+
+```sh
+cp .env.example .env
+npm install            # também gera o client do Prisma
+npm run db:up          # Postgres 17 na porta 54329, bancos thrust e thrust_test
+npm run db:migrate     # migrations do Prisma e do Graphile
+npm run dev -w @thrust/worker
+npm run dev -w @thrust/webhook   # http://localhost:8080/health
+npm run dev -w @thrust/web       # http://localhost:3000/api/health
+```
+
+## Testes
+
+`node:test` com o TypeScript rodando direto no Node (type stripping). Os testes de integração usam o banco `thrust_test`, recriado a cada arquivo.
+
+```sh
+npm run test:unit
+npm run test:integration   # precisa do Postgres no ar
+npm test                   # os dois
+npm run lint && npm run typecheck
+```

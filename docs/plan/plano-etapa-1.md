@@ -17,7 +17,7 @@ Detalhamento da etapa 1 do [plano de desenvolvimento](plano-desenvolvimento-fase
 | Lint | ESLint flat config e Prettier |
 | Webhook | Hono em `@hono/node-server` |
 | Web | Next.js, `output: 'standalone'` |
-| Build | Um Dockerfile multi-stage por app, com contexto na raiz do repositório |
+| Build | Um Dockerfile por app, com contexto na raiz do repositório. Worker e webhook rodam o TypeScript direto no Node, sem etapa de build. O web usa a saída `standalone` do Next |
 
 ## Ordem
 
@@ -47,6 +47,7 @@ Em `packages/domain/test/`, contra o banco `thrust_test`, com `--test-concurrenc
 - `package.json` raiz com workspaces `apps/*` e `packages/*`. Scripts: `db:up`, `db:migrate`, `lint`, `typecheck`, `test:unit`, `test:integration`, `test`, `build`.
 - `tsconfig.base.json` estrito. Os pacotes `@thrust/domain`, `@thrust/agent` e `@thrust/channel` exportam o TS de `src/`. O web usa `transpilePackages`.
 - `agent` e `channel` nascem só com `index.ts` e um teste trivial. O conteúdo é das etapas 2 e 3.
+- O `domain` tem `prisma` como dependência de runtime, porque o job PRE_DEPLOY roda `prisma migrate deploy` na imagem do worker.
 - `.env.example` com `DATABASE_URL` (pool), `DATABASE_URL_DIRECT` (worker e migrations), `DATABASE_URL_TEST`, `DB_POOL_MAX`, `WORKER_CONCURRENCY` e as variáveis do Spaces.
 
 ### Lint de fronteira
@@ -71,12 +72,12 @@ Em `packages/domain/src/`.
 
 - Um `pg.Pool` por processo, compartilhado pelo Prisma e, no worker, pelo Graphile, para o número de conexões ser previsível (A17).
 - `enfileirar(tx, task, payload, { runAt, priority, jobKey, jobKeyMode })` chama `graphile_worker.add_job` dentro da transação recebida. Prioridade 0 para o caminho do lead e 10 para o segundo plano.
-- `pegarTurnPendente(conversaId, workerId)` e `pegarMensagemPendente(conversaId)` com `FOR UPDATE SKIP LOCKED`. O Turn só é pego se não houver outro rodando na conversa, e grava `lockedBy`, `lockedUntil` (agora + 90 s) e `startedAt`. A mensagem é a pendente mais antiga, se não houver outra `enviando`, com `lockedUntil` de agora + 60 s.
+- `pegarTurnPendente` e `pegarMensagemPendente` com `FOR UPDATE SKIP LOCKED`. Antes, numa transação curta, travam a linha da conversa (`FOR UPDATE`), para dois workers não pegarem itens diferentes da mesma conversa fora de ordem. O Turn só é pego se não houver outro rodando na conversa, e grava `lockedBy`, `lockedUntil` (agora + 90 s) e `startedAt`. A mensagem é a pendente mais antiga, se não houver outra `enviando`, com `lockedUntil` de agora + 60 s.
 - Relógio injetado: as funções recebem o "agora" de um `relogio` do contexto, nunca de `new Date()` ou `now()` direto.
-- Extensão do Prisma Client que exige `ctx = { userId, tenantId, permissoes }` nas tabelas com escopo.
+- Extensão do Prisma Client: `db.cliente()` sem ctx recusa as tabelas com escopo; `db.cliente(ctx)` aceita um ctx de usuário (`{ userId, tenantId, permissoes }`) ou interno (`CTX_SISTEMA`, `CTX_AGENTE`), para o worker e o agente deixarem a escolha explícita. O filtro por AcessosLead entra com o painel.
 - Limpeza de CPF e cartão como função pura do DOMAIN.
 - Módulo de auditoria com uma só função, `registrar`, que insere em Eventos.
-- `db:migrate` roda `prisma migrate deploy` e depois as migrations do Graphile.
+- `db:migrate` (script `packages/domain/scripts/migrar.ts`) roda `prisma migrate deploy` e depois as migrations do Graphile, carregando o `.env` quando ele existe.
 
 ### Apps
 
@@ -87,12 +88,12 @@ Em `packages/domain/src/`.
 ### Staging
 
 - `.do/app.staging.yaml`: componentes `web` (service), `webhook` (service, 512 MiB) e `worker` (worker), job `PRE_DEPLOY` com `npm run db:migrate`, Postgres gerenciado de 1 GiB com connection pool em modo transaction para web e webhook e conexão direta para o worker e a migration. Segredos como `type: SECRET`.
-- `docs/staging.md`: passo a passo para criar o repositório privado no GitHub, o Postgres e o pool, o bucket no Spaces e o app pelo spec.
+- [docs/staging.md](../staging.md): passo a passo para criar o repositório privado no GitHub, o Postgres e o pool, o bucket no Spaces e o app pelo spec.
 - **A17:** o mesmo documento registra a medição: `SHOW max_connections`, conexões reservadas e a conta por componente (pools do web e do webhook no PgBouncer; worker = concorrência + LISTEN + manutenção). Os limites por componente ficam em variáveis de ambiente. Se não couber em 1 GiB, registrar a troca para 2 GiB (decisão 11).
 
 ### Pedidos externos (C1, C2, C10)
 
-- Rascunho, em `docs/plan/pedidos-etapa-1.md`, das duas mensagens: ao grupo, com a lista de [chaves e acessos](plano-desenvolvimento-fase-1.md#chaves-e-acessos-a-pedir-ao-grupo) para staging e produção, e ao time negocial, com a ficha de 1 produto real e os critérios, os textos dos templates e o nome do agente.
+- Rascunho, em [pedidos-etapa-1.md](pedidos-etapa-1.md), das duas mensagens: ao grupo, com a lista de [chaves e acessos](plano-desenvolvimento-fase-1.md#chaves-e-acessos-a-pedir-ao-grupo) para staging e produção, e ao time negocial, com a ficha de 1 produto real e os critérios, os textos dos templates e o nome do agente.
 
 ## Verificação
 
