@@ -2,7 +2,7 @@
 // no worker, pelo Graphile, para o número de conexões ser previsível (A17).
 import pg from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from './generated/prisma/client.ts';
+import { PrismaClient } from '../generated/prisma/client.ts';
 import type { Ctx } from './ctx.ts';
 
 /** Tabelas com dados de lead: só são consultadas com ctx (spec, "Acesso e permissões"). */

@@ -1,8 +1,6 @@
 // Módulo de fila: as únicas queries com FOR UPDATE SKIP LOCKED e as chamadas a
 // graphile_worker.add_job ficam aqui (spec, "Pipeline de entrada").
-import { CTX_SISTEMA } from './ctx.ts';
-import type { Cliente, Db } from './db.ts';
-import type { Relogio } from './relogio.ts';
+import { CTX_SISTEMA, type Cliente, type Db, type Relogio } from '../base/index.ts';
 
 export const PRIORIDADE = Object.freeze({
   /** processarEvento, rodarTurno, enviarMensagem: o lead está esperando. */

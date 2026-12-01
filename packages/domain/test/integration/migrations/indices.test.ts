@@ -1,7 +1,7 @@
 import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { recriarBanco, limparTabelas, novoPool } from './banco.ts';
-import { criarBase, inserirTurn, inserirMensagemSaida } from './fixtures.ts';
+import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
+import { criarBase, inserirTurn, inserirMensagemSaida } from '../fixtures.ts';
 
 const pool = novoPool();
 let base: Awaited<ReturnType<typeof criarBase>>;

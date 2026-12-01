@@ -1,7 +1,6 @@
 // Log de auditoria: só inserção. O banco também recusa UPDATE, DELETE e TRUNCATE em Eventos.
-import type { Cliente } from './db.ts';
-import type { Relogio } from './relogio.ts';
-import type { Prisma } from './generated/prisma/client.ts';
+import type { Cliente, Relogio } from '../base/index.ts';
+import type { Prisma } from '../generated/prisma/client.ts';
 
 export type NovoEvento = {
   tipo: string;

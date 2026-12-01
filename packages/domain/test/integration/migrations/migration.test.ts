@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { recriarBanco, novoPool } from './banco.ts';
+import { recriarBanco, novoPool } from '../banco.ts';
 
 test('a migration aplica do zero num banco vazio', async () => {
   await recriarBanco();

@@ -1,8 +1,8 @@
 import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { recriarBanco, limparTabelas, novoPool } from './banco.ts';
-import { criarBase, inserirTurn, inserirMensagemSaida } from './fixtures.ts';
-import { criarDb, pegarTurnPendente, pegarMensagemPendente, relogioFixo } from '../../src/index.ts';
+import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
+import { criarBase, inserirTurn, inserirMensagemSaida } from '../fixtures.ts';
+import { criarDb, pegarTurnPendente, pegarMensagemPendente, relogioFixo } from '../../../src/index.ts';
 
 // Dois "workers": cada um com o seu pool, como dois processos.
 const workerA = criarDb(novoPool());

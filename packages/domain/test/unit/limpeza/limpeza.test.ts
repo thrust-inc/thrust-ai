@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { limparDadosSensiveis } from '../../src/limpeza.ts';
+import { limparDadosSensiveis } from '../../../src/limpeza/index.ts';
 
 const casos: Array<[string, string, string]> = [
   ['CPF com pontuação', 'meu cpf é 529.982.247-25, ok?', 'meu cpf é [CPF removido], ok?'],
