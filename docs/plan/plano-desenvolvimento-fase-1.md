@@ -119,7 +119,8 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [ ] Identidade (A10): lead que chega por BSUID e depois por telefone tem o campo completado. Conflito entre dois leads gera alerta e não funde.
 - [ ] Lease: o worker que perdeu a lease não grava nada. Turn com lease vencida volta para pendente até 2 vezes e depois termina falhou. O `abortSignal` devolve o Turn para pendente.
 - [ ] Mensagem que chega no meio do turno descarta a resposta e deixa o turno `substituido`. Na 3ª vez seguida, a resposta sai.
-- [ ] Controle: em `com_humano`, o agente não é chamado. A 31ª mensagem na hora gera um único aviso com origem `sistema` (A16). Texto acima de 2.000 caracteres é cortado. Palavra-chave de opt-out (B7) encerra a conversa, preenche `dataOptOut` e envia a mensagem final.
+- [ ] Controle: em `com_humano`, o agente não é chamado. A 31ª mensagem na hora gera um único aviso com origem `sistema` (A16). Texto acima de 2.000 caracteres é cortado.
+- [ ] Opt-out (B7): a palavra-chave só envia a pergunta de confirmação, com origem `sistema`, sem encerrar a conversa nem preencher `dataOptOut`. Se o lead confirma, o DOMAIN encerra a conversa, preenche `dataOptOut` e envia a mensagem final, na mesma transação. Qualquer outra resposta cancela o pedido e segue o fluxo normal. Com o pedido pendente, nenhuma mensagem iniciada pela Thrust sai.
 - [ ] SAÍDA: duas mensagens do mesmo turno saem na ordem. Ao concluir um envio, a próxima pendente é enfileirada (A1). Mensagem falhou ou incerta não segura as seguintes. Janela fechada ou opt-out bloqueiam o envio.
 - [ ] Indicador de digitação não sai quando o Controle pula o turno (A3).
 - [ ] Com o modelo falso, `responder` grava a mensagem pendente, e um id informado pelo modelo é ignorado.
@@ -131,7 +132,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [ ] Webhook: valida a assinatura e grava EventosEntrada com o job `processarEvento` na mesma transação. Responde 200 só depois do commit.
 - [ ] `processarEvento`: resolve lead e conversa (A10). Grava Mensagens com dedupe e limpeza de CPF e cartão. Cria ou adia o Turn com debounce de 5 s e teto de 20 s.
 - [ ] `rodarTurno` com lease, checagem de dono em toda escrita e prazo de 60 s. Turno `substituido` quando chega mensagem no meio dele. Manutenção a cada minuto.
-- [ ] Controle: `retomarConversa`, `atribuirAnuncio`, opt-out por palavra-chave (B7), limite por conversa e encaminhamento ao CHAT em `com_humano`.
+- [ ] Controle: `retomarConversa`, `atribuirAnuncio`, opt-out por palavra-chave com confirmação do lead (B7; pede uma migration com o campo `dataPedidoOptOut` em Conversas), limite por conversa e encaminhamento ao CHAT em `com_humano`.
 - [ ] SAÍDA: uma mensagem por vez por conversa, na ordem (A1). Validação de envio numa função só, usada pelo GUARD e pelo VALIDAR ENVIO. Indicador de digitação no simulador (A3).
 - [ ] Agente mínimo: Responses API com `responder` e ids injetados. Grava ToolCalls, tokens e custo em Turns.
 
@@ -142,7 +143,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 | A1 | A SAÍDA aparece como "um loop dentro do worker" e também como um job `enviarMensagem` por mensagem. A spec não diz quem envia a próxima pendente quando o job dela rodou com outra mensagem da conversa `enviando`, nem quando a anterior saiu do backoff. | Um job por mensagem. Se outra está `enviando`, o job termina sem erro. Ao concluir qualquer envio (enviada, falhou ou incerta), o job enfileira `enviarMensagem` da pendente mais antiga da conversa, como faz o `rodarTurno`. A manutenção cobre o resto. | Adotada |
 | A3 | O indicador de digitação não aparece "se o Controle decidiu ficar em silêncio (abuso ou spam)". Mas o Controle não usa LLM, a Moderation não bloqueia nada, e a tabela de conduta diz que quem fica em silêncio é o agente. | O silêncio é decidido pelo agente, que não chama `responder`. O indicador sai em todo turno do agente, e o Controle só o suprime quando pula o turno (limite por conversa, `com_humano`). Aceitamos o "digitando" sem resposta em casos raros de spam. | Adotada |
 | A10 | Não há regra para juntar identidades: o lead chega só com BSUID e depois com telefone, ou o contrário. | Buscar por BSUID, depois por telefone, e completar o campo que falta. Nunca fundir dois leads automaticamente: se cada identificador aponta para um lead diferente, gravar alerta. | Adotada |
-| B7 | Falta a lista de palavras-chave de opt-out. | "parar", "sair", "pare", "cancelar inscrição", "não quero mais receber", com normalização de acento e caixa. | A confirmar com o jurídico |
+| B7 | Falta a lista de palavras-chave de opt-out. A spec também aplica o opt-out direto, sem confirmar com o lead. | Palavras-chave: "parar", "sair", "pare", "cancelar inscrição", com normalização de acento e caixa. Todo opt-out, por palavra-chave ou por `encerrarConversa`, exige confirmação: o DOMAIN envia uma pergunta fixa e grava `dataPedidoOptOut`. Confirmam "sim" ou uma das palavras-chave, com a mesma normalização. Qualquer outra resposta limpa o campo e segue o fluxo normal. A pergunta e a mensagem final são textos fixos com origem `sistema` (A16), então `encerrarConversa` perde o parâmetro `mensagemFinal`. Sem resposta, o opt-out não é aplicado, mas nada iniciado pela Thrust sai enquanto o campo estiver preenchido. Não precisa de confirmação do jurídico na Fase 1. | Adotada |
 
 ## Etapa 3 — Agente qualifica e agenda
 
@@ -154,6 +155,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [ ] `obterJanelaVisitas` (A7): janelas menos bloqueios, antecedência de 2 h, horizonte de 14 dias e um produto em America/Manaus.
 - [ ] `agendarVisita`: lead não qualificado recebe `nao_qualificado`. Horário fora da janela recebe `horario_indisponivel`. Segunda visita ativa no mesmo produto é recusada. Visita com menos de 24 h já nasce com a confirmação marcada, e com menos de 2 h também com o lembrete. Limpa `dataOptOut`. Notificacao, EventosMeta e AcessosLead são gravados na mesma transação, e uma falha desfaz tudo.
 - [ ] `alterarVisita`: remarcar limpa e recalcula as marcas e não gera novo evento da Meta.
+- [ ] `encerrarConversa` com motivo `opt_out` (B7): envia a mesma pergunta de confirmação e não encerra a conversa antes da resposta do lead.
 - [ ] `buscarProdutos`: só produtos ativos, só com requisitos atendidos, sem os desqualificados, no máximo 3.
 - [ ] EventosMeta: a primeira qualificação de uma atribuição gera um evento, e a segunda não.
 - [ ] Contexto (A14): data e hora no fuso do produto, só notas `confirmado`, as últimas 40 mensagens, mensagens incerta e falhou marcadas.

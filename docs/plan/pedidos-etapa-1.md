@@ -43,7 +43,7 @@ Rascunhos das duas mensagens que saem na etapa 1. São os insumos que mais podem
 > 1. **Ficha de 1 produto real**, o do piloto: dados do empreendimento, tipologias com preço, área e disponibilidade, diferenciais, respostas às objeções mais comuns, o que o agente não pode afirmar e as janelas de visita (dias e horários). Vamos enviar uma planilha modelo com uma aba para cada parte.
 > 2. **Critérios de qualificação desse produto** (decisão 1): renda mínima, financiamentos aceitos, regiões atendidas e prazo máximo. São esses valores que definem quem é qualificado e é repassado à incorporadora.
 > 3. **Nome do agente** (decisão 4), para a persona e para ele se apresentar.
-> 4. **Textos dos templates** (decisão 3), que a Meta precisa aprovar antes do uso: confirmação da visita (24 h antes), lembrete (2 h antes) e as duas perguntas de "como foi a visita?". Também os textos fixos do sistema: a mensagem final do opt-out e o aviso pedindo para o lead aguardar quando ele manda mensagens demais.
+> 4. **Textos dos templates** (decisão 3), que a Meta precisa aprovar antes do uso: confirmação da visita (24 h antes), lembrete (2 h antes) e as duas perguntas de "como foi a visita?". Também os textos fixos do sistema: a pergunta que confirma o opt-out (pedindo para o lead responder "sim"), a mensagem final do opt-out e o aviso pedindo para o lead aguardar quando ele manda mensagens demais.
 >
 > A ficha, os critérios e o nome são os mais urgentes: entram no prompt do agente e nos testes. Os templates podem vir logo depois, porque a aprovação da Meta leva alguns dias.
 >
