@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { criarApp } from './app.ts';
+import { criarApp } from '../../src/app.ts';
 
 test('health responde 200 com o banco no ar', async () => {
   const res = await criarApp({ bancoOk: async () => true }).request('/health');

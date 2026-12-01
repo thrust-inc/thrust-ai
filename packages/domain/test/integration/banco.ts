@@ -7,7 +7,7 @@ import { runMigrations } from 'graphile-worker';
 export const URL_TESTE = process.env.DATABASE_URL_TEST ?? '';
 if (!URL_TESTE) throw new Error('DATABASE_URL_TEST não definida (veja .env.example)');
 
-const raizDomain = fileURLToPath(new URL('..', import.meta.url));
+const raizDomain = fileURLToPath(new URL('../..', import.meta.url));
 
 /** Apaga tudo e aplica as migrations do Prisma e do Graphile. */
 export async function recriarBanco(): Promise<void> {

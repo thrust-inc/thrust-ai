@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCrontab } from 'graphile-worker';
-import { criarTasks, CRONTAB } from './index.ts';
+import { criarTasks, CRONTAB } from '../../src/tasks/index.ts';
 
 test('o worker registra as tasks da etapa 1', () => {
   const tasks = criarTasks({ db: {} as never });

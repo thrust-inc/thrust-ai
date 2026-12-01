@@ -1,7 +1,7 @@
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { recriarBanco, novoPool } from './banco.ts';
-import { criarDb, ErroSemCtx, CTX_SISTEMA, TABELAS_COM_ESCOPO } from '../src/index.ts';
+import { criarDb, ErroSemCtx, CTX_SISTEMA, TABELAS_COM_ESCOPO } from '../../src/index.ts';
 
 const db = criarDb(novoPool());
 before(recriarBanco);

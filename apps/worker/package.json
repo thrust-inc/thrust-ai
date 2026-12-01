@@ -7,6 +7,6 @@
     "dev": "node --env-file-if-exists=../../.env --watch src/index.ts",
     "start": "node src/index.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "test:unit": "node --test \"src/**/*.test.ts\""
+    "test:unit": "node --test \"test/unit/**/*.test.ts\""
   }
 }

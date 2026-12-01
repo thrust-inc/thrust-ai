@@ -1,8 +1,8 @@
 import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { recriarBanco, limparTabelas, novoPool } from './banco.ts';
-import * as auditoria from '../src/auditoria.ts';
-import { criarDb, CTX_SISTEMA, relogioFixo } from '../src/index.ts';
+import * as auditoria from '../../src/auditoria.ts';
+import { criarDb, CTX_SISTEMA, relogioFixo } from '../../src/index.ts';
 
 const pool = novoPool();
 const db = criarDb(novoPool());
