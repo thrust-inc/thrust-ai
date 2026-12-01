@@ -69,7 +69,7 @@ Em `packages/domain/prisma/schema.prisma`, conforme [schema-fase-1.md](schema-fa
 
 ### Fila e banco
 
-Em `packages/domain/src/`.
+Em `packages/domain/src/`, nos módulos `base/`, `fila/`, `auditoria/` e `limpeza/` (convenção no [README](../../README.md#módulos-do-domain)).
 
 - Um `pg.Pool` por processo, compartilhado pelo Prisma e, no worker, pelo Graphile, para o número de conexões ser previsível (A17).
 - `enfileirar(tx, task, payload, { runAt, priority, jobKey, jobKeyMode })` chama `graphile_worker.add_job` dentro da transação recebida. Prioridade 0 para o caminho do lead e 10 para o segundo plano.

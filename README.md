@@ -15,6 +15,25 @@ packages/
   channel/    interface de canal e adaptadores
 ```
 
+### Módulos do domain
+
+O `src/` do `domain` se divide por módulo de negócio:
+
+```
+packages/domain/src/
+  index.ts      API pública: só reexporta os módulos
+  base/         infraestrutura comum: db, ctx, relógio, saúde
+  fila/         enfileirar e pegar Turns e mensagens pendentes
+  auditoria/    registro em Eventos
+  limpeza/      remoção de CPF e cartão
+  generated/    client do Prisma (gerado, fora do git)
+```
+
+- Cada módulo tem um `index.ts` com o que é público. O resto é interno.
+- Um módulo só importa outro pelo `index.ts` dele. O `base/` não importa nenhum módulo. O lint aplica as duas regras.
+- Um módulo novo (leads, conversas, visitas, produtos…) ganha pasta quando entra o primeiro código dele, e uma linha no `src/index.ts`.
+- Os testes espelham as pastas do `src/`, como `test/integration/fila/disputa.test.ts`. Os que testam o schema e as migrations ficam em `test/integration/migrations/`, e os utilitários de banco e fixtures ficam na raiz de `test/integration/`.
+
 ## Rodar local
 
 Requisitos: Node 24 e Docker.
