@@ -1,0 +1,326 @@
+# Plano de desenvolvimento — módulo de atendimento (Fase 1)
+
+Base: [especificação da Fase 1](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH), rev. 935.
+
+A Fase 1 sai em 6 etapas. As etapas 1 a 5 entregam o núcleo: o agente atende no WhatsApp, qualifica, agenda, lembra a visita e passa a conversa para a equipe. A etapa 6 traz o que serve à equipe e às métricas: painel completo, Conversions API, relatórios e remarketing. Os dados dessas partes são gravados desde a etapa 3, então nada se perde enquanto elas esperam.
+
+Núcleo pronto não quer dizer anúncios apontando para o agente. O go-live com leads reais depende de insumos externos e de duas condições (ver [Condições do go-live](#condições-do-go-live)).
+
+Os alertas por e-mail ficam fora da Fase 1. A equipe fica sabendo de handoffs e de visitas novas pelo painel. A tabela Notificacoes continua, como registro dos avisos no painel: `tenantId`, `conversaId`, `visitaId`, `tipo` (handoff ou visita_nova), `payload`, `vistaEm` e `vistaPor`. A task `enviarEmail` e a escolha do provedor de e-mail (decisão 10) saem. Se o e-mail voltar numa fase seguinte, ele lê dessa mesma tabela.
+
+## Lacunas da spec
+
+A revisão da spec encontrou 36 lacunas. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
+
+- **A (18 lacunas): regras técnicas incompletas ou contraditórias.** A resolução está adotada e entra no código. Quem discordar deve avisar antes da etapa.
+- **B (8 lacunas): produto e operação do painel.** A proposta precisa ser confirmada com quem está indicado na coluna Status.
+- **C (10 lacunas): insumos externos e condições do go-live.** Dependem do grupo, do time negocial ou do jurídico.
+
+Quando uma lacuna for resolvida, atualize a spec e marque o status como "Resolvida". A spec também precisa refletir a saída dos alertas por e-mail.
+
+## Testes primeiro
+
+Cada etapa começa pelos testes. A lista "Testes escritos antes" de cada etapa vem do critério "pronta quando" e das lacunas resolvidas nela. A etapa está pronta quando todos esses testes passam.
+
+Ciclo de cada etapa:
+1. Escrever os testes de aceite da etapa, todos falhando.
+2. Para cada item do checklist: teste unitário falhando, código mínimo para passar, refatoração.
+3. Etapa pronta quando os testes de aceite passam.
+
+Como testar cada parte:
+
+| Parte | Como | Por quê |
+| --- | --- | --- |
+| DOMAIN, regras de negócio, GUARD, Controle | `node:test` com Postgres real (docker compose), tabelas limpas entre testes | Índices parciais, `FOR UPDATE SKIP LOCKED` e transações não existem num banco falso |
+| Concorrência e leases | Dois workers no mesmo teste e um relógio injetado | Os bugs de lease aparecem só com dois processos disputando a mesma linha |
+| Agendador, nudges, janela de 24 h | Relógio injetado no DOMAIN (nenhuma regra usa `now()` direto) | Testar "2 horas depois" sem esperar 2 horas |
+| Runtime do agente | Modelo falso que devolve chamadas de tool roteirizadas | Testar ids injetados, GUARD e transações sem chamar a OpenAI |
+| Comportamento do agente | Evals escritas antes do prompt, rodando no modelo real | O comportamento do LLM não é determinístico, então o "teste antes" dele é a eval |
+| Adaptador do WhatsApp | Testes de contrato com payloads de exemplo da documentação da Meta, e depois um teste manual no número de teste | A Meta não tem sandbox para teste automático |
+| Painel | Testes das funções do DOMAIN que o painel chama, mais um teste E2E do fluxo de handoff com a biblioteca do Playwright dentro do `node:test` | A lógica fica no DOMAIN, e a tela só precisa de um caminho feliz |
+| Infra e deploy | Smoke test depois do deploy | Não dá para escrever antes |
+
+Ferramentas: o test runner nativo do Node (`node:test` e `node:assert`), sem framework de teste.
+- **TypeScript:** os testes rodam direto em `.ts`, com o type stripping do Node. O `tsconfig` usa `erasableSyntaxOnly`, então nada de `enum` nem parameter properties; os enums do domínio viram uniões de strings ou objetos `as const`. Os imports levam a extensão `.ts`. Se algum pacote não funcionar com type stripping, a alternativa é `node --import tsx --test`.
+- **Paralelismo:** o `node --test` roda cada arquivo num processo separado, em paralelo. Como os testes de integração dividem o mesmo Postgres, eles rodam com `--test-concurrency=1`, ou cada arquivo usa um banco próprio criado no `before`. Os testes unitários puros podem rodar em paralelo.
+- **Dublês:** `mock.fn` e `mock.method` do `node:test` para o modelo falso e o canal. O relógio é injetado no DOMAIN, então o `mock.timers` só entra onde houver `setTimeout` de verdade, como na renovação da lease.
+- **Scripts:** `test:unit` e `test:integration` separados, e `test` roda os dois. Cobertura com `--experimental-test-coverage`.
+
+## Roadmap
+
+```mermaid
+flowchart LR
+  E1["1. Fundação"] --> E2["2. Conversa ponta a ponta<br/>no simulador"]
+  E2 --> E3["3. Agente qualifica<br/>e agenda"]
+  E3 --> E4["4. WhatsApp real, mídia<br/>e Agendador"]
+  E4 --> E5["5. Painel mínimo,<br/>evals e produção"]
+  E5 --> E6["6. Equipe, métricas<br/>e Meta"]
+
+  P["Pedidos ao grupo<br/>e ao time negocial"] -.-> E1
+  A1["Acessos de staging"] -.-> E4
+  F["Ficha e critérios<br/>do produto real"] -.-> E3
+  T["Templates submetidos"] -.-> E4
+  A2["Acessos de produção"] -.-> E5
+```
+
+As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insumo precisa chegar antes da etapa para onde aponta.
+
+| Etapa | Entrega | Pronta quando |
+| --- | --- | --- |
+| 1. Fundação | Repositório, schema e filas em staging | Os três apps sobem em staging com o schema completo. Um job enfileirado dentro de uma transação só existe depois do commit. |
+| 2. Conversa ponta a ponta no simulador | Webhook, entrada, turnos, Controle, saída e agente mínimo | 3 mensagens seguidas viram 1 resposta. Matar o worker no meio do turno não perde nem duplica a resposta. |
+| 3. Agente qualifica e agenda | Catálogo, prompt, contexto e as 11 tools | No simulador, um lead se qualifica, agenda e remarca. Pedido de humano sem qualificação não vira handoff. |
+| 4. WhatsApp real, mídia e Agendador | Adaptador da Meta, áudio e imagem, envios de visita e nudges | Conversa real no número de teste, com áudio, agendamento e lembrete. |
+| 5. Painel mínimo, evals e produção | Login, listas, CHAT, evals das regras duras e deploy | Em produção, a equipe vê o handoff no painel, responde pelo CHAT e devolve a conversa ao agente. Evals das regras duras passam. |
+| 6. Equipe, métricas e Meta | Ações da equipe, DASH, Conversions API, remarketing | Itens da etapa 6 abaixo concluídos. |
+
+## Etapa 1 — Fundação
+
+**Testes escritos antes**
+
+- [ ] A migration aplica do zero num banco vazio.
+- [ ] Os índices únicos recusam: 2 Turns pendentes ou 2 rodando na mesma conversa, 2 mensagens `enviando` na mesma conversa, 2 visitas `agendada` para o mesmo lead e produto (A5), Qualificacoes repetida, `waMessageId` repetido.
+- [ ] `add_job` dentro de uma transação desfeita não cria job. Dentro de uma transação confirmada, cria.
+- [ ] Dois workers disputando a fila nunca pegam o mesmo Turn nem a mesma Mensagem.
+- [ ] Consulta a uma tabela com escopo sem `ctx` lança erro.
+- [ ] A limpeza remove CPF e número de cartão, com e sem pontuação, e mantém o resto do texto.
+- [ ] O módulo de auditoria só insere em Eventos.
+
+**Desenvolvimento**
+
+- [ ] Pedir ao grupo as chaves e os acessos de staging e de produção (C1, C2). Pedir ao time negocial a ficha de 1 produto real com os critérios, os textos dos templates e o nome do agente (C10). São os insumos que mais podem atrasar o plano.
+- [ ] Monorepo: apps `web`, `webhook` e `worker`, pacotes `domain`, `agent` e `channel`, com lint, typecheck e testes. Uma regra de lint impede o `web` de importar o Prisma.
+- [ ] Schema Prisma das 30 tabelas, conforme [schema-fase-1.md](schema-fase-1.md), com os campos de A4 a A8 e A16 e a Notificacoes como aviso no painel. Os índices únicos parciais vão em SQL na migration: Turn pendente e rodando, mensagem enviando, visita ativa.
+- [ ] Graphile Worker com conexão direta, crontab, concorrência 5 e prioridades. Módulo de fila do DOMAIN com `FOR UPDATE SKIP LOCKED` e `add_job` dentro da transação.
+- [ ] Staging no App Platform: 3 componentes, Postgres e Spaces (C8). Medir o limite de conexões do banco (A17).
+
+**Lacunas resolvidas nesta etapa**
+
+| # | Lacuna | Resolução | Status |
+| --- | --- | --- | --- |
+| A4 | A checagem de dono do Turn "também confere o prazo de 60 segundos", mas a lease é de 90 s. Não está claro que prazo é esse. | É o prazo total do turno, `startedAt + 60 s`. Adicionar `startedAt` em Turns. | Adotada |
+| A5 | Visitas não lista `leadId`, `produtoId` nem `conversaId`. "Visita ativa" não está definida para o índice único: uma visita passada ainda sem resultado conta? | Adicionar os três campos. Ativa = status `agendada`, inclusive passada ainda não consolidada. Índice único parcial em (leadId, produtoId) onde status = `agendada`. | Adotada |
+| A6 | `agendarVisita` recebe `nomeCompleto`, e o tom pede o primeiro nome do lead, mas Leads só guarda telefone e BSUID. | Leads ganha `nomePerfil` (de `contacts.profile.name` no webhook) e `nomeCompleto` (gravado por `agendarVisita`). | Adotada |
+| A7 | JanelasVisita e BloqueiosVisita não têm campos. Também faltam duração do horário, antecedência mínima e horizonte de agendamento. | JanelasVisita: `diaSemana`, `horaInicio`, `horaFim`, `duracaoSlotMin` (padrão 60). BloqueiosVisita: `inicio`, `fim`, `motivo`. Antecedência mínima de 2 h e horizonte de 14 dias. `capacidade` opcional e vazia. | Adotada |
+| A8 | Midias não tem campos. A mídia do produto usada por `enviarMidia` precisa de vínculo com o produto e de uma carga. A URL de mídia recebida da Meta expira, e a spec não diz quando baixar. | Campos: `direcao`, `produtoId`, `tipologiaId`, `mensagemId`, `tipo`, `mime`, `tamanho`, `storageKey` (Spaces), `waMediaId`, `descricao` (o que o agente lê). A mídia recebida é baixada para o Spaces em `gravarMidia`, antes da transcrição. | Adotada |
+| A16 | O aviso do limite por conversa diz que "o agente envia", mas o turno não roda. A mensagem final do opt-out por palavra-chave não tem autor nem texto. `origem` de Mensagens não tem valor para mensagem fixa do sistema. | Textos fixos enviados pelo DOMAIN, com nova origem `sistema`. Textos revisados pelo time negocial. | Adotada |
+| A17 | Concorrência de 5 jobs, mais os pools do Prisma e do Graphile, contra o limite de conexões do Postgres de 1 GiB, que é baixo. | Medir em staging e fixar `connection_limit` por componente. Se não couber, assumir o banco de 2 GiB (decisão 11). | Adotada |
+| C1 | A conta de negócios, os números e o app da Meta são do grupo, que é tech partner. A spec não lista o que precisamos receber dele para staging. | Enviar ao grupo a lista de [Chaves e acessos a pedir ao grupo](#chaves-e-acessos-a-pedir-ao-grupo). Precisa chegar antes da etapa 4. | A pedir ao grupo |
+| C2 | O mesmo para produção, incluindo a confirmação do limite de mensagens fora da janela do portfólio, que é compartilhado com outros números. | Pedir junto com C1. Precisa chegar antes da etapa 5. | A pedir ao grupo |
+| C8 | O staging (cerca de US$ 44 por mês) está fora do orçamento. Captura de erros e heartbeat estão "a definir". | Staging desde a etapa 1. Sentry (plano gratuito) e uptime check na etapa 5. | Adotada |
+
+## Etapa 2 — Conversa ponta a ponta no simulador
+
+**Testes escritos antes**
+
+- [ ] Webhook: assinatura inválida é recusada. Com o banco fora, responde 500. Responde 200 só depois do commit, com o payload gravado e o job criado.
+- [ ] Debounce: 3 mensagens em 4 s viram 1 Turn com `runAt` 5 s depois da última. O teto de 20 s depois da primeira é respeitado.
+- [ ] Evento repetido não duplica a mensagem. Jobs fora de ordem respeitam o timestamp do WhatsApp.
+- [ ] Identidade (A10): lead que chega por BSUID e depois por telefone tem o campo completado. Conflito entre dois leads gera alerta e não funde.
+- [ ] Lease: o worker que perdeu a lease não grava nada. Turn com lease vencida volta para pendente até 2 vezes e depois termina falhou. O `abortSignal` devolve o Turn para pendente.
+- [ ] Mensagem que chega no meio do turno descarta a resposta e deixa o turno `substituido`. Na 3ª vez seguida, a resposta sai.
+- [ ] Controle: em `com_humano`, o agente não é chamado. A 31ª mensagem na hora gera um único aviso com origem `sistema` (A16). Texto acima de 2.000 caracteres é cortado. Palavra-chave de opt-out (B7) encerra a conversa, preenche `dataOptOut` e envia a mensagem final.
+- [ ] SAÍDA: duas mensagens do mesmo turno saem na ordem. Ao concluir um envio, a próxima pendente é enfileirada (A1). Mensagem falhou ou incerta não segura as seguintes. Janela fechada ou opt-out bloqueiam o envio.
+- [ ] Indicador de digitação não sai quando o Controle pula o turno (A3).
+- [ ] Com o modelo falso, `responder` grava a mensagem pendente, e um id informado pelo modelo é ignorado.
+- [ ] Aceite: no simulador, 3 mensagens seguidas recebem 1 resposta, e matar o worker no meio do turno não perde nem duplica a resposta.
+
+**Desenvolvimento**
+
+- [ ] Interface de canal, adaptador do simulador e uma tela simples para conversar.
+- [ ] Webhook: valida a assinatura e grava EventosEntrada com o job `processarEvento` na mesma transação. Responde 200 só depois do commit.
+- [ ] `processarEvento`: resolve lead e conversa (A10). Grava Mensagens com dedupe e limpeza de CPF e cartão. Cria ou adia o Turn com debounce de 5 s e teto de 20 s.
+- [ ] `rodarTurno` com lease, checagem de dono em toda escrita e prazo de 60 s. Turno `substituido` quando chega mensagem no meio dele. Manutenção a cada minuto.
+- [ ] Controle: `retomarConversa`, `atribuirAnuncio`, opt-out por palavra-chave (B7), limite por conversa e encaminhamento ao CHAT em `com_humano`.
+- [ ] SAÍDA: uma mensagem por vez por conversa, na ordem (A1). Validação de envio numa função só, usada pelo GUARD e pelo VALIDAR ENVIO. Indicador de digitação no simulador (A3).
+- [ ] Agente mínimo: Responses API com `responder` e ids injetados. Grava ToolCalls, tokens e custo em Turns.
+
+**Lacunas resolvidas nesta etapa**
+
+| # | Lacuna | Resolução | Status |
+| --- | --- | --- | --- |
+| A1 | A SAÍDA aparece como "um loop dentro do worker" e também como um job `enviarMensagem` por mensagem. A spec não diz quem envia a próxima pendente quando o job dela rodou com outra mensagem da conversa `enviando`, nem quando a anterior saiu do backoff. | Um job por mensagem. Se outra está `enviando`, o job termina sem erro. Ao concluir qualquer envio (enviada, falhou ou incerta), o job enfileira `enviarMensagem` da pendente mais antiga da conversa, como faz o `rodarTurno`. A manutenção cobre o resto. | Adotada |
+| A3 | O indicador de digitação não aparece "se o Controle decidiu ficar em silêncio (abuso ou spam)". Mas o Controle não usa LLM, a Moderation não bloqueia nada, e a tabela de conduta diz que quem fica em silêncio é o agente. | O silêncio é decidido pelo agente, que não chama `responder`. O indicador sai em todo turno do agente, e o Controle só o suprime quando pula o turno (limite por conversa, `com_humano`). Aceitamos o "digitando" sem resposta em casos raros de spam. | Adotada |
+| A10 | Não há regra para juntar identidades: o lead chega só com BSUID e depois com telefone, ou o contrário. | Buscar por BSUID, depois por telefone, e completar o campo que falta. Nunca fundir dois leads automaticamente: se cada identificador aponta para um lead diferente, gravar alerta. | Adotada |
+| B7 | Falta a lista de palavras-chave de opt-out. | "parar", "sair", "pare", "cancelar inscrição", "não quero mais receber", com normalização de acento e caixa. | A confirmar com o jurídico |
+
+## Etapa 3 — Agente qualifica e agenda
+
+**Testes escritos antes**
+
+- [ ] Qualificação, em tabela de casos: renda, financiamento, região e prazo, incluindo a renda mínima da tipologia. Retorna os campos que faltam e o requisito que não bateu. Recalcula todos os produtos do lead. O status vem do DOMAIN, nunca do modelo.
+- [ ] GUARD: um caso para cada um dos 7 códigos de erro.
+- [ ] Perfis: a matriz de tools por perfil, incluindo `alterarVisita` só com visita futura e o pós-visita pela visita mais antiga sem resultado.
+- [ ] `obterJanelaVisitas` (A7): janelas menos bloqueios, antecedência de 2 h, horizonte de 14 dias e um produto em America/Manaus.
+- [ ] `agendarVisita`: lead não qualificado recebe `nao_qualificado`. Horário fora da janela recebe `horario_indisponivel`. Segunda visita ativa no mesmo produto é recusada. Visita com menos de 24 h já nasce com a confirmação marcada, e com menos de 2 h também com o lembrete. Limpa `dataOptOut`. Notificacao, EventosMeta e AcessosLead são gravados na mesma transação, e uma falha desfaz tudo.
+- [ ] `alterarVisita`: remarcar limpa e recalcula as marcas e não gera novo evento da Meta.
+- [ ] `buscarProdutos`: só produtos ativos, só com requisitos atendidos, sem os desqualificados, no máximo 3.
+- [ ] EventosMeta: a primeira qualificação de uma atribuição gera um evento, e a segunda não.
+- [ ] Contexto (A14): data e hora no fuso do produto, só notas `confirmado`, as últimas 40 mensagens, mensagens incerta e falhou marcadas.
+- [ ] Evals escritas antes do prompt: qualificação sem revelar os requisitos, agendamento com pergunta fechada, pedido de humano sem qualificação e as regras duras da etapa 5. Elas não precisam passar nesta etapa.
+- [ ] Aceite: no simulador, um lead se qualifica, agenda e remarca, e o pedido de humano sem qualificação não vira handoff.
+
+**Desenvolvimento**
+
+- [ ] Planilha modelo da ficha e script de import idempotente (C7). Carregar 2 produtos fictícios com critérios diferentes, e o real se já tiver chegado (C10).
+- [ ] Prompt versionado (persona, conduta fora do roteiro, roteiro de qualificação, técnicas de agendamento) e contexto do turno (A14). Escolher o modelo (A15).
+- [ ] Perfis calculados por turno, matriz de tools e GUARD com os 7 códigos de erro.
+- [ ] As 11 tools. O cálculo da qualificação fica no DOMAIN e recalcula todos os produtos do lead. `agendarVisita` e `alterarVisita` marcam como feitos os envios já vencidos.
+- [ ] Efeitos gravados na mesma transação: EventosMeta como pendente (o envio à Meta fica para a etapa 6), AcessosLead, Eventos e Notificacoes. Handoff e visita nova gravam o aviso no painel, sem e-mail.
+
+**Lacunas resolvidas nesta etapa**
+
+| # | Lacuna | Resolução | Status |
+| --- | --- | --- | --- |
+| A14 | Não há estratégia de contexto: quantas mensagens do histórico entram, que parte da ficha vai ao modelo e como o prompt é versionado para as evals. | Últimas 40 mensagens, mais um bloco estruturado com DadosLead, qualificações e visitas. A ficha entra resumida, com as notas `confirmado`. `promptVersion` em Turns. | Adotada |
+| A15 | A spec não escolhe os modelos da OpenAI para o agente, a transcrição e a visão. | Escolher pelo custo e por um teste rápido. Calibrar com as evals na etapa 6. Modelo em configuração, gravado em Turns. | Adotada |
+| C7 | A carga da ficha é "direto no banco", mas não há formato de entrega pelo time negocial nem responsável. | Planilha modelo (uma aba por tabela) mais script de import idempotente. | A confirmar com o time negocial |
+| C10 | Os insumos do time negocial não têm prazo: valores de qualificação (decisão 1) e nome do agente (decisão 4). | Critérios de 1 produto real e nome do agente antes desta etapa, para entrar no prompt e nos testes. | A pedir ao time negocial |
+
+## Etapa 4 — WhatsApp real, mídia e Agendador
+
+**Testes escritos antes**
+
+- [ ] Contrato do adaptador, com payloads de exemplo da documentação da Meta: texto, áudio, imagem, botão, localização, reação, status e erro são lidos corretamente (A9). O envio monta a requisição esperada, com `biz_opaque_callback_data`.
+- [ ] Classificação de erros, em tabela: 429, 5xx, 130429 e 131056 repetem até 5 vezes (mínimo de 6 s no 131056). Erro definitivo marca falhou. Timeout marca incerta.
+- [ ] Reconciliação: os 4 desfechos (status chegou, última mensagem reenviada, mensagem seguinte já saiu, caminho de status parado).
+- [ ] Status: não regride, falhou sempre grava, e o status que chega antes do `waMessageId` é aplicado.
+- [ ] Agendador, com relógio injetado: confirmação 24 h antes, lembrete 2 h antes, verificação 1 h depois e no dia seguinte às 10h (A13). Com a janela aberta e a conversa ativa vira Turn; senão, template. Nada sai com opt-out ou para visita cancelada. Conflito com Turn pendente segue A2.
+- [ ] Nudges: o primeiro 2 h depois da última mensagem do lead, no máximo 3, nada entre 22h e 8h no fuso do produto, bloqueio de A12, contagem zerada quando o lead escreve.
+- [ ] Fallback: turno de lead com a janela aberta envia o fallback. Turno de nudge deixa só o marcador interno. Mídia que não abre recebe o fallback específico.
+- [ ] Aceite (manual, no número de teste): conversa real com áudio, agendamento e lembrete.
+
+**Desenvolvimento**
+
+- [ ] Reconfirmar na documentação do WhatsApp as regras da janela de 24 h, dos templates e do erro 131049 (C9).
+- [ ] Adaptador WhatsApp Cloud API: texto, mídia, template, indicador de digitação e `biz_opaque_callback_data`.
+- [ ] Classificação de erros da Meta, reconciliação de mensagens incertas e status de entrega.
+- [ ] Mídia: download para o Spaces, transcrição e visão, tipos não suportados (A9) e Moderation.
+- [ ] Agendador: confirmação, lembrete e as duas verificações (template fora da janela), mais os nudges com silêncio das 22h às 8h (A2, A12, A13). Fallback de turno falho.
+- [ ] Submeter os templates à aprovação (C3, B4, B8).
+
+**Lacunas resolvidas nesta etapa**
+
+| # | Lacuna | Resolução | Status |
+| --- | --- | --- | --- |
+| A2 | O índice único permite um Turn pendente por conversa, mas o Turn tem um só `trigger` e um só `visitaId`. A spec não diz o que acontece quando o Agendador quer criar um Turn e já existe outro pendente, nem quando chega mensagem do lead com um Turn de sistema pendente. | A mensagem do lead prevalece: o Turn pendente de sistema vira `mensagem_lead`. Nudge descartado não conta em `nudgesEnviados`. Envio de visita descartado fica com a marca vazia e é calculado de novo no minuto seguinte. O Agendador não cria Turn se a conversa tem um Turn pendente ou rodando. | Adotada |
+| A9 | Tipos de mensagem fora de texto, áudio e imagem não estão cobertos: vídeo, documento, figurinha, localização, contato, reação, resposta de botão de template, mensagem editada ou apagada. | Botão vira texto. Localização vira texto com endereço e coordenadas. Reação é gravada e não gera turno. Vídeo, documento e figurinha são gravados, e o agente recebe "[o lead enviou um vídeo]", com resposta padrão de que por aqui ele lê texto, áudio e imagem. | Adotada |
+| A12 | O nudge não sai "para lead desqualificado", mas a qualificação é por produto. | Bloqueia quando o lead não tem nenhuma qualificação `qualificado` nem `em_andamento`. | Adotada |
+| A13 | A 2ª verificação sai "no dia seguinte", sem horário. | No dia seguinte às 10h, no fuso do produto. | Adotada |
+| B4 | Numa conversa `com_humano` com a janela fechada, a equipe não tem template para falar com o lead, porque os templates de retomada estão fora da Fase 1. | Aceitar o limite na Fase 1 e deixar escrito na spec, ou incluir um template de utilidade de retomada para uso humano. | A confirmar com a equipe Thrust |
+| B8 | Templates com botões de resposta rápida ("Confirmo", "Quero remarcar") mudam o tipo de mensagem recebida e o texto dos templates. | Decidir junto com o catálogo de templates (decisão 3). O pipeline trata botão como texto (A9). | A confirmar com o time negocial e o growth |
+| C3 | A aprovação dos templates (decisão 3) leva tempo e pode ser reprovada. A spec não diz quem submete, já que a WABA é do grupo. | Submeter pela API com o token do grupo, se ele permitir. Senão, o grupo submete. Textos prontos antes desta etapa. | A confirmar com o grupo |
+| C9 | A própria spec pede para reconfirmar as regras da janela de 24 h, dos templates e do erro 131049 na documentação do WhatsApp. | Fazer antes do adaptador da Meta e registrar as diferenças na spec. | Adotada |
+
+## Etapa 5 — Painel mínimo, evals e produção
+
+**Testes escritos antes**
+
+- [ ] Login: 5 falhas em 15 min bloqueiam, por usuário e por IP.
+- [ ] O `tenantId` vem da sessão, e um `tenantId` enviado no corpo da requisição é ignorado.
+- [ ] CHAT: resposta humana com a janela fechada é bloqueada. Resposta aceita grava origem `humano`. Assumir e devolver mudam o estado da conversa e gravam em Eventos.
+- [ ] Notificacoes (B5): abrir o aviso preenche `vistaEm` e `vistaPor`, e o contador conta só os não vistos.
+- [ ] E2E com a biblioteca do Playwright no `node:test`: handoff aparece no topo do CHAT, a equipe responde e devolve ao agente.
+- [ ] As evals das regras duras, escritas na etapa 3, passam em 100% (C5).
+
+**Desenvolvimento**
+
+- [ ] Login com e-mail e senha, bloqueio após 5 falhas em 15 min e um papel de admin criado por seed (B1, B2).
+- [ ] Listas de leads qualificados, para o repasse à incorporadora, e de visitas. Visitas novas aparecem destacadas até alguém da equipe abrir, o que preenche `vistaEm` e `vistaPor` da Notificacao. O aviso de "2ª visita neste horário" aparece quando houver (B5).
+- [ ] CHAT: ler conversas, responder em `com_humano`, assumir e devolver ao agente (B3). Conversas em `com_humano` ficam no topo, com contador de avisos não vistos em Notificacoes (A18, B5).
+- [ ] Evals das regras duras: não negociar, handoff, opt-out, não inventar, pedido de CPF ou documento (C5).
+- [ ] Produção: deploy, captura de erros e uptime check do webhook (C8).
+
+**Lacunas resolvidas nesta etapa**
+
+| # | Lacuna | Resolução | Status |
+| --- | --- | --- | --- |
+| A18 | A spec não diz como o CHAT recebe mensagens novas em tempo real. | Polling de 3 a 5 s na Fase 1. SSE só se o polling incomodar. | Adotada |
+| B1 | Não há papéis padrão nem matriz completa de permissões. Faltam permissões para responder no CHAT, devolver ao agente, assumir conversa e ver alertas. | Nesta etapa, um papel `admin_thrust` com tudo. Na etapa 6, `operador_thrust` e as novas permissões `conversas.responder`, `conversas.assumir` e `alertas.ver`. | A confirmar com a equipe Thrust |
+| B2 | A spec não define como a pessoa entra no painel: método de login, primeiro admin, convite, troca de senha. | E-mail e senha com Auth.js, usuários criados por seed. Sem envio de e-mail na Fase 1: a troca de senha é feita pelo admin. | A confirmar com a equipe Thrust |
+| B3 | A equipe só recebe a conversa quando o agente chama `transferirParaHumano`. Não há como intervir quando o agente erra. | Ação "assumir conversa" no CHAT, registrada em Eventos. | A confirmar com a equipe Thrust |
+| B5 | Sem os alertas por e-mail, a equipe só fica sabendo de um handoff ou de uma visita nova se estiver com o painel aberto. Um lead que pediu uma pessoa pode esperar horas. | Notificacoes vira o registro dos avisos no painel, com `vistaEm` e `vistaPor`. Conversas em `com_humano` ficam no topo do CHAT, com contador de avisos não vistos, e visitas novas ficam destacadas até alguém abrir. Definir com a equipe a frequência mínima de olhar o painel no horário comercial. | A confirmar com a equipe Thrust |
+| C5 | As evals não têm conjunto mínimo de casos nem critério de aprovação, então não há como dizer que o agente está pronto. | Nesta etapa: 100% nas regras duras (não negociar, handoff, opt-out, não inventar, dados sensíveis). Na etapa 6: ≥ 90% em estilo e roteiro, com pelo menos 10 casos por suíte. | Adotada |
+
+## Etapa 6 — Equipe, métricas e Meta
+
+Itens em ordem de prioridade. Cada um pode esperar pelo motivo indicado. Antes de começar cada item, escrever os testes dele, no mesmo ciclo das etapas anteriores. Por exemplo: campos do evento e `nao_enviavel` sem `ctwa_clid` na Conversions API, precedência de A11 no remarketing, isolamento entre dois tenants no RBAC.
+
+| Item | Por que pode esperar |
+| --- | --- |
+| Envio à Conversions API (QualifiedLead e Purchase) | Os eventos já ficam em EventosMeta desde a etapa 3 e saem quando o envio entrar. Depende do valor do Purchase (decisão 2). |
+| Ações da equipe no CHAT: editar dados do lead, qualificação manual, agendar pela equipe, marcar resultado da visita | No começo, a equipe resolve isso conversando com o lead pelo CHAT. |
+| DASH: alertas, métricas, relatório de visitas, qualificações manuais (B6) | Turns, Eventos e ResultadosVisita guardam os dados. Até lá, consulta por SQL. |
+| Remarketing: rotina diária, `motivoParada` (A11) e exportação | O motivo pode ser calculado a qualquer momento a partir do histórico. |
+| RBAC completo, gestão de usuários e testes de isolamento entre tenants (B1) | Só a Thrust usa o sistema, e os usuários entram por seed. |
+| Restante das 14 suítes de eval e calibração dos parâmetros (C5) | As regras duras já são cobertas na etapa 5. |
+| Teste de falhas completo e runbook | Os casos principais (worker caindo no meio do turno e do envio) são testados nas etapas 2 e 4. |
+| Expurgo de EventosEntrada | Só tem efeito depois de 30 dias de operação. |
+
+**Lacunas resolvidas nesta etapa**
+
+| # | Lacuna | Resolução | Status |
+| --- | --- | --- | --- |
+| A11 | Só `sem_resposta` e `opt_out` têm momento de gravação definido. `desqualificado`, `qualificado_sem_visita` e `visita_sem_avanco` não correspondem a mudanças de estado da conversa, e não há precedência entre motivos num campo único. | A rotina diária calcula o motivo das conversas sem mensagem do lead há 3 dias e sem visita futura. Precedência: `opt_out` (gravado na hora) > `visita_sem_avanco` > `qualificado_sem_visita` > `desqualificado` > `sem_resposta`. | A confirmar com o growth |
+| B6 | O DASH aparece em itens soltos pela spec, sem uma lista de telas. | Na etapa 5, só as listas de leads qualificados e de visitas. Nesta etapa, as telas da tabela acima. | A confirmar com a equipe Thrust |
+
+## Condições do go-live
+
+O go-live com leads reais depende de:
+
+- [ ] Acessos de produção do grupo recebidos e testados (C2).
+- [ ] Ficha e critérios do produto do piloto carregados e revisados pelo time negocial (C10).
+- [ ] Templates aprovados (C3). Sem eles, confirmação, lembrete e verificação não saem fora da janela.
+- [ ] Parecer de LGPD aplicado ao prompt e ao fluxo (C4).
+- [ ] Evals das regras duras passando com o prompt e o modelo de produção (C5).
+- [ ] Plano do piloto aprovado (C6).
+
+**Lacunas resolvidas no go-live**
+
+| # | Lacuna | Resolução | Status |
+| --- | --- | --- | --- |
+| C4 | A spec diz que a LGPD (decisão 7) não impede o desenvolvimento. Ela impede o go-live? O aviso ao lead de que o perfil é repassado à incorporadora muda o prompt. | Tratar como condição do go-live com leads reais. | A confirmar com o jurídico |
+| C6 | A spec não define como o piloto entra: quantos anúncios e produtos, por quanto tempo, com que acompanhamento. | 1 produto e 1 campanha por 2 semanas, com a equipe lendo todas as conversas e um critério de expansão. | A confirmar com o growth |
+
+## Riscos
+
+| Risco | Efeito | O que fazer |
+| --- | --- | --- |
+| Acessos de staging do grupo não chegam antes da etapa 4 | Sem WhatsApp real | Seguir no simulador e adiantar a etapa 5. O adaptador da Meta entra quando os acessos chegarem. |
+| Ficha e critérios do produto real não chegam antes da etapa 3 | O agente é testado só com produtos fictícios | O sistema fica pronto, e o go-live espera a ficha. |
+| Templates não aprovados até a produção | Confirmação, lembrete e verificação não saem fora da janela | Aceitar no início do piloto: dentro da janela, o agente escreve essas mensagens. |
+| Parecer de LGPD não sai (decisão 7) | O aviso de repasse à incorporadora pode mudar o prompt | O go-live com leads reais espera o parecer. |
+| Uma etapa leva mais que o previsto | Atraso em cascata | Cortar primeiro itens da etapa 5, menos a produção e as evals das regras duras. |
+
+## Chaves e acessos a pedir ao grupo
+
+Pedir na etapa 1 um conjunto para staging (necessário na etapa 4) e outro para produção (necessário na etapa 5). Os segredos ficam nos secrets do App Platform e nunca no repositório.
+
+| Item | Para quê |
+| --- | --- |
+| ID da conta do WhatsApp Business (WABA) | Templates e Conversions API (`whatsapp_business_account_id`) |
+| Phone number ID do número do agente, e um número de teste para staging | Enviar mensagens e o indicador de digitação |
+| Token de acesso permanente (system user) com permissão de mensagens, de gestão da WABA e da Conversions API | Todas as chamadas à Graph API |
+| App secret do app da Meta | Validar a assinatura `X-Hub-Signature-256` do webhook |
+| Assinatura do webhook: o grupo cadastra a nossa URL de callback e o nosso verify token com o campo `messages` e inscreve o app na WABA | Receber mensagens e status |
+| ID do dataset da Conversions API, ou permissão para criá-lo pela WABA | Eventos QualifiedLead e Purchase num dataset dedicado |
+| Acesso ao Events Manager do dataset, ou um `test_event_code` | Validar os eventos antes da produção |
+| Quem submete os templates: nós, pela API com o token, ou o grupo | Aprovação do catálogo de templates |
+| Leitura da conta de anúncios (Marketing API), se a decisão 6 confirmar o uso | Dados do anúncio a partir do `source_id` |
+| Confirmação do limite de mensagens fora da janela do portfólio, que é compartilhado com outros números | Saber se a operação cabe no limite |
+| Contato técnico no grupo | Resolver problemas de acesso sem travar uma etapa |
+
+## Estrutura do repositório
+
+```
+apps/
+  web/        Next.js: painel (DASH e CHAT), API do painel e simulador
+  webhook/    servidor HTTP mínimo que recebe a Meta
+  worker/     Graphile Worker: tasks e crontab
+packages/
+  domain/     DOMAIN: serviços, GUARD, validação de envio, módulo de fila, Prisma
+  agent/      runtime do agente, prompts, tools, cliente OpenAI
+  channel/    interface de canal e adaptadores (simulador e WhatsApp)
+```
+
+O webhook é um app próprio, e não uma rota do Next.js, para o container ser pequeno e subir rápido.
