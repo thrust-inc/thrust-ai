@@ -90,7 +90,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 
 - [ ] Pedir ao grupo as chaves e os acessos de staging e de produção (C1, C2). Pedir ao time negocial a ficha de 1 produto real com os critérios, os textos dos templates e o nome do agente (C10). São os insumos que mais podem atrasar o plano.
 - [ ] Monorepo: apps `web`, `webhook` e `worker`, pacotes `domain`, `agent` e `channel`, com lint, typecheck e testes. Uma regra de lint impede o `web` de importar o Prisma.
-- [ ] Schema Prisma das 30 tabelas, conforme [schema-fase-1.md](schema-fase-1.md), com os campos de A4 a A8 e A16 e a Notificacoes como aviso no painel. Os índices únicos parciais vão em SQL na migration: Turn pendente e rodando, mensagem enviando, visita ativa.
+- [ ] Schema Prisma das 30 tabelas, conforme [schema-fase-1.md](schema-fase-1.md), com os campos de A4 a A8 e A16 e a Notificacoes como aviso no painel. Os índices únicos parciais ficam no schema, com a preview feature `partialIndexes`: Turn pendente e rodando, mensagem enviando, visita ativa.
 - [ ] Graphile Worker com conexão direta, crontab, concorrência 5 e prioridades. Módulo de fila do DOMAIN com `FOR UPDATE SKIP LOCKED` e `add_job` dentro da transação.
 - [ ] Staging no App Platform: 3 componentes, Postgres e Spaces (C8). Medir o limite de conexões do banco (A17).
 

@@ -452,7 +452,7 @@ erDiagram
 
 ## Índices únicos e restrições
 
-Os índices únicos parciais vão em SQL na migration, porque o Prisma não os declara no schema.
+Os índices únicos parciais ficam no `schema.prisma`, com `@@unique(..., where: { ... })` e a preview feature `partialIndexes` (Prisma 7.4 ou mais novo). Assim o Prisma os conhece e não gera `DROP INDEX` nas migrations seguintes. Só o trigger que torna Eventos somente de inserção fica em SQL escrito à mão.
 
 | Tabela | Restrição | Para quê |
 | --- | --- | --- |

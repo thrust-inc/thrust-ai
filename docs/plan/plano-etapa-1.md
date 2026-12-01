@@ -62,7 +62,8 @@ Em `packages/domain/prisma/schema.prisma`, conforme [schema-fase-1.md](schema-fa
 - Models em PascalCase plural, campos em camelCase sem `@map`, enums em snake_case. `createdAt` e `updatedAt` em todas as tabelas, `createdBy` e `updatedBy` opcionais no catálogo.
 - Campos de A4 a A8 e A16, e Notificacoes como aviso no painel (`vistaEm`, `vistaPor`).
 - Únicos e índices normais pelo Prisma. FKs compostas de PerfisComprador e NotasProduto para Tipologias.
-- Migration inicial criada com `--create-only`, com os 4 índices únicos parciais acrescentados em SQL: Turns `pendente`, Turns `rodando`, Mensagens `enviando`, Visitas `agendada` em (leadId, produtoId). Identificadores entre aspas.
+- Os 4 índices únicos parciais ficam no próprio schema, com `@@unique(..., where: { status: ... })` e a preview feature `partialIndexes` (Prisma 7.4 ou mais novo): Turns `pendente`, Turns `rodando`, Mensagens `enviando`, Visitas `agendada` em (leadId, produtoId). Assim o Prisma os conhece e não gera `DROP INDEX` nas próximas migrations.
+- Migration inicial gerada pelo Prisma, com só o trigger de Eventos acrescentado em SQL. Identificadores entre aspas.
 - Trigger em Eventos que recusa UPDATE e DELETE.
 - Client gerado dentro do `domain`, em `src/generated`.
 
