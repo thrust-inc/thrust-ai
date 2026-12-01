@@ -107,7 +107,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 | A17 | Concorrência de 5 jobs, mais os pools do Prisma e do Graphile, contra o limite de conexões do Postgres de 1 GiB, que é baixo. | Medir em staging e fixar `connection_limit` por componente. Se não couber, assumir o banco de 2 GiB (decisão 11). | Adotada |
 | C1 | A conta de negócios, os números e o app da Meta são do grupo, que é tech partner. A spec não lista o que precisamos receber dele para staging. | Enviar ao grupo a lista de [Chaves e acessos a pedir ao grupo](#chaves-e-acessos-a-pedir-ao-grupo). Precisa chegar antes da etapa 4. | A pedir ao grupo |
 | C2 | O mesmo para produção, incluindo a confirmação do limite de mensagens fora da janela do portfólio, que é compartilhado com outros números. | Pedir junto com C1. Precisa chegar antes da etapa 5. | A pedir ao grupo |
-| C8 | O staging (cerca de US$ 44 por mês) está fora do orçamento. Captura de erros e heartbeat estão "a definir". | Staging desde a etapa 1. Sentry (plano gratuito) e uptime check na etapa 5. | Adotada |
+| C8 | O staging (cerca de US$ 44 por mês) está fora do orçamento. Captura de erros e heartbeat estão "a definir". | Staging desde a etapa 1. Na etapa 5, a observabilidade fica concentrada no Sentry: erros, logs, alertas, uptime check do webhook (no lugar do DigitalOcean Uptime) e heartbeat do worker. Começar no plano gratuito (1 usuário, alertas por e-mail, 1 monitor de uptime e 1 de cron). Os eventos e logs enviados não levam dados pessoais do lead. Falhas de deploy e CPU e memória continuam na DigitalOcean. | Adotada |
 
 ## Etapa 2 — Conversa ponta a ponta no simulador
 
@@ -231,7 +231,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [ ] Listas de leads qualificados, para o repasse à incorporadora, e de visitas. Visitas novas aparecem destacadas até alguém da equipe abrir, o que preenche `vistaEm` e `vistaPor` da Notificacao. O aviso de "2ª visita neste horário" aparece quando houver (B5).
 - [ ] CHAT: ler conversas, responder em `com_humano`, assumir e devolver ao agente (B3). Conversas em `com_humano` ficam no topo, com contador de avisos não vistos em Notificacoes (A18, B5).
 - [ ] Evals das regras duras: não negociar, handoff, opt-out, não inventar, pedido de CPF ou documento (C5).
-- [ ] Produção: deploy, captura de erros e uptime check do webhook (C8).
+- [ ] Produção: deploy e Sentry nos três componentes, com erros, logs e alertas por e-mail, inclusive de job que esgotou as tentativas e de envio que ficou falhou ou incerta. Uptime check do webhook e monitor de cron no job `manutencao`, como heartbeat do worker. Remover dados pessoais antes do envio e testar cada alerta (C8).
 
 **Lacunas resolvidas nesta etapa**
 
