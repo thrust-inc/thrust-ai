@@ -6,7 +6,9 @@ O staging roda os três componentes da Fase 1 no cenário mínimo do orçamento 
 
 1. **Repositório.** Criar um repositório privado no GitHub e enviar a branch `main`. Na DigitalOcean, autorizar o app do GitHub a ler o repositório (Settings → GitHub).
 2. **App spec.** Em `.do/app.staging.yaml`, trocar `GITHUB_OWNER` pelo dono do repositório.
-3. **Criar o app.** Pelo console (Apps → Create → "Import from app spec") ou com `doctl apps create --spec .do/app.staging.yaml`. O spec cria o Postgres 17 de 1 GiB (`thrust-staging-db`).
+3. **Criar o app.** O spec cria os três componentes, o job de migration e o Postgres 17 de 1 GiB (`thrust-staging-db`). Há dois caminhos:
+   - **Terminal (recomendado):** instalar o `doctl` (`brew install doctl`), autenticar com um token de API (`doctl auth init`, token criado em API → Tokens), validar com `doctl apps spec validate .do/app.staging.yaml` e criar com `doctl apps create --spec .do/app.staging.yaml`.
+   - **Console:** o console não importa o spec na criação. Criar o app apontando para o repositório, com qualquer componente, e depois, no app, abrir Settings → App Spec → Edit e colar o conteúdo de `.do/app.staging.yaml` (ou usar Upload File).
 4. **Connection pools.** No banco, em Connection Pools, criar dois pools em modo **transaction**, ambos no banco `defaultdb`:
 
    | Pool | Tamanho | Usado por |
