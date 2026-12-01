@@ -28,7 +28,7 @@ Detalhamento da etapa 1 do [plano de desenvolvimento](plano-desenvolvimento-fase
 
 ## Testes de aceite
 
-Em `packages/domain/test/`, contra o banco `thrust_test`, com `--test-concurrency=1`.
+Os testes que usam banco ficam em `packages/domain/test/integration/`, rodam contra o banco `thrust_test` com `--test-concurrency=1`. O de limpeza é unitário e fica em `packages/domain/test/unit/`.
 
 | Teste | Como |
 | --- | --- |

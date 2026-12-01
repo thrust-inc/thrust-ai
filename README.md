@@ -31,7 +31,7 @@ npm run dev -w @thrust/web       # http://localhost:3000/api/health
 
 ## Testes
 
-`node:test` com o TypeScript rodando direto no Node (type stripping). Os testes de integração usam o banco `thrust_test`, recriado a cada arquivo.
+`node:test` com o TypeScript rodando direto no Node (type stripping). Em cada pacote, os testes ficam fora do `src/`: `test/unit/` para os que não usam banco e rodam em paralelo, e `test/integration/` para os que usam o banco `thrust_test`, recriado a cada arquivo e rodando um arquivo por vez.
 
 ```sh
 npm run test:unit
