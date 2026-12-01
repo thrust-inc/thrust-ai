@@ -14,5 +14,7 @@ export {
   LEASE_MENSAGEM_MS,
 } from './fila.ts';
 export type { OpcoesJob } from './fila.ts';
+export { registrarEvento } from './auditoria.ts';
+export type { NovoEvento } from './auditoria.ts';
 export { limparDadosSensiveis } from './limpeza.ts';
 export { verificarBanco } from './saude.ts';
