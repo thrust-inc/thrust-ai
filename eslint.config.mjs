@@ -20,6 +20,30 @@ const fronteiraDoDomain = {
   ],
 };
 
+// Dentro do DOMAIN, um módulo só enxerga o index.ts dos outros. O base/ é a
+// infraestrutura comum e não depende de nenhum módulo.
+const fronteiraDosModulos = {
+  'no-restricted-imports': [
+    'error',
+    {
+      patterns: [
+        {
+          group: ['../*/*.ts', '!../*/index.ts'],
+          message: 'Importe outro módulo do domain só pelo index.ts dele.',
+        },
+      ],
+    },
+  ],
+};
+const baseSemModulos = {
+  'no-restricted-imports': [
+    'error',
+    {
+      patterns: [{ group: ['../*/*.ts'], message: 'O base/ não importa os módulos do domain.' }],
+    },
+  ],
+};
+
 export default tseslint.config(
   { ignores: ['**/node_modules/**', '**/.next/**', '**/dist/**', '**/generated/**', '**/next-env.d.ts'] },
   ...tseslint.configs.recommended,
@@ -29,4 +53,6 @@ export default tseslint.config(
     },
   },
   { files: ['apps/**/*.{ts,tsx}'], rules: fronteiraDoDomain },
+  { files: ['packages/domain/src/*/**/*.ts'], rules: fronteiraDosModulos },
+  { files: ['packages/domain/src/base/**/*.ts'], rules: baseSemModulos },
 );
