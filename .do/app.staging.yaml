@@ -1,0 +1,70 @@
+# App Platform — staging da Fase 1 (cenário mínimo, cerca de US$ 44/mês).
+# Criar com: doctl apps create --spec .do/app.staging.yaml  (ver docs/staging.md)
+# Troque GITHUB_OWNER pelo dono do repositório antes de criar.
+name: thrust-atendimento-staging
+region: nyc
+
+databases:
+  - name: db
+    engine: PG
+    version: '17'
+    production: true
+    cluster_name: thrust-staging-db
+
+services:
+  - name: web
+    github: { repo: GITHUB_OWNER/thrust-ai, branch: main, deploy_on_push: true }
+    source_dir: /
+    dockerfile_path: apps/web/Dockerfile
+    http_port: 3000
+    instance_size_slug: apps-s-1vcpu-1gb
+    instance_count: 1
+    routes:
+      - path: /
+    health_check:
+      http_path: /api/health
+    envs:
+      - { key: DATABASE_URL, scope: RUN_TIME, type: SECRET } # URL do connection pool "web"
+      - { key: DB_POOL_MAX, scope: RUN_TIME, value: '3' }
+
+  - name: webhook
+    github: { repo: GITHUB_OWNER/thrust-ai, branch: main, deploy_on_push: true }
+    source_dir: /
+    dockerfile_path: apps/webhook/Dockerfile
+    http_port: 8080
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    instance_count: 1
+    routes:
+      - path: /webhook
+    health_check:
+      http_path: /health
+    envs:
+      - { key: DATABASE_URL, scope: RUN_TIME, type: SECRET } # URL do connection pool "webhook"
+      - { key: DB_POOL_MAX, scope: RUN_TIME, value: '3' }
+
+workers:
+  - name: worker
+    github: { repo: GITHUB_OWNER/thrust-ai, branch: main, deploy_on_push: true }
+    source_dir: /
+    dockerfile_path: apps/worker/Dockerfile
+    instance_size_slug: apps-s-1vcpu-1gb
+    instance_count: 1
+    envs:
+      - { key: DATABASE_URL_DIRECT, scope: RUN_TIME, value: '${db.DATABASE_URL}' } # conexão direta (LISTEN)
+      - { key: WORKER_CONCURRENCY, scope: RUN_TIME, value: '5' }
+      - { key: DB_POOL_MAX, scope: RUN_TIME, value: '7' }
+      - { key: SPACES_ENDPOINT, scope: RUN_TIME, value: 'https://nyc3.digitaloceanspaces.com' }
+      - { key: SPACES_BUCKET, scope: RUN_TIME, value: 'thrust-staging-midias' }
+      - { key: SPACES_KEY, scope: RUN_TIME, type: SECRET }
+      - { key: SPACES_SECRET, scope: RUN_TIME, type: SECRET }
+
+jobs:
+  - name: migrar
+    kind: PRE_DEPLOY
+    github: { repo: GITHUB_OWNER/thrust-ai, branch: main, deploy_on_push: true }
+    source_dir: /
+    dockerfile_path: apps/worker/Dockerfile
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    run_command: sh -c "cd /app && npm run db:migrate -w @thrust/domain"
+    envs:
+      - { key: DATABASE_URL_DIRECT, scope: RUN_TIME, value: '${db.DATABASE_URL}' }
