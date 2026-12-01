@@ -5,5 +5,14 @@ export { CTX_SISTEMA, CTX_AGENTE } from './ctx.ts';
 export type { Ctx, CtxUsuario, CtxInterno } from './ctx.ts';
 export { relogioDoSistema, relogioFixo } from './relogio.ts';
 export type { Relogio } from './relogio.ts';
+export {
+  enfileirar,
+  pegarTurnPendente,
+  pegarMensagemPendente,
+  PRIORIDADE,
+  LEASE_TURN_MS,
+  LEASE_MENSAGEM_MS,
+} from './fila.ts';
+export type { OpcoesJob } from './fila.ts';
 export { limparDadosSensiveis } from './limpeza.ts';
 export { verificarBanco } from './saude.ts';
