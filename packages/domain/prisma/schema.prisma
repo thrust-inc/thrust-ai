@@ -1,12 +1,14 @@
 // Schema da Fase 1. Referência: docs/plan/schema-fase-1.md
 // Convenções: tabelas em PascalCase, campos em camelCase sem @map, valores de enum em snake_case.
-// Índices únicos parciais e o trigger de Eventos ficam em SQL na migration.
+// Os índices únicos parciais usam a preview feature partialIndexes (Prisma >= 7.4).
+// Só o trigger de Eventos fica em SQL escrito à mão na migration.
 
 generator client {
   provider            = "prisma-client"
   output              = "../src/generated/prisma"
   importFileExtension = "ts"
   moduleFormat        = "esm"
+  previewFeatures     = ["partialIndexes"]
 }
 
 datasource db {
@@ -406,6 +408,7 @@ model Mensagens {
   template Templates? @relation(fields: [templateId], references: [id])
   midias   Midias[]
 
+  @@unique([conversaId], where: { status: "enviando" }, map: "Mensagens_conversaId_enviando_key")
   @@index([conversaId, createdAt])
   @@index([status, lockedUntil])
 }
@@ -469,6 +472,8 @@ model Turns {
   toolCalls ToolCalls[]
   mensagens Mensagens[]
 
+  @@unique([conversaId], where: { status: "pendente" }, map: "Turns_conversaId_pendente_key")
+  @@unique([conversaId], where: { status: "rodando" }, map: "Turns_conversaId_rodando_key")
   @@index([status, runAt])
   @@index([status, lockedUntil])
 }
@@ -724,6 +729,8 @@ model Visitas {
   turns        Turns[]
   notificacoes Notificacoes[]
 
+  /// Uma visita ativa por lead e produto (A5).
+  @@unique([leadId, produtoId], where: { status: "agendada" }, map: "Visitas_leadId_produtoId_agendada_key")
   @@index([status, dataHora])
 }
 

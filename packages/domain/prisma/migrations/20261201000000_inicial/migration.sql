@@ -617,6 +617,9 @@ CREATE INDEX "Mensagens_conversaId_createdAt_idx" ON "Mensagens"("conversaId", "
 CREATE INDEX "Mensagens_status_lockedUntil_idx" ON "Mensagens"("status", "lockedUntil");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "Mensagens_conversaId_enviando_key" ON "Mensagens"("conversaId") WHERE ("status" = 'enviando');
+
+-- CreateIndex
 CREATE INDEX "EventosEntrada_dataProcessamento_idx" ON "EventosEntrada"("dataProcessamento");
 
 -- CreateIndex
@@ -624,6 +627,12 @@ CREATE INDEX "Turns_status_runAt_idx" ON "Turns"("status", "runAt");
 
 -- CreateIndex
 CREATE INDEX "Turns_status_lockedUntil_idx" ON "Turns"("status", "lockedUntil");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Turns_conversaId_pendente_key" ON "Turns"("conversaId") WHERE ("status" = 'pendente');
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Turns_conversaId_rodando_key" ON "Turns"("conversaId") WHERE ("status" = 'rodando');
 
 -- CreateIndex
 CREATE INDEX "ToolCalls_turnId_idx" ON "ToolCalls"("turnId");
@@ -657,6 +666,9 @@ CREATE INDEX "BloqueiosVisita_produtoId_inicio_idx" ON "BloqueiosVisita"("produt
 
 -- CreateIndex
 CREATE INDEX "Visitas_status_dataHora_idx" ON "Visitas"("status", "dataHora");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Visitas_leadId_produtoId_agendada_key" ON "Visitas"("leadId", "produtoId") WHERE ("status" = 'agendada');
 
 -- CreateIndex
 CREATE INDEX "ResultadosVisita_visitaId_idx" ON "ResultadosVisita"("visitaId");
@@ -820,12 +832,6 @@ ALTER TABLE "Qualificacoes" ADD CONSTRAINT "Qualificacoes_perfilCompradorId_fkey
 -- AddForeignKey
 ALTER TABLE "Qualificacoes" ADD CONSTRAINT "Qualificacoes_qualificadoPor_fkey" FOREIGN KEY ("qualificadoPor") REFERENCES "Users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
-
--- Índices únicos parciais (docs/plan/schema-fase-1.md). O Prisma não os declara no schema.
-CREATE UNIQUE INDEX "Turns_conversaId_pendente_key" ON "Turns" ("conversaId") WHERE "status" = 'pendente';
-CREATE UNIQUE INDEX "Turns_conversaId_rodando_key" ON "Turns" ("conversaId") WHERE "status" = 'rodando';
-CREATE UNIQUE INDEX "Mensagens_conversaId_enviando_key" ON "Mensagens" ("conversaId") WHERE "status" = 'enviando';
-CREATE UNIQUE INDEX "Visitas_leadId_produtoId_agendada_key" ON "Visitas" ("leadId", "produtoId") WHERE "status" = 'agendada';
 
 -- Eventos é o log de auditoria: só recebe inserções.
 CREATE FUNCTION "eventos_somente_insercao"() RETURNS trigger LANGUAGE plpgsql AS $$
