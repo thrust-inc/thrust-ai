@@ -40,8 +40,12 @@ test('enfileirar grava prioridade, run_at e job_key', async () => {
   await db.cliente(CTX_SISTEMA).$transaction(async (tx) => {
     await enfileirar(tx, 'ping', { n: 2 }, { prioridade: 10, runAt, jobKey: 'conversa:1', jobKeyMode: 'replace' });
   });
+  // A view graphile_worker.jobs não expõe o payload, então a leitura vai às tabelas internas.
   const { rows } = await observador.query(
-    `SELECT priority, run_at, key, payload FROM graphile_worker.jobs WHERE task_identifier = 'ping'`,
+    `SELECT j.priority, j.run_at, j.key, j.payload
+       FROM graphile_worker._private_jobs j
+       JOIN graphile_worker._private_tasks t ON t.id = j.task_id
+      WHERE t.identifier = 'ping'`,
   );
   assert.equal(rows.length, 1);
   assert.equal(rows[0].priority, 10);
