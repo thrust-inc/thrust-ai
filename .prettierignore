@@ -1,0 +1,6 @@
+**/generated/**
+**/.next/**
+package-lock.json
+docs/
+**/migrations/**
+**/next-env.d.ts
