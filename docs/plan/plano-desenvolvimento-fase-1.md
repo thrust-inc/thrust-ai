@@ -10,11 +10,28 @@ Os alertas por e-mail ficam fora da Fase 1. A equipe fica sabendo de handoffs e 
 
 ## Lacunas da spec
 
-A revisão da spec encontrou 36 lacunas. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
+A revisão da spec encontrou 36 lacunas, e a ingestão do material do Torre Bela Vista acrescentou mais 7 (A19 a A23, B9 e C11). As de schema (A19, A20, A23) entraram na migration inicial. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
 
-- **A (18 lacunas): regras técnicas incompletas ou contraditórias.** A resolução está adotada e entra no código. Quem discordar deve avisar antes da etapa.
-- **B (8 lacunas): produto e operação do painel.** A proposta precisa ser confirmada com quem está indicado na coluna Status.
-- **C (10 lacunas): insumos externos e condições do go-live.** Dependem do grupo, do time negocial ou do jurídico.
+- **A (23 lacunas): regras técnicas incompletas ou contraditórias.** A resolução está adotada e entra no código. Quem discordar deve avisar antes da etapa.
+- **B (9 lacunas): produto e operação do painel.** A proposta precisa ser confirmada com quem está indicado na coluna Status.
+- **C (11 lacunas): insumos externos e condições do go-live.** Dependem do grupo, do time negocial ou do jurídico.
+
+## Núcleo, produto e persona
+
+O material da equipe para o Torre Bela Vista veio como um roteiro por produto. Um agente único não escala assim, então o agente fica dividido em três camadas ([mapa de ingestão](../mapa-ingestao-torre-bela-vista.md)):
+
+| Camada | O que é | Onde mora |
+| --- | --- | --- |
+| Núcleo | Como o agente pensa e se comporta | Prompt fixo, sem nenhum produto citado ([rascunho](../nucleo-agente.md)), e o schema das tools |
+| Produto | O que é verdade sobre o empreendimento: tipologias, categorias de unidade, políticas, fatos, objeções | Banco, lido pela tool de produto |
+| Persona e anúncio | Quem o lead provavelmente é e o que ele viu | Banco, ligado ao produto e resolvido pelo anúncio de origem |
+
+Consequências para o plano:
+
+- Um produto novo entra por carga de dados, sem mudar o prompt. Se um produto pedir uma regra que não cabe nos campos, o campo novo entra no catálogo, e não um texto no prompt.
+- O que dá para garantir sem o modelo fica no DOMAIN: a tool não devolve fato `interno`, marca o que está `a_validar`, troca códigos pelo `rotuloCliente` e calcula o enquadramento da unidade.
+- As evals do núcleo rodam em dois produtos fictícios com políticas opostas. Assim um comportamento que só funciona para um produto aparece cedo.
+- O formato `contexto-torre-bela-vista.json` é a referência da ficha (C7).
 
 Quando uma lacuna for resolvida, atualize a spec e marque o status como "Resolvida". A spec também precisa refletir a saída dos alertas por e-mail.
 
@@ -85,12 +102,13 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [ ] Consulta a uma tabela com escopo sem `ctx` lança erro.
 - [ ] A limpeza remove CPF e número de cartão, com e sem pontuação, e mantém o resto do texto.
 - [ ] O módulo de auditoria só insere em Eventos.
+- [ ] Catálogo (A19, A20, A23): uma persona padrão por produto, código de persona repetido só em produtos diferentes, política e categoria únicas por produto, e anúncio ou qualificação com persona de outro produto recusados.
 
 **Desenvolvimento**
 
 - [ ] Pedir ao grupo as chaves e os acessos de staging e de produção (C1, C2). Pedir ao time negocial a ficha de 1 produto real com os critérios, os textos dos templates e o nome do agente (C10). São os insumos que mais podem atrasar o plano.
 - [ ] Monorepo: apps `web`, `webhook` e `worker`, pacotes `domain`, `agent` e `channel`, com lint, typecheck e testes. Uma regra de lint impede o `web` de importar o Prisma.
-- [ ] Schema Prisma das 30 tabelas, conforme [schema-fase-1.md](schema-fase-1.md), com os campos de A4 a A8 e A16 e a Notificacoes como aviso no painel. Os índices únicos parciais ficam no schema, com a preview feature `partialIndexes`: Turn pendente e rodando, mensagem enviando, visita ativa.
+- [ ] Schema Prisma das 32 tabelas, conforme [schema-fase-1.md](schema-fase-1.md), com os campos de A4 a A8, A16, o catálogo em três camadas (A19, A20, A23) e a Notificacoes como aviso no painel. Os índices únicos parciais ficam no schema, com a preview feature `partialIndexes`: Turn pendente e rodando, mensagem enviando, visita ativa, persona padrão.
 - [ ] Graphile Worker com conexão direta, crontab, concorrência 5 e prioridades. Módulo de fila do DOMAIN com `FOR UPDATE SKIP LOCKED` e `add_job` dentro da transação.
 - [ ] Staging no App Platform: 3 componentes, Postgres e Spaces (C8). Medir o limite de conexões do banco (A17).
 
@@ -105,6 +123,9 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 | A8 | Midias não tem campos. A mídia do produto usada por `enviarMidia` precisa de vínculo com o produto e de uma carga. A URL de mídia recebida da Meta expira, e a spec não diz quando baixar. | Campos: `direcao`, `produtoId`, `tipologiaId`, `mensagemId`, `tipo`, `mime`, `tamanho`, `storageKey` (Spaces), `waMediaId`, `descricao` (o que o agente lê). A mídia recebida é baixada para o Spaces em `gravarMidia`, antes da transcrição. | Adotada |
 | A16 | O aviso do limite por conversa diz que "o agente envia", mas o turno não roda. A mensagem final do opt-out por palavra-chave não tem autor nem texto. `origem` de Mensagens não tem valor para mensagem fixa do sistema. | Textos fixos enviados pelo DOMAIN, com nova origem `sistema`. Textos revisados pelo time negocial. | Adotada |
 | A17 | Concorrência de 5 jobs, mais os pools do Prisma e do Graphile, contra o limite de conexões do Postgres de 1 GiB, que é baixo. | Medir em staging e fixar `connection_limit` por componente. Se não couber, assumir o banco de 2 GiB (decisão 11). | Adotada |
+| A19 | O catálogo da spec não comporta o material real. PerfisComprador fica preso a uma tipologia, mas toda persona trabalha mais de uma planta. O enquadramento e o teto de renda estão na Tipologia, mas no Torre Bela Vista as duas plantas existem nas três categorias. Não há lugar para políticas do produto, para a exposição de um fato nem para a resposta aprovada de uma objeção. | PerfisComprador vira a persona do produto: sai `tipologiaId`, entram `padrao` (uma persona padrão por produto, índice parcial), tom, emojis, ângulo, gancho padrão, `descobrirAntesDoConvite`, `limitePerguntasAntesDoConvite`, `regraRenda`, `perguntasComplementares`, `camposHandoffExtras`, armadilhas, argumentos, exemplos de fala, `tipologiasFoco`, `categoriasElegiveis`, formatos, `instrucoesPorPolitica` e `rotuloAtendente`. Sem cadastro global de persona: o código se repete entre produtos. Tipologias ganha `codigo` e perde `enquadramento` e `rendaMaxima`, que vão para a nova tabela CategoriasUnidade (`codigo` interno, `rotuloCliente`, teto em salários mínimos, usos permitidos, `statusUsos`, preço "a partir de"). Nova tabela PoliticasProduto, uma linha por tipo (locação por temporada, composição de renda, permuta, vagas, usos), com `valor`, `textoCliente`, status e exposição. Produtos ganha `criteriosQualificacao`, `faixasRenda`, `formatosAtendimento` e `rotuloAtendente`. NotasProduto ganha `tema`, `exposicao` (proativo, reativo, interno, sem padrão) e `perguntaAntes`; nas objeções, o `texto` é a resposta aprovada. O status de nota, política e uso passa a `validado` ou `a_validar`. | Adotada |
+| A20 | O roteamento do anúncio para produto e persona não está definido. AnunciosMeta só tem `sourceId`, e o parser de `utm_content` da equipe não identifica o produto, porque outros produtos terão personas de mesmo nome. | AnunciosMeta ganha `produtoId`, `perfilCompradorId` (FK composta com o produto, então uma persona de outro produto é recusada), `gancho`, `textoAnuncio` e `cta`, cadastrados na carga. Anúncio desconhecido nasce sem produto. `atribuirAnuncio` (etapa 2) passa a resolver produto e persona por essa tabela. Sem persona, vale a persona padrão. Como o ID chega (referral ou código no texto pré-preenchido) depende da decisão 6. | Adotada |
+| A23 | A ficha do handoff da equipe tem cinco blocos (identificação, perfil e motivação, qualificação, conversão, contexto humano) e campos extras por persona. DadosLead cobre só parte. | O que é do lead fica em DadosLead: objetivo (Finalidade ganha `base_na_cidade` e `uso_misto`), para quem é, motivação, situação de moradia, forma de pagamento, FGTS ou entrada e a faixa de renda em salários mínimos (`rendaMinSm`, `rendaMaxSm`, `rendaRecusada`). O que é do produto fica em Qualificacoes: persona observada (`perfilCompradorId`, FK composta com o produto), categorias elegíveis e `enquadramentoAConfirmar` (A21), tipologia de interesse, nível de intenção, o que valoriza, pontos a verificar, abordagem sugerida, resumo e `extras` com os `camposHandoffExtras`. Nenhum campo é obrigatório. | Adotada |
 | C1 | A conta de negócios, os números e o app da Meta são do grupo, que é tech partner. A spec não lista o que precisamos receber dele para staging. | Enviar ao grupo a lista de [Chaves e acessos a pedir ao grupo](#chaves-e-acessos-a-pedir-ao-grupo). Precisa chegar antes da etapa 4. | A pedir ao grupo |
 | C2 | O mesmo para produção, incluindo a confirmação do limite de mensagens fora da janela do portfólio, que é compartilhado com outros números. | Pedir junto com C1. Precisa chegar antes da etapa 5. | A pedir ao grupo |
 | C8 | O staging (cerca de US$ 44 por mês) está fora do orçamento. Captura de erros e heartbeat estão "a definir". | Staging desde a etapa 1. Na etapa 5, a observabilidade fica concentrada no Sentry: erros, logs, alertas, uptime check do webhook (no lugar do DigitalOcean Uptime) e heartbeat do worker. Começar no plano gratuito (1 usuário, alertas por e-mail, 1 monitor de uptime e 1 de cron). Os eventos e logs enviados não levam dados pessoais do lead. Falhas de deploy e CPU e memória continuam na DigitalOcean. | Adotada |
@@ -149,7 +170,11 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 
 **Testes escritos antes**
 
-- [ ] Qualificação, em tabela de casos: renda, financiamento, região e prazo, incluindo a renda mínima da tipologia. Retorna os campos que faltam e o requisito que não bateu. Recalcula todos os produtos do lead. O status vem do DOMAIN, nunca do modelo.
+- [ ] Qualificação, em tabela de casos: renda, financiamento, região e prazo, incluindo a renda mínima da tipologia e o teto de renda das categorias de unidade (A21). Os campos exigidos vêm dos `criteriosQualificacao` do produto, inclusive os condicionais (faixa de renda só quando financiado). Retorna os campos que faltam e o requisito que não bateu. Recalcula todos os produtos do lead. O status vem do DOMAIN, nunca do modelo.
+- [ ] Enquadramento (A21): faixa de renda, uso pretendido e categorias do produto dão as categorias elegíveis. Faixa "prefiro não informar" dá enquadramento `a_confirmar`.
+- [ ] Tool de produto (A22): não devolve fato nem política `interno`, marca os `a_validar`, devolve `rotuloCliente` no lugar de código de categoria, e só devolve fato `reativo` quando pedido pelo tema.
+- [ ] Resolução do anúncio (A20): anúncio cadastrado dá produto, persona e gancho. Anúncio sem persona ou desconhecido usa a persona padrão do produto.
+- [ ] O prompt do núcleo não contém o nome de nenhum produto, persona ou código de categoria carregado no banco.
 - [ ] GUARD: um caso para cada um dos 7 códigos de erro.
 - [ ] Perfis: a matriz de tools por perfil, incluindo `alterarVisita` só com visita futura e o pós-visita pela visita mais antiga sem resultado.
 - [ ] `obterJanelaVisitas` (A7): janelas menos bloqueios, antecedência de 2 h, horizonte de 14 dias e um produto em America/Manaus.
@@ -158,26 +183,29 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [ ] `encerrarConversa` com motivo `opt_out` (B7): envia a mesma pergunta de confirmação e não encerra a conversa antes da resposta do lead.
 - [ ] `buscarProdutos`: só produtos ativos, só com requisitos atendidos, sem os desqualificados, no máximo 3.
 - [ ] EventosMeta: a primeira qualificação de uma atribuição gera um evento, e a segunda não.
-- [ ] Contexto (A14): data e hora no fuso do produto, só notas `confirmado`, as últimas 40 mensagens, mensagens incerta e falhou marcadas.
-- [ ] Evals escritas antes do prompt: qualificação sem revelar os requisitos, agendamento com pergunta fechada, pedido de humano sem qualificação e as regras duras da etapa 5. Elas não precisam passar nesta etapa.
+- [ ] Contexto (A14): data e hora no fuso do produto, só notas `validado`, as últimas 40 mensagens, mensagens incerta e falhou marcadas.
+- [ ] Evals escritas antes do prompt: qualificação sem revelar os requisitos, agendamento com pergunta fechada, pedido de humano sem qualificação e as regras duras da etapa 5. Mais as do núcleo agnóstico: não afirmar fato `a_validar`, não citar fato `interno` nem código de categoria, seguir a política do produto quando a persona diz outra coisa, e seguir o lead quando a persona da campanha não bate (`personaObservada`). Cada eval roda nos dois produtos fictícios. Elas não precisam passar nesta etapa.
 - [ ] Aceite: no simulador, um lead se qualifica, agenda e remarca, e o pedido de humano sem qualificação não vira handoff.
 
 **Desenvolvimento**
 
-- [ ] Planilha modelo da ficha e script de import idempotente (C7). Carregar 2 produtos fictícios com critérios diferentes, e o real se já tiver chegado (C10).
-- [ ] Prompt versionado (persona, conduta fora do roteiro, roteiro de qualificação, técnicas de agendamento) e contexto do turno (A14). Escolher o modelo (A15).
+- [ ] Ficha no formato do `contexto-torre-bela-vista.json` e script de import idempotente (C7). Carregar 2 produtos fictícios com critérios e políticas opostas (por exemplo, composição de renda aceita num e vetada no outro, locação por temporada validada num e `a_validar` no outro), cada um com 2 personas e a persona padrão. Carregar o Torre Bela Vista com as pendências como `a_validar` (C10, C11).
+- [ ] Prompt do núcleo versionado, a partir de [nucleo-agente.md](../nucleo-agente.md), e contexto do turno com produto, persona e gancho resolvidos (A14, A20). Escolher o modelo (A15).
 - [ ] Perfis calculados por turno, matriz de tools e GUARD com os 7 códigos de erro.
-- [ ] As 11 tools. O cálculo da qualificação fica no DOMAIN e recalcula todos os produtos do lead. `agendarVisita` e `alterarVisita` marcam como feitos os envios já vencidos.
+- [ ] As 11 tools. O cálculo da qualificação e do enquadramento fica no DOMAIN e recalcula todos os produtos do lead (A21). A tool de produto filtra pela exposição e pelo status (A22). `definirPerfilComprador` grava a persona observada, com o enum vindo das personas do produto. O registro do lead preenche a ficha de handoff aos poucos (A23). `agendarVisita` e `alterarVisita` marcam como feitos os envios já vencidos.
 - [ ] Efeitos gravados na mesma transação: EventosMeta como pendente (o envio à Meta fica para a etapa 6), AcessosLead, Eventos e Notificacoes. Handoff e visita nova gravam o aviso no painel, sem e-mail.
 
 **Lacunas resolvidas nesta etapa**
 
 | # | Lacuna | Resolução | Status |
 | --- | --- | --- | --- |
-| A14 | Não há estratégia de contexto: quantas mensagens do histórico entram, que parte da ficha vai ao modelo e como o prompt é versionado para as evals. | Últimas 40 mensagens, mais um bloco estruturado com DadosLead, qualificações e visitas. A ficha entra resumida, com as notas `confirmado`. `promptVersion` em Turns. | Adotada |
+| A14 | Não há estratégia de contexto: quantas mensagens do histórico entram, que parte da ficha vai ao modelo e como o prompt é versionado para as evals. | Últimas 40 mensagens, mais um bloco estruturado com DadosLead, qualificações e visitas. A ficha entra resumida, com as notas `validado`. `promptVersion` em Turns. | Adotada |
 | A15 | A spec não escolhe os modelos da OpenAI para o agente, a transcrição e a visão. | Escolher pelo custo e por um teste rápido. Calibrar com as evals na etapa 6. Modelo em configuração, gravado em Turns. | Adotada |
-| C7 | A carga da ficha é "direto no banco", mas não há formato de entrega pelo time negocial nem responsável. | Planilha modelo (uma aba por tabela) mais script de import idempotente. | A confirmar com o time negocial |
-| C10 | Os insumos do time negocial não têm prazo: valores de qualificação (decisão 1) e nome do agente (decisão 4). | Critérios de 1 produto real e nome do agente antes desta etapa, para entrar no prompt e nos testes. | A pedir ao time negocial |
+| A21 | A qualificação só considera renda mínima. Produtos com unidades de interesse social têm teto de renda por categoria, e o enquadramento não pode ser deduzido pelo modelo. | Função no DOMAIN: faixa de renda, uso pretendido e categorias do produto dão as categorias elegíveis e o enquadramento provável (ou `a_confirmar`). O resultado vai para a ficha do especialista e nunca para o lead. | Adotada |
+| A22 | Nada garante que o agente não cite fato interno nem código de categoria. Isso fica só no prompt. | A tool de produto filtra antes de devolver: sem `interno`, `a_validar` marcado, `reativo` só quando o tema é pedido, `rotuloCliente` no lugar do código. O prompt reforça, mas a garantia é do DOMAIN. | Adotada |
+| B9 | O material da equipe diverge entre playbook, roteiros e docx em 13 pontos, entre eles a definição de lead qualificado (a recusa da faixa de renda impede o agendamento?), o momento do convite, o uso do nome e a coleta da idade. | Seguir as recomendações do [mapa de ingestão](../mapa-ingestao-torre-bela-vista.md#4-divergências-que-precisam-de-decisão). Como os critérios são dados do produto, a decisão do item 5 muda a carga, e não o código. | A confirmar com o time negocial |
+| C7 | A carga da ficha é "direto no banco", mas não há formato de entrega pelo time negocial nem responsável. | A ficha segue o formato do `contexto-torre-bela-vista.json`, com script de import idempotente. Enquanto o time negocial entregar material em formato livre, a ingestão separa núcleo, produto e persona, como foi feito no Torre Bela Vista. | A confirmar com o time negocial |
+| C10 | Os insumos do time negocial não têm prazo: valores de qualificação (decisão 1) e nome do agente (decisão 4). | Critérios de 1 produto real e nome do agente antes desta etapa, para entrar no prompt e nos testes. O material do Torre Bela Vista chegou e foi ingerido, com pendências (C11). Falta o nome do agente. | Recebido em parte |
 
 ## Etapa 4 — WhatsApp real, mídia e Agendador
 
@@ -272,6 +300,7 @@ O go-live com leads reais depende de:
 
 - [ ] Acessos de produção do grupo recebidos e testados (C2).
 - [ ] Ficha e critérios do produto do piloto carregados e revisados pelo time negocial (C10).
+- [ ] Pendências de dados do produto do piloto resolvidas, no mínimo preço "a partir de" e janela de visitas validada (C11).
 - [ ] Templates aprovados (C3). Sem eles, confirmação, lembrete e verificação não saem fora da janela.
 - [ ] Parecer de LGPD aplicado ao prompt e ao fluxo (C4).
 - [ ] Evals das regras duras passando com o prompt e o modelo de produção (C5).
@@ -283,6 +312,7 @@ O go-live com leads reais depende de:
 | --- | --- | --- | --- |
 | C4 | A spec diz que a LGPD (decisão 7) não impede o desenvolvimento. Ela impede o go-live? O aviso ao lead de que o perfil é repassado à incorporadora muda o prompt. | Tratar como condição do go-live com leads reais. | A confirmar com o jurídico |
 | C6 | A spec não define como o piloto entra: quantos anúncios e produtos, por quanto tempo, com que acompanhamento. | 1 produto e 1 campanha por 2 semanas, com a equipe lendo todas as conversas e um critério de expansão. | A confirmar com o growth |
+| C11 | O Torre Bela Vista chegou com 10 pendências de dados ([mapa, seção 5](../mapa-ingestao-torre-bela-vista.md#5-pendências-de-dados-bloqueiam-o-go-live)): preço, convenção sobre locação por temporada, portaria, condomínio e IPTU, sauna e mirante, janela e duração da visita, distâncias, vagas, ganchos por criativo e a forma como o ID do anúncio chega. | Tudo entra como `a_validar`, e o agente não afirma. Sem janela validada, o agente não agenda, então ela bloqueia o go-live. Criativos cuja persona depende de política `a_validar` (os de locação por temporada) não rodam até a validação. | A pedir ao time negocial |
 
 ## Riscos
 
@@ -290,6 +320,7 @@ O go-live com leads reais depende de:
 | --- | --- | --- |
 | Acessos de staging do grupo não chegam antes da etapa 4 | Sem WhatsApp real | Seguir no simulador e adiantar a etapa 5. O adaptador da Meta entra quando os acessos chegarem. |
 | Ficha e critérios do produto real não chegam antes da etapa 3 | O agente é testado só com produtos fictícios | O sistema fica pronto, e o go-live espera a ficha. |
+| Cada produto novo chega como roteiro próprio, como o Torre Bela Vista | A ingestão vira trabalho manual por produto, e a pressão para pôr regra de produto no prompt volta | Combinar com o time negocial o formato da ficha (C7). Regra que não cabe nos campos vira campo novo no catálogo, nunca texto no núcleo. |
 | Templates não aprovados até a produção | Confirmação, lembrete e verificação não saem fora da janela | Aceitar no início do piloto: dentro da janela, o agente escreve essas mensagens. |
 | Parecer de LGPD não sai (decisão 7) | O aviso de repasse à incorporadora pode mudar o prompt | O go-live com leads reais espera o parecer. |
 | Uma etapa leva mais que o previsto | Atraso em cascata | Cortar primeiro itens da etapa 5, menos a produção e as evals das regras duras. |

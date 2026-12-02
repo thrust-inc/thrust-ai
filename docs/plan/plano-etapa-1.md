@@ -1,6 +1,6 @@
 # Etapa 1 — Fundação
 
-Detalhamento da etapa 1 do [plano de desenvolvimento](plano-desenvolvimento-fase-1.md#etapa-1--fundação). A etapa entrega a base das seguintes: monorepo, schema das 30 tabelas, fila do Graphile Worker com `add_job` transacional e staging no App Platform.
+Detalhamento da etapa 1 do [plano de desenvolvimento](plano-desenvolvimento-fase-1.md#etapa-1--fundação). A etapa entrega a base das seguintes: monorepo, schema das 32 tabelas, fila do Graphile Worker com `add_job` transacional e staging no App Platform.
 
 **Pronta quando:** os três apps sobem em staging com o schema completo, e os testes de aceite da etapa passam, entre eles o de que um job enfileirado dentro de uma transação só existe depois do commit.
 
@@ -32,8 +32,8 @@ Os testes que usam banco ficam em `packages/domain/test/integration/`, rodam con
 
 | Teste | Como |
 | --- | --- |
-| A migration aplica do zero num banco vazio | Banco recriado, `prisma migrate deploy` e migrations do Graphile sem erro. As 30 tabelas, os 4 índices parciais e o schema `graphile_worker` existem |
-| Os índices únicos recusam duplicatas | 2 Turns `pendente` ou 2 `rodando` na mesma conversa, 2 Mensagens `enviando` na mesma conversa, 2 Visitas `agendada` para o mesmo lead e produto (A5), Qualificacoes repetida, `waMessageId` repetido. Cada caso espera erro de violação de unicidade |
+| A migration aplica do zero num banco vazio | Banco recriado, `prisma migrate deploy` e migrations do Graphile sem erro. As 32 tabelas, os 5 índices parciais e o schema `graphile_worker` existem |
+| Os índices únicos recusam duplicatas | 2 Turns `pendente` ou 2 `rodando` na mesma conversa, 2 Mensagens `enviando` na mesma conversa, 2 Visitas `agendada` para o mesmo lead e produto (A5), Qualificacoes repetida, `waMessageId` repetido, 2 personas padrão no mesmo produto, política ou categoria repetida no mesmo produto. Anúncio ou qualificação com persona de outro produto esperam erro de FK. Os outros casos esperam erro de violação de unicidade |
 | `add_job` só cria job no commit | Dentro de uma transação desfeita, o job não existe. Dentro de uma confirmada, existe. Durante a transação aberta, outra conexão não enxerga o job |
 | Dois workers nunca pegam o mesmo item | Duas conexões chamam `pegarTurnPendente` e `pegarMensagemPendente` ao mesmo tempo. Só uma pega cada item |
 | Consulta com escopo sem `ctx` lança erro | A extensão do Prisma Client recusa consulta às tabelas com escopo (Leads, Conversas, Mensagens, Visitas, Qualificacoes, ResultadosVisita, AcessosLead) feita sem `ctx` |
@@ -61,8 +61,8 @@ Em `packages/domain/prisma/schema.prisma`, conforme [schema-fase-1.md](schema-fa
 
 - Models em PascalCase plural, campos em camelCase sem `@map`, enums em snake_case. `createdAt` e `updatedAt` em todas as tabelas, `createdBy` e `updatedBy` opcionais no catálogo.
 - Campos de A4 a A8 e A16, e Notificacoes como aviso no painel (`vistaEm`, `vistaPor`).
-- Únicos e índices normais pelo Prisma. FKs compostas de PerfisComprador e NotasProduto para Tipologias.
-- Os 4 índices únicos parciais ficam no próprio schema, com `@@unique(..., where: { status: ... })` e a preview feature `partialIndexes` (Prisma 7.4 ou mais novo): Turns `pendente`, Turns `rodando`, Mensagens `enviando`, Visitas `agendada` em (leadId, produtoId). Assim o Prisma os conhece e não gera `DROP INDEX` nas próximas migrations.
+- Únicos e índices normais pelo Prisma. FK composta de NotasProduto para Tipologias, e de AnunciosMeta e Qualificacoes para PerfisComprador, para a persona ser sempre do mesmo produto (A20, A23).
+- Os 5 índices únicos parciais ficam no próprio schema, com `@@unique(..., where: { ... })` e a preview feature `partialIndexes` (Prisma 7.4 ou mais novo): Turns `pendente`, Turns `rodando`, Mensagens `enviando`, Visitas `agendada` em (leadId, produtoId), PerfisComprador `padrao` em produtoId. Assim o Prisma os conhece e não gera `DROP INDEX` nas próximas migrations.
 - Migration inicial gerada pelo Prisma, com só o trigger de Eventos acrescentado em SQL. Identificadores entre aspas.
 - Trigger em Eventos que recusa UPDATE e DELETE.
 - Client gerado dentro do `domain`, em `src/generated`.

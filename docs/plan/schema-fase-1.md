@@ -1,11 +1,11 @@
 # Schema do banco — módulo de atendimento (Fase 1)
 
-As 30 tabelas da [especificação](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH) (rev. 935), com os campos das lacunas resolvidas no [plano](plano-desenvolvimento-fase-1.md). Os campos vindos de lacunas trazem o número delas no comentário (por exemplo, `A5`). O comentário "plano" marca um campo que o plano precisou e que a spec não lista.
+As 30 tabelas da [especificação](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH) (rev. 935), mais CategoriasUnidade e PoliticasProduto (A19), com os campos das lacunas resolvidas no [plano](plano-desenvolvimento-fase-1.md). Os campos vindos de lacunas trazem o número delas no comentário (por exemplo, `A5`). O comentário "plano" marca um campo que o plano precisou e que a spec não lista.
 
 Convenções da spec:
 - Tabelas em PascalCase. Campos em camelCase, também no banco, sem `@map`. Valores de enum em snake_case.
 - Todas as tabelas têm `createdAt` e `updatedAt`, omitidos nos diagramas.
-- Produtos, Tipologias, PerfisComprador, NotasProduto e JanelasVisita também têm `createdBy` e `updatedBy`, opcionais.
+- Produtos, Tipologias, CategoriasUnidade, PoliticasProduto, PerfisComprador, NotasProduto e JanelasVisita também têm `createdBy` e `updatedBy`, opcionais.
 - As tabelas do Graphile Worker ficam no schema `graphile_worker`, fora do Prisma.
 
 ## Visão geral
@@ -48,10 +48,13 @@ erDiagram
   Visitas |o--o{ Notificacoes : ""
 
   Produtos ||--o{ Tipologias : ""
+  Produtos ||--o{ CategoriasUnidade : ""
+  Produtos ||--o{ PoliticasProduto : ""
   Produtos ||--o{ PerfisComprador : ""
-  Tipologias |o--o{ PerfisComprador : ""
   Produtos ||--o{ NotasProduto : ""
   Tipologias |o--o{ NotasProduto : ""
+  Produtos |o--o{ AnunciosMeta : ""
+  PerfisComprador |o--o{ AnunciosMeta : ""
 
   Produtos ||--o{ JanelasVisita : ""
   Produtos ||--o{ BloqueiosVisita : ""
@@ -290,13 +293,18 @@ Notificacoes é o registro dos avisos no painel, e não mais de e-mails (B5).
 
 ## Produto
 
+O catálogo tem três camadas (A19): o produto (Produtos, Tipologias, CategoriasUnidade, PoliticasProduto, NotasProduto), a persona (PerfisComprador, que pertence ao produto) e o anúncio (AnunciosMeta, que aponta para produto e persona). Ver o [mapa de ingestão](../mapa-ingestao-torre-bela-vista.md).
+
 ```mermaid
 erDiagram
   Produtos ||--o{ Tipologias : ""
+  Produtos ||--o{ CategoriasUnidade : ""
+  Produtos ||--o{ PoliticasProduto : ""
   Produtos ||--o{ PerfisComprador : ""
-  Tipologias |o--o{ PerfisComprador : "FK composta com produtoId"
   Produtos ||--o{ NotasProduto : ""
   Tipologias |o--o{ NotasProduto : "FK composta com produtoId"
+  Produtos |o--o{ AnunciosMeta : ""
+  PerfisComprador |o--o{ AnunciosMeta : "FK composta com produtoId"
 
   Produtos {
     string id PK
@@ -319,55 +327,106 @@ erDiagram
     string[] regioesAtendidas
     int prazoMaximoMeses
     string siteUrl
+    string rotuloAtendente "A19"
+    enum[] formatosAtendimento "A19, visita_presencial, reuniao_online"
+    json criteriosQualificacao "A19, obrigatórios e condicionais"
+    json faixasRenda "A19, codigo, rotuloCliente, deSm, ateSm"
   }
   Tipologias {
     string id PK "UK com produtoId"
     string produtoId FK
+    string codigo "A19, UK por produto"
     string nome
+    string descricao "A19"
     int dormitorios
     int suites "opcional"
     decimal areaMinM2
     decimal areaMaxM2
-    enum enquadramento "his, hmp, mercado_livre; opcional"
-    decimal precoMin
+    decimal precoMin "a partir de"
     decimal precoMax
     decimal parcelaMin
     decimal rendaMinima "opcional, sobrepõe a do produto"
-    decimal rendaMaxima "opcional, teto HIS e HMP"
     int unidadesDisponiveis
     datetime dataAtualizacaoUnidades
     enum status "disponivel, esgotada"
   }
-  PerfisComprador {
+  CategoriasUnidade {
     string id PK
     string produtoId FK
-    string tipologiaId FK "opcional"
-    string codigo "S1, O3; UK por produto"
+    string codigo "A19, interno, UK por produto"
+    string rotuloCliente "A19"
+    decimal tetoRendaSm "A19, vazio = sem teto"
+    enum[] usosPermitidos "A19, moradia, locacao_tradicional, locacao_temporada"
+    enum statusUsos "A19, validado, a_validar"
+    decimal precoMin "A19, a partir de"
+    string observacao
+  }
+  PoliticasProduto {
+    string id PK
+    string produtoId FK
+    enum tipo "A19, UK por produto"
+    json valor "A19, forma por tipo"
+    string textoCliente "A19"
+    enum status "A19, validado, a_validar"
+    enum exposicao "A19, proativo, reativo, interno"
+    string observacao
+  }
+  PerfisComprador {
+    string id PK "UK com produtoId"
+    string produtoId FK
+    string codigo "UK por produto"
     string nome
-    string descricao
-    string ganchoPrincipal
-    string objecaoCentral
-    string perguntaQualificacao
-    string perfilFinanceiro "fora do cálculo"
-    enum status "confirmada, hipotese, inativa"
+    boolean padrao "A19, uma por produto"
+    enum status "A19, ativa, pausada, bloqueada"
+    string hipotese "A19"
+    string tom "A19"
+    int emojisMaximo "A19"
+    string anguloConexao "A19"
+    string ganchoPadrao "A19"
+    string[] descobrirAntesDoConvite "A19"
+    int limitePerguntasAntesDoConvite "A19"
+    enum regraRenda "A19, sempre, se_financiado"
+    string[] perguntasComplementares "A19"
+    string[] camposHandoffExtras "A19"
+    string[] armadilhas "A19"
+    string[] argumentosLocais "A19"
+    string[] exemplosFala "A19"
+    string[] tipologiasFoco "A19, códigos de Tipologias"
+    string[] categoriasElegiveis "A19, códigos de CategoriasUnidade"
+    enum[] formatosAtendimento "A19"
+    json instrucoesPorPolitica "A19, por tipo de política"
+    string rotuloAtendente "A19, sobrepõe o do produto"
   }
   NotasProduto {
     string id PK
     string produtoId FK
     string tipologiaId FK "opcional"
-    enum tipo "diferencial, objecao, restricao, proibido, faq"
+    enum tipo "fato, diferencial, objecao, restricao, proibido, faq, pendencia"
+    string tema "A19"
     string titulo
-    string texto
-    enum status "confirmado, a_confirmar"
+    string texto "nas objeções, a resposta aprovada"
+    string perguntaAntes "A19, objeções"
+    enum status "validado, a_validar"
+    enum exposicao "A19, proativo, reativo, interno"
     string fonte
   }
   AnunciosMeta {
     string id PK
     string sourceId UK "plano, id do anúncio no referral"
+    string nome "A20, ex.: servidor_c03"
+    string produtoId FK "A20, vazio = anúncio desconhecido"
+    string perfilCompradorId FK "A20, vazio = persona padrão"
+    string gancho "A20"
+    string textoAnuncio "A20"
+    string cta "A20"
   }
 ```
 
-A spec não lista os campos de AnunciosMeta. Eles dependem do uso da Marketing API (decisão 6).
+PerfisComprador é a persona do produto. Não há cadastro global: o mesmo código (por exemplo, `casal`) pode existir em vários produtos, cada um com as próprias regras. A persona não aponta para uma tipologia; `tipologiasFoco` e `categoriasElegiveis` são preferências, validadas na carga.
+
+O que é verdade do produto fica em PoliticasProduto, CategoriasUnidade e NotasProduto. A persona só diz como agir diante de cada política (`instrucoesPorPolitica`). A tool de produto não devolve nada `interno` e troca códigos de categoria pelo `rotuloCliente` (A22). `exposicao` não tem padrão: quem carrega a ficha decide.
+
+Os demais campos de AnunciosMeta dependem do uso da Marketing API (decisão 6).
 
 ## Visitas e qualificação
 
@@ -381,7 +440,7 @@ erDiagram
   Leads ||--o| DadosLead : ""
   Leads ||--o{ Qualificacoes : ""
   Produtos ||--o{ Qualificacoes : ""
-  PerfisComprador |o--o{ Qualificacoes : ""
+  PerfisComprador |o--o{ Qualificacoes : "persona observada, FK composta com produtoId"
   Users |o--o{ Visitas : "agendadaPor"
   Users |o--o{ ResultadosVisita : "relatadoPor"
   Users |o--o{ Qualificacoes : "qualificadoPor"
@@ -428,11 +487,19 @@ erDiagram
   DadosLead {
     string id PK
     string leadId FK "UK"
-    enum finalidade "morar, investir"
+    enum finalidade "morar, investir, base_na_cidade, uso_misto"
+    string paraQuem "A23"
+    string motivacao "A23"
+    string situacaoMoradia "A23"
     string[] regioes
     decimal renda
+    decimal rendaMinSm "A23, faixa em salários mínimos"
+    decimal rendaMaxSm "A23"
+    boolean rendaRecusada "A23, prefiro não informar"
     decimal parcela
     int prazoMeses
+    enum formaPagamento "A23, a_vista, financiado, a_definir"
+    string fgtsOuEntrada "A23"
     string quemDecideJunto
     string financiamento
   }
@@ -442,8 +509,17 @@ erDiagram
     string produtoId FK
     enum status "em_andamento, qualificado, desqualificado"
     string motivoDesqualificacao
-    string perfilCompradorId FK
+    string perfilCompradorId FK "persona observada (A23)"
+    string[] categoriasElegiveis "A21, calculadas pelo DOMAIN"
+    boolean enquadramentoAConfirmar "A21"
+    string tipologiaInteresse "A23, código"
+    enum nivelIntencao "A23, alto, medio, baixo"
     json objecoes
+    string valoriza "A23"
+    string[] pontosVerificar "A23"
+    string abordagemSugerida "A23"
+    string resumo "A23"
+    json extras "A23, camposHandoffExtras da persona"
     enum origem "agente, equipe, manual"
     string qualificadoPor FK "Users, quando equipe"
     string motivoManual
@@ -465,7 +541,12 @@ Os índices únicos parciais ficam no `schema.prisma`, com `@@unique(..., where:
 | EventosMeta | Único em `eventId` | Um evento por atribuição e tipo |
 | Conversas | Único em (`leadId`, `waAccountId`) | Uma conversa por lead e número |
 | TenantUsers | Único em (`userId`, `tenantId`) | Um papel por usuário em cada tenant |
-| PerfisComprador | Único em (`produtoId`, `codigo`) | O código é o valor do enum de `definirPerfilComprador` |
-| Tipologias | Único em (`produtoId`, `id`) | FK composta de PerfisComprador e NotasProduto |
+| PerfisComprador | Único em (`produtoId`, `codigo`) | O código é o valor do enum de `definirPerfilComprador`, e se repete entre produtos (A19) |
+| PerfisComprador | Único em (`produtoId`, `id`) | FK composta de AnunciosMeta e Qualificacoes: a persona é sempre do mesmo produto (A20, A23) |
+| PerfisComprador | Único parcial em `produtoId` onde `padrao` = true (A19) | Uma persona padrão por produto |
+| Tipologias | Único em (`produtoId`, `id`) | FK composta de NotasProduto |
+| Tipologias | Único em (`produtoId`, `codigo`) | Referência de `tipologiasFoco` (A19) |
+| CategoriasUnidade | Único em (`produtoId`, `codigo`) | Referência de `categoriasElegiveis` (A19) |
+| PoliticasProduto | Único em (`produtoId`, `tipo`) | Uma política de cada tipo por produto (A19) |
 | AcessosLead | Índice em (`tenantId`, `leadId`) | Escopo de dados por tenant |
 | DadosLead | Único em `leadId` | Uma linha por lead |
