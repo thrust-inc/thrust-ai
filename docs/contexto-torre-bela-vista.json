@@ -70,9 +70,12 @@
       "inicio": "08:00",
       "fim": "20:00",
       "local": "no próprio empreendimento",
-      "duracaoMinutos": 20,
-      "status": "a_validar",
-      "observacao": "O playbook trata como fato; os docx pedem confirmação operacional. Precisa estar validada antes do go-live."
+      "status": "validado",
+      "duracaoVisita": {
+        "minutos": 20,
+        "status": "a_validar",
+        "observacao": "Só a janela foi confirmada. Enquanto a duração estiver a_validar, o agente não promete visita de 20 minutos."
+      }
     },
     "formatosAtendimento": [
       "visita_presencial",
@@ -408,7 +411,7 @@
       "Portaria 24h",
       "Condomínio e IPTU de referência",
       "Regras de sauna e mirante",
-      "Janela e duração da visita",
+      "Duração da visita",
       "Distâncias e nomes oficiais das áreas comuns",
       "Unidades com vaga",
       "Gancho de cada um dos 35 criativos",
@@ -473,7 +476,7 @@
       ],
       "argumentosLocais": [
         "A poucos minutos a pé da Câmara, OAB, TRE e Fórum João Mendes.",
-        "Dá para conhecer em cerca de 20 minutos no almoço ou depois do expediente."
+        "Dá para conhecer no almoço ou depois do expediente: a visita vai das 8h às 20h, todos os dias."
       ],
       "instrucoesPorPolitica": [
         "vagas: nunca ofereça; se o lead disser que usa carro, registre para o especialista verificar unidades com vaga."

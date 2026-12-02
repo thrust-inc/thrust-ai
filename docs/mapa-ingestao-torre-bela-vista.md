@@ -93,7 +93,7 @@ Cada fato leva dois atributos que resolvem metade das divergências abaixo:
 
 ## 4. Divergências que precisam de decisão
 
-Os itens 1 a 7 foram decididos em 02/dez/2026, sem depender do time negocial. Princípio geral: o agente não segue script. O núcleo define como ele conduz e o que ele nunca faz; os roteiros e o playbook servem de referência de como ele soa, não de regra. Os itens 8 a 13 seguem com a recomendação, ainda sem decisão.
+Todos os itens foram decididos em 02/dez/2026, sem depender do time negocial. Princípio geral: o agente não segue script. O núcleo define como ele conduz e o que ele nunca faz; os roteiros e o playbook servem de referência de como ele soa, não de regra.
 
 **1. Script ou linha de raciocínio.** O playbook v2.1 numera mensagens; os docx de 26/nov dizem o contrário.
 *Decisão:* raciocínio no núcleo; scripts e roteiros viram exemplos de tom na persona.
@@ -152,22 +152,22 @@ Como `nivelIntencao` já existe na ficha, os sinais podem ir no próprio registr
 *Decisão:* sem rigidez. A persona lista os campos por prioridade e o agente pergunta só o que falta e o que ajuda o especialista, sem número fixo nem uma por mensagem. Coletar só o necessário: a idade saiu das perguntas do Torre Bela Vista, porque aqui não tem uso (no Joy Lapa tem, pelo prazo máximo do financiamento).
 
 **8. Resgate e no-show.** Playbook: D+1, D+3, D+7 com encerramento. Roteiros: D+1 e D+3, que encerra e manda para a Carteira. No-show: +30 min (playbook), +1h30 (roteiros) ou aferição entre +1h e +1h30. O desenho da Fase 1 é outro: nudges só dentro da janela de 24h, nada depois das 22h, pergunta pós-visita 1h depois do horário, lead parado marcado para remarketing em 3 dias sem envio, e o agente não encerra a conversa por conta própria.
-*Recomendação:* manter o desenho da Fase 1 e avisar a equipe que não existe D+3 nem D+7 com template. Os textos deles podem servir de referência de tom para os nudges.
+*Decisão:* segue o desenho da Fase 1. Não há D+3 nem D+7 com template; os textos da equipe servem só de referência de tom para os nudges.
 
 **9. Visita confirmada ou só preferência.** Os docx dizem que o agente não pode confirmar visita sem confirmação real do sistema ou da equipe. Na Fase 1 o lead agenda dentro da janela do produto, sem limite por horário, então o agente confirma.
-*Recomendação:* manter, deixando claro para a equipe que a incorporadora precisa honrar qualquer horário dentro da janela cadastrada.
+*Decisão:* mantido. O agente confirma qualquer horário dentro da janela cadastrada, e a incorporadora honra esse horário.
 
 **10. Investidor premium = 2 dormitórios.** O docx 03 pede validação dessa associação.
-*Recomendação:* tratar como tendência na persona, não como regra.
+*Decisão:* tendência na persona, não regra.
 
 **11. Fatos que o playbook trata como certos e os docx pedem para validar:** janela 8h às 20h, visita de 20 minutos, 550 m do Metrô Anhangabaú e demais distâncias, nomes oficiais das áreas comuns.
-*Recomendação:* carregar como `a_validar` até a AAM confirmar. A janela de visitas precisa estar validada antes do go-live, senão o agente não tem como agendar.
+*Decisão:* a janela de visitas (todos os dias, das 8h às 20h) está confirmada e entra como `validado`. A duração de 20 minutos, as distâncias e os nomes das áreas comuns seguem `a_validar`.
 
 **12. Personas sem trilha.** O PDF traz Jovem (quem decide e paga são os pais), Profissional Sênior e Investidor Residencial, que não têm funil. O Solteiro LGBTQIA+ (criativos 18 a 25, pausado) nem aparece no PDF.
-*Recomendação:* não criar configuração agora. Esses leads caem no comportamento padrão do núcleo, que é a rota de contingência. A lição do Jovem (quem conversa não é quem decide) vale para qualquer produto e já entrou no núcleo.
+*Decisão:* sem configuração agora. Esses leads caem na persona padrão do produto. A lição do Jovem (quem conversa não é quem decide) já está no núcleo.
 
 **13. Especialista ou corretor.** O Investidor fala com o "especialista de investimentos", as outras personas com o "especialista" ou o "corretor".
-*Recomendação:* `rotuloAtendente` no produto, com sobrescrita por persona.
+*Decisão:* `rotuloAtendente` no produto, com sobrescrita por persona.
 
 ---
 
@@ -179,7 +179,7 @@ Consolidado dos dois checklists com o que faltou nos materiais:
 2. Portaria 24h (confirmação formal da AAM).
 3. Condomínio e IPTU de referência, com periodicidade.
 4. Regras de acesso à sauna e ao mirante.
-5. Janela de visitas e duração da visita, como compromisso operacional.
+5. Duração da visita (a janela já está confirmada).
 6. Distâncias e nomes oficiais das áreas comuns.
 7. Quais unidades têm vaga.
 8. **Ganchos por criativo:** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.
