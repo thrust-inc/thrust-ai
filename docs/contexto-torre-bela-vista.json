@@ -118,20 +118,22 @@
         "rotuloCliente": "unidades para renda familiar de até 10 salários mínimos",
         "tetoRendaSalariosMinimos": 10,
         "usosPermitidos": [
-          "moradia"
+          "moradia",
+          "locacao_tradicional"
         ],
-        "statusUsos": "a_validar",
-        "observacao": "O playbook apresenta esta faixa ao lead como 'de 6 a 10 salários mínimos'. Temporada proibida (confirmado). Aluguel tradicional aparentemente também, a confirmar: até lá o agente não afirma que pode nem que não pode alugar."
+        "statusUsos": "validado",
+        "observacao": "O playbook apresenta esta faixa ao lead como 'de 6 a 10 salários mínimos'. Decreto municipal 63.130/2024, alterado pelo 64.244/2025: comprador com renda familiar comprovada na faixa (certidão); por 10 anos da conclusão da obra, locação só para família enquadrada, com certidão e cláusula no contrato, aluguel até 30% da renda máxima da faixa; aluguel de curta duração (Airbnb) fora do regime e proibido segundo a Prefeitura."
       },
       {
         "codigoInterno": "HIS-2",
         "rotuloCliente": "unidades para renda familiar de até 6 salários mínimos",
         "tetoRendaSalariosMinimos": 6,
         "usosPermitidos": [
-          "moradia"
+          "moradia",
+          "locacao_tradicional"
         ],
-        "statusUsos": "a_validar",
-        "observacao": "Temporada proibida (confirmado). Aluguel tradicional aparentemente também, a confirmar: até lá o agente não afirma que pode nem que não pode alugar."
+        "statusUsos": "validado",
+        "observacao": "Decreto municipal 63.130/2024, alterado pelo 64.244/2025: comprador com renda familiar comprovada na faixa (certidão); por 10 anos da conclusão da obra, locação só para família enquadrada, com certidão e cláusula no contrato, aluguel até 30% da renda máxima da faixa; aluguel de curta duração (Airbnb) fora do regime e proibido segundo a Prefeitura."
       }
     ],
     "faixasRenda": [
@@ -200,7 +202,7 @@
           "locacao_temporada"
         ],
         "status": "validado",
-        "observacao": "Por categoria: no mercado livre os três usos; nas faixas de renda temporada proibida e aluguel tradicional a confirmar (ver categoriasUnidade)."
+        "observacao": "Por categoria: no mercado livre os três usos; nas faixas de renda moradia e aluguel tradicional com as restrições da lei, sem temporada (ver categoriasUnidade e o fato regras_faixas_renda)."
       }
     },
     "lazerEServicos": {
@@ -331,6 +333,30 @@
         "texto": "Sauna e mirante no 39º e 40º andares, com acesso apresentado na visita.",
         "status": "a_validar",
         "exposicao": "reativo"
+      },
+      {
+        "id": "regras_faixas_renda",
+        "tema": "uso_unidade",
+        "texto": "Nas unidades das faixas de renda, quem compra precisa comprovar que a renda familiar está dentro da faixa. Por 10 anos depois da conclusão da obra, elas só podem ser alugadas para famílias também dentro da faixa, com valor de aluguel limitado, e não podem ser usadas para temporada (Airbnb). É regra da Prefeitura de São Paulo para esse tipo de unidade.",
+        "status": "validado",
+        "exposicao": "reativo",
+        "fonte": "Decreto municipal 63.130/2024, arts. 5º a 7º-A, com as alterações do Decreto 64.244/2025"
+      },
+      {
+        "id": "outro_imovel_faixas_renda",
+        "tema": "uso_unidade",
+        "texto": "Quem compra nas faixas de renda não pode ter outro imóvel residencial.",
+        "status": "a_validar",
+        "exposicao": "reativo",
+        "observacao": "Aparece na página da Secretaria de Habitação, mas não no texto do decreto. Se valer, afasta das faixas de renda quem já tem imóvel (Viajante, investidor)."
+      },
+      {
+        "id": "teto_venda_faixas_renda",
+        "tema": "preco",
+        "texto": "Preço máximo de venda definido pela Prefeitura, corrigido pelo INCC: HIS-2 R$ 383.636,74; HMP R$ 537.672,71.",
+        "status": "validado",
+        "exposicao": "interno",
+        "fonte": "Decreto 63.130/2024, art. 6º-A, redação do Decreto 64.895/2026"
       }
     ],
     "objecoes": [
@@ -383,9 +409,10 @@
       },
       {
         "tema": "locacao_temporada_permitida",
-        "respostaAprovada": "Sim. As unidades de mercado livre podem ser usadas para locação por temporada, como Airbnb, conforme a convenção do condomínio. Nas unidades das faixas de renda a temporada não é permitida. O especialista mostra na tabela quais unidades se encaixam.",
+        "respostaAprovada": "Sim. As unidades de mercado livre podem ser usadas para locação por temporada, como Airbnb, conforme a convenção do condomínio. Nas unidades das faixas de renda a regra da Prefeitura não permite temporada, e o aluguel tradicional só é possível para famílias dentro da faixa, com valor limitado. O especialista mostra na tabela quais unidades se encaixam no que você procura.",
         "fatosUsados": [
-          "politicas.locacaoTemporada"
+          "politicas.locacaoTemporada",
+          "regras_faixas_renda"
         ]
       },
       {
@@ -412,7 +439,7 @@
       "Duração da visita",
       "Distâncias e nomes oficiais das áreas comuns",
       "Unidades com vaga",
-      "Aluguel tradicional nas unidades das faixas de renda (HMP e HIS-2)",
+      "Se a exigência de não ter outro imóvel residencial vale nas faixas de renda (citada pela Prefeitura, ausente do decreto)",
       "Gancho de cada um dos 35 criativos",
       "Forma de chegada do ID do anúncio (referral ou texto pré-preenchido)"
     ]
@@ -663,6 +690,7 @@
       "armadilhas": [
         "Não presumir que viaja a trabalho nem que quer alugar nos períodos vagos.",
         "Uso híbrido (morar e alugar por temporada) só nas unidades de mercado livre; não ofereça para quem vai comprar nas faixas de renda.",
+        "Nas faixas de renda, a renda familiar precisa caber na faixa e a regra de não ter outro imóvel está a confirmar; quem já tem imóvel na cidade de origem tende ao mercado livre.",
         "Perguntar mobília e gestão só se o uso pretendido for híbrido.",
         "Cidade de origem e região dos compromissos ficam para depois do agendamento."
       ],

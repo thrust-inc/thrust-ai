@@ -146,7 +146,12 @@ Critérios propostos para o interesse real, que entram no núcleo por valerem pa
 Como `nivelIntencao` já existe na ficha, os sinais podem ir no próprio registro da qualificação. Gravar a lista de sinais num campo próprio facilita os evals e o DASH, mas fica para quando a tool for escrita.
 
 **6. Airbnb no discurso.** O playbook abre o Funil 3 com "unidades liberadas na convenção para Airbnb". O docx 03 proíbe essa frase antes da validação da convenção, e os dois checklists tratam a convenção como bloqueio de go-live.
-*Decisão:* a locação por temporada está confirmada no Torre Bela Vista só nas unidades de mercado livre; nas faixas de renda (HMP e HIS-2) ela é proibida, e o aluguel tradicional nelas segue a confirmar. A política fica `validado` e `proativo`, a persona Investidor Airbnb e os criativos 26 a 30 estão liberados, e o gancho do Investidor pode citar "Airbnb liberado". Continua proibido prometer diária, ocupação ou retorno.
+*Decisão:* a locação por temporada está confirmada no Torre Bela Vista só nas unidades de mercado livre; nas faixas de renda (HMP e HIS-2) vale a lei municipal, que a proíbe e restringe também o aluguel tradicional. Pelo Decreto 63.130/2024, alterado pelo 64.244/2025:
+- quem compra precisa comprovar, com certidão, que a renda familiar cabe na faixa;
+- por 10 anos contados da conclusão da obra, a unidade só pode ser alugada para família também dentro da faixa, com certidão e cláusula no contrato, e o aluguel não passa de 30% da renda máxima da faixa;
+- aluguel de curta duração não conta como moradia para o regime, e a Prefeitura trata isso como proibição expressa.
+
+A regra entra como fato `regras_faixas_renda` (validado, reativo), e a resposta aprovada sobre Airbnb cita a restrição. Fontes: [Decreto 63.130/2024 consolidado](https://legislacao.prefeitura.sp.gov.br/decreto-63130-de-19-de-janeiro-de-2024) e [página da Secretaria de Habitação](https://prefeitura.sp.gov.br/web/habitacao/w/his-e-hmp-entenda-quem-pode-acessar-os-im%C3%B3veis-e-como-funcionam-as-regras-da-habita%C3%A7%C3%A3o-popular-em-s%C3%A3o-paulo). A política fica `validado` e `proativo`, a persona Investidor Airbnb e os criativos 26 a 30 estão liberados, e o gancho do Investidor pode citar "Airbnb liberado". Continua proibido prometer diária, ocupação ou retorno.
 
 **7. Perguntas depois do agendamento.** A quantidade e a ordem mudam entre as fontes (Servidor: 6 no playbook, 4 nos roteiros; o playbook pede prazo e objetivo, os roteiros não). Idade aparece em todas, mas o docx 01 diz "somente quando necessária ao processo comercial".
 *Decisão:* sem rigidez. A persona lista os campos por prioridade e o agente pergunta só o que falta e o que ajuda o especialista, sem número fixo nem uma por mensagem. Coletar só o necessário: a idade saiu das perguntas do Torre Bela Vista, porque aqui não tem uso (no Joy Lapa tem, pelo prazo máximo do financiamento).
@@ -182,6 +187,6 @@ Consolidado dos dois checklists com o que faltou nos materiais:
 5. Duração da visita (a janela já está confirmada).
 6. Distâncias e nomes oficiais das áreas comuns.
 7. Quais unidades têm vaga.
-8. Aluguel tradicional nas unidades das faixas de renda. A temporada já está confirmada como proibida nelas; o aluguel tradicional parece que também, mas falta confirmar.
+8. Se quem compra nas faixas de renda pode ter outro imóvel residencial. A Secretaria de Habitação diz que não, mas o decreto não traz essa regra.
 9. **Ganchos por criativo:** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.
 10. Como o ID do anúncio chega (referral da Meta ou código no texto pré-preenchido).
