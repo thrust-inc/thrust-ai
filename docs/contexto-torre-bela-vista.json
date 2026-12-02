@@ -1,0 +1,789 @@
+{
+  "_meta": {
+    "descricao": "Contexto do produto Torre Bela Vista extraído dos materiais da equipe (Onda 1), no formato que as tools de contexto devolveriam ao agente. Personas pertencem ao produto (sem cadastro global nem arquétipo); verdades do produto ficam em 'politicas' e 'fatos', e as personas só dizem como agir diante delas. Rascunho para carga direta na Fase 1: ajustar nomes ao schema Prisma.",
+    "fontes": [
+      "Playbook Operacional e System Prompts v2.1",
+      "Roteiros Finalizados e Arquitetura de Funil (PDF)",
+      "Personas Torre Bela Vista (PDF)",
+      "Agentes 01 a 04 (docx, 26/nov/2026)"
+    ],
+    "enums": {
+      "status": [
+        "validado",
+        "a_validar",
+        "pendente_decisao"
+      ],
+      "exposicao": [
+        "proativo",
+        "reativo",
+        "interno"
+      ],
+      "formatoAtendimento": [
+        "visita_presencial",
+        "reuniao_online"
+      ],
+      "regraRenda": [
+        "sempre",
+        "se_financiado"
+      ],
+      "statusPersona": [
+        "ativa",
+        "bloqueada",
+        "pausada",
+        "sem_trilha"
+      ],
+      "disponibilidadeVagas": [
+        "nenhuma",
+        "algumas_unidades",
+        "todas_as_unidades"
+      ]
+    }
+  },
+  "produto": {
+    "nome": "Torre Bela Vista",
+    "incorporadora": "AAM",
+    "endereco": {
+      "logradouro": "Rua Dona Maria Paula, 184",
+      "bairro": "Bela Vista",
+      "regiao": "Centro",
+      "cidade": "São Paulo",
+      "uf": "SP"
+    },
+    "situacaoObra": "pronto",
+    "escopoVenda": "residencial",
+    "rotuloAtendente": "especialista do empreendimento",
+    "precoAPartirDe": {
+      "valor": null,
+      "status": "a_validar",
+      "observacao": "Bloqueio de go-live. A equipe pede o valor por tipologia e por categoria de unidade."
+    },
+    "janelaVisitas": {
+      "diasSemana": [
+        "seg",
+        "ter",
+        "qua",
+        "qui",
+        "sex",
+        "sab",
+        "dom"
+      ],
+      "inicio": "08:00",
+      "fim": "20:00",
+      "local": "no próprio empreendimento",
+      "duracaoMinutos": 20,
+      "status": "a_validar",
+      "observacao": "O playbook trata como fato; os docx pedem confirmação operacional. Precisa estar validada antes do go-live."
+    },
+    "formatosAtendimento": [
+      "visita_presencial",
+      "reuniao_online"
+    ],
+    "tipologias": [
+      {
+        "codigo": "studio",
+        "nome": "Studio",
+        "areaPrivativaM2": 25.02,
+        "dormitorios": 0,
+        "observacoes": [],
+        "status": "validado"
+      },
+      {
+        "codigo": "dois_dormitorios",
+        "nome": "2 dormitórios",
+        "areaPrivativaM2": 43.26,
+        "dormitorios": 2,
+        "observacoes": [
+          "É possível retirar um dos quartos para ampliar o living."
+        ],
+        "status": "validado"
+      }
+    ],
+    "categoriasUnidade": [
+      {
+        "codigoInterno": "R2V",
+        "rotuloCliente": "unidades de mercado livre, sem limite de renda",
+        "tetoRendaSalariosMinimos": null,
+        "usosPermitidos": [
+          "moradia",
+          "locacao_tradicional",
+          "locacao_temporada"
+        ],
+        "statusUsos": "a_validar",
+        "observacao": "Locação por temporada depende do texto da convenção (bloqueio de go-live dos criativos 26 a 30)."
+      },
+      {
+        "codigoInterno": "HMP",
+        "rotuloCliente": "unidades para renda familiar de até 10 salários mínimos",
+        "tetoRendaSalariosMinimos": 10,
+        "usosPermitidos": [
+          "moradia",
+          "locacao_tradicional"
+        ],
+        "statusUsos": "validado",
+        "observacao": "O playbook apresenta esta faixa ao lead como 'de 6 a 10 salários mínimos'."
+      },
+      {
+        "codigoInterno": "HIS-2",
+        "rotuloCliente": "unidades para renda familiar de até 6 salários mínimos",
+        "tetoRendaSalariosMinimos": 6,
+        "usosPermitidos": [
+          "moradia",
+          "locacao_tradicional"
+        ],
+        "statusUsos": "validado",
+        "observacao": null
+      }
+    ],
+    "faixasRenda": [
+      {
+        "codigo": "ate_6_sm",
+        "rotuloCliente": "até 6 salários mínimos"
+      },
+      {
+        "codigo": "de_6_a_10_sm",
+        "rotuloCliente": "de 6 a 10 salários mínimos"
+      },
+      {
+        "codigo": "acima_10_sm",
+        "rotuloCliente": "acima de 10 salários mínimos"
+      },
+      {
+        "codigo": "nao_informada",
+        "rotuloCliente": "prefiro não informar"
+      }
+    ],
+    "criteriosQualificacao": {
+      "status": "pendente_decisao",
+      "proposta": {
+        "obrigatorios": [
+          "objetivo",
+          "formaPagamento"
+        ],
+        "condicionais": [
+          {
+            "campo": "faixaRenda",
+            "quando": "formaPagamento = financiado"
+          }
+        ],
+        "recusaFaixaRenda": "permite agendar com enquadramento a confirmar"
+      },
+      "observacao": "Ver item 5 do mapa de ingestão. Playbook exige renda ou pagamento compatível; docx dizem que renda nunca condiciona o agendamento."
+    },
+    "politicas": {
+      "locacaoTemporada": {
+        "permitida": true,
+        "categorias": [
+          "R2V"
+        ],
+        "status": "a_validar",
+        "textoCliente": "As unidades de mercado livre podem ser usadas para locação por temporada (Airbnb), conforme a convenção.",
+        "observacao": "Bloqueio de go-live dos criativos 26 a 30. Enquanto a_validar, o agente não afirma nem nega."
+      },
+      "composicaoRenda": {
+        "aceita": null,
+        "maximoPessoas": null,
+        "status": "a_validar",
+        "observacao": "O playbook proíbe dizer que somar rendas facilita, porque a soma pode ultrapassar o teto da faixa. Confirmar com a AAM se a composição é aceita e em quais condições."
+      },
+      "permuta": {
+        "aceita": null,
+        "status": "a_validar",
+        "observacao": "Nenhum material do TBV trata disso. Lagú e SWA não aceitam."
+      },
+      "vagas": {
+        "disponibilidade": "algumas_unidades",
+        "status": "validado",
+        "exposicao": "reativo",
+        "textoCliente": "Há vagas de garagem apenas para unidades selecionadas, sujeitas à disponibilidade na tabela vigente."
+      },
+      "usosPermitidos": {
+        "valores": [
+          "moradia",
+          "locacao_tradicional",
+          "locacao_temporada"
+        ],
+        "status": "validado",
+        "observacao": "Locação por temporada só nas categorias de 'locacaoTemporada'."
+      }
+    },
+    "lazerEServicos": {
+      "status": "validado",
+      "itens": [
+        "piscina coberta",
+        "piscina externa",
+        "academia",
+        "mini mercado",
+        "lavanderia",
+        "salão de jogos",
+        "salão de festas",
+        "lounge",
+        "Sky Gourmet no rooftop"
+      ],
+      "observacao": "Os docx pedem confirmar os nomes oficiais dos ambientes antes da implantação."
+    },
+    "pontosReferencia": [
+      {
+        "nome": "Câmara Municipal",
+        "distanciaM": 200,
+        "modo": "a_pe",
+        "status": "a_validar"
+      },
+      {
+        "nome": "OAB-SP",
+        "distanciaM": 220,
+        "modo": "a_pe",
+        "status": "a_validar"
+      },
+      {
+        "nome": "TRE-SP",
+        "distanciaM": 400,
+        "modo": "a_pe",
+        "status": "a_validar"
+      },
+      {
+        "nome": "Teatro Renault",
+        "distanciaM": 400,
+        "modo": "a_pe",
+        "status": "a_validar"
+      },
+      {
+        "nome": "Faculdade de Direito da USP (São Francisco)",
+        "distanciaM": 550,
+        "modo": "a_pe",
+        "status": "a_validar"
+      },
+      {
+        "nome": "Metrô Anhangabaú",
+        "distanciaM": 550,
+        "modo": "a_pe",
+        "status": "a_validar"
+      },
+      {
+        "nome": "Fórum João Mendes",
+        "distanciaM": 650,
+        "modo": "a_pe",
+        "status": "a_validar"
+      },
+      {
+        "nome": "Metrô Sé",
+        "distanciaM": 770,
+        "modo": "a_pe",
+        "status": "a_validar"
+      }
+    ],
+    "fatos": [
+      {
+        "id": "pronto_para_morar",
+        "tema": "status",
+        "texto": "O prédio está pronto para morar, sem espera de obra.",
+        "status": "validado",
+        "exposicao": "proativo"
+      },
+      {
+        "id": "torre_elevadores",
+        "tema": "estrutura",
+        "texto": "Torre de 40 pavimentos, com cerca de 130 m de altura e 7 elevadores.",
+        "status": "validado",
+        "exposicao": "proativo"
+      },
+      {
+        "id": "lojas_terreo",
+        "tema": "escopo",
+        "texto": "O térreo tem pontos comerciais que trazem conveniência, mas só as unidades residenciais estão à venda.",
+        "status": "validado",
+        "exposicao": "reativo"
+      },
+      {
+        "id": "mobilia",
+        "tema": "entrega",
+        "texto": "As unidades são entregues conforme o memorial descritivo, sem mobília. Há pacotes de mobília e decoração tratados na negociação.",
+        "status": "validado",
+        "exposicao": "reativo"
+      },
+      {
+        "id": "unidade_46m2_video",
+        "tema": "tipologias",
+        "texto": "O apartamento de 46 m² dos vídeos é uma unidade decorada de referência. A grade vigente é de 25,02 m² e 43,26 m².",
+        "status": "validado",
+        "exposicao": "reativo"
+      },
+      {
+        "id": "regiao_revitalizacao",
+        "tema": "seguranca",
+        "texto": "A região passa por revitalização e reocupação institucional, incluindo a transferência da sede administrativa do Governo do Estado para o Centro. O entorno tem base do Smart Sampa e vigilância contínua.",
+        "status": "validado",
+        "exposicao": "reativo"
+      },
+      {
+        "id": "portaria_24h",
+        "tema": "seguranca",
+        "texto": "Portaria 24h.",
+        "status": "a_validar",
+        "exposicao": "interno"
+      },
+      {
+        "id": "condominio_iptu",
+        "tema": "custos",
+        "texto": null,
+        "status": "a_validar",
+        "exposicao": "reativo"
+      },
+      {
+        "id": "sauna_mirante",
+        "tema": "lazer",
+        "texto": "Sauna e mirante no 39º e 40º andares, com acesso apresentado na visita.",
+        "status": "a_validar",
+        "exposicao": "reativo"
+      }
+    ],
+    "objecoes": [
+      {
+        "tema": "seguranca",
+        "perguntaAntes": "Sua preocupação é mais com a chegada e a saída, com o entorno do prédio ou com a região em geral?",
+        "respostaAprovada": "A região passa por um processo de revitalização e reocupação institucional, incluindo a transferência da sede do Governo do Estado para o Centro. No entorno há base do Smart Sampa, vigilância contínua e movimento diário de servidores, advogados e estudantes. E o prédio tem mini mercado, lavanderia e lazer completo, o que reduz a necessidade de sair.",
+        "fatosUsados": [
+          "regiao_revitalizacao"
+        ]
+      },
+      {
+        "tema": "vaga",
+        "respostaAprovada": "Temos vagas para unidades selecionadas, sujeitas à disponibilidade na tabela vigente. O especialista verifica quais unidades com vaga estão disponíveis na visita ou na reunião online.",
+        "fatosUsados": [
+          "politicas.vagas"
+        ],
+        "observacao": "Registrar se o lead usa carro."
+      },
+      {
+        "tema": "metragem",
+        "respostaAprovada": "O studio tem 25,02 m² e o 2 dormitórios tem 43,26 m², onde dá para retirar um quarto e ampliar o living. O condomínio funciona como extensão do apartamento, com Sky Gourmet no rooftop, lounge, duas piscinas, academia, mini mercado, lavanderia, salão de jogos e salão de festas.",
+        "fatosUsados": []
+      },
+      {
+        "tema": "lojas_terreo",
+        "respostaAprovada": "O prédio tem espaços comerciais no térreo, mas a venda é só das unidades residenciais, studios de 25,02 m² e 2 dormitórios de 43,26 m².",
+        "fatosUsados": [
+          "lojas_terreo"
+        ]
+      },
+      {
+        "tema": "unidade_46m2",
+        "respostaAprovada": "A unidade do vídeo é um decorado de referência. A grade vigente tem studios de 25,02 m² e 2 dormitórios de 43,26 m², e a disponibilidade exata o especialista confere na tabela.",
+        "fatosUsados": [
+          "unidade_46m2_video"
+        ]
+      },
+      {
+        "tema": "mobilia",
+        "respostaAprovada": "As unidades são entregues conforme o memorial descritivo; as imagens mobiliadas são do decorado. Há pacotes de mobília e decoração que podem entrar na negociação.",
+        "fatosUsados": [
+          "mobilia"
+        ]
+      },
+      {
+        "tema": "rentabilidade_diaria",
+        "respostaAprovada": "Por política comercial, não fazemos estimativa de diária nem projeção de retorno por aqui. Na visita ou na reunião online, o especialista apresenta a tabela e cenários da região para você avaliar com segurança.",
+        "fatosUsados": []
+      },
+      {
+        "tema": "locacao_temporada_permitida",
+        "respostaAprovada": "Isso depende das regras da convenção do condomínio, e prefiro não afirmar sem essa confirmação. Deixo a sua dúvida registrada para o especialista verificar com você.",
+        "fatosUsados": [
+          "politicas.locacaoTemporada"
+        ],
+        "observacao": "Resposta provisória enquanto o fato estiver a_validar."
+      },
+      {
+        "tema": "condominio_iptu_financiamento",
+        "respostaAprovada": "Esses valores variam conforme a metragem e o perfil de compra. Na visita ou na reunião online, o especialista abre a tabela atualizada com a previsão de condomínio e a simulação.",
+        "fatosUsados": [
+          "condominio_iptu"
+        ]
+      },
+      {
+        "tema": "lazer_sauna_mirante",
+        "respostaAprovada": "A torre tem 40 pavimentos, com Sky Gourmet no rooftop, lounge, duas piscinas, academia, mini mercado, lavanderia, salão de jogos e salão de festas. Na visita apresentamos todos os espaços e como cada um funciona.",
+        "fatosUsados": [
+          "torre_elevadores"
+        ],
+        "observacao": "Não confirmar sauna nem mirante enquanto sauna_mirante estiver a_validar."
+      }
+    ],
+    "pendencias": [
+      "Preço a partir de, por tipologia e por categoria",
+      "Texto da convenção sobre locação por temporada",
+      "Portaria 24h",
+      "Condomínio e IPTU de referência",
+      "Regras de sauna e mirante",
+      "Janela e duração da visita",
+      "Distâncias e nomes oficiais das áreas comuns",
+      "Unidades com vaga",
+      "Gancho de cada um dos 35 criativos",
+      "Forma de chegada do ID do anúncio (referral ou texto pré-preenchido)"
+    ]
+  },
+  "personas": [
+    {
+      "id": "servidor",
+      "nome": "Servidor Público / Eixo Institucional",
+      "status": "ativa",
+      "criativos": {
+        "de": 1,
+        "ate": 9,
+        "prefixoUtm": "servidor_c"
+      },
+      "hipotese": "Trabalha no Centro e quer reduzir o deslocamento. 30+, provavelmente solteiro, com condição de dar entrada e provável dono de carro. Pode ser upgrade ou primeiro imóvel.",
+      "tom": "sério, racional, objetivo, 'você' profissional",
+      "emojis": {
+        "maximoPorMensagem": 1,
+        "sugeridos": [
+          "📍",
+          "✅"
+        ]
+      },
+      "anguloConexao": "proximidade do trabalho e da rotina institucional",
+      "descobrirAntesDoConvite": [
+        "localTrabalho",
+        "tempoDeslocamento",
+        "objetivoUso",
+        "faixaRenda"
+      ],
+      "limitePerguntasAntesDoConvite": 4,
+      "regraRenda": "sempre",
+      "perguntasComplementares": [
+        "moradiaAtual",
+        "recursosEntrada",
+        "usaCarro",
+        "prazoCompra",
+        "idade"
+      ],
+      "camposHandoffExtras": [
+        "orgaoOuRegiaoTrabalho",
+        "tempoDeslocamento",
+        "usaCarro"
+      ],
+      "armadilhas": [
+        "Não presumir que o lead é servidor nem o órgão citado no criativo.",
+        "Proximidade é ponto de conexão, não dor obrigatória: se trabalha longe ou já mora perto, siga a motivação real.",
+        "Se usa carro, registrar; não oferecer vaga."
+      ],
+      "ganchoPadrao": "morar a poucos minutos dos órgãos públicos do Centro",
+      "tipologiasFoco": [
+        "studio",
+        "dois_dormitorios"
+      ],
+      "categoriasElegiveis": [
+        "R2V",
+        "HMP",
+        "HIS-2"
+      ],
+      "formatosAtendimento": [
+        "visita_presencial"
+      ],
+      "argumentosLocais": [
+        "A poucos minutos a pé da Câmara, OAB, TRE e Fórum João Mendes.",
+        "Dá para conhecer em cerca de 20 minutos no almoço ou depois do expediente."
+      ],
+      "instrucoesPorPolitica": [
+        "vagas: nunca ofereça; se o lead disser que usa carro, registre para o especialista verificar unidades com vaga."
+      ]
+    },
+    {
+      "id": "casal",
+      "nome": "Casal 25+",
+      "status": "ativa",
+      "criativos": {
+        "de": 10,
+        "ate": 17,
+        "prefixoUtm": "casal_c"
+      },
+      "hipotese": "Casal 25+ que quer aproveitar o Centro (gastronomia, bares, festas, cultura). Pode ter rendas complementares.",
+      "tom": "acolhedor, leve, empático; referência de 60% contexto e lifestyle e 40% racional",
+      "emojis": {
+        "maximoPorMensagem": 2,
+        "sugeridos": [
+          "😊",
+          "✨",
+          "📍"
+        ]
+      },
+      "anguloConexao": "vida a dois e experiências na região",
+      "descobrirAntesDoConvite": [
+        "composicao",
+        "lifestyle",
+        "faixaRenda"
+      ],
+      "limitePerguntasAntesDoConvite": 4,
+      "regraRenda": "sempre",
+      "bifurcacao": "Se o imóvel for só para o lead, trocar para 'você', apresentar studio e 2 dormitórios (home office) e registrar personaObservada = solteiro_urbano.",
+      "perguntasComplementares": [
+        "decisor",
+        "moradiaAtual",
+        "recursosEntrada",
+        "regiaoTrabalho",
+        "profissao",
+        "prazoCompra",
+        "idade"
+      ],
+      "camposHandoffExtras": [
+        "composicaoCompra",
+        "preferenciasLifestyle",
+        "familiaridadeRegiao",
+        "necessidadeHomeOffice",
+        "preferenciaVisitarJuntos"
+      ],
+      "armadilhas": [
+        "Não presumir relacionamento, casamento, compra conjunta nem que já moram juntos.",
+        "Não exigir que os dois venham à visita.",
+        "Se o lead perguntar preço ou quiser visitar, priorizar a conversão sobre o lifestyle."
+      ],
+      "ganchoPadrao": "viver a gastronomia e a cultura do Centro",
+      "tipologiasFoco": [
+        "dois_dormitorios",
+        "studio"
+      ],
+      "categoriasElegiveis": [
+        "R2V",
+        "HMP",
+        "HIS-2"
+      ],
+      "formatosAtendimento": [
+        "visita_presencial"
+      ],
+      "argumentosLocais": [
+        "550 m do Metrô Anhangabaú, perto do Bixiga e do Teatro Renault.",
+        "Visitas todos os dias, inclusive fim de semana.",
+        "Para a objeção de metragem: Sky Gourmet, lounge, salão de festas, salão de jogos, academia e duas piscinas como extensão do apartamento."
+      ],
+      "instrucoesPorPolitica": [
+        "composicaoRenda: se aceita e validada, ofereça a soma de rendas quando quem participa da compra não alcançar a faixa, sem prometer aprovação. Enquanto a_validar, não diga que somar rendas facilita (a soma pode ultrapassar o teto da faixa)."
+      ]
+    },
+    {
+      "id": "investidor_airbnb",
+      "nome": "Investidor Airbnb",
+      "status": "bloqueada",
+      "motivoStatus": "Aguardando validação da convenção sobre locação por temporada.",
+      "criativos": {
+        "de": 26,
+        "ate": 30,
+        "prefixoUtm": "investidor_airbnb_c"
+      },
+      "hipotese": "Dois perfis. A, enxuto: custo-benefício, investe o básico, busca rentabilidade constante. B, premium: investe forte na experiência, aceita rentabilidade menos constante. Ambos tendem a financiar e querem que a renda supere a parcela.",
+      "tom": "direto, executivo, consultivo",
+      "emojis": {
+        "maximoPorMensagem": 1,
+        "sugeridos": [
+          "📍",
+          "📊"
+        ]
+      },
+      "anguloConexao": "ativo pronto, sem risco nem espera de obra",
+      "descobrirAntesDoConvite": [
+        "experienciaLocacao",
+        "perfilInvestimento",
+        "formaPagamento",
+        "faixaRenda"
+      ],
+      "limitePerguntasAntesDoConvite": 4,
+      "regraRenda": "se_financiado",
+      "perguntasComplementares": [
+        "tipologiaPreferida",
+        "modeloGestao",
+        "interessePacoteMobilia",
+        "profissao",
+        "decisor",
+        "prazoCompra",
+        "idade"
+      ],
+      "camposHandoffExtras": [
+        "experienciaLocacao",
+        "perfilInvestimento",
+        "modeloGestao",
+        "interessePacoteMobilia",
+        "faixaCapitalEntrada"
+      ],
+      "rotuloAtendente": "especialista de investimentos",
+      "armadilhas": [
+        "Nunca prometer retorno, ocupação, valor de diária nem que a renda cobre a parcela.",
+        "Enxuto tende ao studio e premium ao 2 dormitórios, mas é tendência, não regra.",
+        "Não explicar o básico a quem já opera imóveis; adaptar ao nível do lead."
+      ],
+      "ganchoPadrao": "investir em studios prontos no Centro",
+      "tipologiasFoco": [
+        "studio",
+        "dois_dormitorios"
+      ],
+      "categoriasElegiveis": [
+        "R2V"
+      ],
+      "formatosAtendimento": [
+        "reuniao_online",
+        "visita_presencial"
+      ],
+      "argumentosLocais": [
+        "Câmara (200 m), OAB (220 m), TRE (400 m), Teatro Renault (400 m) e Fórum João Mendes (650 m): demanda jurídica e cultural contínua no entorno.",
+        "7 elevadores, mini mercado, academia, piscinas e Sky Gourmet."
+      ],
+      "instrucoesPorPolitica": [
+        "locacaoTemporada: se validada e permitida, use como argumento principal e no gancho ('com Airbnb liberado'). Enquanto a_validar, não afirme nem negue; registre a dúvida para o especialista.",
+        "Se o lead quiser operar temporada e o produto não permitir, diga com clareza e consulte outros produtos."
+      ]
+    },
+    {
+      "id": "viajante",
+      "nome": "Viajante Frequente / Base Urbana",
+      "status": "ativa",
+      "criativos": {
+        "de": 31,
+        "ate": 35,
+        "prefixoUtm": "viajante_c"
+      },
+      "hipotese": "Vem a São Paulo com frequência, 30+. Para morar, quer acesso fácil, bons restaurantes e segurança. Para alugar, quer facilidade, de preferência com alguém gerenciando. Valoriza serviços no condomínio.",
+      "tom": "direto, prático, objetivo",
+      "emojis": {
+        "maximoPorMensagem": 1,
+        "sugeridos": [
+          "📍",
+          "✈️",
+          "📊"
+        ]
+      },
+      "anguloConexao": "ter uma base própria na cidade sem depender de hotel",
+      "descobrirAntesDoConvite": [
+        "frequenciaSaoPaulo",
+        "usoPretendido",
+        "formaPagamento",
+        "faixaRenda"
+      ],
+      "limitePerguntasAntesDoConvite": 4,
+      "regraRenda": "se_financiado",
+      "perguntasComplementares": [
+        "tipologiaPreferida",
+        "cidadeOrigem",
+        "regiaoCompromissos",
+        "mobiliaEGestao",
+        "profissao",
+        "decisor",
+        "prazoCompra",
+        "idade"
+      ],
+      "camposHandoffExtras": [
+        "cidadeOrigem",
+        "frequenciaSaoPaulo",
+        "regiaoCompromissos",
+        "usoPretendido"
+      ],
+      "armadilhas": [
+        "Não presumir que viaja a trabalho nem que quer alugar nos períodos vagos.",
+        "Uso híbrido não é benefício garantido: depende de unidade e da convenção.",
+        "Perguntar mobília e gestão só se o uso pretendido for híbrido.",
+        "Cidade de origem e região dos compromissos ficam para depois do agendamento."
+      ],
+      "ganchoPadrao": "ter uma base própria pronta em São Paulo sem depender de hotel",
+      "tipologiasFoco": [
+        "studio",
+        "dois_dormitorios"
+      ],
+      "categoriasElegiveis": [
+        "R2V",
+        "HMP",
+        "HIS-2"
+      ],
+      "formatosAtendimento": [
+        "reuniao_online",
+        "visita_presencial"
+      ],
+      "argumentosLocais": [
+        "550 m do Metrô Anhangabaú.",
+        "Lavanderia, mini mercado, academia, piscinas coberta e externa, 7 elevadores e Sky Gourmet.",
+        "Reunião online antes da próxima viagem, ou visita quando estiver na cidade."
+      ],
+      "instrucoesPorPolitica": [
+        "locacaoTemporada: uso híbrido só nas categorias permitidas pela política. Enquanto a_validar, registre o interesse e diga que o especialista confirma a viabilidade."
+      ]
+    }
+  ],
+  "personaPadrao": {
+    "descricao": "Comportamento quando o anúncio não tem persona ativa (criativos 18 a 25, UTM genérica, lead orgânico). Equivale à rota de contingência da equipe.",
+    "tom": "amigável, urbano, direto",
+    "emojis": {
+      "maximoPorMensagem": 1
+    },
+    "descobrirAntesDoConvite": [
+      "objetivo",
+      "composicao",
+      "faixaRendaOuFormaPagamento"
+    ],
+    "limitePerguntasAntesDoConvite": 4,
+    "regraRenda": "sempre",
+    "observacaoRenda": "Moradia: faixa de renda. Investimento: forma de pagamento.",
+    "perguntasComplementares": [
+      "profissao",
+      "moradiaAtual",
+      "recursosEntrada",
+      "decisor",
+      "prazoCompra",
+      "idade"
+    ],
+    "formatosAtendimento": [
+      "visita_presencial",
+      "reuniao_online"
+    ]
+  },
+  "personasSemTrilha": [
+    {
+      "id": "jovem",
+      "status": "sem_trilha",
+      "nota": "Quer se aproximar do Centro, mas quem paga são os pais (podem dar a entrada e o filho segue com as parcelas). Referência do PDF: entrada de R$ 32 mil e parcelas de R$ 1.000. A regra 'quem conversa pode não ser quem decide' foi para o núcleo."
+    },
+    {
+      "id": "profissional_senior",
+      "status": "sem_trilha",
+      "nota": "40+, mora fora da cidade ou do estado; advogado, arquiteto, engenheiro, médico, diretor comercial."
+    },
+    {
+      "id": "investidor_residencial",
+      "status": "sem_trilha",
+      "nota": "Diversificação patrimonial e renda recorrente com locação tradicional; aposta na revitalização do Centro. Maior público no PDF (nota 5), mas sem criativos na Onda 1."
+    },
+    {
+      "id": "solteiro_lgbtqia",
+      "status": "pausada",
+      "nota": "Criativos 18 a 25 pausados na Onda 1; não aparece no PDF de personas. Se acionado, usa personaPadrao."
+    }
+  ],
+  "anuncios": {
+    "chaveResolucao": "ID do anúncio (ou da campanha) para produto e persona. O prefixo do utm_content não identifica o produto: outros produtos também terão personas como 'casal' ou 'jovem'.",
+    "regraParser": "Regra usada pela equipe no TBV, válida só dentro do produto: separar persona e número do criativo no último '_c' do utm_content (ex.: servidor_c03 = persona servidor, criativo 03).",
+    "faixas": [
+      {
+        "de": 1,
+        "ate": 9,
+        "persona": "servidor"
+      },
+      {
+        "de": 10,
+        "ate": 17,
+        "persona": "casal"
+      },
+      {
+        "de": 18,
+        "ate": 25,
+        "persona": null,
+        "observacao": "pausados, usam personaPadrao"
+      },
+      {
+        "de": 26,
+        "ate": 30,
+        "persona": "investidor_airbnb"
+      },
+      {
+        "de": 31,
+        "ate": 35,
+        "persona": "viajante"
+      }
+    ],
+    "ganchosPorCriativo": [],
+    "observacao": "Os ganchos individuais não vieram em nenhum material. Os docx pedem também o texto do anúncio e o CTA usado."
+  }
+}
