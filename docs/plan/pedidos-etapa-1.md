@@ -1,4 +1,4 @@
-# Pedidos da etapa 1 (C1, C2, C10)
+# Pedidos da etapa 1 (C1, C2, B9, C3, C7, C11)
 
 Rascunhos das duas mensagens que saem na etapa 1. São os insumos que mais podem atrasar o plano. Ver [plano de desenvolvimento](plano-desenvolvimento-fase-1.md#chaves-e-acessos-a-pedir-ao-grupo).
 
@@ -6,7 +6,12 @@ Rascunhos das duas mensagens que saem na etapa 1. São os insumos que mais podem
 | --- | --- | --- | --- |
 | Acessos de staging (C1) | Grupo | Etapa 4 | A enviar |
 | Acessos de produção (C2) | Grupo | Etapa 5 | A enviar |
-| Ficha do produto real, critérios, textos dos templates e nome do agente (C10) | Time negocial | Etapa 3 (ficha e nome) e etapa 4 (templates) | A enviar |
+| Decisões sobre o material do Torre Bela Vista, a começar pelos critérios de qualificação (B9) | Time negocial | Etapa 3 | A enviar |
+| Pendências de dados do Torre Bela Vista (C11) | Time negocial | Go-live | A enviar |
+| Formato da ficha dos próximos produtos (C7) | Time negocial | Próximo produto | A enviar |
+| Textos dos templates e dos avisos fixos (C3, A16) | Time negocial | Etapa 4 | A enviar |
+
+A ficha do produto real (C10) chegou com o material do Torre Bela Vista. O nome do agente é opcional: sem resposta, ele se apresenta como assistente virtual, sem nome.
 
 ## Mensagem ao grupo
 
@@ -36,15 +41,17 @@ Rascunhos das duas mensagens que saem na etapa 1. São os insumos que mais podem
 
 ## Mensagem ao time negocial
 
-> **Assunto:** O que precisamos para o agente de WhatsApp: ficha do produto, critérios, templates e nome
+Enviar junto o [mapa de ingestão](../mapa-ingestao-torre-bela-vista.md), que traz as divergências (seção 4) e as pendências (seção 5) em detalhe.
+
+> **Assunto:** Agente de WhatsApp: decisões e dados que faltam do Torre Bela Vista
 >
-> Olá! O agente de WhatsApp está em desenvolvimento. Para ele atender com dados reais, precisamos de quatro itens:
+> Olá! Recebemos o material do Torre Bela Vista e já organizamos tudo para o agente. Separamos o que é comportamento do agente, igual para todo produto, do que é do empreendimento e de cada persona. O mapa em anexo mostra essa separação. Para seguir, precisamos de:
 >
-> 1. **Ficha de 1 produto real**, o do piloto: dados do empreendimento, tipologias com preço, área e disponibilidade, diferenciais, respostas às objeções mais comuns, o que o agente não pode afirmar e as janelas de visita (dias e horários). Vamos enviar uma planilha modelo com uma aba para cada parte.
-> 2. **Critérios de qualificação desse produto** (decisão 1): renda mínima, financiamentos aceitos, regiões atendidas e prazo máximo. São esses valores que definem quem é qualificado e é repassado à incorporadora.
-> 3. **Nome do agente** (decisão 4), para a persona e para ele se apresentar.
-> 4. **Textos dos templates** (decisão 3), que a Meta precisa aprovar antes do uso: confirmação da visita (24 h antes), lembrete (2 h antes) e as duas perguntas de "como foi a visita?". Também os textos fixos do sistema: a pergunta que confirma o opt-out (pedindo para o lead responder "sim"), a mensagem final do opt-out e o aviso pedindo para o lead aguardar quando ele manda mensagens demais.
+> 1. **Decisões sobre o material.** O playbook, os roteiros e os documentos dos agentes divergem em alguns pontos, e o mapa traz a nossa recomendação para cada um (seção 4). O mais urgente é a definição de lead qualificado: quem vai financiar e prefere não informar a faixa de renda pode agendar a visita? Nossa proposta é que sim, com o enquadramento a confirmar pelo especialista. Também precisamos saber se a idade é mesmo necessária no Torre Bela Vista.
+> 2. **Dados pendentes do Torre Bela Vista** (seção 5). Os dois primeiros travam o início do atendimento: a janela e a duração das visitas como compromisso da operação, e o preço "a partir de" por tipologia e por categoria. Depois: o texto da convenção sobre locação por temporada, portaria 24h, condomínio e IPTU de referência, regras da sauna e do mirante, distâncias e nomes oficiais das áreas comuns, quais unidades têm vaga e os ganchos de cada criativo. Enquanto um dado não vem, o agente não afirma nada sobre ele e diz que o especialista confirma.
+> 3. **Formato dos próximos produtos.** Vamos enviar um modelo de ficha com as partes do produto, das personas e dos anúncios. Se os próximos produtos vierem nesse formato, eles entram sem retrabalho.
+> 4. **Textos dos templates**, que a Meta precisa aprovar antes do uso: confirmação da visita (24 h antes), lembrete (2 h antes) e as duas perguntas de "como foi a visita?". Também os textos fixos do sistema: a pergunta que confirma o opt-out (pedindo para o lead responder "sim"), a mensagem final do opt-out e o aviso pedindo para o lead aguardar quando ele manda mensagens demais. Os lembretes do playbook servem de ponto de partida.
 >
-> A ficha, os critérios e o nome são os mais urgentes: entram no prompt do agente e nos testes. Os templates podem vir logo depois, porque a aprovação da Meta leva alguns dias.
+> Opcional: se quiserem um nome para o agente, é só nos dizer. Sem nome, ele se apresenta como assistente virtual.
 >
 > Obrigado!

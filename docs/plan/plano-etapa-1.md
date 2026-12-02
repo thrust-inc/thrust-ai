@@ -92,9 +92,9 @@ Em `packages/domain/src/`, nos módulos `base/`, `fila/`, `auditoria/` e `limpez
 - [docs/staging.md](../staging.md): passo a passo para criar o repositório privado no GitHub, o Postgres e o pool, o bucket no Spaces e o app pelo spec.
 - **A17:** o mesmo documento registra a medição: `SHOW max_connections`, conexões reservadas e a conta por componente (pools do web e do webhook no PgBouncer; worker = concorrência + LISTEN + manutenção). Os limites por componente ficam em variáveis de ambiente. Se não couber em 1 GiB, registrar a troca para 2 GiB (decisão 11).
 
-### Pedidos externos (C1, C2, C10)
+### Pedidos externos (C1, C2, B9, C3, C7, C11)
 
-- Rascunho, em [pedidos-etapa-1.md](pedidos-etapa-1.md), das duas mensagens: ao grupo, com a lista de [chaves e acessos](plano-desenvolvimento-fase-1.md#chaves-e-acessos-a-pedir-ao-grupo) para staging e produção, e ao time negocial, com a ficha de 1 produto real e os critérios, os textos dos templates e o nome do agente.
+- Rascunho, em [pedidos-etapa-1.md](pedidos-etapa-1.md), das duas mensagens: ao grupo, com a lista de [chaves e acessos](plano-desenvolvimento-fase-1.md#chaves-e-acessos-a-pedir-ao-grupo) para staging e produção, e ao time negocial, com as decisões e os dados que faltam do Torre Bela Vista, o formato da ficha dos próximos produtos e os textos dos templates. A ficha do produto real (C10) já chegou.
 
 ## Verificação
 
