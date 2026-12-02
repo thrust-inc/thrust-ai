@@ -50,19 +50,37 @@ CREATE TYPE "StatusProduto" AS ENUM ('rascunho', 'ativo', 'pausado', 'encerrado'
 CREATE TYPE "EstagioObra" AS ENUM ('pre_lancamento', 'lancamento', 'em_obra', 'pronto');
 
 -- CreateEnum
-CREATE TYPE "Enquadramento" AS ENUM ('his', 'hmp', 'mercado_livre');
-
--- CreateEnum
 CREATE TYPE "StatusTipologia" AS ENUM ('disponivel', 'esgotada');
 
 -- CreateEnum
-CREATE TYPE "StatusPerfilComprador" AS ENUM ('confirmada', 'hipotese', 'inativa');
+CREATE TYPE "StatusPerfilComprador" AS ENUM ('ativa', 'pausada', 'bloqueada');
 
 -- CreateEnum
-CREATE TYPE "TipoNota" AS ENUM ('diferencial', 'objecao', 'restricao', 'proibido', 'faq');
+CREATE TYPE "TipoNota" AS ENUM ('fato', 'diferencial', 'objecao', 'restricao', 'proibido', 'faq', 'pendencia');
 
 -- CreateEnum
-CREATE TYPE "StatusNota" AS ENUM ('confirmado', 'a_confirmar');
+CREATE TYPE "StatusValidacao" AS ENUM ('validado', 'a_validar');
+
+-- CreateEnum
+CREATE TYPE "Exposicao" AS ENUM ('proativo', 'reativo', 'interno');
+
+-- CreateEnum
+CREATE TYPE "TipoPolitica" AS ENUM ('locacao_temporada', 'composicao_renda', 'permuta', 'vagas', 'usos_permitidos');
+
+-- CreateEnum
+CREATE TYPE "UsoImovel" AS ENUM ('moradia', 'locacao_tradicional', 'locacao_temporada');
+
+-- CreateEnum
+CREATE TYPE "FormatoAtendimento" AS ENUM ('visita_presencial', 'reuniao_online');
+
+-- CreateEnum
+CREATE TYPE "RegraRenda" AS ENUM ('sempre', 'se_financiado');
+
+-- CreateEnum
+CREATE TYPE "FormaPagamento" AS ENUM ('a_vista', 'financiado', 'a_definir');
+
+-- CreateEnum
+CREATE TYPE "NivelIntencao" AS ENUM ('alto', 'medio', 'baixo');
 
 -- CreateEnum
 CREATE TYPE "StatusVisita" AS ENUM ('agendada', 'realizada', 'nao_compareceu', 'cancelada', 'sem_resultado');
@@ -77,7 +95,7 @@ CREATE TYPE "Resultado" AS ENUM ('realizada', 'nao_compareceu', 'cancelada', 'na
 CREATE TYPE "Impressao" AS ENUM ('positiva', 'duvida', 'negativa');
 
 -- CreateEnum
-CREATE TYPE "Finalidade" AS ENUM ('morar', 'investir');
+CREATE TYPE "Finalidade" AS ENUM ('morar', 'investir', 'base_na_cidade', 'uso_misto');
 
 -- CreateEnum
 CREATE TYPE "StatusQualificacao" AS ENUM ('em_andamento', 'qualificado', 'desqualificado');
@@ -391,6 +409,10 @@ CREATE TABLE "Produtos" (
     "regioesAtendidas" TEXT[],
     "prazoMaximoMeses" INTEGER,
     "siteUrl" TEXT,
+    "rotuloAtendente" TEXT,
+    "formatosAtendimento" "FormatoAtendimento"[],
+    "criteriosQualificacao" JSONB,
+    "faixasRenda" JSONB,
     "createdBy" UUID,
     "updatedBy" UUID,
     "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -403,17 +425,17 @@ CREATE TABLE "Produtos" (
 CREATE TABLE "Tipologias" (
     "id" UUID NOT NULL,
     "produtoId" UUID NOT NULL,
+    "codigo" TEXT NOT NULL,
     "nome" TEXT NOT NULL,
+    "descricao" TEXT,
     "dormitorios" INTEGER NOT NULL,
     "suites" INTEGER,
     "areaMinM2" DECIMAL(8,2),
     "areaMaxM2" DECIMAL(8,2),
-    "enquadramento" "Enquadramento",
     "precoMin" DECIMAL(12,2),
     "precoMax" DECIMAL(12,2),
     "parcelaMin" DECIMAL(12,2),
     "rendaMinima" DECIMAL(12,2),
-    "rendaMaxima" DECIMAL(12,2),
     "unidadesDisponiveis" INTEGER,
     "dataAtualizacaoUnidades" TIMESTAMPTZ(3),
     "status" "StatusTipologia" NOT NULL DEFAULT 'disponivel',
@@ -426,18 +448,68 @@ CREATE TABLE "Tipologias" (
 );
 
 -- CreateTable
+CREATE TABLE "CategoriasUnidade" (
+    "id" UUID NOT NULL,
+    "produtoId" UUID NOT NULL,
+    "codigo" TEXT NOT NULL,
+    "rotuloCliente" TEXT NOT NULL,
+    "tetoRendaSm" DECIMAL(6,2),
+    "usosPermitidos" "UsoImovel"[],
+    "statusUsos" "StatusValidacao" NOT NULL DEFAULT 'a_validar',
+    "precoMin" DECIMAL(12,2),
+    "observacao" TEXT,
+    "createdBy" UUID,
+    "updatedBy" UUID,
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL,
+
+    CONSTRAINT "CategoriasUnidade_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "PoliticasProduto" (
+    "id" UUID NOT NULL,
+    "produtoId" UUID NOT NULL,
+    "tipo" "TipoPolitica" NOT NULL,
+    "valor" JSONB NOT NULL,
+    "textoCliente" TEXT,
+    "status" "StatusValidacao" NOT NULL DEFAULT 'a_validar',
+    "exposicao" "Exposicao" NOT NULL,
+    "observacao" TEXT,
+    "createdBy" UUID,
+    "updatedBy" UUID,
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMPTZ(3) NOT NULL,
+
+    CONSTRAINT "PoliticasProduto_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "PerfisComprador" (
     "id" UUID NOT NULL,
     "produtoId" UUID NOT NULL,
-    "tipologiaId" UUID,
     "codigo" TEXT NOT NULL,
     "nome" TEXT NOT NULL,
-    "descricao" TEXT,
-    "ganchoPrincipal" TEXT,
-    "objecaoCentral" TEXT,
-    "perguntaQualificacao" TEXT,
-    "perfilFinanceiro" TEXT,
-    "status" "StatusPerfilComprador" NOT NULL DEFAULT 'hipotese',
+    "padrao" BOOLEAN NOT NULL DEFAULT false,
+    "status" "StatusPerfilComprador" NOT NULL DEFAULT 'ativa',
+    "hipotese" TEXT,
+    "tom" TEXT,
+    "emojisMaximo" INTEGER,
+    "anguloConexao" TEXT,
+    "ganchoPadrao" TEXT,
+    "descobrirAntesDoConvite" TEXT[],
+    "limitePerguntasAntesDoConvite" INTEGER,
+    "regraRenda" "RegraRenda",
+    "perguntasComplementares" TEXT[],
+    "camposHandoffExtras" TEXT[],
+    "armadilhas" TEXT[],
+    "argumentosLocais" TEXT[],
+    "exemplosFala" TEXT[],
+    "tipologiasFoco" TEXT[],
+    "categoriasElegiveis" TEXT[],
+    "formatosAtendimento" "FormatoAtendimento"[],
+    "instrucoesPorPolitica" JSONB,
+    "rotuloAtendente" TEXT,
     "createdBy" UUID,
     "updatedBy" UUID,
     "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -452,9 +524,12 @@ CREATE TABLE "NotasProduto" (
     "produtoId" UUID NOT NULL,
     "tipologiaId" UUID,
     "tipo" "TipoNota" NOT NULL,
+    "tema" TEXT,
     "titulo" TEXT NOT NULL,
     "texto" TEXT NOT NULL,
-    "status" "StatusNota" NOT NULL DEFAULT 'a_confirmar',
+    "perguntaAntes" TEXT,
+    "status" "StatusValidacao" NOT NULL DEFAULT 'a_validar',
+    "exposicao" "Exposicao" NOT NULL,
     "fonte" TEXT,
     "createdBy" UUID,
     "updatedBy" UUID,
@@ -468,6 +543,12 @@ CREATE TABLE "NotasProduto" (
 CREATE TABLE "AnunciosMeta" (
     "id" UUID NOT NULL,
     "sourceId" TEXT NOT NULL,
+    "nome" TEXT,
+    "produtoId" UUID,
+    "perfilCompradorId" UUID,
+    "gancho" TEXT,
+    "textoAnuncio" TEXT,
+    "cta" TEXT,
     "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMPTZ(3) NOT NULL,
 
@@ -544,10 +625,18 @@ CREATE TABLE "DadosLead" (
     "id" UUID NOT NULL,
     "leadId" UUID NOT NULL,
     "finalidade" "Finalidade",
+    "paraQuem" TEXT,
+    "motivacao" TEXT,
+    "situacaoMoradia" TEXT,
     "regioes" TEXT[],
     "renda" DECIMAL(12,2),
+    "rendaMinSm" DECIMAL(6,2),
+    "rendaMaxSm" DECIMAL(6,2),
+    "rendaRecusada" BOOLEAN NOT NULL DEFAULT false,
     "parcela" DECIMAL(12,2),
     "prazoMeses" INTEGER,
+    "formaPagamento" "FormaPagamento",
+    "fgtsOuEntrada" TEXT,
     "quemDecideJunto" TEXT,
     "financiamento" TEXT,
     "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -564,7 +653,16 @@ CREATE TABLE "Qualificacoes" (
     "status" "StatusQualificacao" NOT NULL DEFAULT 'em_andamento',
     "motivoDesqualificacao" TEXT,
     "perfilCompradorId" UUID,
+    "categoriasElegiveis" TEXT[],
+    "enquadramentoAConfirmar" BOOLEAN NOT NULL DEFAULT false,
+    "tipologiaInteresse" TEXT,
+    "nivelIntencao" "NivelIntencao",
     "objecoes" JSONB,
+    "valoriza" TEXT,
+    "pontosVerificar" TEXT[],
+    "abordagemSugerida" TEXT,
+    "resumo" TEXT,
+    "extras" JSONB,
     "origem" "OrigemQualificacao" NOT NULL DEFAULT 'agente',
     "qualificadoPor" UUID,
     "motivoManual" TEXT,
@@ -650,7 +748,22 @@ CREATE INDEX "Notificacoes_tenantId_vistaEm_idx" ON "Notificacoes"("tenantId", "
 CREATE UNIQUE INDEX "Tipologias_produtoId_id_key" ON "Tipologias"("produtoId", "id");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "Tipologias_produtoId_codigo_key" ON "Tipologias"("produtoId", "codigo");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "CategoriasUnidade_produtoId_codigo_key" ON "CategoriasUnidade"("produtoId", "codigo");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "PoliticasProduto_produtoId_tipo_key" ON "PoliticasProduto"("produtoId", "tipo");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "PerfisComprador_produtoId_codigo_key" ON "PerfisComprador"("produtoId", "codigo");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "PerfisComprador_produtoId_id_key" ON "PerfisComprador"("produtoId", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "PerfisComprador_produtoId_padrao_key" ON "PerfisComprador"("produtoId") WHERE ("padrao" = true);
 
 -- CreateIndex
 CREATE INDEX "NotasProduto_produtoId_idx" ON "NotasProduto"("produtoId");
@@ -782,16 +895,25 @@ ALTER TABLE "Produtos" ADD CONSTRAINT "Produtos_tenantId_fkey" FOREIGN KEY ("ten
 ALTER TABLE "Tipologias" ADD CONSTRAINT "Tipologias_produtoId_fkey" FOREIGN KEY ("produtoId") REFERENCES "Produtos"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "PerfisComprador" ADD CONSTRAINT "PerfisComprador_produtoId_fkey" FOREIGN KEY ("produtoId") REFERENCES "Produtos"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "CategoriasUnidade" ADD CONSTRAINT "CategoriasUnidade_produtoId_fkey" FOREIGN KEY ("produtoId") REFERENCES "Produtos"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "PerfisComprador" ADD CONSTRAINT "PerfisComprador_produtoId_tipologiaId_fkey" FOREIGN KEY ("produtoId", "tipologiaId") REFERENCES "Tipologias"("produtoId", "id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE "PoliticasProduto" ADD CONSTRAINT "PoliticasProduto_produtoId_fkey" FOREIGN KEY ("produtoId") REFERENCES "Produtos"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "PerfisComprador" ADD CONSTRAINT "PerfisComprador_produtoId_fkey" FOREIGN KEY ("produtoId") REFERENCES "Produtos"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "NotasProduto" ADD CONSTRAINT "NotasProduto_produtoId_fkey" FOREIGN KEY ("produtoId") REFERENCES "Produtos"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "NotasProduto" ADD CONSTRAINT "NotasProduto_produtoId_tipologiaId_fkey" FOREIGN KEY ("produtoId", "tipologiaId") REFERENCES "Tipologias"("produtoId", "id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+
+-- AddForeignKey
+ALTER TABLE "AnunciosMeta" ADD CONSTRAINT "AnunciosMeta_produtoId_fkey" FOREIGN KEY ("produtoId") REFERENCES "Produtos"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "AnunciosMeta" ADD CONSTRAINT "AnunciosMeta_produtoId_perfilCompradorId_fkey" FOREIGN KEY ("produtoId", "perfilCompradorId") REFERENCES "PerfisComprador"("produtoId", "id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 -- AddForeignKey
 ALTER TABLE "JanelasVisita" ADD CONSTRAINT "JanelasVisita_produtoId_fkey" FOREIGN KEY ("produtoId") REFERENCES "Produtos"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -827,10 +949,11 @@ ALTER TABLE "Qualificacoes" ADD CONSTRAINT "Qualificacoes_leadId_fkey" FOREIGN K
 ALTER TABLE "Qualificacoes" ADD CONSTRAINT "Qualificacoes_produtoId_fkey" FOREIGN KEY ("produtoId") REFERENCES "Produtos"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "Qualificacoes" ADD CONSTRAINT "Qualificacoes_perfilCompradorId_fkey" FOREIGN KEY ("perfilCompradorId") REFERENCES "PerfisComprador"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "Qualificacoes" ADD CONSTRAINT "Qualificacoes_produtoId_perfilCompradorId_fkey" FOREIGN KEY ("produtoId", "perfilCompradorId") REFERENCES "PerfisComprador"("produtoId", "id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
 -- AddForeignKey
 ALTER TABLE "Qualificacoes" ADD CONSTRAINT "Qualificacoes_qualificadoPor_fkey" FOREIGN KEY ("qualificadoPor") REFERENCES "Users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
 
 
 -- Eventos é o log de auditoria: só recebe inserções.
