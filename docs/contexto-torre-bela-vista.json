@@ -118,22 +118,20 @@
         "rotuloCliente": "unidades para renda familiar de até 10 salários mínimos",
         "tetoRendaSalariosMinimos": 10,
         "usosPermitidos": [
-          "moradia",
-          "locacao_tradicional"
+          "moradia"
         ],
-        "statusUsos": "validado",
-        "observacao": "O playbook apresenta esta faixa ao lead como 'de 6 a 10 salários mínimos'."
+        "statusUsos": "a_validar",
+        "observacao": "O playbook apresenta esta faixa ao lead como 'de 6 a 10 salários mínimos'. Temporada proibida (confirmado). Aluguel tradicional aparentemente também, a confirmar: até lá o agente não afirma que pode nem que não pode alugar."
       },
       {
         "codigoInterno": "HIS-2",
         "rotuloCliente": "unidades para renda familiar de até 6 salários mínimos",
         "tetoRendaSalariosMinimos": 6,
         "usosPermitidos": [
-          "moradia",
-          "locacao_tradicional"
+          "moradia"
         ],
-        "statusUsos": "validado",
-        "observacao": null
+        "statusUsos": "a_validar",
+        "observacao": "Temporada proibida (confirmado). Aluguel tradicional aparentemente também, a confirmar: até lá o agente não afirma que pode nem que não pode alugar."
       }
     ],
     "faixasRenda": [
@@ -202,7 +200,7 @@
           "locacao_temporada"
         ],
         "status": "validado",
-        "observacao": "Locação por temporada só nas categorias de 'locacaoTemporada'."
+        "observacao": "Por categoria: no mercado livre os três usos; nas faixas de renda temporada proibida e aluguel tradicional a confirmar (ver categoriasUnidade)."
       }
     },
     "lazerEServicos": {
@@ -385,7 +383,7 @@
       },
       {
         "tema": "locacao_temporada_permitida",
-        "respostaAprovada": "Sim. As unidades de mercado livre podem ser usadas para locação por temporada, como Airbnb, conforme a convenção do condomínio. Nas unidades das faixas de renda a temporada não é permitida, mas o aluguel tradicional é. O especialista mostra na tabela quais unidades se encaixam.",
+        "respostaAprovada": "Sim. As unidades de mercado livre podem ser usadas para locação por temporada, como Airbnb, conforme a convenção do condomínio. Nas unidades das faixas de renda a temporada não é permitida. O especialista mostra na tabela quais unidades se encaixam.",
         "fatosUsados": [
           "politicas.locacaoTemporada"
         ]
@@ -414,6 +412,7 @@
       "Duração da visita",
       "Distâncias e nomes oficiais das áreas comuns",
       "Unidades com vaga",
+      "Aluguel tradicional nas unidades das faixas de renda (HMP e HIS-2)",
       "Gancho de cada um dos 35 criativos",
       "Forma de chegada do ID do anúncio (referral ou texto pré-preenchido)"
     ]

@@ -146,7 +146,7 @@ Critérios propostos para o interesse real, que entram no núcleo por valerem pa
 Como `nivelIntencao` já existe na ficha, os sinais podem ir no próprio registro da qualificação. Gravar a lista de sinais num campo próprio facilita os evals e o DASH, mas fica para quando a tool for escrita.
 
 **6. Airbnb no discurso.** O playbook abre o Funil 3 com "unidades liberadas na convenção para Airbnb". O docx 03 proíbe essa frase antes da validação da convenção, e os dois checklists tratam a convenção como bloqueio de go-live.
-*Decisão:* a locação por temporada está confirmada no Torre Bela Vista, nas unidades de mercado livre. A política fica `validado` e `proativo`, a persona Investidor Airbnb e os criativos 26 a 30 estão liberados, e o gancho do Investidor pode citar "Airbnb liberado". Continua proibido prometer diária, ocupação ou retorno.
+*Decisão:* a locação por temporada está confirmada no Torre Bela Vista só nas unidades de mercado livre; nas faixas de renda (HMP e HIS-2) ela é proibida, e o aluguel tradicional nelas segue a confirmar. A política fica `validado` e `proativo`, a persona Investidor Airbnb e os criativos 26 a 30 estão liberados, e o gancho do Investidor pode citar "Airbnb liberado". Continua proibido prometer diária, ocupação ou retorno.
 
 **7. Perguntas depois do agendamento.** A quantidade e a ordem mudam entre as fontes (Servidor: 6 no playbook, 4 nos roteiros; o playbook pede prazo e objetivo, os roteiros não). Idade aparece em todas, mas o docx 01 diz "somente quando necessária ao processo comercial".
 *Decisão:* sem rigidez. A persona lista os campos por prioridade e o agente pergunta só o que falta e o que ajuda o especialista, sem número fixo nem uma por mensagem. Coletar só o necessário: a idade saiu das perguntas do Torre Bela Vista, porque aqui não tem uso (no Joy Lapa tem, pelo prazo máximo do financiamento).
@@ -182,5 +182,6 @@ Consolidado dos dois checklists com o que faltou nos materiais:
 5. Duração da visita (a janela já está confirmada).
 6. Distâncias e nomes oficiais das áreas comuns.
 7. Quais unidades têm vaga.
-8. **Ganchos por criativo:** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.
-9. Como o ID do anúncio chega (referral da Meta ou código no texto pré-preenchido).
+8. Aluguel tradicional nas unidades das faixas de renda. A temporada já está confirmada como proibida nelas; o aluguel tradicional parece que também, mas falta confirmar.
+9. **Ganchos por criativo:** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.
+10. Como o ID do anúncio chega (referral da Meta ou código no texto pré-preenchido).
