@@ -108,8 +108,7 @@
           "locacao_tradicional",
           "locacao_temporada"
         ],
-        "statusUsos": "a_validar",
-        "observacao": "Locação por temporada depende do texto da convenção (bloqueio de go-live dos criativos 26 a 30)."
+        "statusUsos": "validado"
       },
       {
         "codigoInterno": "HMP",
@@ -172,9 +171,9 @@
         "categorias": [
           "R2V"
         ],
-        "status": "a_validar",
-        "textoCliente": "As unidades de mercado livre podem ser usadas para locação por temporada (Airbnb), conforme a convenção.",
-        "observacao": "Bloqueio de go-live dos criativos 26 a 30. Enquanto a_validar, o agente não afirma nem nega."
+        "status": "validado",
+        "exposicao": "proativo",
+        "textoCliente": "As unidades de mercado livre podem ser usadas para locação por temporada (Airbnb), conforme a convenção."
       },
       "composicaoRenda": {
         "aceita": null,
@@ -383,11 +382,10 @@
       },
       {
         "tema": "locacao_temporada_permitida",
-        "respostaAprovada": "Isso depende das regras da convenção do condomínio, e prefiro não afirmar sem essa confirmação. Deixo a sua dúvida registrada para o especialista verificar com você.",
+        "respostaAprovada": "Sim. As unidades de mercado livre podem ser usadas para locação por temporada, como Airbnb, conforme a convenção do condomínio. As unidades das faixas de renda são para moradia. O especialista mostra na tabela quais unidades se encaixam.",
         "fatosUsados": [
           "politicas.locacaoTemporada"
-        ],
-        "observacao": "Resposta provisória enquanto o fato estiver a_validar."
+        ]
       },
       {
         "tema": "condominio_iptu_financiamento",
@@ -407,7 +405,6 @@
     ],
     "pendencias": [
       "Preço a partir de, por tipologia e por categoria",
-      "Texto da convenção sobre locação por temporada",
       "Portaria 24h",
       "Condomínio e IPTU de referência",
       "Regras de sauna e mirante",
@@ -449,8 +446,7 @@
         "moradiaAtual",
         "recursosEntrada",
         "usaCarro",
-        "prazoCompra",
-        "idade"
+        "prazoCompra"
       ],
       "camposHandoffExtras": [
         "orgaoOuRegiaoTrabalho",
@@ -516,8 +512,7 @@
         "recursosEntrada",
         "regiaoTrabalho",
         "profissao",
-        "prazoCompra",
-        "idade"
+        "prazoCompra"
       ],
       "camposHandoffExtras": [
         "composicaoCompra",
@@ -556,8 +551,7 @@
     {
       "id": "investidor_airbnb",
       "nome": "Investidor Airbnb",
-      "status": "bloqueada",
-      "motivoStatus": "Aguardando validação da convenção sobre locação por temporada.",
+      "status": "ativa",
       "criativos": {
         "de": 26,
         "ate": 30,
@@ -586,8 +580,7 @@
         "interessePacoteMobilia",
         "profissao",
         "decisor",
-        "prazoCompra",
-        "idade"
+        "prazoCompra"
       ],
       "camposHandoffExtras": [
         "experienciaLocacao",
@@ -619,7 +612,7 @@
         "7 elevadores, mini mercado, academia, piscinas e Sky Gourmet."
       ],
       "instrucoesPorPolitica": [
-        "locacaoTemporada: se validada e permitida, use como argumento principal e no gancho ('com Airbnb liberado'). Enquanto a_validar, não afirme nem negue; registre a dúvida para o especialista.",
+        "locacaoTemporada: use como argumento principal e no gancho ('com Airbnb liberado'), sempre ligada às unidades de mercado livre e sem prometer diária, ocupação ou retorno.",
         "Se o lead quiser operar temporada e o produto não permitir, diga com clareza e consulte outros produtos."
       ]
     },
@@ -657,8 +650,7 @@
         "mobiliaEGestao",
         "profissao",
         "decisor",
-        "prazoCompra",
-        "idade"
+        "prazoCompra"
       ],
       "camposHandoffExtras": [
         "cidadeOrigem",
@@ -668,7 +660,7 @@
       ],
       "armadilhas": [
         "Não presumir que viaja a trabalho nem que quer alugar nos períodos vagos.",
-        "Uso híbrido não é benefício garantido: depende de unidade e da convenção.",
+        "Uso híbrido (morar e alugar por temporada) só nas unidades de mercado livre; não ofereça para quem vai comprar nas faixas de renda.",
         "Perguntar mobília e gestão só se o uso pretendido for híbrido.",
         "Cidade de origem e região dos compromissos ficam para depois do agendamento."
       ],
@@ -692,7 +684,7 @@
         "Reunião online antes da próxima viagem, ou visita quando estiver na cidade."
       ],
       "instrucoesPorPolitica": [
-        "locacaoTemporada: uso híbrido só nas categorias permitidas pela política. Enquanto a_validar, registre o interesse e diga que o especialista confirma a viabilidade."
+        "locacaoTemporada: pode oferecer o uso híbrido quando o lead mostrar interesse em alugar nos períodos vagos, só nas categorias permitidas pela política."
       ]
     }
   ],
@@ -714,8 +706,7 @@
       "moradiaAtual",
       "recursosEntrada",
       "decisor",
-      "prazoCompra",
-      "idade"
+      "prazoCompra"
     ],
     "formatosAtendimento": [
       "visita_presencial",

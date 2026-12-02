@@ -28,7 +28,7 @@ Fontes lidas:
 
 **Persona fica no Produto, não na Tipologia.** Toda persona trabalha mais de uma planta (o Investidor foca no studio mas "sempre cita o 2 dormitórios"; o Casal abre pelo 2 dormitórios e oferece o studio a quem está sozinho). Quem define a persona é o criativo, e a ligação com a tipologia é só uma preferência (`tipologiasFoco`, `categoriasElegiveis`).
 
-**Por que não há cadastro global de persona:** os materiais do Joy Lapa, Lagú, SWA Horizon e The One Saúde mostram personas de mesmo nome com regras opostas (Airbnb a validar no TBV, liberado no The One, proibido no Joy Lapa; composição de renda vetada no discurso do TBV e argumento central no Joy Lapa), além de muitas personas que só existem num produto. Com herança, a sobrescrita por produto cobriria quase todos os campos.
+**Por que não há cadastro global de persona:** os materiais do Joy Lapa, Lagú, SWA Horizon e The One Saúde mostram personas de mesmo nome com regras opostas (Airbnb liberado no TBV só nas unidades de mercado livre, liberado no The One, proibido no Joy Lapa; composição de renda vetada no discurso do TBV e argumento central no Joy Lapa), além de muitas personas que só existem num produto. Com herança, a sobrescrita por produto cobriria quase todos os campos.
 
 **Divisão entre persona e produto:** o que é verdade do produto (locação por temporada, composição de renda, permuta, vagas, usos e faixas de renda) fica num bloco `politicas` do Produto. A persona carrega o que pode repetir à vontade (tom, gancho, perguntas, argumentos, armadilhas), referências ao produto (`tipologiasFoco`, `categoriasElegiveis`) e `instrucoesPorPolitica`, que dizem como agir diante de cada política. Assim, quando a AAM validar a convenção, a mudança acontece em um lugar só e vale para o Investidor e o Viajante ao mesmo tempo.
 
@@ -56,7 +56,7 @@ Fontes lidas:
 
 ### 3.2 Contexto do produto (tool)
 
-Políticas (locação por temporada, composição de renda, permuta, vagas, usos permitidos), endereço, status "pronto", escopo residencial (lojas do térreo fora da venda), tipologias (25,02 m² e 43,26 m² com opção de retirar um quarto), categorias de unidade com teto de renda, usos permitidos e rótulo, lazer e serviços, pontos de referência com distância, janela de visitas e formatos, preço "a partir de", mobília (memorial + pacotes), unidade de 46 m² dos vídeos, respostas aprovadas às 9 objeções, restrições (portaria 24h, Airbnb antes da convenção, sauna e mirante) e pendências.
+Políticas (locação por temporada, composição de renda, permuta, vagas, usos permitidos), endereço, status "pronto", escopo residencial (lojas do térreo fora da venda), tipologias (25,02 m² e 43,26 m² com opção de retirar um quarto), categorias de unidade com teto de renda, usos permitidos e rótulo, lazer e serviços, pontos de referência com distância, janela de visitas e formatos, preço "a partir de", mobília (memorial + pacotes), unidade de 46 m² dos vídeos, respostas aprovadas às 9 objeções, restrições (portaria 24h, sauna e mirante) e pendências.
 
 Cada fato leva dois atributos que resolvem metade das divergências abaixo:
 
@@ -93,7 +93,7 @@ Cada fato leva dois atributos que resolvem metade das divergências abaixo:
 
 ## 4. Divergências que precisam de decisão
 
-Os itens 1 a 5 foram decididos em 02/dez/2026, sem depender do time negocial. Princípio geral: o agente não segue script. O núcleo define como ele conduz e o que ele nunca faz; os roteiros e o playbook servem de referência de como ele soa, não de regra. Os itens 6 a 13 seguem com a recomendação, ainda sem decisão.
+Os itens 1 a 7 foram decididos em 02/dez/2026, sem depender do time negocial. Princípio geral: o agente não segue script. O núcleo define como ele conduz e o que ele nunca faz; os roteiros e o playbook servem de referência de como ele soa, não de regra. Os itens 8 a 13 seguem com a recomendação, ainda sem decisão.
 
 **1. Script ou linha de raciocínio.** O playbook v2.1 numera mensagens; os docx de 26/nov dizem o contrário.
 *Decisão:* raciocínio no núcleo; scripts e roteiros viram exemplos de tom na persona.
@@ -146,10 +146,10 @@ Critérios propostos para o interesse real, que entram no núcleo por valerem pa
 Como `nivelIntencao` já existe na ficha, os sinais podem ir no próprio registro da qualificação. Gravar a lista de sinais num campo próprio facilita os evals e o DASH, mas fica para quando a tool for escrita.
 
 **6. Airbnb no discurso.** O playbook abre o Funil 3 com "unidades liberadas na convenção para Airbnb". O docx 03 proíbe essa frase antes da validação da convenção, e os dois checklists tratam a convenção como bloqueio de go-live.
-*Recomendação:* fato `locacao_temporada` com `status: a_validar`. Quando a AAM confirmar o texto, ele vira proativo para Investidor e Viajante. Até lá os criativos 26 a 30 não deveriam rodar, e o gancho padrão do Investidor não pode citar "Airbnb liberado" (ajustei no arquivo).
+*Decisão:* a locação por temporada está confirmada no Torre Bela Vista, nas unidades de mercado livre. A política fica `validado` e `proativo`, a persona Investidor Airbnb e os criativos 26 a 30 estão liberados, e o gancho do Investidor pode citar "Airbnb liberado". Continua proibido prometer diária, ocupação ou retorno.
 
 **7. Perguntas depois do agendamento.** A quantidade e a ordem mudam entre as fontes (Servidor: 6 no playbook, 4 nos roteiros; o playbook pede prazo e objetivo, os roteiros não). Idade aparece em todas, mas o docx 01 diz "somente quando necessária ao processo comercial".
-*Recomendação:* a persona lista os campos por prioridade, o agente pergunta só o que falta, no máximo 4. E vale a equipe justificar a idade no TBV: no Joy Lapa ela tem uso claro (prazo máximo do financiamento na Caixa), mas aqui não aparece motivo, e coletar só o necessário é o que a LGPD pede.
+*Decisão:* sem rigidez. A persona lista os campos por prioridade e o agente pergunta só o que falta e o que ajuda o especialista, sem número fixo nem uma por mensagem. Coletar só o necessário: a idade saiu das perguntas do Torre Bela Vista, porque aqui não tem uso (no Joy Lapa tem, pelo prazo máximo do financiamento).
 
 **8. Resgate e no-show.** Playbook: D+1, D+3, D+7 com encerramento. Roteiros: D+1 e D+3, que encerra e manda para a Carteira. No-show: +30 min (playbook), +1h30 (roteiros) ou aferição entre +1h e +1h30. O desenho da Fase 1 é outro: nudges só dentro da janela de 24h, nada depois das 22h, pergunta pós-visita 1h depois do horário, lead parado marcado para remarketing em 3 dias sem envio, e o agente não encerra a conversa por conta própria.
 *Recomendação:* manter o desenho da Fase 1 e avisar a equipe que não existe D+3 nem D+7 com template. Os textos deles podem servir de referência de tom para os nudges.
@@ -176,12 +176,11 @@ Como `nivelIntencao` já existe na ficha, os sinais podem ir no próprio registr
 Consolidado dos dois checklists com o que faltou nos materiais:
 
 1. Preço "a partir de" por tipologia e por categoria de unidade.
-2. Texto exato da convenção sobre locação por temporada nas unidades de mercado livre.
-3. Portaria 24h (confirmação formal da AAM).
-4. Condomínio e IPTU de referência, com periodicidade.
-5. Regras de acesso à sauna e ao mirante.
-6. Janela de visitas e duração da visita, como compromisso operacional.
-7. Distâncias e nomes oficiais das áreas comuns.
-8. Quais unidades têm vaga.
-9. **Ganchos por criativo:** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.
-10. Como o ID do anúncio chega (referral da Meta ou código no texto pré-preenchido).
+2. Portaria 24h (confirmação formal da AAM).
+3. Condomínio e IPTU de referência, com periodicidade.
+4. Regras de acesso à sauna e ao mirante.
+5. Janela de visitas e duração da visita, como compromisso operacional.
+6. Distâncias e nomes oficiais das áreas comuns.
+7. Quais unidades têm vaga.
+8. **Ganchos por criativo:** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.
+9. Como o ID do anúncio chega (referral da Meta ou código no texto pré-preenchido).
