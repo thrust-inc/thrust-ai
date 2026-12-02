@@ -148,8 +148,10 @@ Como `nivelIntencao` já existe na ficha, os sinais podem ir no próprio registr
 **6. Airbnb no discurso.** O playbook abre o Funil 3 com "unidades liberadas na convenção para Airbnb". O docx 03 proíbe essa frase antes da validação da convenção, e os dois checklists tratam a convenção como bloqueio de go-live.
 *Decisão:* a locação por temporada está confirmada no Torre Bela Vista só nas unidades de mercado livre; nas faixas de renda (HMP e HIS-2) vale a lei municipal, que a proíbe e restringe também o aluguel tradicional. Pelo Decreto 63.130/2024, alterado pelo 64.244/2025:
 - quem compra precisa comprovar, com certidão, que a renda familiar cabe na faixa;
-- por 10 anos contados da conclusão da obra, a unidade só pode ser alugada para família também dentro da faixa, com certidão e cláusula no contrato, e o aluguel não passa de 30% da renda máxima da faixa;
+- por 10 anos, a unidade só pode ser alugada para família também dentro da faixa, com certidão e cláusula no contrato, e o aluguel não passa de 30% da renda máxima da faixa;
 - aluguel de curta duração não conta como moradia para o regime, e a Prefeitura trata isso como proibição expressa.
+
+Os 10 anos contam da expedição do certificado de conclusão (o Habite-se), pelo decreto, ou da venda à família enquadrada, pela Lei 16.050/2014, art. 47, §8º. A lei prevalece, mas o agente diz só "durante 10 anos", sem marco inicial. A exigência de não ter outro imóvel residencial, citada na página da Secretaria de Habitação, não aparece no decreto nem na Portaria SEHAB 61/2024, que define os critérios de enquadramento (só renda familiar). Ela não entra como regra.
 
 A regra entra como fato `regras_faixas_renda` (validado, reativo), e a resposta aprovada sobre Airbnb cita a restrição. Fontes: [Decreto 63.130/2024 consolidado](https://legislacao.prefeitura.sp.gov.br/decreto-63130-de-19-de-janeiro-de-2024) e [página da Secretaria de Habitação](https://prefeitura.sp.gov.br/web/habitacao/w/his-e-hmp-entenda-quem-pode-acessar-os-im%C3%B3veis-e-como-funcionam-as-regras-da-habita%C3%A7%C3%A3o-popular-em-s%C3%A3o-paulo). A política fica `validado` e `proativo`, a persona Investidor Airbnb e os criativos 26 a 30 estão liberados, e o gancho do Investidor pode citar "Airbnb liberado". Continua proibido prometer diária, ocupação ou retorno.
 
@@ -187,6 +189,5 @@ Consolidado dos dois checklists com o que faltou nos materiais:
 5. Duração da visita (a janela já está confirmada).
 6. Distâncias e nomes oficiais das áreas comuns.
 7. Quais unidades têm vaga.
-8. Se quem compra nas faixas de renda pode ter outro imóvel residencial. A Secretaria de Habitação diz que não, mas o decreto não traz essa regra.
-9. **Ganchos por criativo:** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.
-10. Como o ID do anúncio chega (referral da Meta ou código no texto pré-preenchido).
+8. **Ganchos por criativo:** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.
+9. Como o ID do anúncio chega (referral da Meta ou código no texto pré-preenchido).

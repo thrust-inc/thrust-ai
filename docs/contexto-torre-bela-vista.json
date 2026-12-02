@@ -122,7 +122,7 @@
           "locacao_tradicional"
         ],
         "statusUsos": "validado",
-        "observacao": "O playbook apresenta esta faixa ao lead como 'de 6 a 10 salários mínimos'. Decreto municipal 63.130/2024, alterado pelo 64.244/2025: comprador com renda familiar comprovada na faixa (certidão); por 10 anos da conclusão da obra, locação só para família enquadrada, com certidão e cláusula no contrato, aluguel até 30% da renda máxima da faixa; aluguel de curta duração (Airbnb) fora do regime e proibido segundo a Prefeitura."
+        "observacao": "O playbook apresenta esta faixa ao lead como 'de 6 a 10 salários mínimos'. Decreto municipal 63.130/2024, alterado pelo 64.244/2025: comprador com renda familiar comprovada na faixa (certidão); por 10 anos, locação só para família enquadrada, com certidão e cláusula no contrato, aluguel até 30% da renda máxima da faixa; aluguel de curta duração (Airbnb) fora do regime e proibido segundo a Prefeitura."
       },
       {
         "codigoInterno": "HIS-2",
@@ -133,7 +133,7 @@
           "locacao_tradicional"
         ],
         "statusUsos": "validado",
-        "observacao": "Decreto municipal 63.130/2024, alterado pelo 64.244/2025: comprador com renda familiar comprovada na faixa (certidão); por 10 anos da conclusão da obra, locação só para família enquadrada, com certidão e cláusula no contrato, aluguel até 30% da renda máxima da faixa; aluguel de curta duração (Airbnb) fora do regime e proibido segundo a Prefeitura."
+        "observacao": "Decreto municipal 63.130/2024, alterado pelo 64.244/2025: comprador com renda familiar comprovada na faixa (certidão); por 10 anos, locação só para família enquadrada, com certidão e cláusula no contrato, aluguel até 30% da renda máxima da faixa; aluguel de curta duração (Airbnb) fora do regime e proibido segundo a Prefeitura."
       }
     ],
     "faixasRenda": [
@@ -337,18 +337,11 @@
       {
         "id": "regras_faixas_renda",
         "tema": "uso_unidade",
-        "texto": "Nas unidades das faixas de renda, quem compra precisa comprovar que a renda familiar está dentro da faixa. Por 10 anos depois da conclusão da obra, elas só podem ser alugadas para famílias também dentro da faixa, com valor de aluguel limitado, e não podem ser usadas para temporada (Airbnb). É regra da Prefeitura de São Paulo para esse tipo de unidade.",
+        "texto": "Nas unidades das faixas de renda, quem compra precisa comprovar que a renda familiar está dentro da faixa. Durante 10 anos, elas só podem ser alugadas para famílias também dentro da faixa, com valor de aluguel limitado, e não podem ser usadas para temporada (Airbnb). É regra da Prefeitura de São Paulo para esse tipo de unidade.",
         "status": "validado",
         "exposicao": "reativo",
-        "fonte": "Decreto municipal 63.130/2024, arts. 5º a 7º-A, com as alterações do Decreto 64.244/2025"
-      },
-      {
-        "id": "outro_imovel_faixas_renda",
-        "tema": "uso_unidade",
-        "texto": "Quem compra nas faixas de renda não pode ter outro imóvel residencial.",
-        "status": "a_validar",
-        "exposicao": "reativo",
-        "observacao": "Aparece na página da Secretaria de Habitação, mas não no texto do decreto. Se valer, afasta das faixas de renda quem já tem imóvel (Viajante, investidor)."
+        "fonte": "Decreto municipal 63.130/2024, arts. 5º a 7º-A, com as alterações do Decreto 64.244/2025; critérios de renda e certidão na Portaria SEHAB 61/2024",
+        "observacao": "O texto não diz de quando contam os 10 anos de propósito. O decreto conta da expedição do certificado de conclusão (o Habite-se); a Lei 16.050/2014, art. 47, §8º (Lei 17.975/2023), conta da venda à família enquadrada. A lei prevalece sobre o decreto, mas o agente não precisa citar o marco."
       },
       {
         "id": "teto_venda_faixas_renda",
@@ -439,7 +432,6 @@
       "Duração da visita",
       "Distâncias e nomes oficiais das áreas comuns",
       "Unidades com vaga",
-      "Se a exigência de não ter outro imóvel residencial vale nas faixas de renda (citada pela Prefeitura, ausente do decreto)",
       "Gancho de cada um dos 35 criativos",
       "Forma de chegada do ID do anúncio (referral ou texto pré-preenchido)"
     ]
@@ -690,7 +682,7 @@
       "armadilhas": [
         "Não presumir que viaja a trabalho nem que quer alugar nos períodos vagos.",
         "Uso híbrido (morar e alugar por temporada) só nas unidades de mercado livre; não ofereça para quem vai comprar nas faixas de renda.",
-        "Nas faixas de renda, a renda familiar precisa caber na faixa e a regra de não ter outro imóvel está a confirmar; quem já tem imóvel na cidade de origem tende ao mercado livre.",
+        "Nas faixas de renda, a renda familiar precisa caber na faixa; quem ganha acima disso só compra no mercado livre.",
         "Perguntar mobília e gestão só se o uso pretendido for híbrido.",
         "Cidade de origem e região dos compromissos ficam para depois do agendamento."
       ],
