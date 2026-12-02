@@ -385,7 +385,7 @@
       },
       {
         "tema": "locacao_temporada_permitida",
-        "respostaAprovada": "Sim. As unidades de mercado livre podem ser usadas para locação por temporada, como Airbnb, conforme a convenção do condomínio. As unidades das faixas de renda são para moradia. O especialista mostra na tabela quais unidades se encaixam.",
+        "respostaAprovada": "Sim. As unidades de mercado livre podem ser usadas para locação por temporada, como Airbnb, conforme a convenção do condomínio. Nas unidades das faixas de renda a temporada não é permitida, mas o aluguel tradicional é. O especialista mostra na tabela quais unidades se encaixam.",
         "fatosUsados": [
           "politicas.locacaoTemporada"
         ]
