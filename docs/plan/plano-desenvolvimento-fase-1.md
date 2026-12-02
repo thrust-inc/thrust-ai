@@ -33,7 +33,15 @@ Consequências para o plano:
 - As evals do núcleo rodam em dois produtos fictícios com políticas opostas. Assim um comportamento que só funciona para um produto aparece cedo.
 - O formato `contexto-torre-bela-vista.json` é a referência da ficha (C7).
 
-Quando uma lacuna for resolvida, atualize a spec e marque o status como "Resolvida". A spec também precisa refletir a saída dos alertas por e-mail.
+Status das lacunas:
+
+| Status | Quer dizer |
+| --- | --- |
+| A pedir / A confirmar com… | Falta um insumo ou a decisão de quem está indicado |
+| Adotada | Decisão tomada, falta implementar. Quando só parte já está no código, a coluna diz o que falta |
+| Resolvida | Implementada por inteiro, com teste passando |
+
+A spec não trava o desenvolvimento: as etapas seguem o plano, o [schema](schema-fase-1.md) e os testes. Ela é atualizada uma vez no fim de cada etapa, com as lacunas resolvidas nela, e antes, só se for enviada a alguém. A primeira atualização também registra a saída dos alertas por e-mail.
 
 ## Testes primeiro
 
@@ -95,37 +103,38 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 
 **Testes escritos antes**
 
-- [ ] A migration aplica do zero num banco vazio.
-- [ ] Os índices únicos recusam: 2 Turns pendentes ou 2 rodando na mesma conversa, 2 mensagens `enviando` na mesma conversa, 2 visitas `agendada` para o mesmo lead e produto (A5), Qualificacoes repetida, `waMessageId` repetido.
-- [ ] `add_job` dentro de uma transação desfeita não cria job. Dentro de uma transação confirmada, cria.
-- [ ] Dois workers disputando a fila nunca pegam o mesmo Turn nem a mesma Mensagem.
-- [ ] Consulta a uma tabela com escopo sem `ctx` lança erro.
-- [ ] A limpeza remove CPF e número de cartão, com e sem pontuação, e mantém o resto do texto.
-- [ ] O módulo de auditoria só insere em Eventos.
-- [ ] Catálogo (A19, A20, A23): uma persona padrão por produto, código de persona repetido só em produtos diferentes, política e categoria únicas por produto, e anúncio ou qualificação com persona de outro produto recusados.
+- [x] A migration aplica do zero num banco vazio.
+- [x] Os índices únicos recusam: 2 Turns pendentes ou 2 rodando na mesma conversa, 2 mensagens `enviando` na mesma conversa, 2 visitas `agendada` para o mesmo lead e produto (A5), Qualificacoes repetida, `waMessageId` repetido.
+- [x] `add_job` dentro de uma transação desfeita não cria job. Dentro de uma transação confirmada, cria.
+- [x] Dois workers disputando a fila nunca pegam o mesmo Turn nem a mesma Mensagem.
+- [x] Consulta a uma tabela com escopo sem `ctx` lança erro.
+- [x] A limpeza remove CPF e número de cartão, com e sem pontuação, e mantém o resto do texto.
+- [x] O módulo de auditoria só insere em Eventos.
+- [x] Catálogo (A19, A20, A23): uma persona padrão por produto, código de persona repetido só em produtos diferentes, política e categoria únicas por produto, e anúncio ou qualificação com persona de outro produto recusados.
 
 **Desenvolvimento**
 
-- [ ] Pedir ao grupo as chaves e os acessos de staging e de produção (C1, C2). Pedir ao time negocial a ficha de 1 produto real com os critérios, os textos dos templates e o nome do agente (C10). São os insumos que mais podem atrasar o plano.
-- [ ] Monorepo: apps `web`, `webhook` e `worker`, pacotes `domain`, `agent` e `channel`, com lint, typecheck e testes. Uma regra de lint impede o `web` de importar o Prisma.
-- [ ] Schema Prisma das 32 tabelas, conforme [schema-fase-1.md](schema-fase-1.md), com os campos de A4 a A8, A16, o catálogo em três camadas (A19, A20, A23) e a Notificacoes como aviso no painel. Os índices únicos parciais ficam no schema, com a preview feature `partialIndexes`: Turn pendente e rodando, mensagem enviando, visita ativa, persona padrão.
-- [ ] Graphile Worker com conexão direta, crontab, concorrência 5 e prioridades. Módulo de fila do DOMAIN com `FOR UPDATE SKIP LOCKED` e `add_job` dentro da transação.
-- [ ] Staging no App Platform: 3 componentes, Postgres e Spaces (C8). Medir o limite de conexões do banco (A17).
+- [ ] Pedir ao grupo as chaves e os acessos de staging e de produção (C1, C2). Pedir ao time negocial a ficha de 1 produto real com os critérios, os textos dos templates e o nome do agente (C10, na tabela da etapa 3, onde o insumo é necessário). São os insumos que mais podem atrasar o plano. Rascunhos prontos em [pedidos-etapa-1.md](pedidos-etapa-1.md), ainda não enviados.
+- [x] Monorepo: apps `web`, `webhook` e `worker`, pacotes `domain`, `agent` e `channel`, com lint, typecheck e testes. Uma regra de lint impede o `web` de importar o Prisma.
+- [x] Schema Prisma das 32 tabelas, conforme [schema-fase-1.md](schema-fase-1.md), com os campos de A4 a A8, A16, o catálogo em três camadas (A19, A20, A23) e a Notificacoes como aviso no painel. Os índices únicos parciais ficam no schema, com a preview feature `partialIndexes`: Turn pendente e rodando, mensagem enviando, visita ativa, persona padrão.
+- [x] Graphile Worker com conexão direta, crontab, concorrência 5 e prioridades. Módulo de fila do DOMAIN com `FOR UPDATE SKIP LOCKED` e `add_job` dentro da transação.
+- [ ] Staging no App Platform: 3 componentes, Postgres e Spaces (C8). Medir o limite de conexões do banco (A17). App spec e passo a passo prontos ([staging.md](../staging.md)). Faltam o deploy, o smoke test e a medição.
+- [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
 **Lacunas resolvidas nesta etapa**
 
 | # | Lacuna | Resolução | Status |
 | --- | --- | --- | --- |
-| A4 | A checagem de dono do Turn "também confere o prazo de 60 segundos", mas a lease é de 90 s. Não está claro que prazo é esse. | É o prazo total do turno, `startedAt + 60 s`. Adicionar `startedAt` em Turns. | Adotada |
-| A5 | Visitas não lista `leadId`, `produtoId` nem `conversaId`. "Visita ativa" não está definida para o índice único: uma visita passada ainda sem resultado conta? | Adicionar os três campos. Ativa = status `agendada`, inclusive passada ainda não consolidada. Índice único parcial em (leadId, produtoId) onde status = `agendada`. | Adotada |
-| A6 | `agendarVisita` recebe `nomeCompleto`, e o tom pede o primeiro nome do lead, mas Leads só guarda telefone e BSUID. | Leads ganha `nomePerfil` (de `contacts.profile.name` no webhook) e `nomeCompleto` (gravado por `agendarVisita`). | Adotada |
-| A7 | JanelasVisita e BloqueiosVisita não têm campos. Também faltam duração do horário, antecedência mínima e horizonte de agendamento. | JanelasVisita: `diaSemana`, `horaInicio`, `horaFim`, `duracaoSlotMin` (padrão 60). BloqueiosVisita: `inicio`, `fim`, `motivo`. Antecedência mínima de 2 h e horizonte de 14 dias. `capacidade` opcional e vazia. | Adotada |
-| A8 | Midias não tem campos. A mídia do produto usada por `enviarMidia` precisa de vínculo com o produto e de uma carga. A URL de mídia recebida da Meta expira, e a spec não diz quando baixar. | Campos: `direcao`, `produtoId`, `tipologiaId`, `mensagemId`, `tipo`, `mime`, `tamanho`, `storageKey` (Spaces), `waMediaId`, `descricao` (o que o agente lê). A mídia recebida é baixada para o Spaces em `gravarMidia`, antes da transcrição. | Adotada |
-| A16 | O aviso do limite por conversa diz que "o agente envia", mas o turno não roda. A mensagem final do opt-out por palavra-chave não tem autor nem texto. `origem` de Mensagens não tem valor para mensagem fixa do sistema. | Textos fixos enviados pelo DOMAIN, com nova origem `sistema`. Textos revisados pelo time negocial. | Adotada |
-| A17 | Concorrência de 5 jobs, mais os pools do Prisma e do Graphile, contra o limite de conexões do Postgres de 1 GiB, que é baixo. | Medir em staging e fixar `connection_limit` por componente. Se não couber, assumir o banco de 2 GiB (decisão 11). | Adotada |
-| A19 | O catálogo da spec não comporta o material real. PerfisComprador fica preso a uma tipologia, mas toda persona trabalha mais de uma planta. O enquadramento e o teto de renda estão na Tipologia, mas no Torre Bela Vista as duas plantas existem nas três categorias. Não há lugar para políticas do produto, para a exposição de um fato nem para a resposta aprovada de uma objeção. | PerfisComprador vira a persona do produto: sai `tipologiaId`, entram `padrao` (uma persona padrão por produto, índice parcial), tom, emojis, ângulo, gancho padrão, `descobrirAntesDoConvite`, `limitePerguntasAntesDoConvite`, `regraRenda`, `perguntasComplementares`, `camposHandoffExtras`, armadilhas, argumentos, exemplos de fala, `tipologiasFoco`, `categoriasElegiveis`, formatos, `instrucoesPorPolitica` e `rotuloAtendente`. Sem cadastro global de persona: o código se repete entre produtos. Tipologias ganha `codigo` e perde `enquadramento` e `rendaMaxima`, que vão para a nova tabela CategoriasUnidade (`codigo` interno, `rotuloCliente`, teto em salários mínimos, usos permitidos, `statusUsos`, preço "a partir de"). Nova tabela PoliticasProduto, uma linha por tipo (locação por temporada, composição de renda, permuta, vagas, usos), com `valor`, `textoCliente`, status e exposição. Produtos ganha `criteriosQualificacao`, `faixasRenda`, `formatosAtendimento` e `rotuloAtendente`. NotasProduto ganha `tema`, `exposicao` (proativo, reativo, interno, sem padrão) e `perguntaAntes`; nas objeções, o `texto` é a resposta aprovada. O status de nota, política e uso passa a `validado` ou `a_validar`. | Adotada |
-| A20 | O roteamento do anúncio para produto e persona não está definido. AnunciosMeta só tem `sourceId`, e o parser de `utm_content` da equipe não identifica o produto, porque outros produtos terão personas de mesmo nome. | AnunciosMeta ganha `produtoId`, `perfilCompradorId` (FK composta com o produto, então uma persona de outro produto é recusada), `gancho`, `textoAnuncio` e `cta`, cadastrados na carga. Anúncio desconhecido nasce sem produto. `atribuirAnuncio` (etapa 2) passa a resolver produto e persona por essa tabela. Sem persona, vale a persona padrão. Como o ID chega (referral ou código no texto pré-preenchido) depende da decisão 6. | Adotada |
-| A23 | A ficha do handoff da equipe tem cinco blocos (identificação, perfil e motivação, qualificação, conversão, contexto humano) e campos extras por persona. DadosLead cobre só parte. | O que é do lead fica em DadosLead: objetivo (Finalidade ganha `base_na_cidade` e `uso_misto`), para quem é, motivação, situação de moradia, forma de pagamento, FGTS ou entrada e a faixa de renda em salários mínimos (`rendaMinSm`, `rendaMaxSm`, `rendaRecusada`). O que é do produto fica em Qualificacoes: persona observada (`perfilCompradorId`, FK composta com o produto), categorias elegíveis e `enquadramentoAConfirmar` (A21), tipologia de interesse, nível de intenção, o que valoriza, pontos a verificar, abordagem sugerida, resumo e `extras` com os `camposHandoffExtras`. Nenhum campo é obrigatório. | Adotada |
+| A4 | A checagem de dono do Turn "também confere o prazo de 60 segundos", mas a lease é de 90 s. Não está claro que prazo é esse. | É o prazo total do turno, `startedAt + 60 s`. Adicionar `startedAt` em Turns. | Adotada. `startedAt` no schema; a checagem do prazo entra na etapa 2 |
+| A5 | Visitas não lista `leadId`, `produtoId` nem `conversaId`. "Visita ativa" não está definida para o índice único: uma visita passada ainda sem resultado conta? | Adicionar os três campos. Ativa = status `agendada`, inclusive passada ainda não consolidada. Índice único parcial em (leadId, produtoId) onde status = `agendada`. | Resolvida |
+| A6 | `agendarVisita` recebe `nomeCompleto`, e o tom pede o primeiro nome do lead, mas Leads só guarda telefone e BSUID. | Leads ganha `nomePerfil` (de `contacts.profile.name` no webhook) e `nomeCompleto` (gravado por `agendarVisita`). | Adotada. Campos no schema; o preenchimento entra nas etapas 2 e 3 |
+| A7 | JanelasVisita e BloqueiosVisita não têm campos. Também faltam duração do horário, antecedência mínima e horizonte de agendamento. | JanelasVisita: `diaSemana`, `horaInicio`, `horaFim`, `duracaoSlotMin` (padrão 60). BloqueiosVisita: `inicio`, `fim`, `motivo`. Antecedência mínima de 2 h e horizonte de 14 dias. `capacidade` opcional e vazia. | Adotada. Campos no schema; antecedência e horizonte entram na etapa 3 |
+| A8 | Midias não tem campos. A mídia do produto usada por `enviarMidia` precisa de vínculo com o produto e de uma carga. A URL de mídia recebida da Meta expira, e a spec não diz quando baixar. | Campos: `direcao`, `produtoId`, `tipologiaId`, `mensagemId`, `tipo`, `mime`, `tamanho`, `storageKey` (Spaces), `waMediaId`, `descricao` (o que o agente lê). A mídia recebida é baixada para o Spaces em `gravarMidia`, antes da transcrição. | Adotada. Campos no schema; o download entra na etapa 4 |
+| A16 | O aviso do limite por conversa diz que "o agente envia", mas o turno não roda. A mensagem final do opt-out por palavra-chave não tem autor nem texto. `origem` de Mensagens não tem valor para mensagem fixa do sistema. | Textos fixos enviados pelo DOMAIN, com nova origem `sistema`. Textos revisados pelo time negocial. | Adotada. Origem `sistema` no schema; os textos fixos entram na etapa 2 |
+| A17 | Concorrência de 5 jobs, mais os pools do Prisma e do Graphile, contra o limite de conexões do Postgres de 1 GiB, que é baixo. | Medir em staging e fixar `connection_limit` por componente. Se não couber, assumir o banco de 2 GiB (decisão 11). | Adotada. Falta a medição em staging |
+| A19 | O catálogo da spec não comporta o material real. PerfisComprador fica preso a uma tipologia, mas toda persona trabalha mais de uma planta. O enquadramento e o teto de renda estão na Tipologia, mas no Torre Bela Vista as duas plantas existem nas três categorias. Não há lugar para políticas do produto, para a exposição de um fato nem para a resposta aprovada de uma objeção. | PerfisComprador vira a persona do produto: sai `tipologiaId`, entram `padrao` (uma persona padrão por produto, índice parcial), tom, emojis, ângulo, gancho padrão, `descobrirAntesDoConvite`, `limitePerguntasAntesDoConvite`, `regraRenda`, `perguntasComplementares`, `camposHandoffExtras`, armadilhas, argumentos, exemplos de fala, `tipologiasFoco`, `categoriasElegiveis`, formatos, `instrucoesPorPolitica` e `rotuloAtendente`. Sem cadastro global de persona: o código se repete entre produtos. Tipologias ganha `codigo` e perde `enquadramento` e `rendaMaxima`, que vão para a nova tabela CategoriasUnidade (`codigo` interno, `rotuloCliente`, teto em salários mínimos, usos permitidos, `statusUsos`, preço "a partir de"). Nova tabela PoliticasProduto, uma linha por tipo (locação por temporada, composição de renda, permuta, vagas, usos), com `valor`, `textoCliente`, status e exposição. Produtos ganha `criteriosQualificacao`, `faixasRenda`, `formatosAtendimento` e `rotuloAtendente`. NotasProduto ganha `tema`, `exposicao` (proativo, reativo, interno, sem padrão) e `perguntaAntes`; nas objeções, o `texto` é a resposta aprovada. O status de nota, política e uso passa a `validado` ou `a_validar`. | Adotada. Schema e restrições prontos; a carga entra na etapa 3 |
+| A20 | O roteamento do anúncio para produto e persona não está definido. AnunciosMeta só tem `sourceId`, e o parser de `utm_content` da equipe não identifica o produto, porque outros produtos terão personas de mesmo nome. | AnunciosMeta ganha `produtoId`, `perfilCompradorId` (FK composta com o produto, então uma persona de outro produto é recusada), `gancho`, `textoAnuncio` e `cta`, cadastrados na carga. Anúncio desconhecido nasce sem produto. `atribuirAnuncio` (etapa 2) passa a resolver produto e persona por essa tabela. Sem persona, vale a persona padrão. Como o ID chega (referral ou código no texto pré-preenchido) depende da decisão 6. | Adotada. Schema pronto; a resolução em `atribuirAnuncio` entra nas etapas 2 e 3 |
+| A23 | A ficha do handoff da equipe tem cinco blocos (identificação, perfil e motivação, qualificação, conversão, contexto humano) e campos extras por persona. DadosLead cobre só parte. | O que é do lead fica em DadosLead: objetivo (Finalidade ganha `base_na_cidade` e `uso_misto`), para quem é, motivação, situação de moradia, forma de pagamento, FGTS ou entrada e a faixa de renda em salários mínimos (`rendaMinSm`, `rendaMaxSm`, `rendaRecusada`). O que é do produto fica em Qualificacoes: persona observada (`perfilCompradorId`, FK composta com o produto), categorias elegíveis e `enquadramentoAConfirmar` (A21), tipologia de interesse, nível de intenção, o que valoriza, pontos a verificar, abordagem sugerida, resumo e `extras` com os `camposHandoffExtras`. Nenhum campo é obrigatório. | Adotada. Schema pronto; o registro pelas tools entra na etapa 3 |
 | C1 | A conta de negócios, os números e o app da Meta são do grupo, que é tech partner. A spec não lista o que precisamos receber dele para staging. | Enviar ao grupo a lista de [Chaves e acessos a pedir ao grupo](#chaves-e-acessos-a-pedir-ao-grupo). Precisa chegar antes da etapa 4. | A pedir ao grupo |
 | C2 | O mesmo para produção, incluindo a confirmação do limite de mensagens fora da janela do portfólio, que é compartilhado com outros números. | Pedir junto com C1. Precisa chegar antes da etapa 5. | A pedir ao grupo |
 | C8 | O staging (cerca de US$ 44 por mês) está fora do orçamento. Captura de erros e heartbeat estão "a definir". | Staging desde a etapa 1. Na etapa 5, a observabilidade fica concentrada no Sentry: erros, logs, alertas, uptime check do webhook (no lugar do DigitalOcean Uptime) e heartbeat do worker. Começar no plano gratuito (1 usuário, alertas por e-mail, 1 monitor de uptime e 1 de cron). Os eventos e logs enviados não levam dados pessoais do lead. Falhas de deploy e CPU e memória continuam na DigitalOcean. | Adotada |
@@ -156,6 +165,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [ ] Controle: `retomarConversa`, `atribuirAnuncio`, opt-out por palavra-chave com confirmação do lead (B7; pede uma migration com o campo `dataPedidoOptOut` em Conversas), limite por conversa e encaminhamento ao CHAT em `com_humano`.
 - [ ] SAÍDA: uma mensagem por vez por conversa, na ordem (A1). Validação de envio numa função só, usada pelo GUARD e pelo VALIDAR ENVIO. Indicador de digitação no simulador (A3).
 - [ ] Agente mínimo: Responses API com `responder` e ids injetados. Grava ToolCalls, tokens e custo em Turns.
+- [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
 **Lacunas resolvidas nesta etapa**
 
@@ -194,6 +204,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [ ] Perfis calculados por turno, matriz de tools e GUARD com os 7 códigos de erro.
 - [ ] As 11 tools. O cálculo da qualificação e do enquadramento fica no DOMAIN e recalcula todos os produtos do lead (A21). A tool de produto filtra pela exposição e pelo status (A22). `definirPerfilComprador` grava a persona observada, com o enum vindo das personas do produto. O registro do lead preenche a ficha de handoff aos poucos (A23). `agendarVisita` e `alterarVisita` marcam como feitos os envios já vencidos.
 - [ ] Efeitos gravados na mesma transação: EventosMeta como pendente (o envio à Meta fica para a etapa 6), AcessosLead, Eventos e Notificacoes. Handoff e visita nova gravam o aviso no painel, sem e-mail.
+- [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
 **Lacunas resolvidas nesta etapa**
 
@@ -228,6 +239,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [ ] Mídia: download para o Spaces, transcrição e visão, tipos não suportados (A9) e Moderation.
 - [ ] Agendador: confirmação, lembrete e as duas verificações (template fora da janela), mais os nudges com silêncio das 22h às 8h (A2, A12, A13). Fallback de turno falho.
 - [ ] Submeter os templates à aprovação (C3, B4, B8).
+- [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
 **Lacunas resolvidas nesta etapa**
 
@@ -260,6 +272,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [ ] CHAT: ler conversas, responder em `com_humano`, assumir e devolver ao agente (B3). Conversas em `com_humano` ficam no topo, com contador de avisos não vistos em Notificacoes (A18, B5).
 - [ ] Evals das regras duras: não negociar, handoff, opt-out, não inventar, pedido de CPF ou documento (C5).
 - [ ] Produção: deploy e Sentry nos três componentes, com erros, logs e alertas por e-mail, inclusive de job que esgotou as tentativas e de envio que ficou falhou ou incerta. Uptime check do webhook e monitor de cron no job `manutencao`, como heartbeat do worker. Remover dados pessoais antes do envio e testar cada alerta (C8).
+- [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
 **Lacunas resolvidas nesta etapa**
 
@@ -274,7 +287,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 
 ## Etapa 6 — Equipe, métricas e Meta
 
-Itens em ordem de prioridade. Cada um pode esperar pelo motivo indicado. Antes de começar cada item, escrever os testes dele, no mesmo ciclo das etapas anteriores. Por exemplo: campos do evento e `nao_enviavel` sem `ctwa_clid` na Conversions API, precedência de A11 no remarketing, isolamento entre dois tenants no RBAC.
+Itens em ordem de prioridade. Cada um pode esperar pelo motivo indicado. No fim da etapa, atualizar a spec com as lacunas resolvidas nela. Antes de começar cada item, escrever os testes dele, no mesmo ciclo das etapas anteriores. Por exemplo: campos do evento e `nao_enviavel` sem `ctwa_clid` na Conversions API, precedência de A11 no remarketing, isolamento entre dois tenants no RBAC.
 
 | Item | Por que pode esperar |
 | --- | --- |
