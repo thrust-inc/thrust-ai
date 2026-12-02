@@ -384,7 +384,6 @@ erDiagram
     string anguloConexao "A19"
     string ganchoPadrao "A19"
     string[] descobrirAntesDoConvite "A19"
-    int limitePerguntasAntesDoConvite "A19"
     enum regraRenda "A19, sempre, se_financiado"
     string[] perguntasComplementares "A19"
     string[] camposHandoffExtras "A19"

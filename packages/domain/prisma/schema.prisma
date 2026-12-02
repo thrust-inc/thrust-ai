@@ -711,34 +711,33 @@ model PoliticasProduto {
 
 // A19: persona do produto, sem cadastro global. A persona padrão vale quando o anúncio não traz uma.
 model PerfisComprador {
-  id                            String                @id @default(uuid(7)) @db.Uuid
-  produtoId                     String                @db.Uuid
-  codigo                        String
-  nome                          String
-  padrao                        Boolean               @default(false)
-  status                        StatusPerfilComprador @default(ativa)
-  hipotese                      String?
-  tom                           String?
-  emojisMaximo                  Int?
-  anguloConexao                 String?
-  ganchoPadrao                  String?
-  descobrirAntesDoConvite       String[]
-  limitePerguntasAntesDoConvite Int?
-  regraRenda                    RegraRenda?
-  perguntasComplementares       String[]
-  camposHandoffExtras           String[]
-  armadilhas                    String[]
-  argumentosLocais              String[]
-  exemplosFala                  String[]
-  tipologiasFoco                String[] // códigos de Tipologias do mesmo produto
-  categoriasElegiveis           String[] // códigos de CategoriasUnidade do mesmo produto
-  formatosAtendimento           FormatoAtendimento[]
-  instrucoesPorPolitica         Json? // { [TipoPolitica]: instrução }
-  rotuloAtendente               String? // sobrepõe o do produto
-  createdBy                     String?               @db.Uuid
-  updatedBy                     String?               @db.Uuid
-  createdAt                     DateTime              @default(now()) @db.Timestamptz(3)
-  updatedAt                     DateTime              @updatedAt @db.Timestamptz(3)
+  id                      String                @id @default(uuid(7)) @db.Uuid
+  produtoId               String                @db.Uuid
+  codigo                  String
+  nome                    String
+  padrao                  Boolean               @default(false)
+  status                  StatusPerfilComprador @default(ativa)
+  hipotese                String?
+  tom                     String?
+  emojisMaximo            Int?
+  anguloConexao           String?
+  ganchoPadrao            String?
+  descobrirAntesDoConvite String[]
+  regraRenda              RegraRenda?
+  perguntasComplementares String[]
+  camposHandoffExtras     String[]
+  armadilhas              String[]
+  argumentosLocais        String[]
+  exemplosFala            String[]
+  tipologiasFoco          String[] // códigos de Tipologias do mesmo produto
+  categoriasElegiveis     String[] // códigos de CategoriasUnidade do mesmo produto
+  formatosAtendimento     FormatoAtendimento[]
+  instrucoesPorPolitica   Json? // { [TipoPolitica]: instrução }
+  rotuloAtendente         String? // sobrepõe o do produto
+  createdBy               String?               @db.Uuid
+  updatedBy               String?               @db.Uuid
+  createdAt               DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime              @updatedAt @db.Timestamptz(3)
 
   produto       Produtos        @relation(fields: [produtoId], references: [id])
   qualificacoes Qualificacoes[]

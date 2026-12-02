@@ -498,7 +498,6 @@ CREATE TABLE "PerfisComprador" (
     "anguloConexao" TEXT,
     "ganchoPadrao" TEXT,
     "descobrirAntesDoConvite" TEXT[],
-    "limitePerguntasAntesDoConvite" INTEGER,
     "regraRenda" "RegraRenda",
     "perguntasComplementares" TEXT[],
     "camposHandoffExtras" TEXT[],
