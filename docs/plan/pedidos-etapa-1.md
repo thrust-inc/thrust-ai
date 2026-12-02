@@ -1,4 +1,4 @@
-# Pedidos da etapa 1 (C1, C2, B9, C3, C7, C11)
+# Pedidos da etapa 1 (C1, C2, B9, C7, C11)
 
 Rascunhos das duas mensagens que saem na etapa 1. São os insumos que mais podem atrasar o plano. Ver [plano de desenvolvimento](plano-desenvolvimento-fase-1.md#chaves-e-acessos-a-pedir-ao-grupo).
 
@@ -9,9 +9,8 @@ Rascunhos das duas mensagens que saem na etapa 1. São os insumos que mais podem
 | Decisões sobre o material do Torre Bela Vista, a começar pelos critérios de qualificação (B9) | Time negocial | Etapa 3 | A enviar |
 | Pendências de dados do Torre Bela Vista (C11) | Time negocial | Go-live | A enviar |
 | Formato da ficha dos próximos produtos (C7) | Time negocial | Próximo produto | A enviar |
-| Textos dos templates e dos avisos fixos (C3, A16) | Time negocial | Etapa 4 | A enviar |
 
-A ficha do produto real (C10) chegou com o material do Torre Bela Vista. O nome do agente é opcional: sem resposta, ele se apresenta como assistente virtual, sem nome.
+A ficha do produto real (C10) chegou com o material do Torre Bela Vista. O nome do agente é opcional: sem resposta, ele se apresenta como assistente virtual, sem nome. Os textos dos templates e dos avisos fixos (C3, A16) foram definidos pelo desenvolvimento, em [textos-fixos.md](../textos-fixos.md), e não entram no pedido.
 
 ## Mensagem ao grupo
 
@@ -49,7 +48,6 @@ Enviar junto o [mapa de ingestão](../mapa-ingestao-torre-bela-vista.md), que tr
 >
 > 1. **Dados pendentes do Torre Bela Vista** (seção 5). O primeiro trava o início do atendimento: o preço "a partir de" por tipologia e por categoria. Depois: a duração da visita, portaria 24h, condomínio e IPTU de referência, regras da sauna e do mirante, distâncias e nomes oficiais das áreas comuns, quais unidades têm vaga e os ganchos de cada criativo. Enquanto um dado não vem, o agente não afirma nada sobre ele e diz que o especialista confirma.
 > 2. **Formato dos próximos produtos.** Vamos enviar um modelo de ficha com as partes do produto, das personas e dos anúncios. Se os próximos produtos vierem nesse formato, eles entram sem retrabalho.
-> 3. **Textos dos templates**, que a Meta precisa aprovar antes do uso: confirmação da visita (24 h antes), lembrete (2 h antes) e as duas perguntas de "como foi a visita?". Também os textos fixos do sistema: a pergunta que confirma o opt-out (pedindo para o lead responder "sim"), a mensagem final do opt-out e o aviso pedindo para o lead aguardar quando ele manda mensagens demais. Os lembretes do playbook servem de ponto de partida.
 >
 > Opcional: se quiserem um nome para o agente, é só nos dizer. Sem nome, ele se apresenta como assistente virtual.
 >
