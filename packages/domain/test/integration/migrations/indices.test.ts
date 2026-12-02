@@ -72,3 +72,81 @@ test('recusa waMessageId repetido', async () => {
   await mensagem();
   await assert.rejects(mensagem(), violaUnico);
 });
+
+// Catálogo em três camadas (A19, A20).
+async function inserirPersona(produtoId: string, codigo: string, padrao = false) {
+  const { rows } = await pool.query(
+    `INSERT INTO "PerfisComprador" (id, "produtoId", codigo, nome, padrao, "updatedAt")
+     VALUES (gen_random_uuid(), $1, $2, $2, $3, now()) RETURNING id`,
+    [produtoId, codigo, padrao],
+  );
+  return rows[0].id as string;
+}
+
+async function outroProduto() {
+  const { rows } = await pool.query(
+    `INSERT INTO "Produtos" (id, "tenantId", nome, "financiamentosAceitos", "regioesAtendidas", "updatedAt")
+     VALUES (gen_random_uuid(), $1, 'Outro', '{}', '{}', now()) RETURNING id`,
+    [base.tenantId],
+  );
+  return rows[0].id as string;
+}
+
+const violaFk = { code: '23503' };
+
+test('recusa 2 personas padrão no mesmo produto (A19)', async () => {
+  await inserirPersona(base.produtoId, 'padrao', true);
+  await assert.rejects(inserirPersona(base.produtoId, 'padrao_2', true), violaUnico);
+  await inserirPersona(base.produtoId, 'casal');
+  await inserirPersona(base.produtoId, 'servidor');
+});
+
+test('aceita persona de mesmo código em produtos diferentes, sem cadastro global (A19)', async () => {
+  await inserirPersona(base.produtoId, 'casal');
+  await inserirPersona(await outroProduto(), 'casal');
+  await assert.rejects(inserirPersona(base.produtoId, 'casal'), violaUnico);
+});
+
+test('recusa anúncio ligado a persona de outro produto (A20)', async () => {
+  const personaDeOutro = await inserirPersona(await outroProduto(), 'casal');
+  const anuncio = (perfilId: string) =>
+    pool.query(
+      `INSERT INTO "AnunciosMeta" (id, "sourceId", "produtoId", "perfilCompradorId", "updatedAt")
+       VALUES (gen_random_uuid(), gen_random_uuid()::text, $1, $2, now())`,
+      [base.produtoId, perfilId],
+    );
+  await assert.rejects(anuncio(personaDeOutro), violaFk);
+  await anuncio(await inserirPersona(base.produtoId, 'casal'));
+});
+
+test('recusa qualificação com persona observada de outro produto (A23)', async () => {
+  const personaDeOutro = await inserirPersona(await outroProduto(), 'casal');
+  await assert.rejects(
+    pool.query(
+      `INSERT INTO "Qualificacoes" (id, "leadId", "produtoId", "perfilCompradorId", "updatedAt")
+       VALUES (gen_random_uuid(), $1, $2, $3, now())`,
+      [base.leadId, base.produtoId, personaDeOutro],
+    ),
+    violaFk,
+  );
+});
+
+test('recusa política repetida e categoria repetida no mesmo produto (A19)', async () => {
+  const politica = () =>
+    pool.query(
+      `INSERT INTO "PoliticasProduto" (id, "produtoId", tipo, valor, exposicao, "updatedAt")
+       VALUES (gen_random_uuid(), $1, 'composicao_renda', '{}', 'reativo', now())`,
+      [base.produtoId],
+    );
+  await politica();
+  await assert.rejects(politica(), violaUnico);
+
+  const categoria = () =>
+    pool.query(
+      `INSERT INTO "CategoriasUnidade" (id, "produtoId", codigo, "rotuloCliente", "updatedAt")
+       VALUES (gen_random_uuid(), $1, 'HIS-2', 'até 6 salários mínimos', now())`,
+      [base.produtoId],
+    );
+  await categoria();
+  await assert.rejects(categoria(), violaUnico);
+});
