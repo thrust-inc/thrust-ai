@@ -41,16 +41,15 @@ A ficha do produto real (C10) chegou com o material do Torre Bela Vista. O nome 
 
 ## Mensagem ao time negocial
 
-Enviar junto o [mapa de ingestão](../mapa-ingestao-torre-bela-vista.md), que traz as divergências (seção 4) e as pendências (seção 5) em detalhe.
+Enviar junto o [mapa de ingestão](../mapa-ingestao-torre-bela-vista.md), que traz as pendências (seção 5) em detalhe.
 
-> **Assunto:** Agente de WhatsApp: decisões e dados que faltam do Torre Bela Vista
+> **Assunto:** Agente de WhatsApp: dados que faltam do Torre Bela Vista
 >
 > Olá! Recebemos o material do Torre Bela Vista e já organizamos tudo para o agente. Separamos o que é comportamento do agente, igual para todo produto, do que é do empreendimento e de cada persona. O mapa em anexo mostra essa separação. Para seguir, precisamos de:
 >
-> 1. **Decisões sobre o material.** O playbook, os roteiros e os documentos dos agentes divergem em alguns pontos, e o mapa traz a nossa recomendação para cada um (seção 4). O mais urgente é a definição de lead qualificado: quem vai financiar e prefere não informar a faixa de renda pode agendar a visita? Nossa proposta é que sim, com o enquadramento a confirmar pelo especialista. Também precisamos saber se a idade é mesmo necessária no Torre Bela Vista.
-> 2. **Dados pendentes do Torre Bela Vista** (seção 5). Os dois primeiros travam o início do atendimento: a janela e a duração das visitas como compromisso da operação, e o preço "a partir de" por tipologia e por categoria. Depois: o texto da convenção sobre locação por temporada, portaria 24h, condomínio e IPTU de referência, regras da sauna e do mirante, distâncias e nomes oficiais das áreas comuns, quais unidades têm vaga e os ganchos de cada criativo. Enquanto um dado não vem, o agente não afirma nada sobre ele e diz que o especialista confirma.
-> 3. **Formato dos próximos produtos.** Vamos enviar um modelo de ficha com as partes do produto, das personas e dos anúncios. Se os próximos produtos vierem nesse formato, eles entram sem retrabalho.
-> 4. **Textos dos templates**, que a Meta precisa aprovar antes do uso: confirmação da visita (24 h antes), lembrete (2 h antes) e as duas perguntas de "como foi a visita?". Também os textos fixos do sistema: a pergunta que confirma o opt-out (pedindo para o lead responder "sim"), a mensagem final do opt-out e o aviso pedindo para o lead aguardar quando ele manda mensagens demais. Os lembretes do playbook servem de ponto de partida.
+> 1. **Dados pendentes do Torre Bela Vista** (seção 5). Os dois primeiros travam o início do atendimento: a janela e a duração das visitas como compromisso da operação, e o preço "a partir de" por tipologia e por categoria. Depois: o texto da convenção sobre locação por temporada, portaria 24h, condomínio e IPTU de referência, regras da sauna e do mirante, distâncias e nomes oficiais das áreas comuns, quais unidades têm vaga e os ganchos de cada criativo. Enquanto um dado não vem, o agente não afirma nada sobre ele e diz que o especialista confirma.
+> 2. **Formato dos próximos produtos.** Vamos enviar um modelo de ficha com as partes do produto, das personas e dos anúncios. Se os próximos produtos vierem nesse formato, eles entram sem retrabalho.
+> 3. **Textos dos templates**, que a Meta precisa aprovar antes do uso: confirmação da visita (24 h antes), lembrete (2 h antes) e as duas perguntas de "como foi a visita?". Também os textos fixos do sistema: a pergunta que confirma o opt-out (pedindo para o lead responder "sim"), a mensagem final do opt-out e o aviso pedindo para o lead aguardar quando ele manda mensagens demais. Os lembretes do playbook servem de ponto de partida.
 >
 > Opcional: se quiserem um nome para o agente, é só nos dizer. Sem nome, ele se apresenta como assistente virtual.
 >

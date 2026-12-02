@@ -153,21 +153,18 @@
       }
     ],
     "criteriosQualificacao": {
-      "status": "pendente_decisao",
-      "proposta": {
-        "obrigatorios": [
-          "objetivo",
-          "formaPagamento"
-        ],
-        "condicionais": [
-          {
-            "campo": "faixaRenda",
-            "quando": "formaPagamento = financiado"
-          }
-        ],
-        "recusaFaixaRenda": "permite agendar com enquadramento a confirmar"
-      },
-      "observacao": "Ver item 5 do mapa de ingestão. Playbook exige renda ou pagamento compatível; docx dizem que renda nunca condiciona o agendamento."
+      "obrigatorios": [
+        "objetivo",
+        "formaPagamento"
+      ],
+      "condicionais": [
+        {
+          "campo": "faixaRenda",
+          "quando": "formaPagamento = financiado"
+        }
+      ],
+      "recusaFaixaRenda": "não reprova; enquadramento a confirmar",
+      "observacao": "Só a compatibilidade, conferida pelo sistema. O interesse real é julgado pelo agente com os critérios do núcleo (item 5 do mapa de ingestão)."
     },
     "politicas": {
       "locacaoTemporada": {
@@ -447,7 +444,6 @@
         "objetivoUso",
         "faixaRenda"
       ],
-      "limitePerguntasAntesDoConvite": 4,
       "regraRenda": "sempre",
       "perguntasComplementares": [
         "moradiaAtual",
@@ -512,7 +508,6 @@
         "lifestyle",
         "faixaRenda"
       ],
-      "limitePerguntasAntesDoConvite": 4,
       "regraRenda": "sempre",
       "bifurcacao": "Se o imóvel for só para o lead, trocar para 'você', apresentar studio e 2 dormitórios (home office) e registrar personaObservada = solteiro_urbano.",
       "perguntasComplementares": [
@@ -584,7 +579,6 @@
         "formaPagamento",
         "faixaRenda"
       ],
-      "limitePerguntasAntesDoConvite": 4,
       "regraRenda": "se_financiado",
       "perguntasComplementares": [
         "tipologiaPreferida",
@@ -655,7 +649,6 @@
         "formaPagamento",
         "faixaRenda"
       ],
-      "limitePerguntasAntesDoConvite": 4,
       "regraRenda": "se_financiado",
       "perguntasComplementares": [
         "tipologiaPreferida",
@@ -714,7 +707,6 @@
       "composicao",
       "faixaRendaOuFormaPagamento"
     ],
-    "limitePerguntasAntesDoConvite": 4,
     "regraRenda": "sempre",
     "observacaoRenda": "Moradia: faixa de renda. Investimento: forma de pagamento.",
     "perguntasComplementares": [

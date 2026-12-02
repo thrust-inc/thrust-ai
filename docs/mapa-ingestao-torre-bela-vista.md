@@ -93,26 +93,57 @@ Cada fato leva dois atributos que resolvem metade das divergências abaixo:
 
 ## 4. Divergências que precisam de decisão
 
-Cada item traz minha recomendação, mas a decisão é sua ou da equipe.
+Os itens 1 a 5 foram decididos em 02/dez/2026, sem depender do time negocial. Princípio geral: o agente não segue script. O núcleo define como ele conduz e o que ele nunca faz; os roteiros e o playbook servem de referência de como ele soa, não de regra. Os itens 6 a 13 seguem com a recomendação, ainda sem decisão.
 
 **1. Script ou linha de raciocínio.** O playbook v2.1 numera mensagens; os docx de 26/nov dizem o contrário.
-*Recomendação:* raciocínio no núcleo, scripts como exemplos de tom na persona. Vale confirmar com a equipe qual material é o vigente, porque não dá para saber a data do playbook.
+*Decisão:* raciocínio no núcleo; scripts e roteiros viram exemplos de tom na persona.
 
 **2. Momento do convite.** Playbook: 5ª mensagem. Roteiros: 6ª no Servidor e "entre a 4ª e a 5ª" nas diretrizes. Docx: quando houver sinais, com a 5ª ou 6ª como referência.
-*Recomendação:* sinais no núcleo, mais um teto por persona (`limitePerguntasAntesDoConvite`, hoje 4), medido em eval.
+*Decisão:* o convite vem quando o lead estiver qualificado (item 5). Sem teto de perguntas: o campo `limitePerguntasAntesDoConvite` saiu da persona e do schema.
 
 **3. Uso do nome.** Playbook: em todas as mensagens. Roteiros: em 3 pontos (após a apresentação, no convite, na confirmação). Docx 01 sugere uma abertura que nem pede o nome; docx 02 a 04 tornam o nome obrigatório no primeiro contato.
-*Recomendação:* pedir na primeira mensagem quando não houver no contexto e usar nos 3 pontos dos roteiros. Nome em toda mensagem soa robótico.
+*Decisão:* pedir na primeira mensagem quando não houver no contexto. Os 3 pontos dos roteiros são referência, não regra: o núcleo pede uso moderado, nunca em toda mensagem.
 
 **4. Uma pergunta por mensagem.** O playbook é estrito, mas os próprios roteiros quebram a regra: Casal ("FGTS ou entrada? E em qual região trabalham?"), Viajante etapa 2 do playbook ("de qual cidade e com que frequência?"), lead direto do Servidor (nome + órgão). Os docx admitem perguntas complementares juntas.
-*Recomendação:* estrito, com uma única exceção: responder a pergunta do lead e pedir o nome na mesma mensagem.
+*Decisão:* sem restrição por enquanto. Se perguntas acumuladas virarem problema, os evals mostram e a regra volta.
 
-**5. Renda e definição de lead qualificado.** Este é o ponto mais importante.
-- Playbook: SQL exige (1) resposta à triagem, (2) renda ou forma de pagamento compatível e (3) janela aceita.
-- Docx: renda nunca é condição para agendar; Investidor e Viajante só perguntam renda se a compra for financiada.
-- Seu desenho: lead qualificado é o requisito mínimo para atendimento humano.
+**5. Lead qualificado.** Playbook: SQL exige triagem, renda ou pagamento compatível e janela aceita. Docx: renda nunca condiciona o agendamento.
+*Decisão:* lead qualificado é o requisito mínimo para o atendimento humano (visita, reunião ou transferência), e o julgamento é do agente, porque interesse real é subjetivo. Os dois pilares são **renda compatível** e **interesse real de compra**: curioso não é qualificado, mesmo com renda; quem prefere não informar a renda pode ser qualificado, se o interesse estiver claro.
 
-A pergunta que fica: **quem responde "prefiro não informar" e vai financiar pode agendar?** No Torre Bela Vista existe estoque para todas as faixas (até 6 SM, até 10 SM e mercado livre), então "renda compatível" quase nunca reprova ninguém. O critério serve mais para saber qual tabela o especialista leva. Uma saída é qualificado = objetivo + forma de pagamento + faixa de renda quando financiado, permitindo agendar com enquadramento "a confirmar" quando houver recusa. Coloquei isso como `criteriosQualificacao` no produto, marcado como pendente.
+A divisão entre agente e sistema:
+
+| Parte | Quem decide | Como |
+| :--- | :--- | :--- |
+| Compatibilidade | Sistema (DOMAIN) | `criteriosQualificacao` do produto: objetivo e forma de pagamento conhecidos e, se financiado, faixa de renda dentro de alguma categoria do produto. "Prefiro não informar" não reprova; vira enquadramento a confirmar. Renda ou uso declarados fora de todas as categorias desqualificam |
+| Interesse real | Agente | Marca o lead como qualificado citando os sinais que observou. O sistema recusa a marcação se a compatibilidade não bate, e grava os sinais para auditoria e eval |
+
+Critérios propostos para o interesse real, que entram no núcleo por valerem para qualquer produto:
+
+*Sinais de interesse real*
+
+- **Prazo:** quer comprar ou se mudar num horizonte concreto ("este ano", "quando vencer o aluguel").
+- **Recursos:** sabe de onde vem o dinheiro (entrada guardada, FGTS, crédito aprovado ou simulado, venda de outro imóvel, compra à vista).
+- **Motivação concreta:** um motivo que existe hoje (casamento, trabalho novo, sair do aluguel, plano de investimento definido), não "um dia".
+- **Decisão:** é quem decide ou já envolveu quem decide.
+- **Perguntas de comprador:** planta, andar, entrega, documentação, condições, condomínio, comparação com imóveis que já viu. Perguntar só o preço não conta.
+- **Visita:** pede a visita ou aceita com disponibilidade concreta.
+
+*Sinais de curiosidade*
+
+- "Só olhando", "talvez no futuro", "daqui a uns anos".
+- Sem prazo, sem recurso e sem motivação, com respostas vagas.
+- Some depois de saber o preço, ou pergunta só pelo preço.
+- O objetivo não é comprar: alugar, pesquisa de mercado, corretor ou concorrente sondando.
+- Quem conversa não decide e não tem como envolver quem decide.
+
+*Regra de decisão*
+
+- Qualificado: compatibilidade atendida e **pelo menos dois sinais de interesse, sendo um deles prazo, recursos ou motivação concreta**. Perguntas e aceite da visita mostram engajamento, mas sozinhos podem ser curiosidade.
+- Sem renda declarada, o agente precisa de **recursos** ou **prazo** entre os sinais, porque são eles que substituem a informação que faltou.
+- Sinal de curiosidade explícito ("só olhando", "não é para agora") pesa mais que engajamento: o agente não marca como qualificado e segue a conversa sem pressionar.
+- Na dúvida, o agente faz mais uma pergunta de descoberta, nunca uma pergunta que entregue o critério ("você tem interesse real?").
+
+Como `nivelIntencao` já existe na ficha, os sinais podem ir no próprio registro da qualificação. Gravar a lista de sinais num campo próprio facilita os evals e o DASH, mas fica para quando a tool for escrita.
 
 **6. Airbnb no discurso.** O playbook abre o Funil 3 com "unidades liberadas na convenção para Airbnb". O docx 03 proíbe essa frase antes da validação da convenção, e os dois checklists tratam a convenção como bloqueio de go-live.
 *Recomendação:* fato `locacao_temporada` com `status: a_validar`. Quando a AAM confirmar o texto, ele vira proativo para Investidor e Viajante. Até lá os criativos 26 a 30 não deveriam rodar, e o gancho padrão do Investidor não pode citar "Airbnb liberado" (ajustei no arquivo).
