@@ -147,12 +147,6 @@ enum TipoNota {
   pendencia
 }
 
-// A19: status de um fato, política ou uso. O agente só afirma o que está validado.
-enum StatusValidacao {
-  validado
-  a_validar
-}
-
 // A19, A22: proativo pode ser oferecido, reativo só se o lead perguntar, interno nunca vai ao lead.
 enum Exposicao {
   proativo
@@ -684,19 +678,18 @@ model Tipologias {
 
 // A19: categoria de unidade (ex.: HIS, HMP, mercado livre). Independe da tipologia.
 model CategoriasUnidade {
-  id             String          @id @default(uuid(7)) @db.Uuid
-  produtoId      String          @db.Uuid
+  id             String      @id @default(uuid(7)) @db.Uuid
+  produtoId      String      @db.Uuid
   codigo         String // interno, nunca vai ao lead (A22); UK por produto
   rotuloCliente  String
-  tetoRendaSm    Decimal?        @db.Decimal(6, 2) // vazio = sem teto
+  tetoRendaSm    Decimal?    @db.Decimal(6, 2) // vazio = sem teto
   usosPermitidos UsoImovel[]
-  statusUsos     StatusValidacao @default(a_validar)
-  precoMin       Decimal?        @db.Decimal(12, 2) // "a partir de"
+  precoMin       Decimal?    @db.Decimal(12, 2) // "a partir de"
   observacao     String?
-  createdBy      String?         @db.Uuid
-  updatedBy      String?         @db.Uuid
-  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime        @updatedAt @db.Timestamptz(3)
+  createdBy      String?     @db.Uuid
+  updatedBy      String?     @db.Uuid
+  createdAt      DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime    @updatedAt @db.Timestamptz(3)
 
   produto Produtos @relation(fields: [produtoId], references: [id])
 
@@ -705,18 +698,17 @@ model CategoriasUnidade {
 
 // A19: o que é verdade do produto. A persona só diz como agir (instrucoesPorPolitica).
 model PoliticasProduto {
-  id           String          @id @default(uuid(7)) @db.Uuid
-  produtoId    String          @db.Uuid
+  id           String       @id @default(uuid(7)) @db.Uuid
+  produtoId    String       @db.Uuid
   tipo         TipoPolitica
   valor        Json // forma por tipo, ex.: { aceita, maximoPessoas } em composicao_renda
   textoCliente String?
-  status       StatusValidacao @default(a_validar)
   exposicao    Exposicao
   observacao   String?
-  createdBy    String?         @db.Uuid
-  updatedBy    String?         @db.Uuid
-  createdAt    DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime        @updatedAt @db.Timestamptz(3)
+  createdBy    String?      @db.Uuid
+  updatedBy    String?      @db.Uuid
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @db.Timestamptz(3)
 
   produto Produtos @relation(fields: [produtoId], references: [id])
 
@@ -763,21 +755,20 @@ model PerfisComprador {
 }
 
 model NotasProduto {
-  id            String          @id @default(uuid(7)) @db.Uuid
-  produtoId     String          @db.Uuid
-  tipologiaId   String?         @db.Uuid
+  id            String    @id @default(uuid(7)) @db.Uuid
+  produtoId     String    @db.Uuid
+  tipologiaId   String?   @db.Uuid
   tipo          TipoNota
   tema          String? // ex.: seguranca, localizacao, vaga
   titulo        String
   texto         String // nas objeções, a resposta aprovada
   perguntaAntes String? // A19, objeções: o que perguntar antes de responder
-  status        StatusValidacao @default(a_validar)
   exposicao     Exposicao
   fonte         String?
-  createdBy     String?         @db.Uuid
-  updatedBy     String?         @db.Uuid
-  createdAt     DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime        @updatedAt @db.Timestamptz(3)
+  createdBy     String?   @db.Uuid
+  updatedBy     String?   @db.Uuid
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
 
   produto   Produtos    @relation(fields: [produtoId], references: [id])
   tipologia Tipologias? @relation(fields: [produtoId, tipologiaId], references: [produtoId, id], onDelete: Restrict, onUpdate: Restrict)

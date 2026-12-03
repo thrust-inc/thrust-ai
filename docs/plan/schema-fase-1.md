@@ -361,7 +361,6 @@ erDiagram
     string rotuloCliente "A19"
     decimal tetoRendaSm "A19, vazio = sem teto"
     enum[] usosPermitidos "A19, moradia, locacao_tradicional, locacao_temporada"
-    enum statusUsos "A19, validado, a_validar"
     decimal precoMin "A19, a partir de"
     string observacao
   }
@@ -371,7 +370,6 @@ erDiagram
     enum tipo "A19, UK por produto"
     json valor "A19, forma por tipo"
     string textoCliente "A19"
-    enum status "A19, validado, a_validar"
     enum exposicao "A19, proativo, reativo, interno"
     string observacao
   }
@@ -409,7 +407,6 @@ erDiagram
     string titulo
     string texto "nas objeções, a resposta aprovada"
     string perguntaAntes "A19, objeções"
-    enum status "validado, a_validar"
     enum exposicao "A19, proativo, reativo, interno"
     string fonte
   }
@@ -427,7 +424,7 @@ erDiagram
 
 PerfisComprador é a persona do produto. Não há cadastro global: o mesmo código (por exemplo, `casal`) pode existir em vários produtos, cada um com as próprias regras. A persona não aponta para uma tipologia; `tipologiasFoco` e `categoriasElegiveis` são preferências, validadas na carga.
 
-O que é verdade do produto fica em PoliticasProduto, CategoriasUnidade e NotasProduto. A persona só diz como agir diante de cada política (`instrucoesPorPolitica`). A tool de produto não devolve nada `interno` e troca códigos de categoria pelo `rotuloCliente` (A22). `exposicao` não tem padrão: quem carrega a ficha decide.
+O que é verdade do produto fica em PoliticasProduto, CategoriasUnidade e NotasProduto. Não há status de validação: item preenchido vale, e item em branco (política sem valor, nota sem texto) não tem resposta, e o agente diz que o especialista confirma. A persona só diz como agir diante de cada política (`instrucoesPorPolitica`). A tool de produto não devolve nada `interno` e troca códigos de categoria pelo `rotuloCliente` (A22). `exposicao` não tem padrão: quem carrega a ficha decide.
 
 Os demais campos de AnunciosMeta dependem do uso da Marketing API (decisão 6).
 

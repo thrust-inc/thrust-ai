@@ -25,6 +25,16 @@ test('a migration aplica do zero num banco vazio', async () => {
       ],
     );
 
+    // O catálogo não tem status de validação: item preenchido vale, item em branco não tem resposta.
+    const status = await pool.query(
+      `SELECT table_name, column_name FROM information_schema.columns
+       WHERE table_schema = 'public' AND column_name IN ('status', 'statusUsos')
+         AND table_name IN ('NotasProduto', 'PoliticasProduto', 'CategoriasUnidade')`,
+    );
+    assert.deepEqual(status.rows, []);
+    const tipo = await pool.query(`SELECT 1 FROM pg_type WHERE typname = 'StatusValidacao'`);
+    assert.equal(tipo.rowCount, 0);
+
     const graphile = await pool.query(`SELECT 1 FROM pg_namespace WHERE nspname = 'graphile_worker'`);
     assert.equal(graphile.rowCount, 1);
   } finally {
