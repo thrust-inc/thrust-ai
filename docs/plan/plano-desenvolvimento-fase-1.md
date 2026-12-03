@@ -193,7 +193,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [x] `transferirParaHumano`: pedido do lead sem qualificação `qualificado` em nenhum produto é recusado com `nao_qualificado`. Irritação ou reclamação passa sem qualificação.
 - [x] `alterarVisita`: remarcar limpa e recalcula as marcas e não gera novo evento da Meta.
 - [x] `encerrarConversa` com motivo `opt_out` (B7): envia a mesma pergunta de confirmação e não encerra a conversa antes da resposta do lead.
-- [ ] `buscarProdutos`: só produtos ativos, só com requisitos atendidos, sem os desqualificados, no máximo 3.
+- [x] `buscarProdutos`: só produtos ativos, só com requisitos atendidos, sem os desqualificados, no máximo 3.
 - [x] EventosMeta: a primeira qualificação de uma atribuição gera um evento, e a segunda não.
 - [x] Produto completo (A24): a função diz se o produto está completo e, se não estiver, o que falta. O import recusa gravar `ativo` um produto incompleto.
 - [ ] Contexto (A14): data e hora no fuso do produto, só notas com texto, as últimas 40 mensagens, mensagens incerta e falhou marcadas.
