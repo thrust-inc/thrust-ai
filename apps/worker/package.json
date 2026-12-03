@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "dependencies": {
+    "@thrust/domain": "^0.0.0",
+    "graphile-worker": "^0.18.0"
+  },
   "scripts": {
     "dev": "node --env-file-if-exists=../../.env --watch src/index.ts",
     "start": "node src/index.ts",
