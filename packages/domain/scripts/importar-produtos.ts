@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { criarDb, criarPool, relogioDoSistema } from '../src/base/index.ts';
-import { lerArquivoProduto, importarProduto } from '../src/catalogo/index.ts';
+import { lerArquivoProduto, importarProduto, avaliarProdutoCompleto } from '../src/catalogo/index.ts';
 
 const url = process.env.DATABASE_URL_DIRECT;
 if (!url) throw new Error('DATABASE_URL_DIRECT não definida');
@@ -19,8 +19,21 @@ const arquivos = pedidos.length
       .sort()
       .map((a) => resolve(pasta, a));
 
-// Lê tudo antes de gravar: um arquivo inválido não deixa a carga pela metade.
+// Lê e confere tudo antes de gravar: um arquivo inválido não deixa a carga pela metade.
 const cargas = arquivos.map((a) => ({ arquivo: a, carga: lerArquivoProduto(JSON.parse(readFileSync(a, 'utf8'))) }));
+let recusado = false;
+for (const { arquivo, carga } of cargas) {
+  const { completo, faltando, avisos } = avaliarProdutoCompleto(carga);
+  for (const aviso of avisos) console.warn(`${carga.produto.codigo}: aviso: ${aviso}`);
+  if (!completo) {
+    const msg = `${carga.produto.codigo}: incompleto, falta: ${faltando.join('; ')}`;
+    if (carga.produto.status === 'ativo') {
+      recusado = true;
+      console.error(`${msg}. Não pode ficar ativo (${arquivo}).`);
+    } else console.warn(msg);
+  }
+}
+if (recusado) process.exit(1);
 const db = criarDb(criarPool(url, 2, process.env.DATABASE_CA_CERT));
 try {
   for (const { arquivo, carga } of cargas) {

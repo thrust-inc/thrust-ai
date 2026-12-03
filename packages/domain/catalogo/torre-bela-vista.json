@@ -18,7 +18,7 @@
   "produto": {
     "codigo": "torre_bela_vista",
     "nome": "Torre Bela Vista",
-    "status": "ativo",
+    "status": "rascunho",
     "fusoHorario": "America/Sao_Paulo",
     "incorporadora": "AAM",
     "endereco": {

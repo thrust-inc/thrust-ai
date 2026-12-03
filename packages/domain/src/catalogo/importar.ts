@@ -4,6 +4,7 @@
 // Bloqueios de visita são da operação e não são tocados.
 import type { Db, Relogio } from '../base/index.ts';
 import type { CargaProduto } from './arquivo.ts';
+import { avaliarProdutoCompleto, ErroProdutoIncompleto } from './completo.ts';
 
 // O Prisma tipa Json como InputJsonValue, que não aceita interfaces sem index signature.
 const json = (v: unknown) => v as object;
@@ -14,6 +15,11 @@ export async function importarProduto(
   carga: CargaProduto,
   relogio: Relogio,
 ): Promise<{ tenantId: string; produtoId: string }> {
+  // A24: produto incompleto não fica ativo. Sem ativação, não há campanha nem indicação do produto.
+  if (carga.produto.status === 'ativo') {
+    const { completo, faltando } = avaliarProdutoCompleto(carga);
+    if (!completo) throw new ErroProdutoIncompleto(carga.produto.codigo, faltando);
+  }
   const agora = relogio.agora();
   const datas = { createdAt: agora, updatedAt: agora };
   return db.cliente().$transaction(

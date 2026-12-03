@@ -18,7 +18,7 @@
     "situacaoObra": "pronto",
     "rotuloAtendente": "especialista de vendas",
     "prazoMaximoMeses": 12,
-    "precoAPartirDe": { "valor": null },
+    "precoAPartirDe": { "valor": 450000 },
     "janelaVisitas": {
       "diasSemana": ["seg", "ter", "qua", "qui", "sex", "sab", "dom"],
       "inicio": "10:00",

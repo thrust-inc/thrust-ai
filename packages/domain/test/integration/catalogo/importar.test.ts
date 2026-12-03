@@ -2,7 +2,7 @@ import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
-import { criarDb, relogioFixo, lerArquivoProduto, importarProduto } from '../../../src/index.ts';
+import { criarDb, relogioFixo, lerArquivoProduto, importarProduto, ErroProdutoIncompleto } from '../../../src/index.ts';
 
 const db = criarDb(novoPool());
 const pool = novoPool();
@@ -56,7 +56,7 @@ test('importa o produto com tudo o que o arquivo traz', async () => {
   });
   const { rows: produto } = await pool.query(`SELECT * FROM "Produtos" WHERE id = $1`, [r.produtoId]);
   assert.equal(produto[0].codigo, 'torre_bela_vista');
-  assert.equal(produto[0].status, 'ativo');
+  assert.equal(produto[0].status, 'rascunho', 'sem o preço, o Torre Bela Vista não fica ativo');
   assert.deepEqual(produto[0].criteriosQualificacao.obrigatorios, ['objetivo', 'formaPagamento']);
 
   const { rows: janela } = await pool.query(
@@ -144,4 +144,19 @@ test('dois produtos da mesma incorporadora ficam no mesmo tenant', async () => {
   const c = await contagens();
   assert.equal(c.Tenants, 1);
   assert.equal(c.Produtos, 2);
+});
+
+test('produto incompleto não é gravado como ativo, e nada do arquivo entra (A24)', async () => {
+  const a = structuredClone(TBV);
+  a.produto.status = 'ativo';
+  await assert.rejects(importarProduto(db, lerArquivoProduto(a), relogio), (e: unknown) => {
+    assert.ok(e instanceof ErroProdutoIncompleto);
+    assert.deepEqual(e.faltando, ['preço "a partir de"']);
+    return true;
+  });
+  assert.equal(Number((await pool.query(`SELECT count(*) FROM "Produtos"`)).rows[0].count), 0);
+
+  a.produto.precoAPartirDe = { valor: 320000 };
+  await importarProduto(db, lerArquivoProduto(a), relogio);
+  assert.equal((await pool.query(`SELECT status FROM "Produtos"`)).rows[0].status, 'ativo');
 });
