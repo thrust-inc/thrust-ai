@@ -9,3 +9,5 @@ export {
 export type { JanelaLocal, Bloqueio } from './horarios.ts';
 export { obterJanelaVisitas, horariosLivres } from './janela.ts';
 export type { JanelaVisitas } from './janela.ts';
+export { calcularPerfil, TOOLS_DO_AGENTE } from './perfil.ts';
+export type { Perfil, PerfilDoTurno, NomeTool, VisitaEmFoco } from './perfil.ts';
