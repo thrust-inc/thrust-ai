@@ -8,7 +8,13 @@ export type {
   RequisitoQualificacao,
   Compatibilidade,
 } from './compatibilidade.ts';
-export { gravarDadosLead, recalcularQualificacoes, marcarInteresse } from './qualificacao.ts';
+export {
+  gravarDadosLead,
+  recalcularQualificacoes,
+  marcarInteresse,
+  paraCompatibilidade,
+  produtoParaCompatibilidade,
+} from './qualificacao.ts';
 export type { DadosLeadInformados, QualificacaoCalculada, Interesse, ResultadoMarcacao } from './qualificacao.ts';
 export { buscarProdutos, MAXIMO_PRODUTOS_BUSCA } from './busca.ts';
 export type { FiltrosBusca, ProdutoEncontrado } from './busca.ts';

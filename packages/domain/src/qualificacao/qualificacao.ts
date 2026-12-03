@@ -2,7 +2,7 @@
 // calculada aqui, bate e o modelo marcou o interesse real com sinais que seguem a regra do núcleo.
 // Todo dado novo recalcula todos os produtos do lead. Quando a compatibilidade deixa de bater, a
 // marcação é apagada: se o dado voltar, o modelo precisa marcar de novo.
-import type { Relogio, Transacao } from '../base/index.ts';
+import type { Cliente, Relogio, Transacao } from '../base/index.ts';
 import { registrarEvento } from '../auditoria/index.ts';
 import { concederAcesso, registrarEventoMeta } from '../efeitos/index.ts';
 import type { CriteriosQualificacao } from '../catalogo/index.ts';
@@ -233,7 +233,7 @@ export function paraCompatibilidade(
   };
 }
 
-export async function produtoParaCompatibilidade(tx: Transacao, produtoId: string) {
+export async function produtoParaCompatibilidade(tx: Cliente | Transacao, produtoId: string) {
   const p = await tx.produtos.findUniqueOrThrow({
     where: { id: produtoId },
     include: { tipologias: true, categorias: true },
