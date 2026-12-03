@@ -59,8 +59,8 @@ workers:
       - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' } # CA do banco gerenciado (TLS verificado)
       - { key: WORKER_CONCURRENCY, scope: RUN_TIME, value: '5' }
       - { key: DB_POOL_MAX, scope: RUN_TIME, value: '7' }
-      # OpenAI: sem a chave, os turnos do agente terminam falhou. Com a chave, OPENAI_MODEL é
-      # obrigatória (escolha na etapa 3, A15), com OPENAI_PRECO_ENTRADA e OPENAI_PRECO_SAIDA.
+      # OpenAI: sem OPENAI_API_KEY e OPENAI_MODEL o worker não sobe. O modelo é escolhido na
+      # etapa 3 (A15), com OPENAI_PRECO_ENTRADA e OPENAI_PRECO_SAIDA.
       - { key: OPENAI_API_KEY, scope: RUN_TIME, type: SECRET }
       - { key: SPACES_ENDPOINT, scope: RUN_TIME, value: 'https://nyc3.digitaloceanspaces.com' }
       - { key: SPACES_BUCKET, scope: RUN_TIME, value: 'thrust-staging-midias' }
