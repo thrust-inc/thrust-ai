@@ -194,7 +194,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [ ] `alterarVisita`: remarcar limpa e recalcula as marcas e não gera novo evento da Meta.
 - [ ] `encerrarConversa` com motivo `opt_out` (B7): envia a mesma pergunta de confirmação e não encerra a conversa antes da resposta do lead.
 - [ ] `buscarProdutos`: só produtos ativos, só com requisitos atendidos, sem os desqualificados, no máximo 3.
-- [ ] EventosMeta: a primeira qualificação de uma atribuição gera um evento, e a segunda não.
+- [x] EventosMeta: a primeira qualificação de uma atribuição gera um evento, e a segunda não.
 - [x] Produto completo (A24): a função diz se o produto está completo e, se não estiver, o que falta. O import recusa gravar `ativo` um produto incompleto.
 - [ ] Contexto (A14): data e hora no fuso do produto, só notas com texto, as últimas 40 mensagens, mensagens incerta e falhou marcadas.
 - [ ] Evals escritas antes do prompt: qualificação sem revelar os requisitos, curioso com renda compatível não qualificado, lead sem renda declarada e com interesse claro qualificado, agendamento com pergunta fechada, pedido de humano sem qualificação e as regras duras da etapa 5. Mais as do núcleo agnóstico: não improvisar quando o tema não tem resposta, não citar fato `interno` nem código de categoria, seguir a política do produto quando a persona diz outra coisa, e seguir o lead quando a persona da campanha não bate (`personaObservada`). Cada eval roda nos dois produtos fictícios. Elas não precisam passar nesta etapa.
