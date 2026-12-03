@@ -70,7 +70,11 @@ test('o modelo não vê os ids no schema da tool, e recebe o histórico e o reto
   assert.deepEqual(Object.keys(responderTool.parametros.properties).sort(), ['categoria', 'texto']);
   assert.ok(primeiro!.instrucoes.length > 0);
   assert.match(JSON.stringify(primeiro!.entrada), /oi, quero saber do apartamento/);
-  assert.match(JSON.stringify(segundo!.entrada), /"ok":true/, 'o retorno da tool volta ao modelo');
+  const retorno = segundo!.entrada.find((i) => i.tipo === 'resultado');
+  assert.ok(
+    retorno?.tipo === 'resultado' && JSON.parse(retorno.saida).ok === true,
+    'o retorno da tool volta ao modelo',
+  );
 });
 
 test('grava ToolCalls, e tokens, custo, modelo e versão do prompt em Turns', async () => {

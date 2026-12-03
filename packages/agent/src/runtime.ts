@@ -1,0 +1,102 @@
+// Runtime do agente: roda o laço com o modelo, executa as tools pelo DOMAIN e grava o fim do turno.
+// Turno perdido ou substituído para tudo sem gravar mais nada. O abort (deploy) é repassado a quem
+// chamou, que devolve o Turn para pendente.
+import {
+  ErroTurnoPerdido,
+  ErroTurnoSubstituido,
+  finalizarTurno,
+  obterHistoricoConversa,
+  registrarToolCall,
+  CTX_AGENTE,
+  type Db,
+  type MensagemHistorico,
+  type Relogio,
+  type TurnoEmCurso,
+} from '@thrust/domain';
+import { custoUsd, type ItemEntrada, type Modelo, type Uso } from './modelo.ts';
+import { DEFINICOES_TOOLS, TOOLS } from './tools.ts';
+import { INSTRUCOES, PROMPT_VERSION } from './prompt.ts';
+
+/** Teto de idas ao modelo num turno, contra laço infinito. */
+export const MAX_PASSOS = 6;
+
+export type DependenciasAgente = { db: Db; modelo: Modelo; relogio: Relogio };
+
+export type FimAgente = { status: 'ok' | 'falhou' | 'perdido' | 'substituido' };
+
+export async function rodarAgente(
+  deps: DependenciasAgente,
+  turno: TurnoEmCurso,
+  opcoes: { signal?: AbortSignal } = {},
+): Promise<FimAgente> {
+  const { db, modelo, relogio } = deps;
+  const uso: Uso = { tokensEntrada: 0, tokensSaida: 0 };
+  const fim = (status: 'ok' | 'falhou', lastError?: string) =>
+    finalizarTurno(
+      db,
+      turno,
+      {
+        status,
+        tokens: uso.tokensEntrada + uso.tokensSaida,
+        custo: custoUsd(uso, modelo.preco),
+        modelo: modelo.nome,
+        promptVersion: PROMPT_VERSION,
+        ...(lastError ? { lastError } : {}),
+      },
+      relogio,
+    ).then((gravou): FimAgente => ({ status: gravou ? status : 'perdido' }));
+
+  try {
+    const turn = await db.cliente(CTX_AGENTE).turns.findUniqueOrThrow({ where: { id: turno.turnId } });
+    const entrada: ItemEntrada[] = (await obterHistoricoConversa(db, turn.conversaId)).map(paraEntrada);
+
+    for (let passo = 0; passo < MAX_PASSOS; passo++) {
+      const resposta = await modelo.gerar({ instrucoes: INSTRUCOES, entrada, tools: DEFINICOES_TOOLS }, opcoes);
+      uso.tokensEntrada += resposta.uso.tokensEntrada;
+      uso.tokensSaida += resposta.uso.tokensSaida;
+      if (resposta.chamadas.length === 0) return await fim('ok');
+
+      for (const chamada of resposta.chamadas) {
+        entrada.push({ tipo: 'chamada', ...chamada });
+        const args = lerArgumentos(chamada.argumentos);
+        const tool = TOOLS.find((t) => t.nome === chamada.nome);
+        const resultado =
+          !tool || !args
+            ? { ok: false, codigo: 'parametro_invalido', orientacao: 'Tool desconhecida ou argumentos inválidos.' }
+            : await tool.executar(args, { db, relogio, turno });
+        await registrarToolCall(
+          db,
+          turno,
+          { callId: chamada.callId, tool: chamada.nome, args: args ?? chamada.argumentos, result: resultado },
+          relogio,
+        );
+        entrada.push({ tipo: 'resultado', callId: chamada.callId, saida: JSON.stringify(resultado) });
+      }
+    }
+    return await fim('falhou', `o modelo passou de ${MAX_PASSOS} passos`);
+  } catch (erro) {
+    if (erro instanceof ErroTurnoPerdido) return { status: 'perdido' };
+    if (erro instanceof ErroTurnoSubstituido) return { status: 'substituido' };
+    if (opcoes.signal?.aborted) throw erro;
+    return fim('falhou', erro instanceof Error ? erro.message : String(erro));
+  }
+}
+
+function lerArgumentos(json: string): Record<string, unknown> | null {
+  try {
+    const v: unknown = JSON.parse(json);
+    return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function paraEntrada(m: MensagemHistorico): ItemEntrada {
+  if (m.direcao === 'entrada') return { tipo: 'mensagem', papel: 'user', texto: m.texto ?? '' };
+  const marcas = [
+    m.origem === 'sistema' || m.origem === 'fallback' ? '[aviso automático]' : '',
+    m.origem === 'humano' ? '[equipe Thrust]' : '',
+    m.possivelmenteNaoEntregue ? '[possivelmente não entregue]' : '',
+  ].filter(Boolean);
+  return { tipo: 'mensagem', papel: 'assistant', texto: [...marcas, m.texto ?? ''].join(' ') };
+}
