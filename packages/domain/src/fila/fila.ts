@@ -45,6 +45,26 @@ export async function enfileirar(
 }
 
 /**
+ * Há um job vivo da task (na fila ou rodando, com tentativas sobrando), pelo job_key ou por
+ * um trecho do payload. A manutenção usa para reenfileirar só o que ficou sem job.
+ */
+export async function existeJob(
+  tx: ExecutorSql,
+  p: { task: string; key?: string; payload?: Record<string, string> },
+): Promise<boolean> {
+  const linhas = await tx.$queryRaw<unknown[]>`
+    SELECT 1 FROM graphile_worker._private_jobs j
+      JOIN graphile_worker._private_tasks t ON t.id = j.task_id
+     WHERE t.identifier = ${p.task}
+       AND j.attempts < j.max_attempts
+       AND (${p.key ?? null}::text IS NULL OR j.key = ${p.key ?? null}::text)
+       AND (${p.payload ? JSON.stringify(p.payload) : null}::jsonb IS NULL
+            OR j.payload::jsonb @> ${p.payload ? JSON.stringify(p.payload) : null}::jsonb)
+     LIMIT 1`;
+  return linhas.length > 0;
+}
+
+/**
  * Pega o Turn pendente vencido da conversa, se não houver outro rodando nela.
  * Grava a lease (90 s) e startedAt (prazo total de 60 s, A4).
  */

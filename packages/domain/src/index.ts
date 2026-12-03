@@ -7,3 +7,5 @@ export * from './limpeza/index.ts';
 export * from './canal/index.ts';
 export * from './entrada/index.ts';
 export * from './conversas/index.ts';
+export * from './saida/index.ts';
+export * from './turnos/index.ts';

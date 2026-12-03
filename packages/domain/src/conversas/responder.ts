@@ -1,0 +1,94 @@
+// Tool responder, no DOMAIN: grava a mensagem do agente como pendente e enfileira o envio,
+// conferindo o dono do turno, a mensagem nova do lead e a regra de envio na mesma transação.
+import type { Db, Relogio, Transacao } from '../base/index.ts';
+import { comoDono, enfileirarPendente, ErroTurnoSubstituido, type TurnoEmCurso } from '../turnos/index.ts';
+import { enfileirarEnvio, iniciativaDoTrigger, validarEnvio } from '../saida/index.ts';
+
+/** Tamanho máximo de uma mensagem de texto do WhatsApp. */
+export const LIMITE_TEXTO_RESPOSTA = 4096;
+
+/** Códigos de erro das tools, devolvidos ao modelo com uma orientação curta. */
+export type CodigoErroTool =
+  | 'janela_fechada'
+  | 'opt_out'
+  | 'nao_qualificado'
+  | 'horario_indisponivel'
+  | 'visita_nao_encontrada'
+  | 'fora_do_horario'
+  | 'parametro_invalido';
+
+export type ErroTool = { ok: false; codigo: CodigoErroTool; orientacao: string };
+
+const ORIENTACAO: Record<'janela_fechada' | 'opt_out', string> = {
+  janela_fechada: 'A janela de 24 horas está fechada: não dá para enviar texto livre ao lead.',
+  opt_out: 'O lead pediu para não receber mensagens iniciadas pela Thrust.',
+};
+
+export type ArgsResponder = { texto: string; categoria?: string };
+
+/**
+ * Lança ErroTurnoPerdido (nada gravado) ou ErroTurnoSubstituido (o turno terminou porque chegou
+ * mensagem nova do lead). Depois de dois descartes seguidos na conversa, a resposta sai mesmo assim.
+ */
+export async function responder(
+  db: Db,
+  turno: TurnoEmCurso,
+  args: ArgsResponder,
+  relogio: Relogio,
+): Promise<{ ok: true; mensagemId: string } | ErroTool> {
+  const texto = typeof args.texto === 'string' ? args.texto.trim() : '';
+  if (!texto || texto.length > LIMITE_TEXTO_RESPOSTA) {
+    return {
+      ok: false,
+      codigo: 'parametro_invalido',
+      orientacao: `O texto precisa ter entre 1 e ${LIMITE_TEXTO_RESPOSTA} caracteres.`,
+    };
+  }
+  const r = await comoDono(db, turno, relogio, async (tx, turn, agora) => {
+    const chegouNova = await tx.mensagens.findFirst({
+      where: { conversaId: turn.conversaId, direcao: 'entrada', createdAt: { gt: turn.startedAt } },
+      select: { id: true },
+    });
+    if (chegouNova && !(await doisDescartesSeguidos(tx, turn.conversaId, turn.id))) {
+      await tx.turns.update({
+        where: { id: turn.id },
+        data: { status: 'substituido', lockedUntil: null, updatedAt: agora },
+      });
+      await enfileirarPendente(tx, turn.conversaId);
+      return 'substituido' as const;
+    }
+    const conversa = await tx.conversas.findUniqueOrThrow({ where: { id: turn.conversaId } });
+    const validacao = validarEnvio(conversa, iniciativaDoTrigger(turn.trigger), agora);
+    if (!validacao.ok) {
+      return { ok: false, codigo: validacao.codigo, orientacao: ORIENTACAO[validacao.codigo] } satisfies ErroTool;
+    }
+    const mensagem = await tx.mensagens.create({
+      data: {
+        conversaId: turn.conversaId,
+        turnId: turn.id,
+        direcao: 'saida',
+        origem: 'agente',
+        texto,
+        status: 'pendente',
+        createdAt: agora,
+        updatedAt: agora,
+      },
+      select: { id: true },
+    });
+    await enfileirarEnvio(tx, mensagem.id);
+    return { ok: true, mensagemId: mensagem.id } as const;
+  });
+  if (r === 'substituido') throw new ErroTurnoSubstituido(turno.turnId);
+  return r;
+}
+
+/** Os dois últimos turnos terminados da conversa foram descartados por mensagem nova. */
+async function doisDescartesSeguidos(tx: Transacao, conversaId: string, turnId: string): Promise<boolean> {
+  const ultimos = await tx.turns.findMany({
+    where: { conversaId, id: { not: turnId }, status: { in: ['ok', 'falhou', 'substituido'] } },
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+    take: 2,
+    select: { status: true },
+  });
+  return ultimos.length === 2 && ultimos.every((t) => t.status === 'substituido');
+}

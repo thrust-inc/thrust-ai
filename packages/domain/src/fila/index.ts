@@ -3,6 +3,7 @@ export {
   pegarTurnPendente,
   pegarMensagemPendente,
   travarConversa,
+  existeJob,
   PRIORIDADE,
   LEASE_TURN_MS,
   LEASE_MENSAGEM_MS,
