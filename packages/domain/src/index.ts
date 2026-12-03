@@ -4,3 +4,4 @@ export * from './base/index.ts';
 export * from './fila/index.ts';
 export * from './auditoria/index.ts';
 export * from './limpeza/index.ts';
+export * from './canal/index.ts';

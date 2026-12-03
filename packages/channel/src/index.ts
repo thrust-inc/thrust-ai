@@ -1,2 +1,4 @@
-// Pacote channel: o conteúdo entra nas etapas 2 e 3.
-export const PACOTE = 'channel';
+// Pacote channel: a interface de canal e os adaptadores. O WhatsApp entra na etapa 4.
+export type { Canal } from './canal.ts';
+export { criarCanalSimulador, payloadSimulador, PHONE_NUMBER_ID_SIMULADOR } from './simulador.ts';
+export type { PayloadSimulador, OpcoesSimulador } from './simulador.ts';
