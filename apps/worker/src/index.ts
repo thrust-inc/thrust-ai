@@ -5,7 +5,7 @@ import { lerConfig } from './config.ts';
 import { criarTasks, CRONTAB } from './tasks/index.ts';
 
 const config = lerConfig(process.env);
-const pool = criarPool(config.url, config.poolMax);
+const pool = criarPool(config.url, config.poolMax, config.ca);
 const db = criarDb(pool);
 
 const runner = await run({
