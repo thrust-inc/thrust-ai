@@ -85,4 +85,4 @@ Conta esperada, a confirmar com a medição:
 
 Se o total medido não couber em `max_connections` menos as reservadas, reduzir primeiro os pools do web e do webhook. Se ainda não couber, assumir o banco de 2 GiB (decisão 11).
 
-**Medição em staging:** _a preencher_ (`max_connections`, reservadas, pico observado por componente).
+**Medição em staging (03/12/2026, primeiro deploy, sem carga):** `max_connections` = 25 e 3 reservadas, o que deixa 22 conexões para o app. O agente de gerenciamento da DO usa uma. Em repouso havia 7 conexões do `doadmin`, uma delas a sessão da medição. A conta esperada, de até 15, cabe com folga, então o banco de 1 GiB serve. As conexões não informam `application_name`, por isso a medição não separa os componentes.
