@@ -1,0 +1,569 @@
+// Leitura do arquivo de produto (C7): o formato do contexto-torre-bela-vista.json vira a carga
+// que o import grava. Função pura: confere o arquivo inteiro e recusa com todos os problemas.
+import {
+  EstagioObra,
+  Exposicao,
+  FormatoAtendimento,
+  RegraRenda,
+  StatusPerfilComprador,
+  StatusProduto,
+  TipoPolitica,
+  UsoImovel,
+  type TipoNota,
+  type StatusValidacao,
+} from '../generated/prisma/enums.ts';
+
+/** Campos que os critérios de qualificação de um produto podem exigir. */
+export const CAMPOS_QUALIFICACAO = [
+  'objetivo',
+  'formaPagamento',
+  'faixaRenda',
+  'regiao',
+  'prazo',
+  'financiamento',
+] as const;
+export type CampoQualificacao = (typeof CAMPOS_QUALIFICACAO)[number];
+
+export interface CriteriosQualificacao {
+  obrigatorios: CampoQualificacao[];
+  condicionais: { campo: CampoQualificacao; quando: { campo: CampoQualificacao; valor: string } }[];
+}
+
+export interface FaixaRenda {
+  codigo: string;
+  rotuloCliente: string;
+  deSm: number | null;
+  ateSm: number | null;
+  recusa?: true;
+}
+
+export type InstrucoesPorPolitica = Partial<Record<TipoPolitica | 'geral', string>>;
+
+export interface CargaProduto {
+  tenant: { nome: string };
+  produto: {
+    codigo: string;
+    nome: string;
+    status: StatusProduto;
+    descricao: string | null;
+    endereco: string | null;
+    bairro: string | null;
+    cidade: string | null;
+    uf: string | null;
+    fusoHorario: string;
+    estagioObra: EstagioObra | null;
+    rotuloAtendente: string | null;
+    formatosAtendimento: FormatoAtendimento[];
+    criteriosQualificacao: CriteriosQualificacao;
+    faixasRenda: FaixaRenda[];
+    rendaMinima: number | null;
+    financiamentosAceitos: string[];
+    regioesAtendidas: string[];
+    prazoMaximoMeses: number | null;
+    siteUrl: string | null;
+  };
+  tipologias: {
+    codigo: string;
+    nome: string;
+    descricao: string | null;
+    dormitorios: number;
+    suites: number | null;
+    areaMinM2: number | null;
+    areaMaxM2: number | null;
+    precoMin: number | null;
+    precoMax: number | null;
+    rendaMinima: number | null;
+  }[];
+  categorias: {
+    codigo: string;
+    rotuloCliente: string;
+    tetoRendaSm: number | null;
+    usosPermitidos: UsoImovel[];
+    statusUsos: StatusValidacao;
+    precoMin: number | null;
+    observacao: string | null;
+  }[];
+  politicas: {
+    tipo: TipoPolitica;
+    valor: Record<string, unknown>;
+    textoCliente: string | null;
+    status: StatusValidacao;
+    exposicao: Exposicao;
+    observacao: string | null;
+  }[];
+  notas: {
+    tipo: TipoNota;
+    tema: string | null;
+    titulo: string;
+    texto: string;
+    perguntaAntes: string | null;
+    status: StatusValidacao;
+    exposicao: Exposicao;
+    tipologia: string | null;
+    fonte: string | null;
+  }[];
+  janelas: { diaSemana: number; horaInicio: string; horaFim: string; duracaoSlotMin: number }[];
+  personas: {
+    codigo: string;
+    nome: string;
+    padrao: boolean;
+    status: StatusPerfilComprador;
+    hipotese: string | null;
+    tom: string | null;
+    emojisMaximo: number | null;
+    anguloConexao: string | null;
+    ganchoPadrao: string | null;
+    descobrirAntesDoConvite: string[];
+    regraRenda: RegraRenda | null;
+    perguntasComplementares: string[];
+    camposHandoffExtras: string[];
+    armadilhas: string[];
+    argumentosLocais: string[];
+    exemplosFala: string[];
+    tipologiasFoco: string[];
+    categoriasElegiveis: string[];
+    formatosAtendimento: FormatoAtendimento[];
+    instrucoesPorPolitica: InstrucoesPorPolitica;
+    rotuloAtendente: string | null;
+  }[];
+  anuncios: {
+    sourceId: string;
+    nome: string | null;
+    persona: string | null;
+    gancho: string | null;
+    textoAnuncio: string | null;
+    cta: string | null;
+  }[];
+}
+
+export class ErroArquivoProduto extends Error {
+  readonly problemas: string[];
+  constructor(problemas: string[]) {
+    super(`arquivo de produto inválido:\n- ${problemas.join('\n- ')}`);
+    this.name = 'ErroArquivoProduto';
+    this.problemas = problemas;
+  }
+}
+
+/** Políticas no arquivo (camelCase) e no banco. */
+const POLITICAS: Record<string, TipoPolitica> = {
+  locacaoTemporada: 'locacao_temporada',
+  composicaoRenda: 'composicao_renda',
+  permuta: 'permuta',
+  vagas: 'vagas',
+  usosPermitidos: 'usos_permitidos',
+};
+const CAMPOS_DE_CONTROLE = new Set(['status', 'exposicao', 'textoCliente', 'observacao']);
+const DIAS: Record<string, number> = { dom: 0, seg: 1, ter: 2, qua: 3, qui: 4, sex: 5, sab: 6 };
+const MODOS: Record<string, string> = { a_pe: 'a pé', de_carro: 'de carro', de_metro: 'de metrô' };
+const PERSONA_PADRAO = 'padrao';
+
+type Obj = Record<string, unknown>;
+const ehObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+export function lerArquivoProduto(arquivo: unknown): CargaProduto {
+  const problemas: string[] = [];
+  const raiz = ehObj(arquivo) ? arquivo : {};
+  const p = ehObj(raiz.produto) ? raiz.produto : {};
+  if (!ehObj(raiz.produto)) problemas.push('produto: ausente');
+
+  const texto = (o: Obj, campo: string, onde: string, obrigatorio = false): string | null => {
+    const v = o[campo];
+    if (typeof v === 'string' && v.trim()) return v;
+    if (v !== undefined && v !== null) problemas.push(`${onde}.${campo}: deve ser texto`);
+    else if (obrigatorio) problemas.push(`${onde}.${campo}: obrigatório`);
+    return null;
+  };
+  const numero = (o: Obj, campo: string, onde: string): number | null => {
+    const v = o[campo];
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+    if (v !== undefined && v !== null) problemas.push(`${onde}.${campo}: deve ser número`);
+    return null;
+  };
+  const textos = (v: unknown, onde: string): string[] => {
+    if (v === undefined || v === null) return [];
+    if (Array.isArray(v) && v.every((x) => typeof x === 'string')) return v;
+    problemas.push(`${onde}: deve ser lista de textos`);
+    return [];
+  };
+  const lista = (v: unknown, onde: string): Obj[] => {
+    if (v === undefined || v === null) return [];
+    if (Array.isArray(v) && v.every(ehObj)) return v;
+    problemas.push(`${onde}: deve ser lista de objetos`);
+    return [];
+  };
+  function valorDe<T extends string>(enumObj: Record<string, T>, v: unknown, onde: string): T | null {
+    if (v === undefined || v === null) return null;
+    if (typeof v === 'string' && v in enumObj) return enumObj[v]!;
+    problemas.push(`${onde}: valor desconhecido ${JSON.stringify(v)}`);
+    return null;
+  }
+  const status = (v: unknown, onde: string, padrao: StatusValidacao = 'a_validar'): StatusValidacao => {
+    if (v === undefined || v === null) return padrao;
+    if (v === 'validado') return 'validado';
+    if (v === 'a_validar' || v === 'pendente_decisao') return 'a_validar';
+    problemas.push(`${onde}.status: valor desconhecido ${JSON.stringify(v)}`);
+    return 'a_validar';
+  };
+  const exposicao = (v: unknown, onde: string, padrao: Exposicao): Exposicao =>
+    valorDe(Exposicao, v, `${onde}.exposicao`) ?? padrao;
+  const enums = <T extends string>(enumObj: Record<string, T>, v: unknown, onde: string): T[] =>
+    textos(v, onde).flatMap((x, i) => valorDe(enumObj, x, `${onde}[${i}]`) ?? []);
+
+  // Produto
+  const endereco = ehObj(p.endereco) ? p.endereco : {};
+  const regiao = texto(endereco, 'regiao', 'produto.endereco');
+  const produto: CargaProduto['produto'] = {
+    codigo: texto(p, 'codigo', 'produto', true) ?? '',
+    nome: texto(p, 'nome', 'produto', true) ?? '',
+    status: valorDe(StatusProduto, p.status, 'produto.status') ?? 'rascunho',
+    descricao: texto(p, 'descricao', 'produto'),
+    endereco: texto(endereco, 'logradouro', 'produto.endereco'),
+    bairro: texto(endereco, 'bairro', 'produto.endereco'),
+    cidade: texto(endereco, 'cidade', 'produto.endereco'),
+    uf: texto(endereco, 'uf', 'produto.endereco'),
+    fusoHorario: texto(p, 'fusoHorario', 'produto') ?? 'America/Sao_Paulo',
+    estagioObra: valorDe(EstagioObra, p.situacaoObra, 'produto.situacaoObra'),
+    rotuloAtendente: texto(p, 'rotuloAtendente', 'produto'),
+    formatosAtendimento: enums(FormatoAtendimento, p.formatosAtendimento, 'produto.formatosAtendimento'),
+    criteriosQualificacao: lerCriterios(p.criteriosQualificacao),
+    faixasRenda: lista(p.faixasRenda, 'produto.faixasRenda').map((f, i) => lerFaixa(f, `produto.faixasRenda[${i}]`)),
+    rendaMinima: numero(p, 'rendaMinima', 'produto'),
+    financiamentosAceitos: textos(p.financiamentosAceitos, 'produto.financiamentosAceitos'),
+    regioesAtendidas:
+      p.regioesAtendidas !== undefined
+        ? textos(p.regioesAtendidas, 'produto.regioesAtendidas')
+        : regiao
+          ? [regiao]
+          : [],
+    prazoMaximoMeses: numero(p, 'prazoMaximoMeses', 'produto'),
+    siteUrl: texto(p, 'siteUrl', 'produto'),
+  };
+  if (!produto.faixasRenda.length) problemas.push('produto.faixasRenda: obrigatório');
+
+  function lerCriterios(v: unknown): CriteriosQualificacao {
+    const onde = 'produto.criteriosQualificacao';
+    if (!ehObj(v)) {
+      problemas.push(`${onde}: obrigatório`);
+      return { obrigatorios: [], condicionais: [] };
+    }
+    const campo = (x: unknown, o: string): CampoQualificacao | null => {
+      if (typeof x === 'string' && (CAMPOS_QUALIFICACAO as readonly string[]).includes(x)) {
+        return x as CampoQualificacao;
+      }
+      problemas.push(`${o}: campo desconhecido ${JSON.stringify(x)}`);
+      return null;
+    };
+    const obrigatorios = textos(v.obrigatorios, `${onde}.obrigatorios`).flatMap(
+      (x, i) => campo(x, `${onde}.obrigatorios[${i}]`) ?? [],
+    );
+    const condicionais = lista(v.condicionais, `${onde}.condicionais`).flatMap((c, i) => {
+      const o = `${onde}.condicionais[${i}]`;
+      const alvo = campo(c.campo, `${o}.campo`);
+      // "formaPagamento = financiado"
+      const m = typeof c.quando === 'string' ? /^\s*(\w+)\s*=\s*(\w+)\s*$/.exec(c.quando) : null;
+      if (!m) problemas.push(`${o}.quando: use "campo = valor"`);
+      const de = m ? campo(m[1], `${o}.quando`) : null;
+      return alvo && de && m ? [{ campo: alvo, quando: { campo: de, valor: m[2]! } }] : [];
+    });
+    return { obrigatorios, condicionais };
+  }
+
+  function lerFaixa(f: Obj, onde: string): FaixaRenda {
+    const base = {
+      codigo: texto(f, 'codigo', onde, true) ?? '',
+      rotuloCliente: texto(f, 'rotuloCliente', onde, true) ?? '',
+    };
+    if (f.recusa === true) return { ...base, deSm: null, ateSm: null, recusa: true };
+    const deSm = numero(f, 'deSm', onde);
+    const ateSm = numero(f, 'ateSm', onde);
+    if (deSm === null) problemas.push(`${onde}.deSm: obrigatório (ou recusa: true)`);
+    if (deSm !== null && ateSm !== null && ateSm <= deSm) problemas.push(`${onde}: ateSm deve ser maior que deSm`);
+    return { ...base, deSm, ateSm };
+  }
+
+  // Tipologias e categorias
+  const tipologias = lista(p.tipologias, 'produto.tipologias').map((t, i) => {
+    const onde = `produto.tipologias[${i}]`;
+    const area = numero(t, 'areaPrivativaM2', onde);
+    const dormitorios = numero(t, 'dormitorios', onde);
+    if (dormitorios === null) problemas.push(`${onde}.dormitorios: obrigatório`);
+    const observacoes = textos(t.observacoes, `${onde}.observacoes`);
+    return {
+      codigo: texto(t, 'codigo', onde, true) ?? '',
+      nome: texto(t, 'nome', onde, true) ?? '',
+      descricao: texto(t, 'descricao', onde) ?? (observacoes.length ? observacoes.join(' ') : null),
+      dormitorios: dormitorios ?? 0,
+      suites: numero(t, 'suites', onde),
+      areaMinM2: numero(t, 'areaMinM2', onde) ?? area,
+      areaMaxM2: numero(t, 'areaMaxM2', onde) ?? area,
+      precoMin: numero(t, 'precoMin', onde),
+      precoMax: numero(t, 'precoMax', onde),
+      rendaMinima: numero(t, 'rendaMinima', onde),
+    };
+  });
+  const categorias = lista(p.categoriasUnidade, 'produto.categoriasUnidade').map((c, i) => {
+    const onde = `produto.categoriasUnidade[${i}]`;
+    return {
+      codigo: texto(c, 'codigoInterno', onde, true) ?? '',
+      rotuloCliente: texto(c, 'rotuloCliente', onde, true) ?? '',
+      tetoRendaSm: numero(c, 'tetoRendaSalariosMinimos', onde),
+      usosPermitidos: enums(UsoImovel, c.usosPermitidos, `${onde}.usosPermitidos`),
+      statusUsos: status(c.statusUsos, `${onde}.statusUsos`),
+      precoMin: numero(c, 'precoMin', onde),
+      observacao: texto(c, 'observacao', onde),
+    };
+  });
+  const codigosTipologia = new Set(tipologias.map((t) => t.codigo));
+  const codigosCategoria = new Set(categorias.map((c) => c.codigo));
+  repetidos(
+    tipologias.map((t) => t.codigo),
+    'produto.tipologias',
+  );
+  repetidos(
+    categorias.map((c) => c.codigo),
+    'produto.categoriasUnidade',
+  );
+
+  // Políticas
+  const politicasArq = ehObj(p.politicas) ? p.politicas : {};
+  const politicas = Object.entries(politicasArq).flatMap(([chave, v]) => {
+    const onde = `produto.politicas.${chave}`;
+    const tipo = POLITICAS[chave];
+    if (!tipo) {
+      problemas.push(`${onde}: política desconhecida`);
+      return [];
+    }
+    if (!ehObj(v)) {
+      problemas.push(`${onde}: deve ser objeto`);
+      return [];
+    }
+    return [
+      {
+        tipo,
+        valor: Object.fromEntries(Object.entries(v).filter(([k]) => !CAMPOS_DE_CONTROLE.has(k))),
+        textoCliente: texto(v, 'textoCliente', onde),
+        status: status(v.status, onde),
+        exposicao: exposicao(v.exposicao, onde, 'reativo'),
+        observacao: texto(v, 'observacao', onde),
+      },
+    ];
+  });
+
+  // Notas
+  const notas: CargaProduto['notas'] = [];
+  const nota = (
+    n: Partial<CargaProduto['notas'][number]> & Pick<CargaProduto['notas'][number], 'tipo' | 'titulo' | 'texto'>,
+  ) =>
+    notas.push({
+      tema: null,
+      perguntaAntes: null,
+      status: 'a_validar',
+      exposicao: 'reativo',
+      tipologia: null,
+      fonte: null,
+      ...n,
+    });
+
+  lista(p.fatos, 'produto.fatos').forEach((f, i) => {
+    const onde = `produto.fatos[${i}]`;
+    const tipologia = texto(f, 'tipologia', onde);
+    if (tipologia && !codigosTipologia.has(tipologia)) problemas.push(`${onde}.tipologia: ${tipologia} não existe`);
+    const st = status(f.status, onde);
+    // Um fato a_validar pode vir sem texto: o agente sabe que o tema existe e que o especialista confirma.
+    nota({
+      tipo: 'fato',
+      tema: texto(f, 'tema', onde),
+      titulo: texto(f, 'id', onde, true) ?? '',
+      texto: texto(f, 'texto', onde, st === 'validado') ?? '',
+      status: st,
+      exposicao: exposicao(f.exposicao, onde, 'reativo'),
+      tipologia,
+      fonte: texto(f, 'fonte', onde),
+    });
+  });
+  lista(p.objecoes, 'produto.objecoes').forEach((o, i) => {
+    const onde = `produto.objecoes[${i}]`;
+    const tema = texto(o, 'tema', onde, true) ?? '';
+    nota({
+      tipo: 'objecao',
+      tema,
+      titulo: tema,
+      texto: texto(o, 'respostaAprovada', onde, true) ?? '',
+      perguntaAntes: texto(o, 'perguntaAntes', onde),
+      status: status(o.status, onde, 'validado'),
+      exposicao: exposicao(o.exposicao, onde, 'reativo'),
+    });
+  });
+  lista(p.pontosReferencia, 'produto.pontosReferencia').forEach((r, i) => {
+    const onde = `produto.pontosReferencia[${i}]`;
+    const nome = texto(r, 'nome', onde, true) ?? '';
+    const distancia = numero(r, 'distanciaM', onde);
+    const modo = typeof r.modo === 'string' ? (MODOS[r.modo] ?? r.modo.replaceAll('_', ' ')) : null;
+    nota({
+      tipo: 'fato',
+      tema: 'localizacao',
+      titulo: nome,
+      texto:
+        [nome, distancia !== null ? `a ${distancia} m${modo ? ` ${modo}` : ''}` : null].filter(Boolean).join(', ') +
+        '.',
+      status: status(r.status, onde),
+      exposicao: exposicao(r.exposicao, onde, 'proativo'),
+    });
+  });
+  if (ehObj(p.lazerEServicos)) {
+    const l = p.lazerEServicos;
+    const itens = textos(l.itens, 'produto.lazerEServicos.itens');
+    if (itens.length) {
+      nota({
+        tipo: 'diferencial',
+        tema: 'lazer',
+        titulo: 'lazer_e_servicos',
+        texto: `Lazer e serviços: ${itens.join(', ')}.`,
+        status: status(l.status, 'produto.lazerEServicos'),
+        exposicao: exposicao(l.exposicao, 'produto.lazerEServicos', 'proativo'),
+      });
+    }
+  }
+  if (ehObj(p.precoAPartirDe)) {
+    const pr = p.precoAPartirDe;
+    const valor = numero(pr, 'valor', 'produto.precoAPartirDe');
+    if (valor !== null) {
+      nota({
+        tipo: 'fato',
+        tema: 'preco',
+        titulo: 'preco_a_partir_de',
+        texto: `A partir de ${valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}.`,
+        status: status(pr.status, 'produto.precoAPartirDe'),
+        exposicao: exposicao(pr.exposicao, 'produto.precoAPartirDe', 'proativo'),
+      });
+    }
+  }
+  textos(p.pendencias, 'produto.pendencias').forEach((t) =>
+    nota({ tipo: 'pendencia', titulo: t, texto: t, status: 'a_validar', exposicao: 'interno' }),
+  );
+
+  // Janelas de visita: uma linha por dia, em hora local do produto (A7).
+  const janelas: CargaProduto['janelas'] = [];
+  if (ehObj(p.janelaVisitas)) {
+    const j = p.janelaVisitas;
+    const onde = 'produto.janelaVisitas';
+    const hora = (campo: string) => {
+      const v = texto(j, campo, onde, true);
+      if (v && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) problemas.push(`${onde}.${campo}: use HH:MM`);
+      return v ?? '00:00';
+    };
+    const horaInicio = hora('inicio');
+    const horaFim = hora('fim');
+    if (horaFim <= horaInicio) problemas.push(`${onde}: fim deve ser depois do início`);
+    const duracaoSlotMin = numero(j, 'duracaoSlotMin', onde) ?? 60;
+    textos(j.diasSemana, `${onde}.diasSemana`).forEach((d, i) => {
+      const dia = DIAS[d];
+      if (dia === undefined) problemas.push(`${onde}.diasSemana[${i}]: dia desconhecido ${d}`);
+      else janelas.push({ diaSemana: dia, horaInicio, horaFim, duracaoSlotMin });
+    });
+    const local = texto(j, 'local', onde);
+    const duracao = ehObj(j.duracaoVisita) ? numero(j.duracaoVisita, 'minutos', `${onde}.duracaoVisita`) : null;
+    if (local || duracao) {
+      const partes = [
+        local ? `A visita é feita ${local}` : 'A visita',
+        duracao ? `${local ? ' e' : ''} dura cerca de ${duracao} minutos` : '',
+      ];
+      const statusDuracao = ehObj(j.duracaoVisita)
+        ? status(j.duracaoVisita.status, `${onde}.duracaoVisita`)
+        : 'validado';
+      nota({
+        tipo: 'fato',
+        tema: 'visita',
+        titulo: 'local_e_duracao_da_visita',
+        texto: `${partes.join('')}.`,
+        status: status(j.status, onde) === 'validado' && statusDuracao === 'validado' ? 'validado' : 'a_validar',
+        exposicao: 'proativo',
+      });
+    }
+  }
+
+  // Personas
+  const lerPersona = (x: Obj, onde: string, padrao: boolean): CargaProduto['personas'][number] => {
+    const tipologiasFoco = textos(x.tipologiasFoco, `${onde}.tipologiasFoco`);
+    const categoriasElegiveis = textos(x.categoriasElegiveis, `${onde}.categoriasElegiveis`);
+    for (const t of tipologiasFoco) {
+      if (!codigosTipologia.has(t)) problemas.push(`${onde}.tipologiasFoco: tipologia ${t} não existe`);
+    }
+    for (const c of categoriasElegiveis) {
+      if (!codigosCategoria.has(c)) problemas.push(`${onde}.categoriasElegiveis: categoria ${c} não existe`);
+    }
+    const instrucoesPorPolitica: InstrucoesPorPolitica = {};
+    textos(x.instrucoesPorPolitica, `${onde}.instrucoesPorPolitica`).forEach((linha) => {
+      const m = /^(\w+):\s*(.+)$/s.exec(linha);
+      const tipo = m ? POLITICAS[m[1]!] : undefined;
+      const chave = tipo ?? 'geral';
+      const valor = tipo ? m![2]! : linha;
+      instrucoesPorPolitica[chave] = instrucoesPorPolitica[chave] ? `${instrucoesPorPolitica[chave]}\n${valor}` : valor;
+    });
+    const emojis = ehObj(x.emojis) ? numero(x.emojis, 'maximoPorMensagem', `${onde}.emojis`) : null;
+    return {
+      codigo: padrao ? PERSONA_PADRAO : (texto(x, 'id', onde, true) ?? ''),
+      nome: padrao ? 'Persona padrão' : (texto(x, 'nome', onde, true) ?? ''),
+      padrao,
+      status: padrao ? 'ativa' : (valorDe(StatusPerfilComprador, x.status, `${onde}.status`) ?? 'ativa'),
+      hipotese: texto(x, padrao ? 'descricao' : 'hipotese', onde),
+      tom: texto(x, 'tom', onde),
+      emojisMaximo: emojis,
+      anguloConexao: texto(x, 'anguloConexao', onde),
+      ganchoPadrao: texto(x, 'ganchoPadrao', onde),
+      descobrirAntesDoConvite: textos(x.descobrirAntesDoConvite, `${onde}.descobrirAntesDoConvite`),
+      regraRenda: valorDe(RegraRenda, x.regraRenda, `${onde}.regraRenda`),
+      perguntasComplementares: textos(x.perguntasComplementares, `${onde}.perguntasComplementares`),
+      camposHandoffExtras: textos(x.camposHandoffExtras, `${onde}.camposHandoffExtras`),
+      armadilhas: textos(x.armadilhas, `${onde}.armadilhas`),
+      argumentosLocais: textos(x.argumentosLocais, `${onde}.argumentosLocais`),
+      exemplosFala: textos(x.exemplosFala, `${onde}.exemplosFala`),
+      tipologiasFoco,
+      categoriasElegiveis,
+      formatosAtendimento: enums(FormatoAtendimento, x.formatosAtendimento, `${onde}.formatosAtendimento`),
+      instrucoesPorPolitica,
+      rotuloAtendente: texto(x, 'rotuloAtendente', onde),
+    };
+  };
+  const personas = lista(raiz.personas, 'personas').map((x, i) => lerPersona(x, `personas[${i}]`, false));
+  if (ehObj(raiz.personaPadrao)) personas.push(lerPersona(raiz.personaPadrao, 'personaPadrao', true));
+  else problemas.push('personaPadrao: obrigatória');
+  repetidos(
+    personas.map((x) => x.codigo),
+    'personas',
+  );
+  const codigosPersona = new Set(personas.map((x) => x.codigo));
+
+  // Anúncios: sem persona, o anúncio usa a persona padrão do produto (A20).
+  const anunciosArq = ehObj(raiz.anuncios) ? raiz.anuncios : {};
+  const anuncios = lista(anunciosArq.lista, 'anuncios.lista').map((a, i) => {
+    const onde = `anuncios.lista[${i}]`;
+    const persona = texto(a, 'persona', onde);
+    if (persona && !codigosPersona.has(persona)) problemas.push(`${onde}.persona: persona ${persona} não existe`);
+    return {
+      sourceId: texto(a, 'sourceId', onde, true) ?? '',
+      nome: texto(a, 'nome', onde),
+      persona: persona === PERSONA_PADRAO ? null : persona,
+      gancho: texto(a, 'gancho', onde),
+      textoAnuncio: texto(a, 'textoAnuncio', onde),
+      cta: texto(a, 'cta', onde),
+    };
+  });
+  repetidos(
+    anuncios.map((a) => a.sourceId),
+    'anuncios.lista',
+  );
+
+  function repetidos(codigos: string[], onde: string) {
+    const vistos = new Set<string>();
+    for (const c of codigos) {
+      if (vistos.has(c)) problemas.push(`${onde}: código repetido ${c}`);
+      vistos.add(c);
+    }
+  }
+
+  const tenant = { nome: texto(p, 'incorporadora', 'produto', true) ?? '' };
+  if (problemas.length) throw new ErroArquivoProduto(problemas);
+  return { tenant, produto, tipologias, categorias, politicas, notas, janelas, personas, anuncios };
+}

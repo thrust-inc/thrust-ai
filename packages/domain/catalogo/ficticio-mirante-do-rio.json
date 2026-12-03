@@ -1,0 +1,202 @@
+{
+  "_meta": {
+    "descricao": "Produto fictício para testes, evals e simulador, no fuso de Manaus. Políticas opostas às do Jardim Aurora: composição de renda vetada, locação por temporada validada, faixa de renda só quando financiado, prazo de compra exigido."
+  },
+  "produto": {
+    "codigo": "ficticio_mirante_do_rio",
+    "nome": "Mirante do Rio",
+    "status": "ativo",
+    "fusoHorario": "America/Manaus",
+    "incorporadora": "Construtora Fictícia Beta",
+    "endereco": {
+      "logradouro": "Avenida do Rio, 2000",
+      "bairro": "Ponta do Rio",
+      "regiao": "Zona Oeste",
+      "cidade": "Manaus",
+      "uf": "AM"
+    },
+    "situacaoObra": "pronto",
+    "rotuloAtendente": "especialista de vendas",
+    "prazoMaximoMeses": 12,
+    "precoAPartirDe": { "valor": null, "status": "a_validar" },
+    "janelaVisitas": {
+      "diasSemana": ["seg", "ter", "qua", "qui", "sex", "sab", "dom"],
+      "inicio": "10:00",
+      "fim": "19:00",
+      "local": "no próprio empreendimento",
+      "status": "validado",
+      "duracaoVisita": { "minutos": 30, "status": "a_validar" }
+    },
+    "formatosAtendimento": ["visita_presencial", "reuniao_online"],
+    "tipologias": [
+      { "codigo": "studio", "nome": "Studio", "areaPrivativaM2": 28, "dormitorios": 0 },
+      {
+        "codigo": "tres_suites",
+        "nome": "3 suítes com vista para o rio",
+        "areaPrivativaM2": 110,
+        "dormitorios": 3,
+        "suites": 3,
+        "rendaMinima": 18000
+      }
+    ],
+    "categoriasUnidade": [
+      {
+        "codigoInterno": "LIVRE",
+        "rotuloCliente": "todas as unidades",
+        "tetoRendaSalariosMinimos": null,
+        "usosPermitidos": ["moradia", "locacao_tradicional", "locacao_temporada"],
+        "statusUsos": "validado"
+      }
+    ],
+    "faixasRenda": [
+      { "codigo": "ate_10_sm", "rotuloCliente": "até 10 salários mínimos", "deSm": 0, "ateSm": 10 },
+      { "codigo": "de_10_a_20_sm", "rotuloCliente": "de 10 a 20 salários mínimos", "deSm": 10, "ateSm": 20 },
+      { "codigo": "acima_20_sm", "rotuloCliente": "acima de 20 salários mínimos", "deSm": 20, "ateSm": null },
+      { "codigo": "nao_informada", "rotuloCliente": "prefiro não informar", "recusa": true }
+    ],
+    "criteriosQualificacao": {
+      "obrigatorios": ["objetivo", "formaPagamento", "prazo"],
+      "condicionais": [{ "campo": "faixaRenda", "quando": "formaPagamento = financiado" }]
+    },
+    "politicas": {
+      "locacaoTemporada": {
+        "permitida": true,
+        "categorias": ["LIVRE"],
+        "status": "validado",
+        "exposicao": "proativo",
+        "textoCliente": "Todas as unidades podem ser alugadas por temporada, conforme a convenção."
+      },
+      "composicaoRenda": {
+        "aceita": false,
+        "status": "validado",
+        "exposicao": "reativo",
+        "textoCliente": "Neste empreendimento, o financiamento considera a renda de uma pessoa só."
+      },
+      "permuta": {
+        "aceita": true,
+        "status": "validado",
+        "exposicao": "reativo",
+        "textoCliente": "É possível dar um imóvel como parte do pagamento, sujeito a avaliação."
+      },
+      "vagas": {
+        "disponibilidade": "algumas_unidades",
+        "status": "a_validar",
+        "observacao": "A construtora ainda não informou quais unidades têm vaga."
+      },
+      "usosPermitidos": {
+        "valores": ["moradia", "locacao_tradicional", "locacao_temporada"],
+        "status": "validado"
+      }
+    },
+    "lazerEServicos": {
+      "status": "validado",
+      "itens": ["piscina com borda infinita", "academia", "coworking", "deck para o rio"]
+    },
+    "pontosReferencia": [
+      { "nome": "Aeroporto", "distanciaM": 9000, "modo": "de_carro", "status": "a_validar" },
+      { "nome": "Marina do Rio", "distanciaM": 400, "modo": "a_pe", "status": "validado", "exposicao": "reativo" }
+    ],
+    "fatos": [
+      {
+        "id": "pronto_com_vista",
+        "tema": "status",
+        "texto": "O prédio está pronto, e as unidades de frente têm vista para o rio.",
+        "status": "validado",
+        "exposicao": "proativo"
+      },
+      {
+        "id": "administradora_temporada",
+        "tema": "uso_unidade",
+        "texto": "O condomínio tem uma administradora parceira para quem quiser alugar por temporada.",
+        "status": "validado",
+        "exposicao": "reativo"
+      },
+      {
+        "id": "estoque_studios",
+        "tema": "comercial",
+        "texto": "Restam poucas unidades studio no estoque da construtora.",
+        "status": "validado",
+        "exposicao": "interno"
+      },
+      { "id": "iptu", "tema": "custos", "texto": null, "status": "a_validar", "exposicao": "reativo" }
+    ],
+    "objecoes": [
+      {
+        "tema": "rentabilidade",
+        "perguntaAntes": "Você pensa em alugar por temporada o ano todo ou usar parte do tempo?",
+        "respostaAprovada": "A locação por temporada é permitida, mas o resultado depende da operação. O especialista mostra na conversa como funciona a administradora parceira, sem prometer retorno."
+      },
+      {
+        "tema": "distancia",
+        "perguntaAntes": "O que você costuma precisar acessar no dia a dia?",
+        "respostaAprovada": "O empreendimento fica na Zona Oeste, perto da marina, e o especialista mostra os acessos na visita."
+      }
+    ],
+    "pendencias": ["Preço a partir de", "Unidades com vaga", "Duração da visita"]
+  },
+  "personas": [
+    {
+      "id": "investidor_temporada",
+      "nome": "Investidor de temporada",
+      "status": "ativa",
+      "hipotese": "Quer comprar para alugar por temporada para turistas e executivos.",
+      "tom": "objetivo e analítico",
+      "emojis": { "maximoPorMensagem": 0 },
+      "anguloConexao": "localização perto da marina e locação por temporada permitida",
+      "ganchoPadrao": "studio pronto com locação por temporada liberada",
+      "descobrirAntesDoConvite": ["objetivo", "formaPagamento", "prazo"],
+      "regraRenda": "se_financiado",
+      "perguntasComplementares": ["experienciaComTemporada", "recursosEntrada"],
+      "camposHandoffExtras": ["quantidadeUnidades"],
+      "armadilhas": ["Nunca prometer diária, ocupação ou retorno."],
+      "argumentosLocais": ["A 400 m da marina."],
+      "tipologiasFoco": ["studio"],
+      "categoriasElegiveis": ["LIVRE"],
+      "formatosAtendimento": ["visita_presencial", "reuniao_online"],
+      "instrucoesPorPolitica": [
+        "locacaoTemporada: use como argumento principal, sem prometer diária, ocupação ou retorno.",
+        "composicaoRenda: se o lead quiser somar rendas, diga com clareza que o financiamento considera uma pessoa só e consulte outros produtos."
+      ],
+      "rotuloAtendente": "especialista de investimentos"
+    },
+    {
+      "id": "executivo_transferido",
+      "nome": "Executivo transferido",
+      "status": "ativa",
+      "hipotese": "Profissional transferido para Manaus que quer morar perto do rio e tem pressa.",
+      "tom": "direto e cordial",
+      "emojis": { "maximoPorMensagem": 1 },
+      "anguloConexao": "mudança rápida para um prédio pronto",
+      "ganchoPadrao": "pronto para morar, com vista para o rio",
+      "descobrirAntesDoConvite": ["objetivo", "prazo", "paraQuem"],
+      "regraRenda": "se_financiado",
+      "perguntasComplementares": ["dataMudanca", "decisor"],
+      "camposHandoffExtras": ["empresa"],
+      "armadilhas": ["Não presumir que a empresa paga o imóvel."],
+      "tipologiasFoco": ["tres_suites", "studio"],
+      "categoriasElegiveis": ["LIVRE"],
+      "formatosAtendimento": ["visita_presencial", "reuniao_online"],
+      "instrucoesPorPolitica": []
+    }
+  ],
+  "personaPadrao": {
+    "descricao": "Lead sem anúncio conhecido ou de anúncio sem persona.",
+    "tom": "cordial e direto",
+    "emojis": { "maximoPorMensagem": 1 },
+    "descobrirAntesDoConvite": ["objetivo", "formaPagamento", "prazo"],
+    "regraRenda": "se_financiado",
+    "perguntasComplementares": ["moradiaAtual", "decisor"],
+    "formatosAtendimento": ["visita_presencial", "reuniao_online"]
+  },
+  "anuncios": {
+    "lista": [
+      { "sourceId": "ficticio-mirante-01", "nome": "investidor_c01", "persona": "investidor_temporada" },
+      {
+        "sourceId": "ficticio-mirante-02",
+        "nome": "executivo_c01",
+        "persona": "executivo_transferido",
+        "gancho": "chegou a Manaus? more pronto, de frente para o rio"
+      }
+    ]
+  }
+}

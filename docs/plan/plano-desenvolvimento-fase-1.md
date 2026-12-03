@@ -31,7 +31,7 @@ Consequências para o plano:
 - Um produto novo entra por carga de dados, sem mudar o prompt. Se um produto pedir uma regra que não cabe nos campos, o campo novo entra no catálogo, e não um texto no prompt.
 - O que dá para garantir sem o modelo fica no DOMAIN: a tool não devolve fato `interno`, marca o que está `a_validar`, troca códigos pelo `rotuloCliente` e calcula o enquadramento da unidade.
 - As evals do núcleo rodam em dois produtos fictícios com políticas opostas. Assim um comportamento que só funciona para um produto aparece cedo.
-- Na Fase 1, os produtos entram por uma carga feita pelo desenvolvimento, a partir de arquivos no formato do `contexto-torre-bela-vista.json`. Não há modelo de ficha para o time negocial: o cadastro de clientes e produtos será desenhado com a equipe numa fase seguinte (C7).
+- Na Fase 1, os produtos entram por uma carga feita pelo desenvolvimento, a partir de arquivos no formato do [`torre-bela-vista.json`](../../packages/domain/catalogo/torre-bela-vista.json). Não há modelo de ficha para o time negocial: o cadastro de clientes e produtos será desenhado com a equipe numa fase seguinte (C7).
 
 Status das lacunas:
 
@@ -201,7 +201,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 
 **Desenvolvimento**
 
-- [ ] Script de import idempotente, que lê arquivos no formato do `contexto-torre-bela-vista.json`. Carregar 2 produtos fictícios com critérios e políticas opostas (por exemplo, composição de renda aceita num e vetada no outro, locação por temporada validada num e `a_validar` no outro), cada um com 2 personas e a persona padrão. Carregar o Torre Bela Vista com as pendências como `a_validar` (C11).
+- [x] Script de import idempotente, que lê arquivos no formato do `torre-bela-vista.json`, em `packages/domain/catalogo/`. Carregar 2 produtos fictícios com critérios e políticas opostas (por exemplo, composição de renda aceita num e vetada no outro, locação por temporada validada num e `a_validar` no outro), cada um com 2 personas e a persona padrão. Carregar o Torre Bela Vista com as pendências como `a_validar` (C11).
 - [ ] Prompt do núcleo versionado, a partir de [nucleo-agente.md](../nucleo-agente.md), e contexto do turno com produto, persona e gancho resolvidos (A14, A20). Escolher o modelo (A15).
 - [ ] Perfis calculados por turno, matriz de tools e GUARD com os 7 códigos de erro.
 - [ ] As 13 tools: as 11 da spec, mais `consultarProduto` (A22) e `marcarQualificado` (B9). A compatibilidade e o enquadramento ficam no DOMAIN e recalculam todos os produtos do lead (A21); o interesse real é a marcação do modelo, com os sinais gravados (B9; pede uma migration em Qualificacoes). A tool de produto filtra pela exposição e pelo status, e o contexto do turno traz só o resumo proativo do produto (A22). `definirPerfilComprador` grava a persona observada, com o enum vindo das personas do produto. O registro do lead preenche a ficha de handoff aos poucos (A23). `agendarVisita` e `alterarVisita` marcam como feitos os envios já vencidos.

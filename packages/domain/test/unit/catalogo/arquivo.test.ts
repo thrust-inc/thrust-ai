@@ -1,0 +1,179 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { lerArquivoProduto, ErroArquivoProduto } from '../../../src/index.ts';
+
+const TBV = JSON.parse(readFileSync(new URL('../../../catalogo/torre-bela-vista.json', import.meta.url), 'utf8'));
+const copia = () => structuredClone(TBV);
+
+test('o arquivo do Torre Bela Vista vira a carga do produto', () => {
+  const c = lerArquivoProduto(TBV);
+  assert.equal(c.tenant.nome, 'AAM');
+  assert.equal(c.produto.codigo, 'torre_bela_vista');
+  assert.equal(c.produto.status, 'ativo');
+  assert.equal(c.produto.estagioObra, 'pronto');
+  assert.equal(c.produto.endereco, 'Rua Dona Maria Paula, 184');
+  assert.deepEqual(c.produto.regioesAtendidas, ['Centro']);
+  assert.deepEqual(
+    c.tipologias.map((t) => [t.codigo, t.dormitorios, t.areaMinM2]),
+    [
+      ['studio', 0, 25.02],
+      ['dois_dormitorios', 2, 43.26],
+    ],
+  );
+  assert.deepEqual(
+    c.categorias.map((x) => [x.codigo, x.tetoRendaSm]),
+    [
+      ['R2V', null],
+      ['HMP', 10],
+      ['HIS-2', 6],
+    ],
+  );
+  assert.deepEqual(c.produto.faixasRenda.at(-1), {
+    codigo: 'nao_informada',
+    rotuloCliente: 'prefiro não informar',
+    deSm: null,
+    ateSm: null,
+    recusa: true,
+  });
+});
+
+test('critérios de qualificação ficam estruturados, com o condicional lido do texto', () => {
+  assert.deepEqual(lerArquivoProduto(TBV).produto.criteriosQualificacao, {
+    obrigatorios: ['objetivo', 'formaPagamento'],
+    condicionais: [{ campo: 'faixaRenda', quando: { campo: 'formaPagamento', valor: 'financiado' } }],
+  });
+});
+
+test('políticas viram linhas por tipo, com o valor sem os campos de controle', () => {
+  const politicas = lerArquivoProduto(TBV).politicas;
+  assert.deepEqual(politicas.map((p) => p.tipo).sort(), [
+    'composicao_renda',
+    'locacao_temporada',
+    'permuta',
+    'usos_permitidos',
+    'vagas',
+  ]);
+  const temporada = politicas.find((p) => p.tipo === 'locacao_temporada')!;
+  assert.deepEqual(temporada.valor, { permitida: true, categorias: ['R2V'] });
+  assert.equal(temporada.status, 'validado');
+  assert.equal(temporada.exposicao, 'proativo');
+  const composicao = politicas.find((p) => p.tipo === 'composicao_renda')!;
+  assert.equal(composicao.status, 'a_validar');
+  assert.equal(composicao.exposicao, 'reativo', 'sem exposição no arquivo, a política é reativa');
+});
+
+test('personas: as 4 com trilha e a padrão, com as instruções por política indexadas pelo tipo', () => {
+  const personas = lerArquivoProduto(TBV).personas;
+  assert.deepEqual(
+    personas.map((p) => [p.codigo, p.padrao]),
+    [
+      ['servidor', false],
+      ['casal', false],
+      ['investidor_airbnb', false],
+      ['viajante', false],
+      ['padrao', true],
+    ],
+  );
+  const servidor = personas[0]!;
+  assert.equal(servidor.emojisMaximo, 1);
+  assert.deepEqual(servidor.tipologiasFoco, ['studio', 'dois_dormitorios']);
+  assert.match(servidor.instrucoesPorPolitica.vagas!, /^nunca ofereça/);
+  const investidor = personas[2]!;
+  assert.match(investidor.instrucoesPorPolitica.locacao_temporada!, /argumento principal/);
+  assert.match(investidor.instrucoesPorPolitica.geral!, /operar temporada/, 'instrução sem tipo vai para geral');
+  assert.equal(personas[4]!.regraRenda, 'sempre');
+});
+
+test('janela de visitas vira uma linha por dia, com domingo = 0', () => {
+  const janelas = lerArquivoProduto(TBV).janelas;
+  assert.deepEqual(
+    janelas.map((j) => j.diaSemana),
+    [1, 2, 3, 4, 5, 6, 0],
+  );
+  assert.deepEqual(janelas[0], { diaSemana: 1, horaInicio: '08:00', horaFim: '20:00', duracaoSlotMin: 60 });
+});
+
+test('notas: fatos, objeções, pontos de referência, lazer, local da visita e pendências', () => {
+  const notas = lerArquivoProduto(TBV).notas;
+  const por = (tipo: string) => notas.filter((n) => n.tipo === tipo);
+  assert.equal(por('objecao').length, 10);
+  assert.equal(por('pendencia').length, 8);
+  assert.ok(por('pendencia').every((n) => n.exposicao === 'interno' && n.status === 'a_validar'));
+
+  const portaria = notas.find((n) => n.titulo === 'portaria_24h')!;
+  assert.deepEqual([portaria.tipo, portaria.status, portaria.exposicao], ['fato', 'a_validar', 'interno']);
+
+  const seguranca = por('objecao').find((n) => n.tema === 'seguranca')!;
+  assert.match(seguranca.perguntaAntes!, /chegada e a saída/);
+  assert.equal(seguranca.status, 'validado');
+
+  const metro = notas.find((n) => n.titulo === 'Metrô Anhangabaú')!;
+  assert.deepEqual(
+    [metro.tema, metro.status, metro.texto],
+    ['localizacao', 'a_validar', 'Metrô Anhangabaú, a 550 m a pé.'],
+  );
+
+  const visita = notas.find((n) => n.tema === 'visita')!;
+  assert.equal(visita.status, 'validado');
+  assert.match(visita.texto, /no próprio empreendimento.*20 minutos/);
+
+  assert.ok(notas.some((n) => n.tema === 'lazer' && /piscina coberta/.test(n.texto)));
+  assert.ok(
+    !notas.some((n) => n.tema === 'preco' && n.titulo === 'preco_a_partir_de'),
+    'preço sem valor não vira nota',
+  );
+});
+
+test('status pendente_decisao entra como a_validar', () => {
+  const a = copia();
+  a.produto.fatos[0].status = 'pendente_decisao';
+  assert.equal(lerArquivoProduto(a).notas.find((n) => n.titulo === 'pronto_para_morar')!.status, 'a_validar');
+});
+
+test('anúncios da lista apontam para a persona pelo código; sem persona, usam a padrão', () => {
+  const a = copia();
+  a.anuncios.lista = [
+    { sourceId: '1201', nome: 'servidor_c03', persona: 'servidor', gancho: 'a 5 minutos do Fórum' },
+    { sourceId: '1202', nome: 'generico' },
+  ];
+  assert.deepEqual(lerArquivoProduto(a).anuncios, [
+    {
+      sourceId: '1201',
+      nome: 'servidor_c03',
+      persona: 'servidor',
+      gancho: 'a 5 minutos do Fórum',
+      textoAnuncio: null,
+      cta: null,
+    },
+    { sourceId: '1202', nome: 'generico', persona: null, gancho: null, textoAnuncio: null, cta: null },
+  ]);
+});
+
+test('arquivo inconsistente é recusado com todos os problemas de uma vez', () => {
+  const a = copia();
+  delete a.produto.codigo;
+  a.personas[0].tipologiasFoco.push('cobertura');
+  a.personas[1].categoriasElegiveis.push('HIS-9');
+  a.produto.faixasRenda[0].deSm = undefined;
+  a.produto.criteriosQualificacao.obrigatorios.push('signo');
+  a.anuncios.lista = [{ sourceId: '1', persona: 'astronauta' }];
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) => {
+      assert.ok(e instanceof ErroArquivoProduto);
+      const texto = e.problemas.join('\n');
+      for (const trecho of ['produto.codigo', 'cobertura', 'HIS-9', 'faixasRenda[0]', 'signo', 'astronauta']) {
+        assert.ok(texto.includes(trecho), trecho);
+      }
+      return true;
+    },
+  );
+});
+
+test('todos os arquivos do catálogo são válidos', () => {
+  const pasta = new URL('../../../catalogo/', import.meta.url);
+  const arquivos = readdirSync(pasta).filter((a) => a.endsWith('.json'));
+  assert.ok(arquivos.length >= 3);
+  for (const a of arquivos) lerArquivoProduto(JSON.parse(readFileSync(new URL(a, pasta), 'utf8')));
+});

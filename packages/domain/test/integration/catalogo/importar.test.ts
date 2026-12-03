@@ -1,0 +1,147 @@
+import { before, beforeEach, after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
+import { criarDb, relogioFixo, lerArquivoProduto, importarProduto } from '../../../src/index.ts';
+
+const db = criarDb(novoPool());
+const pool = novoPool();
+const relogio = relogioFixo(new Date('2026-12-01T12:00:00Z'));
+const TBV = JSON.parse(readFileSync(new URL('../../../catalogo/torre-bela-vista.json', import.meta.url), 'utf8'));
+
+before(recriarBanco);
+beforeEach(() => limparTabelas(pool));
+after(async () => {
+  await Promise.all([db.fechar(), pool.end()]);
+});
+
+async function contagens() {
+  const tabelas = [
+    'Tenants',
+    'Produtos',
+    'Tipologias',
+    'CategoriasUnidade',
+    'PoliticasProduto',
+    'NotasProduto',
+    'JanelasVisita',
+    'PerfisComprador',
+    'AnunciosMeta',
+  ];
+  const r: Record<string, number> = {};
+  for (const t of tabelas) r[t] = Number((await pool.query(`SELECT count(*) FROM "${t}"`)).rows[0].count);
+  return r;
+}
+
+function comAnuncios() {
+  const a = structuredClone(TBV);
+  a.anuncios.lista = [
+    { sourceId: 'ad-servidor-03', nome: 'servidor_c03', persona: 'servidor', gancho: 'a 5 minutos do Fórum' },
+    { sourceId: 'ad-generico', nome: 'generico' },
+  ];
+  return a;
+}
+
+test('importa o produto com tudo o que o arquivo traz', async () => {
+  const r = await importarProduto(db, lerArquivoProduto(comAnuncios()), relogio);
+  assert.deepEqual(await contagens(), {
+    Tenants: 1,
+    Produtos: 1,
+    Tipologias: 2,
+    CategoriasUnidade: 3,
+    PoliticasProduto: 5,
+    NotasProduto: 11 + 10 + 8 + 1 + 1 + 8, // fatos, objeções, pontos, lazer, visita, pendências
+    JanelasVisita: 7,
+    PerfisComprador: 5,
+    AnunciosMeta: 2,
+  });
+  const { rows: produto } = await pool.query(`SELECT * FROM "Produtos" WHERE id = $1`, [r.produtoId]);
+  assert.equal(produto[0].codigo, 'torre_bela_vista');
+  assert.equal(produto[0].status, 'ativo');
+  assert.deepEqual(produto[0].criteriosQualificacao.obrigatorios, ['objetivo', 'formaPagamento']);
+
+  const { rows: janela } = await pool.query(
+    `SELECT "horaInicio"::text AS inicio, "horaFim"::text AS fim FROM "JanelasVisita" WHERE "diaSemana" = 0`,
+  );
+  assert.deepEqual(janela[0], { inicio: '08:00:00', fim: '20:00:00' });
+
+  const { rows: anuncios } = await pool.query(
+    `SELECT a."sourceId", a.gancho, p.codigo AS persona, a."produtoId"
+     FROM "AnunciosMeta" a LEFT JOIN "PerfisComprador" p ON p.id = a."perfilCompradorId" ORDER BY a."sourceId"`,
+  );
+  assert.deepEqual(
+    anuncios.map((a) => [a.sourceId, a.persona, a.produtoId]),
+    [
+      ['ad-generico', null, r.produtoId],
+      ['ad-servidor-03', 'servidor', r.produtoId],
+    ],
+  );
+  const { rows: padrao } = await pool.query(`SELECT codigo FROM "PerfisComprador" WHERE padrao`);
+  assert.deepEqual(padrao, [{ codigo: 'padrao' }]);
+});
+
+test('rodar de novo não duplica nada e mantém os ids', async () => {
+  const primeira = await importarProduto(db, lerArquivoProduto(comAnuncios()), relogio);
+  const ids = async () =>
+    (
+      await pool.query(
+        `SELECT (SELECT array_agg(id ORDER BY codigo) FROM "Tipologias") AS t,
+                (SELECT array_agg(id ORDER BY codigo) FROM "PerfisComprador") AS p,
+                (SELECT array_agg(id ORDER BY codigo) FROM "CategoriasUnidade") AS c`,
+      )
+    ).rows[0];
+  const antes = { contagens: await contagens(), ids: await ids() };
+  const segunda = await importarProduto(db, lerArquivoProduto(comAnuncios()), relogio);
+  assert.equal(segunda.produtoId, primeira.produtoId);
+  assert.deepEqual({ contagens: await contagens(), ids: await ids() }, antes);
+});
+
+test('o import atualiza o que mudou no arquivo', async () => {
+  await importarProduto(db, lerArquivoProduto(comAnuncios()), relogio);
+  const a = comAnuncios();
+  a.produto.fatos[0].texto = 'Pronto para morar, com habite-se.';
+  a.produto.categoriasUnidade[1].rotuloCliente = 'unidades para renda de até 10 salários mínimos';
+  a.personas[0].tom = 'formal';
+  a.anuncios.lista[0].persona = 'casal';
+  a.produto.janelaVisitas.diasSemana = ['sab', 'dom'];
+  await importarProduto(db, lerArquivoProduto(a), relogio);
+
+  const um = async (sql: string) => (await pool.query(sql)).rows[0];
+  assert.equal(
+    (await um(`SELECT texto FROM "NotasProduto" WHERE titulo = 'pronto_para_morar'`)).texto,
+    'Pronto para morar, com habite-se.',
+  );
+  assert.match(
+    (await um(`SELECT "rotuloCliente" FROM "CategoriasUnidade" WHERE codigo = 'HMP'`)).rotuloCliente,
+    /renda de até 10/,
+  );
+  assert.equal((await um(`SELECT tom FROM "PerfisComprador" WHERE codigo = 'servidor'`)).tom, 'formal');
+  assert.equal(
+    (
+      await um(
+        `SELECT p.codigo FROM "AnunciosMeta" a JOIN "PerfisComprador" p ON p.id = a."perfilCompradorId" WHERE a."sourceId" = 'ad-servidor-03'`,
+      )
+    ).codigo,
+    'casal',
+  );
+  assert.equal(Number((await um(`SELECT count(*) FROM "JanelasVisita"`)).count), 2);
+});
+
+test('anúncio desconhecido, criado pela ENTRADA antes do import, ganha produto e persona', async () => {
+  await pool.query(
+    `INSERT INTO "AnunciosMeta" (id, "sourceId", "updatedAt") VALUES (gen_random_uuid(), 'ad-servidor-03', now())`,
+  );
+  const r = await importarProduto(db, lerArquivoProduto(comAnuncios()), relogio);
+  const { rows } = await pool.query(`SELECT "produtoId" FROM "AnunciosMeta" WHERE "sourceId" = 'ad-servidor-03'`);
+  assert.equal(rows[0].produtoId, r.produtoId);
+});
+
+test('dois produtos da mesma incorporadora ficam no mesmo tenant', async () => {
+  const outro = structuredClone(TBV);
+  outro.produto.codigo = 'outro_produto';
+  outro.produto.nome = 'Outro Produto';
+  await importarProduto(db, lerArquivoProduto(TBV), relogio);
+  await importarProduto(db, lerArquivoProduto(outro), relogio);
+  const c = await contagens();
+  assert.equal(c.Tenants, 1);
+  assert.equal(c.Produtos, 2);
+});

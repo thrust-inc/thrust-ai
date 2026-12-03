@@ -312,6 +312,7 @@ erDiagram
   Produtos {
     string id PK
     string tenantId FK "incorporadora"
+    string codigo UK "C7, chave do script de import"
     string nome
     enum status "rascunho, ativo, pausado, encerrado"
     string descricao "resumo de buscarProdutos"

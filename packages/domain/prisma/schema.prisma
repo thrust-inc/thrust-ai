@@ -598,6 +598,7 @@ model Notificacoes {
 model Produtos {
   id                    String               @id @default(uuid(7)) @db.Uuid
   tenantId              String               @db.Uuid
+  codigo                String?              @unique // chave do script de import (C7)
   nome                  String
   status                StatusProduto        @default(rascunho)
   descricao             String?

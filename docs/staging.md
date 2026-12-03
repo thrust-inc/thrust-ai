@@ -64,6 +64,14 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
      SELECT graphile_worker.add_job('ping', '{"origem":"smoke"}'::json);
      ```
 
+10. **Produtos.** Os produtos entram pelo script de import (C7), que lê os arquivos de `packages/domain/catalogo` e pode rodar de novo sem duplicar nada. Depois do deploy, no console do componente `worker`:
+
+    ```sh
+    cd /app && npm run catalogo:importar -w @thrust/domain
+    ```
+
+    Sem argumentos, o script importa todos os arquivos da pasta, inclusive os dois produtos fictícios usados nos testes e no simulador. Para importar só alguns, passe os caminhos dos arquivos depois de `--`.
+
 ## Conexões do banco (A17)
 
 O plano de 1 GiB tem um limite baixo de conexões. Medir em staging e registrar aqui antes de fechar a etapa 1.
