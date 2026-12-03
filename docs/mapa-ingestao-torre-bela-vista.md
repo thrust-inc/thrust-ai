@@ -58,9 +58,8 @@ Fontes lidas:
 
 Políticas (locação por temporada, composição de renda, permuta, vagas, usos permitidos), endereço, status "pronto", escopo residencial (lojas do térreo fora da venda), tipologias (25,02 m² e 43,26 m² com opção de retirar um quarto), categorias de unidade com teto de renda, usos permitidos e rótulo, lazer e serviços, pontos de referência com distância, janela de visitas e formatos, preço "a partir de", mobília (memorial + pacotes), unidade de 46 m² dos vídeos, respostas aprovadas às 9 objeções, restrições (portaria 24h, sauna e mirante) e pendências.
 
-Cada fato leva dois atributos que resolvem metade das divergências abaixo:
+Item preenchido vale, e item em branco não tem resposta: o agente diz que o especialista confirma. O que falta confirmar fica na seção 5, fora do catálogo. Cada fato leva a exposição, que resolve parte das divergências abaixo:
 
-- `status`: `validado` ou `a_validar`. O agente só afirma o que está validado.
 - `exposicao`: `proativo` (pode oferecer), `reativo` (só se perguntarem) ou `interno` (nunca fala).
 
 ### 3.3 Persona e anúncio (tool)
@@ -153,7 +152,7 @@ Como `nivelIntencao` já existe na ficha, os sinais podem ir no próprio registr
 
 Os 10 anos contam da expedição do certificado de conclusão (o Habite-se), pelo decreto, ou da venda à família enquadrada, pela Lei 16.050/2014, art. 47, §8º. A lei prevalece, mas o agente diz só "durante 10 anos", sem marco inicial. A exigência de não ter outro imóvel residencial, citada na página da Secretaria de Habitação, não aparece no decreto nem na Portaria SEHAB 61/2024, que define os critérios de enquadramento (só renda familiar). Ela não entra como regra.
 
-A regra entra como fato `regras_faixas_renda` (validado, reativo), e a resposta aprovada sobre Airbnb cita a restrição. Fontes: [Decreto 63.130/2024 consolidado](https://legislacao.prefeitura.sp.gov.br/decreto-63130-de-19-de-janeiro-de-2024) e [página da Secretaria de Habitação](https://prefeitura.sp.gov.br/web/habitacao/w/his-e-hmp-entenda-quem-pode-acessar-os-im%C3%B3veis-e-como-funcionam-as-regras-da-habita%C3%A7%C3%A3o-popular-em-s%C3%A3o-paulo). A política fica `validado` e `proativo`, a persona Investidor Airbnb e os criativos 26 a 30 estão liberados, e o gancho do Investidor pode citar "Airbnb liberado". Continua proibido prometer diária, ocupação ou retorno.
+A regra entra como fato `regras_faixas_renda` (reativo), e a resposta aprovada sobre Airbnb cita a restrição. Fontes: [Decreto 63.130/2024 consolidado](https://legislacao.prefeitura.sp.gov.br/decreto-63130-de-19-de-janeiro-de-2024) e [página da Secretaria de Habitação](https://prefeitura.sp.gov.br/web/habitacao/w/his-e-hmp-entenda-quem-pode-acessar-os-im%C3%B3veis-e-como-funcionam-as-regras-da-habita%C3%A7%C3%A3o-popular-em-s%C3%A3o-paulo). A política fica preenchida e `proativo`, a persona Investidor Airbnb e os criativos 26 a 30 estão liberados, e o gancho do Investidor pode citar "Airbnb liberado". Continua proibido prometer diária, ocupação ou retorno.
 
 **7. Perguntas depois do agendamento.** A quantidade e a ordem mudam entre as fontes (Servidor: 6 no playbook, 4 nos roteiros; o playbook pede prazo e objetivo, os roteiros não). Idade aparece em todas, mas o docx 01 diz "somente quando necessária ao processo comercial".
 *Decisão:* sem rigidez. A persona lista os campos por prioridade e o agente pergunta só o que falta e o que ajuda o especialista, sem número fixo nem uma por mensagem. Coletar só o necessário: a idade saiu das perguntas do Torre Bela Vista, porque aqui não tem uso (no Joy Lapa tem, pelo prazo máximo do financiamento).
@@ -168,7 +167,7 @@ A regra entra como fato `regras_faixas_renda` (validado, reativo), e a resposta 
 *Decisão:* tendência na persona, não regra.
 
 **11. Fatos que o playbook trata como certos e os docx pedem para validar:** janela 8h às 20h, visita de 20 minutos, 550 m do Metrô Anhangabaú e demais distâncias, nomes oficiais das áreas comuns.
-*Decisão:* a janela de visitas (todos os dias, das 8h às 20h) e a duração de 20 minutos estão confirmadas e entram como `validado`. As distâncias e os nomes das áreas comuns seguem `a_validar`.
+*Decisão:* a janela de visitas (todos os dias, das 8h às 20h) e a duração de 20 minutos estão confirmadas e entram no catálogo. As distâncias seguem em branco, na seção 5.
 
 **12. Personas sem trilha.** O PDF traz Jovem (quem decide e paga são os pais), Profissional Sênior e Investidor Residencial, que não têm funil. O Solteiro LGBTQIA+ (criativos 18 a 25, pausado) nem aparece no PDF.
 *Decisão:* sem configuração agora. Esses leads caem na persona padrão do produto. A lição do Jovem (quem conversa não é quem decide) já está no núcleo.
