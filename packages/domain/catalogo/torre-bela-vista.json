@@ -34,8 +34,7 @@
     "rotuloAtendente": "especialista do empreendimento",
     "precoAPartirDe": {
       "valor": null,
-      "status": "a_validar",
-      "observacao": "Bloqueio de go-live. A equipe pede o valor por tipologia e por categoria de unidade."
+      "status": "a_validar"
     },
     "janelaVisitas": {
       "diasSemana": ["seg", "ter", "qua", "qui", "sex", "sab", "dom"],
@@ -139,13 +138,11 @@
       "composicaoRenda": {
         "aceita": null,
         "maximoPessoas": null,
-        "status": "a_validar",
-        "observacao": "O playbook proíbe dizer que somar rendas facilita, porque a soma pode ultrapassar o teto da faixa. Confirmar com a AAM se a composição é aceita e em quais condições."
+        "status": "a_validar"
       },
       "permuta": {
         "aceita": null,
-        "status": "a_validar",
-        "observacao": "Nenhum material do TBV trata disso. Lagú e SWA não aceitam."
+        "status": "a_validar"
       },
       "vagas": {
         "disponibilidade": "algumas_unidades",
@@ -171,59 +168,9 @@
         "salão de festas",
         "lounge",
         "Sky Gourmet no rooftop"
-      ],
-      "observacao": "Os docx pedem confirmar os nomes oficiais dos ambientes antes da implantação."
+      ]
     },
-    "pontosReferencia": [
-      {
-        "nome": "Câmara Municipal",
-        "distanciaM": 200,
-        "modo": "a_pe",
-        "status": "a_validar"
-      },
-      {
-        "nome": "OAB-SP",
-        "distanciaM": 220,
-        "modo": "a_pe",
-        "status": "a_validar"
-      },
-      {
-        "nome": "TRE-SP",
-        "distanciaM": 400,
-        "modo": "a_pe",
-        "status": "a_validar"
-      },
-      {
-        "nome": "Teatro Renault",
-        "distanciaM": 400,
-        "modo": "a_pe",
-        "status": "a_validar"
-      },
-      {
-        "nome": "Faculdade de Direito da USP (São Francisco)",
-        "distanciaM": 550,
-        "modo": "a_pe",
-        "status": "a_validar"
-      },
-      {
-        "nome": "Metrô Anhangabaú",
-        "distanciaM": 550,
-        "modo": "a_pe",
-        "status": "a_validar"
-      },
-      {
-        "nome": "Fórum João Mendes",
-        "distanciaM": 650,
-        "modo": "a_pe",
-        "status": "a_validar"
-      },
-      {
-        "nome": "Metrô Sé",
-        "distanciaM": 770,
-        "modo": "a_pe",
-        "status": "a_validar"
-      }
-    ],
+    "pontosReferencia": [],
     "fatos": [
       {
         "id": "pronto_para_morar",
@@ -270,9 +217,9 @@
       {
         "id": "portaria_24h",
         "tema": "seguranca",
-        "texto": "Portaria 24h.",
+        "texto": null,
         "status": "a_validar",
-        "exposicao": "interno"
+        "exposicao": "reativo"
       },
       {
         "id": "condominio_iptu",
@@ -284,7 +231,7 @@
       {
         "id": "sauna_mirante",
         "tema": "lazer",
-        "texto": "Sauna e mirante no 39º e 40º andares, com acesso apresentado na visita.",
+        "texto": null,
         "status": "a_validar",
         "exposicao": "reativo"
       },
@@ -360,16 +307,6 @@
         "fatosUsados": ["torre_elevadores"],
         "observacao": "Não confirmar sauna nem mirante enquanto sauna_mirante estiver a_validar."
       }
-    ],
-    "pendencias": [
-      "Preço a partir de, por tipologia e por categoria",
-      "Portaria 24h",
-      "Condomínio e IPTU de referência",
-      "Regras de sauna e mirante",
-      "Distâncias e nomes oficiais das áreas comuns",
-      "Unidades com vaga",
-      "Gancho de cada um dos 35 criativos",
-      "Forma de chegada do ID do anúncio (referral ou texto pré-preenchido)"
     ]
   },
   "personas": [
@@ -403,7 +340,7 @@
       "categoriasElegiveis": ["R2V", "HMP", "HIS-2"],
       "formatosAtendimento": ["visita_presencial"],
       "argumentosLocais": [
-        "A poucos minutos a pé da Câmara, OAB, TRE e Fórum João Mendes.",
+        "Perto da Câmara, da OAB, do TRE e do Fórum João Mendes.",
         "Dá para conhecer no almoço ou depois do expediente: a visita vai das 8h às 20h, todos os dias."
       ],
       "instrucoesPorPolitica": [
@@ -454,12 +391,12 @@
       "categoriasElegiveis": ["R2V", "HMP", "HIS-2"],
       "formatosAtendimento": ["visita_presencial"],
       "argumentosLocais": [
-        "550 m do Metrô Anhangabaú, perto do Bixiga e do Teatro Renault.",
+        "Perto do Metrô Anhangabaú, do Bixiga e do Teatro Renault.",
         "Visitas todos os dias, inclusive fim de semana.",
         "Para a objeção de metragem: Sky Gourmet, lounge, salão de festas, salão de jogos, academia e duas piscinas como extensão do apartamento."
       ],
       "instrucoesPorPolitica": [
-        "composicaoRenda: se aceita e validada, ofereça a soma de rendas quando quem participa da compra não alcançar a faixa, sem prometer aprovação. Enquanto a_validar, não diga que somar rendas facilita (a soma pode ultrapassar o teto da faixa)."
+        "composicaoRenda: se a política aceitar a soma, ofereça-a quando quem participa da compra não alcançar a faixa, sem prometer aprovação. Se a política não tiver resposta, não diga que somar rendas facilita (a soma pode ultrapassar o teto da faixa) e diga que o especialista confirma."
       ]
     },
     {
@@ -506,7 +443,7 @@
       "categoriasElegiveis": ["R2V"],
       "formatosAtendimento": ["reuniao_online", "visita_presencial"],
       "argumentosLocais": [
-        "Câmara (200 m), OAB (220 m), TRE (400 m), Teatro Renault (400 m) e Fórum João Mendes (650 m): demanda jurídica e cultural contínua no entorno.",
+        "Perto da Câmara, da OAB, do TRE, do Teatro Renault e do Fórum João Mendes: demanda jurídica e cultural contínua no entorno.",
         "7 elevadores, mini mercado, academia, piscinas e Sky Gourmet."
       ],
       "instrucoesPorPolitica": [
@@ -554,7 +491,7 @@
       "categoriasElegiveis": ["R2V", "HMP", "HIS-2"],
       "formatosAtendimento": ["reuniao_online", "visita_presencial"],
       "argumentosLocais": [
-        "550 m do Metrô Anhangabaú.",
+        "Perto do Metrô Anhangabaú.",
         "Lavanderia, mini mercado, academia, piscinas coberta e externa, 7 elevadores e Sky Gourmet.",
         "Reunião online antes da próxima viagem, ou visita quando estiver na cidade."
       ],

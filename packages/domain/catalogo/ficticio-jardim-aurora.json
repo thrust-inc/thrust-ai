@@ -69,8 +69,7 @@
     "politicas": {
       "locacaoTemporada": {
         "permitida": null,
-        "status": "a_validar",
-        "observacao": "A convenção ainda não foi registrada."
+        "status": "a_validar"
       },
       "composicaoRenda": {
         "aceita": true,
@@ -101,8 +100,7 @@
       "itens": ["piscina", "playground", "churrasqueira", "bicicletário"]
     },
     "pontosReferencia": [
-      { "nome": "Estação Aurora do metrô", "distanciaM": 600, "modo": "a_pe", "status": "validado" },
-      { "nome": "Parque Linear das Acácias", "distanciaM": 300, "modo": "a_pe", "status": "a_validar" }
+      { "nome": "Estação Aurora do metrô", "distanciaM": 600, "modo": "a_pe", "status": "validado" }
     ],
     "fatos": [
       {
@@ -139,8 +137,7 @@
         "perguntaAntes": "Sua dúvida é sobre o prazo de entrega ou sobre a segurança da compra na planta?",
         "respostaAprovada": "O empreendimento tem registro de incorporação, e o andamento da obra é publicado todo mês no site."
       }
-    ],
-    "pendencias": ["Valor de condomínio de referência", "Convenção sobre locação por temporada"]
+    ]
   },
   "personas": [
     {

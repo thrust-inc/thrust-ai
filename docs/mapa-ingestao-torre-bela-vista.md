@@ -180,13 +180,15 @@ A regra entra como fato `regras_faixas_renda` (validado, reativo), e a resposta 
 
 ## 5. Pendências de dados (bloqueiam o go-live)
 
-Consolidado dos dois checklists com o que faltou nos materiais:
+Consolidado dos dois checklists com o que faltou nos materiais. No catálogo, item preenchido vale e item em branco não tem resposta, então o que está aqui fica em branco no `torre-bela-vista.json` até ser confirmado, e o agente diz que o especialista confirma.
 
 1. Preço "a partir de" por tipologia e por categoria de unidade.
-2. Portaria 24h (confirmação formal da AAM).
+2. Portaria 24h (confirmação formal da AAM). O playbook afirma "Portaria 24h".
 3. Condomínio e IPTU de referência, com periodicidade.
-4. Regras de acesso à sauna e ao mirante.
-5. Distâncias e nomes oficiais das áreas comuns.
+4. Regras de acesso à sauna e ao mirante. O playbook cita sauna e mirante no 39º e no 40º andares.
+5. Distâncias e nomes oficiais das áreas comuns. As distâncias a pé do playbook, por confirmar: Câmara Municipal 200 m, OAB-SP 220 m, TRE-SP 400 m, Teatro Renault 400 m, Faculdade de Direito da USP (São Francisco) 550 m, Metrô Anhangabaú 550 m, Fórum João Mendes 650 m e Metrô Sé 770 m. Os argumentos locais das personas dizem só "perto de", sem a distância.
 6. Quais unidades têm vaga.
 7. **Ganchos por criativo:** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.
 8. Como o ID do anúncio chega (referral da Meta ou código no texto pré-preenchido).
+9. Composição de renda: se a AAM aceita somar rendas e em quais condições. O playbook proíbe dizer que somar rendas facilita, porque a soma pode ultrapassar o teto da faixa.
+10. Permuta: nenhum material do Torre Bela Vista trata disso.

@@ -24,8 +24,7 @@
       "inicio": "10:00",
       "fim": "19:00",
       "local": "no próprio empreendimento",
-      "status": "validado",
-      "duracaoVisita": { "minutos": 30, "status": "a_validar" }
+      "status": "validado"
     },
     "formatosAtendimento": ["visita_presencial", "reuniao_online"],
     "tipologias": [
@@ -79,9 +78,8 @@
         "textoCliente": "É possível dar um imóvel como parte do pagamento, sujeito a avaliação."
       },
       "vagas": {
-        "disponibilidade": "algumas_unidades",
-        "status": "a_validar",
-        "observacao": "A construtora ainda não informou quais unidades têm vaga."
+        "disponibilidade": null,
+        "status": "a_validar"
       },
       "usosPermitidos": {
         "valores": ["moradia", "locacao_tradicional", "locacao_temporada"],
@@ -93,7 +91,6 @@
       "itens": ["piscina com borda infinita", "academia", "coworking", "deck para o rio"]
     },
     "pontosReferencia": [
-      { "nome": "Aeroporto", "distanciaM": 9000, "modo": "de_carro", "status": "a_validar" },
       { "nome": "Marina do Rio", "distanciaM": 400, "modo": "a_pe", "status": "validado", "exposicao": "reativo" }
     ],
     "fatos": [
@@ -131,8 +128,7 @@
         "perguntaAntes": "O que você costuma precisar acessar no dia a dia?",
         "respostaAprovada": "O empreendimento fica na Zona Oeste, perto da marina, e o especialista mostra os acessos na visita."
       }
-    ],
-    "pendencias": ["Preço a partir de", "Unidades com vaga", "Duração da visita"]
+    ]
   },
   "personas": [
     {

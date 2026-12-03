@@ -94,15 +94,16 @@ test('janela de visitas vira uma linha por dia, com domingo = 0', () => {
   assert.deepEqual(janelas[0], { diaSemana: 1, horaInicio: '08:00', horaFim: '20:00', duracaoSlotMin: 60 });
 });
 
-test('notas: fatos, objeções, pontos de referência, lazer, local da visita e pendências', () => {
-  const notas = lerArquivoProduto(TBV).notas;
+test('notas: fatos, objeções, pontos de referência, lazer e local da visita', () => {
+  const a = copia();
+  a.produto.pontosReferencia = [{ nome: 'Metrô Anhangabaú', distanciaM: 550, modo: 'a_pe', status: 'validado' }];
+  const notas = lerArquivoProduto(a).notas;
   const por = (tipo: string) => notas.filter((n) => n.tipo === tipo);
   assert.equal(por('objecao').length, 10);
-  assert.equal(por('pendencia').length, 8);
-  assert.ok(por('pendencia').every((n) => n.exposicao === 'interno' && n.status === 'a_validar'));
+  assert.equal(por('pendencia').length, 0, 'o que falta confirmar fica no mapa de ingestão, não no catálogo');
 
   const portaria = notas.find((n) => n.titulo === 'portaria_24h')!;
-  assert.deepEqual([portaria.tipo, portaria.status, portaria.exposicao], ['fato', 'a_validar', 'interno']);
+  assert.deepEqual([portaria.tipo, portaria.texto], ['fato', ''], 'sem confirmação, o fato fica sem texto');
 
   const seguranca = por('objecao').find((n) => n.tema === 'seguranca')!;
   assert.match(seguranca.perguntaAntes!, /chegada e a saída/);
@@ -111,7 +112,7 @@ test('notas: fatos, objeções, pontos de referência, lazer, local da visita e 
   const metro = notas.find((n) => n.titulo === 'Metrô Anhangabaú')!;
   assert.deepEqual(
     [metro.tema, metro.status, metro.texto],
-    ['localizacao', 'a_validar', 'Metrô Anhangabaú, a 550 m a pé.'],
+    ['localizacao', 'validado', 'Metrô Anhangabaú, a 550 m a pé.'],
   );
 
   const visita = notas.find((n) => n.tema === 'visita')!;
