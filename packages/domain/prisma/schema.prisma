@@ -235,6 +235,16 @@ enum StatusQualificacao {
   desqualificado
 }
 
+// B9: sinais de interesse real que o modelo cita ao marcar o lead como qualificado.
+enum SinalInteresse {
+  prazo
+  recursos
+  motivacao
+  decisao
+  perguntas_comprador
+  visita
+}
+
 enum OrigemQualificacao {
   agente
   equipe
@@ -877,6 +887,7 @@ model DadosLead {
   id              String          @id @default(uuid(7)) @db.Uuid
   leadId          String          @unique @db.Uuid
   finalidade      Finalidade?
+  usoPretendido   UsoImovel? // A21, entra no enquadramento
   paraQuem        String? // A23
   motivacao       String? // A23
   situacaoMoradia String? // A23
@@ -906,6 +917,8 @@ model Qualificacoes {
   perfilCompradorId       String?            @db.Uuid // persona observada (A23)
   categoriasElegiveis     String[] // A21, calculadas pelo DOMAIN
   enquadramentoAConfirmar Boolean            @default(false) // A21, faixa de renda recusada
+  sinaisInteresse         SinalInteresse[] // B9, marcação do modelo; apagada quando a compatibilidade deixa de bater
+  dataMarcacaoInteresse   DateTime?          @db.Timestamptz(3) // B9
   tipologiaInteresse      String? // A23, código da tipologia
   nivelIntencao           NivelIntencao? // A23
   objecoes                Json?

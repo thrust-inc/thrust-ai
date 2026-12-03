@@ -8,3 +8,5 @@ export type {
   RequisitoQualificacao,
   Compatibilidade,
 } from './compatibilidade.ts';
+export { gravarDadosLead, recalcularQualificacoes, marcarInteresse } from './qualificacao.ts';
+export type { DadosLeadInformados, QualificacaoCalculada, Interesse, ResultadoMarcacao } from './qualificacao.ts';

@@ -1,0 +1,179 @@
+import { before, beforeEach, after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
+import {
+  criarDb,
+  relogioFixo,
+  CTX_AGENTE,
+  lerArquivoProduto,
+  importarProduto,
+  gravarDadosLead,
+  marcarInteresse,
+  type DadosLeadInformados,
+} from '../../../src/index.ts';
+
+const db = criarDb(novoPool());
+const pool = novoPool();
+const relogio = relogioFixo(new Date('2026-12-01T12:00:00Z'));
+const carregar = (arquivo: string) =>
+  lerArquivoProduto(JSON.parse(readFileSync(new URL(`../../../catalogo/${arquivo}`, import.meta.url), 'utf8')));
+
+let aurora: string; // objetivo, forma de pagamento, faixa de renda e região (Zona Sul); HIS-1 até 3 SM e MERC
+let mirante: string; // objetivo, forma de pagamento e prazo até 12 meses; faixa só se financiado
+let leadId: string;
+
+before(recriarBanco);
+beforeEach(async () => {
+  await limparTabelas(pool);
+  aurora = (await importarProduto(db, carregar('ficticio-jardim-aurora.json'), relogio)).produtoId;
+  mirante = (await importarProduto(db, carregar('ficticio-mirante-do-rio.json'), relogio)).produtoId;
+  leadId = (
+    await pool.query(
+      `INSERT INTO "Leads" (id, telefone, "updatedAt") VALUES (gen_random_uuid(), '5511999990000', now()) RETURNING id`,
+    )
+  ).rows[0].id;
+});
+after(async () => {
+  await Promise.all([db.fechar(), pool.end()]);
+});
+
+const tx = <T>(fn: Parameters<ReturnType<typeof db.cliente>['$transaction']>[0]) =>
+  db.cliente(CTX_AGENTE).$transaction(fn) as Promise<T>;
+const gravar = (dados: DadosLeadInformados, produtoId?: string) =>
+  tx<Awaited<ReturnType<typeof gravarDadosLead>>>((t) => gravarDadosLead(t, { leadId, produtoId, dados }, relogio));
+const marcar = (produtoId: string, interesse: Parameters<typeof marcarInteresse>[1]['interesse']) =>
+  tx<Awaited<ReturnType<typeof marcarInteresse>>>((t) => marcarInteresse(t, { leadId, produtoId, interesse }, relogio));
+async function qualificacao(produtoId: string) {
+  const { rows } = await pool.query(
+    `SELECT *, "sinaisInteresse"::text[] AS "sinaisInteresse" FROM "Qualificacoes" WHERE "leadId" = $1 AND "produtoId" = $2`,
+    [leadId, produtoId],
+  );
+  return rows[0];
+}
+
+const COMPATIVEL_COM_OS_DOIS: DadosLeadInformados = {
+  finalidade: 'morar',
+  formaPagamento: 'financiado',
+  rendaMinSm: 3,
+  rendaMaxSm: 8,
+  regioes: ['Zona Sul', 'Zona Oeste'],
+  prazoMeses: 6,
+};
+
+test('gravar dados cria a qualificação do produto em andamento, com os campos que faltam', async () => {
+  const r = await gravar({ finalidade: 'morar' }, aurora);
+  assert.equal(r.qualificacoes[aurora]!.status, 'em_andamento');
+  assert.deepEqual(r.qualificacoes[aurora]!.compatibilidade.camposFaltando, ['formaPagamento', 'faixaRenda', 'regiao']);
+  const { rows } = await pool.query(`SELECT finalidade FROM "DadosLead" WHERE "leadId" = $1`, [leadId]);
+  assert.equal(rows[0].finalidade, 'morar');
+  assert.equal((await qualificacao(aurora)).status, 'em_andamento');
+});
+
+test('os dados se acumulam: gravar um campo não apaga os outros', async () => {
+  await gravar({ finalidade: 'morar', regioes: ['Zona Sul'] }, aurora);
+  await gravar({ formaPagamento: 'a_vista' });
+  const { rows } = await pool.query(
+    `SELECT finalidade, regioes, "formaPagamento" FROM "DadosLead" WHERE "leadId" = $1`,
+    [leadId],
+  );
+  assert.deepEqual(rows[0], { finalidade: 'morar', regioes: ['Zona Sul'], formaPagamento: 'a_vista' });
+});
+
+test('enquadramento gravado na qualificação; faixa recusada fica a confirmar', async () => {
+  await gravar({ ...COMPATIVEL_COM_OS_DOIS, rendaMinSm: 0, rendaMaxSm: 3 }, aurora);
+  let q = await qualificacao(aurora);
+  assert.deepEqual(q.categoriasElegiveis, ['HIS-1', 'MERC']);
+  assert.equal(q.enquadramentoAConfirmar, false);
+  await gravar({ rendaMinSm: null, rendaMaxSm: null, rendaRecusada: true });
+  q = await qualificacao(aurora);
+  assert.equal(q.enquadramentoAConfirmar, true);
+  assert.equal(q.status, 'em_andamento', '"prefiro não informar" não reprova');
+});
+
+test('a marcação de interesse exige compatibilidade', async () => {
+  await gravar({ finalidade: 'morar' }, aurora);
+  const r = await marcar(aurora, { tipo: 'real', sinais: ['prazo', 'recursos'] });
+  assert.equal(r.ok ? null : r.motivo, 'sem_compatibilidade');
+  assert.equal((await qualificacao(aurora)).status, 'em_andamento');
+});
+
+test('a marcação segue a regra do núcleo: 2 sinais, um de prazo, recursos ou motivação', async () => {
+  await gravar(COMPATIVEL_COM_OS_DOIS, aurora);
+  for (const sinais of [[], ['prazo'], ['decisao', 'perguntas_comprador'], ['visita', 'visita']] as const) {
+    const r = await marcar(aurora, { tipo: 'real', sinais: [...sinais] });
+    assert.equal(r.ok ? null : r.motivo, 'sinais_insuficientes', sinais.join(','));
+  }
+  assert.equal((await qualificacao(aurora)).status, 'em_andamento');
+
+  const r = await marcar(aurora, { tipo: 'real', sinais: ['motivacao', 'decisao'] });
+  assert.ok(r.ok);
+  const q = await qualificacao(aurora);
+  assert.equal(q.status, 'qualificado');
+  assert.deepEqual(q.sinaisInteresse, ['motivacao', 'decisao']);
+  assert.ok(q.dataMarcacaoInteresse);
+  const { rows } = await pool.query(`SELECT tipo, dados FROM "Eventos" WHERE "entidadeId" = $1 ORDER BY "createdAt"`, [
+    q.id,
+  ]);
+  assert.ok(rows.some((e) => e.tipo === 'qualificacao_status' && e.dados.para === 'qualificado'));
+});
+
+test('sem renda declarada, recursos ou prazo precisam estar entre os sinais', async () => {
+  await gravar({ ...COMPATIVEL_COM_OS_DOIS, formaPagamento: 'a_vista', rendaMinSm: null, rendaMaxSm: null }, mirante);
+  const r = await marcar(mirante, { tipo: 'real', sinais: ['motivacao', 'decisao'] });
+  assert.equal(r.ok ? null : r.motivo, 'sinais_insuficientes');
+  assert.ok((await marcar(mirante, { tipo: 'real', sinais: ['motivacao', 'recursos'] })).ok);
+  assert.equal((await qualificacao(mirante)).status, 'qualificado');
+});
+
+test('sinal de curiosidade volta a qualificação para em_andamento', async () => {
+  await gravar(COMPATIVEL_COM_OS_DOIS, aurora);
+  await marcar(aurora, { tipo: 'real', sinais: ['prazo', 'recursos'] });
+  const r = await marcar(aurora, { tipo: 'curiosidade' });
+  assert.ok(r.ok);
+  const q = await qualificacao(aurora);
+  assert.equal(q.status, 'em_andamento');
+  assert.deepEqual(q.sinaisInteresse, []);
+  assert.equal(q.dataMarcacaoInteresse, null);
+});
+
+test('dado novo que quebra a compatibilidade derruba a qualificação e apaga a marcação', async () => {
+  await gravar(COMPATIVEL_COM_OS_DOIS, aurora);
+  await marcar(aurora, { tipo: 'real', sinais: ['prazo', 'recursos'] });
+  await gravar({ regioes: ['Zona Norte'] });
+  let q = await qualificacao(aurora);
+  assert.equal(q.status, 'desqualificado');
+  assert.equal(q.motivoDesqualificacao, 'regiao');
+  assert.deepEqual(q.sinaisInteresse, []);
+
+  // Corrigido o dado, a compatibilidade volta, mas o interesse precisa ser marcado de novo.
+  await gravar({ regioes: ['Zona Sul'] });
+  q = await qualificacao(aurora);
+  assert.equal(q.status, 'em_andamento');
+  assert.equal(q.motivoDesqualificacao, null);
+});
+
+test('o recálculo alcança todos os produtos do lead e nunca marca interesse nos outros', async () => {
+  await gravar(COMPATIVEL_COM_OS_DOIS, aurora);
+  await gravar({}, mirante);
+  await marcar(aurora, { tipo: 'real', sinais: ['prazo', 'recursos'] });
+  assert.equal((await qualificacao(mirante)).status, 'em_andamento', 'compatível, mas sem marcação');
+
+  // Prazo de 24 meses: o Mirante aceita no máximo 12; o Aurora não exige prazo.
+  await gravar({ prazoMeses: 24 });
+  assert.equal((await qualificacao(mirante)).status, 'desqualificado');
+  assert.equal((await qualificacao(mirante)).motivoDesqualificacao, 'prazo');
+  assert.equal((await qualificacao(aurora)).status, 'qualificado');
+});
+
+test('a qualificação manual não é recalculada', async () => {
+  await gravar(COMPATIVEL_COM_OS_DOIS, aurora);
+  await pool.query(
+    `UPDATE "Qualificacoes" SET status = 'qualificado', origem = 'manual', "motivoManual" = 'exceção' WHERE "produtoId" = $1`,
+    [aurora],
+  );
+  await gravar({ regioes: ['Zona Norte'] });
+  const q = await qualificacao(aurora);
+  assert.equal(q.status, 'qualificado');
+  assert.equal(q.origem, 'manual');
+});
