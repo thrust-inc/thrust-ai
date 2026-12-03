@@ -13,3 +13,5 @@ export { calcularPerfil, TOOLS_DO_AGENTE } from './perfil.ts';
 export type { Perfil, PerfilDoTurno, NomeTool, VisitaEmFoco } from './perfil.ts';
 export { agendarVisita, alterarVisita } from './agendamento.ts';
 export type { VisitaAgendada, AcaoVisita } from './agendamento.ts';
+export { registrarResultadoVisita } from './resultado.ts';
+export type { ArgsResultadoVisita } from './resultado.ts';
