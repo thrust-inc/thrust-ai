@@ -9,7 +9,13 @@ const assinar = (corpo: string, segredo = APP_SECRET) =>
 
 function app(o: Partial<Dependencias> = {}) {
   const registrarEvento = mock.fn<Dependencias['registrarEvento']>(async () => {});
-  const deps: Dependencias = { bancoOk: async () => true, appSecret: APP_SECRET, registrarEvento, ...o };
+  const deps: Dependencias = {
+    bancoOk: async () => true,
+    appSecret: APP_SECRET,
+    verifyToken: 'verify',
+    registrarEvento,
+    ...o,
+  };
   return { app: criarApp(deps), registrarEvento: deps.registrarEvento as typeof registrarEvento };
 }
 
@@ -27,6 +33,11 @@ test('health responde 200 com o banco no ar', async () => {
   const res = await app().app.request('/health');
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { ok: true, banco: true });
+});
+
+test('health também responde pelo caminho público /webhook/health', async () => {
+  const res = await app().app.request('/webhook/health');
+  assert.equal(res.status, 200);
 });
 
 test('health responde 503 com o banco fora', async () => {
@@ -74,4 +85,20 @@ test('responde só depois do commit', async () => {
   assert.equal(respondeu, false, 'sem commit, sem resposta');
   confirmar();
   assert.equal((await resposta).status, 200);
+});
+
+test('a verificação da assinatura do webhook devolve o hub.challenge com o verify token certo', async () => {
+  const { app: a } = app({ verifyToken: 'token-de-verificacao' });
+  const ok = await a.request('/webhook?hub.mode=subscribe&hub.verify_token=token-de-verificacao&hub.challenge=123');
+  assert.equal(ok.status, 200);
+  assert.equal(await ok.text(), '123');
+  const errado = await a.request('/webhook?hub.mode=subscribe&hub.verify_token=outro&hub.challenge=123');
+  assert.equal(errado.status, 403);
+});
+
+test('corpo que não é JSON, mesmo assinado, é recusado com 400 e não é gravado', async () => {
+  const { app: a, registrarEvento } = app();
+  const res = await a.request('/webhook', post('não é json', assinar('não é json')));
+  assert.equal(res.status, 400);
+  assert.equal(registrarEvento.mock.callCount(), 0);
 });

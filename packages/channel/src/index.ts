@@ -2,3 +2,4 @@
 export type { Canal } from './canal.ts';
 export { criarCanalSimulador, payloadSimulador, PHONE_NUMBER_ID_SIMULADOR } from './simulador.ts';
 export type { PayloadSimulador, OpcoesSimulador } from './simulador.ts';
+export { assinaturaMetaValida } from './assinatura.ts';

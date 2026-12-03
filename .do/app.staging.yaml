@@ -37,12 +37,15 @@ services:
     instance_count: 1
     routes:
       - path: /webhook
+        preserve_path_prefix: true # a Meta posta em /webhook, e o app atende nesse caminho
     health_check:
       http_path: /health
     envs:
       - { key: DATABASE_URL, scope: RUN_TIME, type: SECRET } # URL do connection pool "webhook"
       - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' } # CA do banco gerenciado (TLS verificado)
       - { key: DB_POOL_MAX, scope: RUN_TIME, value: '3' }
+      - { key: META_APP_SECRET, scope: RUN_TIME, type: SECRET } # app secret do app da Meta (C1)
+      - { key: META_VERIFY_TOKEN, scope: RUN_TIME, type: SECRET } # verify token da URL de callback
 
 workers:
   - name: worker
