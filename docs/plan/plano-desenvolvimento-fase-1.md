@@ -187,7 +187,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [x] Resolução do anúncio (A20): anúncio cadastrado dá produto, persona e gancho. Anúncio de produto que não está `ativo` é tratado como desconhecido (A24). Anúncio sem persona ou desconhecido usa a persona padrão do produto.
 - [ ] O prompt do núcleo não contém o nome de nenhum produto, persona ou código de categoria carregado no banco.
 - [ ] GUARD: um caso para cada um dos 7 códigos de erro.
-- [ ] Perfis: a matriz de tools por perfil, incluindo `alterarVisita` só com visita futura e o pós-visita pela visita mais antiga sem resultado.
+- [x] Perfis: a matriz de tools por perfil, incluindo `alterarVisita` só com visita futura e o pós-visita pela visita mais antiga sem resultado.
 - [x] `obterJanelaVisitas` (A7): janelas menos bloqueios, antecedência de 2 h, horizonte de 14 dias e um produto em America/Manaus.
 - [ ] `agendarVisita`: lead sem a qualificação `qualificado` no produto (compatibilidade do DOMAIN e marcação do modelo) recebe `nao_qualificado`. Horário fora da janela recebe `horario_indisponivel`. Segunda visita ativa no mesmo produto é recusada. Visita com menos de 24 h já nasce com a confirmação marcada, e com menos de 2 h também com o lembrete. Limpa `dataOptOut`. Notificacao, EventosMeta e AcessosLead são gravados na mesma transação, e uma falha desfaz tudo.
 - [ ] `transferirParaHumano`: pedido do lead sem qualificação `qualificado` em nenhum produto é recusado com `nao_qualificado`. Irritação ou reclamação passa sem qualificação.
