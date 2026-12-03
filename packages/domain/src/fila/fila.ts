@@ -113,6 +113,6 @@ export async function pegarMensagemPendente(
  * Serializa a disputa por conversa: a trava da linha da conversa dura só a transação curta,
  * e quem chega depois enxerga o que o primeiro gravou.
  */
-async function travarConversa(tx: ExecutorSql, conversaId: string): Promise<void> {
+export async function travarConversa(tx: ExecutorSql, conversaId: string): Promise<void> {
   await tx.$queryRaw`SELECT 1 FROM "Conversas" WHERE id = ${conversaId}::uuid FOR UPDATE`;
 }

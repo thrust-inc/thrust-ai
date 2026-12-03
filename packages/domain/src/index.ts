@@ -6,3 +6,4 @@ export * from './auditoria/index.ts';
 export * from './limpeza/index.ts';
 export * from './canal/index.ts';
 export * from './entrada/index.ts';
+export * from './conversas/index.ts';

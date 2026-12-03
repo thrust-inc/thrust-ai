@@ -44,6 +44,9 @@ function estender(base: PrismaClient, ctx: Ctx | undefined) {
 
 export type Cliente = ReturnType<typeof estender>;
 
+/** Cliente dentro de uma transação interativa. */
+export type Transacao = Parameters<Parameters<Cliente['$transaction']>[0]>[0];
+
 export interface Db {
   readonly pool: pg.Pool;
   /** Cliente para as consultas. Sem ctx, as tabelas com escopo recusam a consulta. */

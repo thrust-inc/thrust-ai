@@ -2,6 +2,7 @@ export {
   enfileirar,
   pegarTurnPendente,
   pegarMensagemPendente,
+  travarConversa,
   PRIORIDADE,
   LEASE_TURN_MS,
   LEASE_MENSAGEM_MS,
