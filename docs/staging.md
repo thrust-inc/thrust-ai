@@ -1,25 +1,58 @@
 # Staging no App Platform
 
-O staging roda os três componentes da Fase 1 no cenário mínimo do orçamento (cerca de US$ 44 por mês): web, webhook e worker, mais o Postgres gerenciado de 1 GiB e um bucket no Spaces. O app spec está em [.do/app.staging.yaml](../.do/app.staging.yaml).
+O staging roda os três componentes da Fase 1 no cenário mínimo do orçamento (cerca de US$ 44 por mês): web, webhook e worker, mais o Postgres gerenciado de 1 GiB (`thrust-staging-db`) e um bucket no Spaces. O app spec está em [.do/app.staging.yaml](../.do/app.staging.yaml).
 
 ## Passo a passo
 
-1. **Repositório.** Criar um repositório privado no GitHub e enviar a branch `main`. Na DigitalOcean, autorizar o app do GitHub a ler o repositório (Settings → GitHub).
-2. **App spec.** Em `.do/app.staging.yaml`, trocar `GITHUB_OWNER` pelo dono do repositório.
-3. **Criar o app.** O spec cria os três componentes, o job de migration e o Postgres 17 de 1 GiB (`thrust-staging-db`). Há dois caminhos:
-   - **Terminal (recomendado):** instalar o `doctl` (`brew install doctl`), autenticar com um token de API (`doctl auth init`, token criado em API → Tokens), validar com `doctl apps spec validate .do/app.staging.yaml` e criar com `doctl apps create --spec .do/app.staging.yaml`.
-   - **Console:** o console não importa o spec na criação. Criar o app apontando para o repositório, com qualquer componente, e depois, no app, abrir Settings → App Spec → Edit e colar o conteúdo de `.do/app.staging.yaml` (ou usar Upload File).
-4. **Connection pools.** No banco, em Connection Pools, criar dois pools em modo **transaction**, ambos no banco `defaultdb`:
+O spec não cria o banco nem o bucket. O bloco `databases` com `production: true` só liga o app a um cluster gerenciado que já existe com o nome de `cluster_name`. Com isso, o app recebe `${db.DATABASE_URL}` e entra nas fontes confiáveis do banco. Por isso, banco, pools e bucket vêm antes do app. O `doctl apps spec validate` confere só a sintaxe e não acusa a falta do cluster.
+
+Não criar o app pelo console a partir do repositório. Sem o spec, ele detecta um app Node com buildpack na raiz do monorepo, sem comando de start, e cria um banco dev no lugar do gerenciado.
+
+## Passo a passo
+
+Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de API com escrita (`doctl auth init`, token criado em API → Tokens).
+
+1. **Repositório.** Na DigitalOcean, autorizar o app do GitHub a ler o repositório `thrust-inc/thrust-ai` (Settings → GitHub). Basta permissão de leitura.
+2. **Banco.** Criar o Postgres 17 de 1 GiB e esperar o status `online`:
+
+   ```sh
+   doctl databases create thrust-staging-db --engine pg --version 17 \
+     --region nyc1 --size db-s-1vcpu-1gb --num-nodes 1 --wait
+   ```
+
+3. **Connection pools.** Criar dois pools em modo **transaction**, ambos no banco `defaultdb`:
 
    | Pool | Tamanho | Usado por |
    | --- | --- | --- |
    | `web` | 3 | Componente web (`DATABASE_URL`) |
    | `webhook` | 3 | Componente webhook (`DATABASE_URL`) |
 
-   Copiar a connection string de cada pool para o secret `DATABASE_URL` do componente correspondente. O worker e o job de migration usam a conexão direta (`${db.DATABASE_URL}`), porque o LISTEN do Graphile não funciona num pool em modo transaction.
-5. **Spaces.** Criar o bucket `thrust-staging-midias` em `nyc3`, privado, e uma chave de acesso com escopo nesse bucket. Preencher `SPACES_KEY` e `SPACES_SECRET` no worker.
-6. **Deploy.** O job `migrar` (PRE_DEPLOY) roda as migrations do Prisma e do Graphile antes de cada deploy. Se ele falhar, o deploy para.
-7. **Smoke test.**
+   ```sh
+   DB_ID=$(doctl databases list --format ID,Name --no-header | awk '$2=="thrust-staging-db"{print $1}')
+   doctl databases pool create $DB_ID web --db defaultdb --mode transaction --size 3 --user doadmin
+   doctl databases pool create $DB_ID webhook --db defaultdb --mode transaction --size 3 --user doadmin
+   doctl databases pool get $DB_ID web -o json      # connection.uri
+   doctl databases pool get $DB_ID webhook -o json
+   ```
+
+   O worker e o job de migration usam a conexão direta (`${db.DATABASE_URL}`), porque o LISTEN do Graphile não funciona num pool em modo transaction.
+4. **Spaces.** Criar o bucket `thrust-staging-midias` em `nyc3`, privado, e uma chave de acesso com escopo nesse bucket.
+5. **Secrets.** Copiar o spec para `.do/app.staging.local.yaml`, que fica fora do git, e preencher o `value` de cada secret:
+   - `DATABASE_URL` do web: `connection.uri` do pool `web`.
+   - `DATABASE_URL` do webhook: `connection.uri` do pool `webhook`.
+   - `SPACES_KEY` e `SPACES_SECRET` do worker: a chave do passo 4.
+
+   O App Platform criptografa os secrets na criação. Depois, eles só aparecem cifrados no spec do app.
+6. **Criar o app.** Validar e criar a partir da cópia local:
+
+   ```sh
+   doctl apps spec validate .do/app.staging.local.yaml
+   doctl apps create --spec .do/app.staging.local.yaml
+   ```
+
+   Para mudanças posteriores, partir do spec atual do app (`doctl apps spec get <app-id>`), que traz os secrets já cifrados (`EV[...]`), e aplicar com `doctl apps update <app-id> --spec ...`. Não reenviar o `.do/app.staging.yaml` do repositório, que não tem os valores dos secrets.
+7. **Deploy.** O job `migrar` (PRE_DEPLOY) roda as migrations do Prisma e do Graphile antes de cada deploy. Se ele falhar, o deploy para.
+8. **Smoke test.**
    - `GET https://<app>/api/health` e `GET https://<app>/webhook/health` respondem `{"ok":true,"banco":true}`.
    - Os logs do worker mostram a `manutencao` a cada minuto (nível debug) e nenhum erro de conexão.
    - Enfileirar um `ping` pelo console do banco e conferir nos logs do worker:

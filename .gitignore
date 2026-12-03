@@ -9,3 +9,4 @@ packages/domain/src/generated/
 *.tsbuildinfo
 .DS_Store
 apps/web/next-env.d.ts
+.do/*.local.yaml
