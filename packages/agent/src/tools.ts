@@ -1,20 +1,119 @@
-// Tools do agente. O modelo preenche só o que o schema mostra; os ids vêm do turno em curso.
-import { responder, type Db, type Relogio, type TurnoEmCurso } from '@thrust/domain';
-import type { DefinicaoTool } from './modelo.ts';
+// As 13 tools do agente. O modelo preenche só o que o schema mostra; os ids de lead, conversa, turno
+// e produto ativo vêm do turno em curso. Toda escrita roda como dono do turno (comoDono), e cada
+// regra fica no DOMAIN: aqui só se lê o argumento e se chama a função.
+import {
+  CTX_AGENTE,
+  agendarVisita,
+  alterarVisita,
+  buscarProdutos,
+  comoDono,
+  consultarProduto,
+  definirPerfilComprador,
+  definirProdutoAtivo,
+  encerrarConversa,
+  enviarMidia,
+  faixaDeRenda,
+  gravarDadosLead,
+  marcarInteresse,
+  obterJanelaVisitas,
+  registrarFicha,
+  registrarResultadoVisita,
+  responder,
+  transferirParaHumano,
+  type Db,
+  type AcaoVisita,
+  type DadosLeadInformados,
+  type FichaProduto,
+  type NomeTool,
+  type Relogio,
+  type Transacao,
+  type TurnoEmCurso,
+} from '@thrust/domain';
+import type { DefinicaoTool, SchemaParametros } from './modelo.ts';
 
-export type ContextoTool = { db: Db; relogio: Relogio; turno: TurnoEmCurso };
+export type ContextoTool = {
+  db: Db;
+  relogio: Relogio;
+  turno: TurnoEmCurso;
+  conversaId: string;
+  leadId: string;
+  produtoAtivoId: string | null;
+};
 
-type Tool = DefinicaoTool & { executar(args: Record<string, unknown>, ctx: ContextoTool): Promise<unknown> };
+type Args = Record<string, unknown>;
+type Tool = DefinicaoTool & { nome: NomeTool; executar(args: Args, ctx: ContextoTool): Promise<unknown> };
 
+/** Argumento com o tipo errado: o GUARD devolve parametro_invalido sem chamar o DOMAIN. */
+export class ErroArgumento extends Error {}
+
+const texto = (a: Args, k: string, obrigatorio = false): string | undefined => {
+  const v = a[k];
+  if (v === undefined || v === null) {
+    if (obrigatorio) throw new ErroArgumento(`${k} é obrigatório`);
+    return undefined;
+  }
+  if (typeof v !== 'string') throw new ErroArgumento(`${k} deve ser texto`);
+  return v;
+};
+const inteiro = (a: Args, k: string): number | undefined => {
+  const v = a[k];
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) throw new ErroArgumento(`${k} deve ser um inteiro`);
+  return v;
+};
+const textos = (a: Args, k: string): string[] | undefined => {
+  const v = a[k];
+  if (v === undefined || v === null) return undefined;
+  if (!Array.isArray(v) || !v.every((x) => typeof x === 'string'))
+    throw new ErroArgumento(`${k} deve ser lista de textos`);
+  return v;
+};
+const objetoDeTextos = (a: Args, k: string): Record<string, string> | undefined => {
+  const v = a[k];
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== 'object' || Array.isArray(v) || !Object.values(v).every((x) => typeof x === 'string')) {
+    throw new ErroArgumento(`${k} deve ser um objeto de textos`);
+  }
+  return v as Record<string, string>;
+};
+const data = (a: Args, k: string, obrigatorio = true): Date | undefined => {
+  const v = texto(a, k, obrigatorio);
+  if (v === undefined) return undefined;
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) throw new ErroArgumento(`${k} deve estar em ISO 8601`);
+  return d;
+};
+
+const SEM_PRODUTO = {
+  ok: false,
+  codigo: 'parametro_invalido',
+  orientacao: 'Não há produto ativo na conversa: use buscarProdutos ou informe o produtoId.',
+} as const;
+const produtoDe = (a: Args, ctx: ContextoTool) => texto(a, 'produtoId') ?? ctx.produtoAtivoId;
+const comoDonoDo = <T>(ctx: ContextoTool, fn: (tx: Transacao) => Promise<T>) =>
+  comoDono(ctx.db, ctx.turno, ctx.relogio, (tx) => fn(tx));
+const leitura = <T>(ctx: ContextoTool, fn: (tx: Transacao) => Promise<T>) =>
+  ctx.db.cliente(CTX_AGENTE).$transaction(fn);
+
+const schema = (properties: SchemaParametros['properties'], required: string[] = []): SchemaParametros => ({
+  type: 'object',
+  properties,
+  required,
+  additionalProperties: false,
+});
+const PRODUTO_ID = {
+  type: 'string',
+  description: 'Opcional: id do produto. Sem ele, vale o produto ativo da conversa.',
+};
 const CATEGORIAS = ['fora_do_escopo', 'negociacao', 'juridico', 'pediu_humano', 'reclamacao'];
+const SINAIS = ['prazo', 'recursos', 'motivacao', 'decisao', 'perguntas_comprador', 'visita'];
 
 const tools: Tool[] = [
   {
     nome: 'responder',
     descricao: 'Envia uma mensagem de texto ao lead. É o único jeito de falar com ele.',
-    parametros: {
-      type: 'object',
-      properties: {
+    parametros: schema(
+      {
         texto: { type: 'string', description: 'O texto da mensagem.' },
         categoria: {
           type: 'string',
@@ -22,27 +121,309 @@ const tools: Tool[] = [
           description: 'Opcional: o assunto quando ele foge do atendimento.',
         },
       },
-      required: ['texto'],
-      additionalProperties: false,
+      ['texto'],
+    ),
+    executar: (a, ctx) => {
+      const categoria = texto(a, 'categoria');
+      return responder(
+        ctx.db,
+        ctx.turno,
+        { texto: texto(a, 'texto') ?? '', ...(categoria && CATEGORIAS.includes(categoria) ? { categoria } : {}) },
+        ctx.relogio,
+      );
     },
-    executar: (args, { db, relogio, turno }) =>
-      responder(
-        db,
-        turno,
-        {
-          texto: typeof args.texto === 'string' ? args.texto : '',
-          ...(typeof args.categoria === 'string' && CATEGORIAS.includes(args.categoria)
-            ? { categoria: args.categoria }
-            : {}),
+  },
+  {
+    nome: 'encerrarConversa',
+    descricao:
+      'O lead pediu para não receber mais mensagens. O sistema envia uma pergunta de confirmação; a conversa só é encerrada quando ele confirma.',
+    parametros: schema({ motivo: { type: 'string', enum: ['opt_out'] } }, ['motivo']),
+    executar: (a, ctx) =>
+      encerrarConversa(ctx.db, ctx.turno, { motivo: texto(a, 'motivo', true) as 'opt_out' }, ctx.relogio),
+  },
+  {
+    nome: 'definirPerfilComprador',
+    descricao: 'Registra a persona que a conversa mostra (personaObservada), pelo código de uma persona do produto.',
+    parametros: schema(
+      { perfil: { type: 'string', description: 'Código da persona do produto.' }, produtoId: PRODUTO_ID },
+      ['perfil'],
+    ),
+    executar: async (a, ctx) => {
+      const produtoId = produtoDe(a, ctx);
+      if (!produtoId) return SEM_PRODUTO;
+      const perfil = texto(a, 'perfil', true)!;
+      return comoDonoDo(ctx, (tx) =>
+        definirPerfilComprador(tx, { leadId: ctx.leadId, produtoId, perfil }, ctx.relogio),
+      );
+    },
+  },
+  {
+    nome: 'enviarMidia',
+    descricao: 'Envia ao lead uma mídia do produto ativo (planta, foto, vídeo).',
+    parametros: schema({ midiaId: { type: 'string' } }, ['midiaId']),
+    executar: (a, ctx) => enviarMidia(ctx.db, ctx.turno, { midiaId: texto(a, 'midiaId', true)! }, ctx.relogio),
+  },
+  {
+    nome: 'consultarProduto',
+    descricao:
+      'Consulta um tema do produto, entre os temas listados no contexto. Item com semResposta não tem resposta aprovada: não improvise, diga que o especialista confirma.',
+    parametros: schema({ tema: { type: 'string', description: 'Um dos temas do produto.' }, produtoId: PRODUTO_ID }, [
+      'tema',
+    ]),
+    executar: async (a, ctx) => {
+      const produtoId = produtoDe(a, ctx);
+      if (!produtoId) return SEM_PRODUTO;
+      return consultarProduto(ctx.db.cliente(CTX_AGENTE), { produtoId, tema: texto(a, 'tema', true)! });
+    },
+  },
+  {
+    nome: 'buscarProdutos',
+    descricao:
+      'Busca até 3 outros empreendimentos para o lead, só os que ele pode atender. Use quando o produto não servir ou quando ele pedir mais opções.',
+    parametros: schema({
+      regiao: { type: 'string' },
+      finalidade: { type: 'string', enum: ['morar', 'investir', 'base_na_cidade', 'uso_misto'] },
+      dormitorios: { type: 'integer' },
+    }),
+    executar: (a, ctx) => {
+      const filtros = {
+        ...(texto(a, 'regiao') ? { regiao: texto(a, 'regiao')! } : {}),
+        ...(texto(a, 'finalidade') ? { finalidade: texto(a, 'finalidade') as 'morar' } : {}),
+        ...(inteiro(a, 'dormitorios') !== undefined ? { dormitorios: inteiro(a, 'dormitorios')! } : {}),
+      };
+      return leitura(ctx, (tx) =>
+        buscarProdutos(
+          tx,
+          { leadId: ctx.leadId, ...(ctx.produtoAtivoId ? { excluirProdutoId: ctx.produtoAtivoId } : {}), filtros },
+          ctx.relogio,
+        ),
+      );
+    },
+  },
+  {
+    nome: 'obterJanelaVisitas',
+    descricao: 'Horários livres para visita ou reunião, agrupados por dia, no fuso do produto.',
+    parametros: schema({ produtoId: PRODUTO_ID }),
+    executar: async (a, ctx) => {
+      const produtoId = produtoDe(a, ctx);
+      if (!produtoId) return SEM_PRODUTO;
+      return obterJanelaVisitas(ctx.db.cliente(CTX_AGENTE), produtoId, ctx.relogio);
+    },
+  },
+  {
+    nome: 'agendarVisita',
+    descricao:
+      'Agenda a visita num dos horários devolvidos por obterJanelaVisitas. Confirme antes o nome completo do lead.',
+    parametros: schema(
+      {
+        horario: { type: 'string', description: 'Um dos horários de obterJanelaVisitas, em ISO 8601.' },
+        nomeCompleto: { type: 'string' },
+        produtoId: PRODUTO_ID,
+      },
+      ['horario', 'nomeCompleto'],
+    ),
+    executar: async (a, ctx) => {
+      const produtoId = produtoDe(a, ctx);
+      if (!produtoId) return SEM_PRODUTO;
+      const horario = data(a, 'horario')!;
+      const nomeCompleto = texto(a, 'nomeCompleto', true)!;
+      return comoDonoDo(ctx, (tx) =>
+        agendarVisita(
+          tx,
+          { leadId: ctx.leadId, conversaId: ctx.conversaId, produtoId, horario, nomeCompleto },
+          ctx.relogio,
+        ),
+      );
+    },
+  },
+  {
+    nome: 'registrarQualificacao',
+    descricao:
+      'Registra o que o lead contou, assim que aparecer: dados do perfil e a ficha para o especialista. Nenhum campo é obrigatório. Devolve o status, os campos que faltam e o requisito que não bateu.',
+    parametros: schema({
+      produtoId: PRODUTO_ID,
+      finalidade: { type: 'string', enum: ['morar', 'investir', 'base_na_cidade', 'uso_misto'] },
+      usoPretendido: { type: 'string', enum: ['moradia', 'locacao_tradicional', 'locacao_temporada'] },
+      paraQuem: { type: 'string' },
+      motivacao: { type: 'string' },
+      situacaoMoradia: { type: 'string' },
+      regioes: { type: 'array', items: { type: 'string' } },
+      faixaRenda: { type: 'string', description: 'Código de uma das faixas de renda do produto.' },
+      prazoMeses: { type: 'integer', description: 'Em quantos meses quer comprar ou se mudar.' },
+      formaPagamento: { type: 'string', enum: ['a_vista', 'financiado', 'a_definir'] },
+      fgtsOuEntrada: { type: 'string' },
+      quemDecideJunto: { type: 'string' },
+      financiamento: { type: 'string' },
+      objecoes: { type: 'array', items: { type: 'string' } },
+      tipologiaInteresse: { type: 'string', description: 'Nome da tipologia.' },
+      nivelIntencao: { type: 'string', enum: ['alto', 'medio', 'baixo'] },
+      valoriza: { type: 'string' },
+      pontosVerificar: { type: 'array', items: { type: 'string' } },
+      abordagemSugerida: { type: 'string' },
+      resumo: { type: 'string', description: 'Resumo curto da conversa para o especialista.' },
+      extras: { type: 'object', description: 'Os camposHandoffExtras da persona, como texto.' },
+    }),
+    executar: async (a, ctx) => {
+      const produtoId = produtoDe(a, ctx);
+      if (!produtoId) return SEM_PRODUTO;
+      const dados: DadosLeadInformados = {};
+      const copiar = (k: keyof DadosLeadInformados, v: unknown) => {
+        if (v !== undefined) (dados as Record<string, unknown>)[k] = v;
+      };
+      for (const k of ['finalidade', 'usoPretendido', 'paraQuem', 'motivacao', 'situacaoMoradia'] as const)
+        copiar(k, texto(a, k));
+      for (const k of ['formaPagamento', 'fgtsOuEntrada', 'quemDecideJunto', 'financiamento'] as const)
+        copiar(k, texto(a, k));
+      copiar('regioes', textos(a, 'regioes'));
+      copiar('prazoMeses', inteiro(a, 'prazoMeses'));
+      const ficha: FichaProduto = {
+        ...(textos(a, 'objecoes') ? { objecoes: textos(a, 'objecoes')! } : {}),
+        ...(texto(a, 'tipologiaInteresse') ? { tipologiaInteresse: texto(a, 'tipologiaInteresse')! } : {}),
+        ...(texto(a, 'nivelIntencao') ? { nivelIntencao: texto(a, 'nivelIntencao') as 'alto' } : {}),
+        ...(texto(a, 'valoriza') ? { valoriza: texto(a, 'valoriza')! } : {}),
+        ...(textos(a, 'pontosVerificar') ? { pontosVerificar: textos(a, 'pontosVerificar')! } : {}),
+        ...(texto(a, 'abordagemSugerida') ? { abordagemSugerida: texto(a, 'abordagemSugerida')! } : {}),
+        ...(texto(a, 'resumo') ? { resumo: texto(a, 'resumo')! } : {}),
+        ...(objetoDeTextos(a, 'extras') ? { extras: objetoDeTextos(a, 'extras')! } : {}),
+      };
+      const codigoFaixa = texto(a, 'faixaRenda');
+      return comoDonoDo(ctx, async (tx) => {
+        if (codigoFaixa) {
+          const faixa = await faixaDeRenda(tx, produtoId, codigoFaixa);
+          if (!faixa)
+            return {
+              ok: false,
+              codigo: 'parametro_invalido',
+              orientacao: 'faixaRenda: use um dos códigos do produto.',
+            };
+          Object.assign(dados, faixa);
+        }
+        if (produtoId !== ctx.produtoAtivoId) {
+          if (!(await definirProdutoAtivo(tx, { conversaId: ctx.conversaId, produtoId }, ctx.relogio))) {
+            return { ok: false, codigo: 'parametro_invalido', orientacao: 'Este produto não está disponível.' };
+          }
+        }
+        const { qualificacoes } = await gravarDadosLead(tx, { leadId: ctx.leadId, produtoId, dados }, ctx.relogio);
+        const r = await registrarFicha(tx, { leadId: ctx.leadId, produtoId, ficha }, ctx.relogio);
+        if (!r.ok) return r;
+        const q = qualificacoes[produtoId]!;
+        // O enquadramento (A21) fica na ficha do especialista: não volta ao modelo.
+        return {
+          ok: true,
+          status: q.status,
+          camposFaltando: q.compatibilidade.camposFaltando,
+          requisitoNaoAtendido: q.compatibilidade.requisitoNaoAtendido,
+        };
+      });
+    },
+  },
+  {
+    nome: 'marcarQualificado',
+    descricao:
+      'Marca o interesse real do lead no produto, citando os sinais que observou ("real"), ou volta a qualificação para em andamento quando aparece sinal de curiosidade ("curiosidade").',
+    parametros: schema(
+      {
+        interesse: { type: 'string', enum: ['real', 'curiosidade'] },
+        sinais: { type: 'array', items: { type: 'string', enum: SINAIS } },
+        produtoId: PRODUTO_ID,
+      },
+      ['interesse'],
+    ),
+    executar: async (a, ctx) => {
+      const produtoId = produtoDe(a, ctx);
+      if (!produtoId) return SEM_PRODUTO;
+      const tipo = texto(a, 'interesse', true);
+      if (tipo !== 'real' && tipo !== 'curiosidade') throw new ErroArgumento('interesse: real ou curiosidade');
+      const sinais = (textos(a, 'sinais') ?? []).filter((s) => SINAIS.includes(s)) as never[];
+      const r = await comoDonoDo(ctx, (tx) =>
+        marcarInteresse(
+          tx,
+          {
+            leadId: ctx.leadId,
+            produtoId,
+            conversaId: ctx.conversaId,
+            interesse: tipo === 'real' ? { tipo, sinais } : { tipo },
+          },
+          ctx.relogio,
+        ),
+      );
+      if (r.ok) return r;
+      if (r.motivo === 'sinais_insuficientes')
+        return { ok: false, codigo: 'parametro_invalido', orientacao: r.orientacao };
+      return {
+        ok: false,
+        codigo: 'nao_qualificado',
+        orientacao: 'A compatibilidade ainda não está atendida: siga coletando o que falta.',
+        camposFaltando: r.compatibilidade.camposFaltando,
+        requisitoNaoAtendido: r.compatibilidade.requisitoNaoAtendido,
+      };
+    },
+  },
+  {
+    nome: 'transferirParaHumano',
+    descricao:
+      'Passa a conversa para a equipe. pediu_humano só para lead qualificado; reclamacao quando o lead está irritado ou reclamando.',
+    parametros: schema({ motivo: { type: 'string', enum: ['pediu_humano', 'reclamacao'] } }, ['motivo']),
+    executar: (a, ctx) =>
+      transferirParaHumano(ctx.db, ctx.turno, { motivo: texto(a, 'motivo', true) as 'pediu_humano' }, ctx.relogio),
+  },
+  {
+    nome: 'alterarVisita',
+    descricao: 'Remarca ou cancela a visita futura do lead.',
+    parametros: schema(
+      {
+        visitaId: { type: 'string' },
+        acao: { type: 'string', enum: ['remarcar', 'cancelar'] },
+        novoHorario: {
+          type: 'string',
+          description: 'Ao remarcar: um dos horários de obterJanelaVisitas, em ISO 8601.',
         },
-        relogio,
-      ),
+      },
+      ['visitaId', 'acao'],
+    ),
+    executar: (a, ctx) => {
+      const visitaId = texto(a, 'visitaId', true)!;
+      const acao = texto(a, 'acao', true);
+      if (acao !== 'remarcar' && acao !== 'cancelar') throw new ErroArgumento('acao: remarcar ou cancelar');
+      const args: AcaoVisita =
+        acao === 'remarcar'
+          ? { leadId: ctx.leadId, visitaId, acao: 'remarcar', novoHorario: data(a, 'novoHorario')! }
+          : { leadId: ctx.leadId, visitaId, acao: 'cancelar' };
+      return comoDonoDo(ctx, (tx) => alterarVisita(tx, args, ctx.relogio));
+    },
+  },
+  {
+    nome: 'registrarResultadoVisita',
+    descricao: 'Registra o que o lead contou sobre a visita que já passou.',
+    parametros: schema(
+      {
+        visitaId: { type: 'string' },
+        resultado: { type: 'string', enum: ['realizada', 'nao_compareceu', 'cancelada', 'nao_informado'] },
+        impressao: { type: 'string', enum: ['positiva', 'duvida', 'negativa'] },
+        motivo: { type: 'string' },
+      },
+      ['visitaId', 'resultado'],
+    ),
+    executar: (a, ctx) => {
+      const args = {
+        leadId: ctx.leadId,
+        visitaId: texto(a, 'visitaId', true)!,
+        resultado: texto(a, 'resultado', true) as 'realizada',
+        ...(texto(a, 'impressao') ? { impressao: texto(a, 'impressao') as 'positiva' } : {}),
+        ...(texto(a, 'motivo') ? { motivo: texto(a, 'motivo')! } : {}),
+      };
+      return comoDonoDo(ctx, (tx) => registrarResultadoVisita(tx, args, ctx.relogio));
+    },
   },
 ];
 
 export const TOOLS: readonly Tool[] = tools;
-export const DEFINICOES_TOOLS: DefinicaoTool[] = tools.map(({ nome, descricao, parametros }) => ({
-  nome,
-  descricao,
-  parametros,
-}));
+
+/** Definições que o modelo recebe: só as tools habilitadas no perfil do turno. */
+export function definicoesDasTools(habilitadas: readonly string[]): DefinicaoTool[] {
+  return tools
+    .filter((t) => habilitadas.includes(t.nome))
+    .map(({ nome, descricao, parametros }) => ({ nome, descricao, parametros }));
+}
+
+export const DEFINICOES_TOOLS: DefinicaoTool[] = definicoesDasTools(tools.map((t) => t.nome));

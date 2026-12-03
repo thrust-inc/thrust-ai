@@ -1,0 +1,214 @@
+import { before, beforeEach, after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { recriarBanco, limparTabelas, novoPool } from '../../../domain/test/integration/banco.ts';
+import { criarCanal, receberTexto, conversaDoLead } from '../../../domain/test/integration/conversa.ts';
+import {
+  criarDb,
+  relogioFixo,
+  pegarTurnPendente,
+  lerArquivoProduto,
+  importarProduto,
+  type TurnoEmCurso,
+} from '@thrust/domain';
+import { rodarAgente, modeloRoteirizado } from '../../src/index.ts';
+
+const db = criarDb(novoPool());
+const pool = novoPool();
+// Segunda-feira, 30/11/2026, 12h em São Paulo. O Jardim Aurora recebe de segunda a sábado, das 9h às 18h.
+const T0 = new Date('2026-11-30T15:00:00Z');
+const USO = { tokensEntrada: 10, tokensSaida: 5, tokensCacheLido: 0, tokensCacheGravado: 0 };
+let relogio: ReturnType<typeof relogioFixo>;
+let conversaId: string;
+let leadId: string;
+let aurora: string;
+let turno: TurnoEmCurso;
+const um = async (sql: string, p: unknown[] = []) => (await pool.query(sql, p)).rows[0];
+
+before(recriarBanco);
+beforeEach(async () => {
+  await limparTabelas(pool);
+  await criarCanal(pool);
+  relogio = relogioFixo(T0);
+  const arquivo = JSON.parse(
+    readFileSync(new URL('../../../domain/catalogo/ficticio-jardim-aurora.json', import.meta.url), 'utf8'),
+  );
+  aurora = (await importarProduto(db, lerArquivoProduto(arquivo), relogio)).produtoId;
+  await receberTexto(db, relogio, 'oi, quero visitar');
+  const c = await conversaDoLead(pool);
+  conversaId = c.id;
+  leadId = c.leadId;
+  await pool.query(`UPDATE "Conversas" SET "produtoAtivoId" = $2 WHERE id = $1`, [conversaId, aurora]);
+  relogio.avancar(5000);
+  const pego = await pegarTurnPendente(db, { conversaId, workerId: 'A', relogio });
+  assert.ok(pego);
+  turno = { turnId: pego.id, workerId: 'A' };
+});
+after(async () => {
+  await Promise.all([db.fechar(), pool.end()]);
+});
+
+/** Roda um turno em que o modelo chama uma tool e devolve o que a tool respondeu. */
+async function chamar(nome: string, argumentos: Record<string, unknown>) {
+  const modelo = modeloRoteirizado([[{ nome, argumentos }], []], { nome: 'modelo-falso', uso: USO });
+  await rodarAgente({ db, modelo, relogio }, turno);
+  const { rows } = await pool.query(`SELECT result FROM "ToolCalls" WHERE "turnId" = $1 AND tool = $2`, [
+    turno.turnId,
+    nome,
+  ]);
+  return { resultado: rows[0]?.result, modelo };
+}
+async function visita(deslocamentoMs: number, status = 'agendada') {
+  return (
+    await um(
+      `INSERT INTO "Visitas" (id, "leadId", "produtoId", "conversaId", "dataHora", status, "updatedAt")
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, now()) RETURNING id`,
+      [leadId, aurora, conversaId, new Date(T0.getTime() + deslocamentoMs), status],
+    )
+  ).id as string;
+}
+
+test('parametro_invalido: tool fora do perfil, que o modelo nem recebe', async () => {
+  const { resultado, modelo } = await chamar('alterarVisita', { visitaId: crypto.randomUUID(), acao: 'cancelar' });
+  assert.equal(resultado.codigo, 'parametro_invalido');
+  assert.ok(
+    !modelo.pedidos[0]!.tools.some((t) => t.nome === 'alterarVisita'),
+    'sem visita futura, a tool não é oferecida',
+  );
+});
+
+test('parametro_invalido: argumento com o tipo errado', async () => {
+  const { resultado } = await chamar('agendarVisita', { horario: 123, nomeCompleto: 'Ana' });
+  assert.equal(resultado.codigo, 'parametro_invalido');
+});
+
+test('janela_fechada: responder com a janela de 24 h fechada', async () => {
+  await pool.query(`UPDATE "Conversas" SET "dataUltimaEntrada" = $2 WHERE id = $1`, [
+    conversaId,
+    new Date(T0.getTime() - 25 * 3600_000),
+  ]);
+  const { resultado } = await chamar('responder', { texto: 'oi' });
+  assert.equal(resultado.codigo, 'janela_fechada');
+});
+
+test('opt_out: mensagem iniciada pela Thrust com opt-out', async () => {
+  await pool.query(`UPDATE "Turns" SET trigger = 'nudge' WHERE id = $1`, [turno.turnId]);
+  await pool.query(`UPDATE "Conversas" SET "dataOptOut" = $2 WHERE id = $1`, [conversaId, T0]);
+  const { resultado } = await chamar('responder', { texto: 'ainda tem interesse?' });
+  assert.equal(resultado.codigo, 'opt_out');
+});
+
+test('nao_qualificado: agendar sem o lead qualificado no produto', async () => {
+  const { resultado } = await chamar('agendarVisita', {
+    horario: '2026-12-03T10:00:00-03:00',
+    nomeCompleto: 'Ana Souza',
+  });
+  assert.equal(resultado.codigo, 'nao_qualificado');
+});
+
+test('horario_indisponivel: agendar fora da janela', async () => {
+  await pool.query(
+    `INSERT INTO "Qualificacoes" (id, "leadId", "produtoId", status, "updatedAt") VALUES (gen_random_uuid(), $1, $2, 'qualificado', now())`,
+    [leadId, aurora],
+  );
+  const { resultado } = await chamar('agendarVisita', {
+    horario: '2026-12-06T10:00:00-03:00',
+    nomeCompleto: 'Ana Souza',
+  });
+  assert.equal(resultado.codigo, 'horario_indisponivel');
+});
+
+test('visita_nao_encontrada: alterar uma visita que não é do lead', async () => {
+  await visita(72 * 3600_000);
+  const { resultado } = await chamar('alterarVisita', { visitaId: crypto.randomUUID(), acao: 'cancelar' });
+  assert.equal(resultado.codigo, 'visita_nao_encontrada');
+});
+
+test('fora_do_horario: relatar o resultado de uma visita que ainda não aconteceu', async () => {
+  await visita(-48 * 3600_000, 'realizada');
+  await pool.query(`UPDATE "Visitas" SET "produtoId" = $1`, [(await criarOutroProduto()).id]);
+  const futura = await visita(72 * 3600_000);
+  const { resultado } = await chamar('registrarResultadoVisita', { visitaId: futura, resultado: 'realizada' });
+  assert.equal(resultado.codigo, 'fora_do_horario');
+});
+
+async function criarOutroProduto() {
+  return um(
+    `INSERT INTO "Produtos" (id, "tenantId", nome, "financiamentosAceitos", "regioesAtendidas", "updatedAt")
+     SELECT gen_random_uuid(), "tenantId", 'Outro', '{}', '{}', now() FROM "Produtos" LIMIT 1 RETURNING id`,
+  );
+}
+
+test('o caminho feliz: qualificar, marcar o interesse e agendar pelas tools', async () => {
+  const roteiro = modeloRoteirizado(
+    [
+      [
+        {
+          nome: 'registrarQualificacao',
+          argumentos: {
+            finalidade: 'morar',
+            formaPagamento: 'financiado',
+            faixaRenda: 'de_3_a_8_sm',
+            regioes: ['Zona Sul'],
+            nivelIntencao: 'alto',
+          },
+        },
+      ],
+      [{ nome: 'marcarQualificado', argumentos: { interesse: 'real', sinais: ['prazo', 'recursos'] } }],
+      [{ nome: 'agendarVisita', argumentos: { horario: '2026-12-03T10:00:00-03:00', nomeCompleto: 'Ana Souza' } }],
+      [],
+    ],
+    { nome: 'modelo-falso', uso: USO },
+  );
+  const r = await rodarAgente({ db, modelo: roteiro, relogio }, turno);
+  assert.equal(r.status, 'ok');
+  const { rows } = await pool.query(`SELECT tool, result FROM "ToolCalls" WHERE "turnId" = $1 ORDER BY "createdAt"`, [
+    turno.turnId,
+  ]);
+  assert.deepEqual(
+    rows.map((x) => [x.tool, x.result.ok]),
+    [
+      ['registrarQualificacao', true],
+      ['marcarQualificado', true],
+      ['agendarVisita', true],
+    ],
+  );
+  assert.equal(rows[0].result.status, 'em_andamento');
+  assert.ok(!('enquadramento' in rows[0].result), 'o enquadramento não volta ao modelo (A21)');
+  assert.equal(rows[1].result.status, 'qualificado');
+  assert.equal(rows[2].result.dataHora, '2026-12-03T10:00:00-03:00');
+  assert.equal((await um(`SELECT status FROM "Visitas"`)).status, 'agendada');
+});
+
+test('registrarQualificacao num produto de outra busca troca o produto ativo da conversa', async () => {
+  const arquivo = JSON.parse(
+    readFileSync(new URL('../../../domain/catalogo/ficticio-mirante-do-rio.json', import.meta.url), 'utf8'),
+  );
+  const mirante = (await importarProduto(db, lerArquivoProduto(arquivo), relogio)).produtoId;
+  const { resultado } = await chamar('registrarQualificacao', { produtoId: mirante, prazoMeses: 6 });
+  assert.ok(resultado.ok);
+  assert.equal((await conversaDoLead(pool)).produtoAtivoId, mirante);
+});
+
+test('enviarMidia: só mídia da biblioteca do produto ativo, com a mensagem pendente', async () => {
+  const midia = await um(
+    `INSERT INTO "Midias" (id, direcao, "produtoId", tipo, descricao, "storageKey", "updatedAt")
+     VALUES (gen_random_uuid(), 'enviada', $1, 'imagem', 'Planta do 2 dormitórios', 'aurora/planta.png', now()) RETURNING id`,
+    [aurora],
+  );
+  const { resultado } = await chamar('enviarMidia', { midiaId: midia.id });
+  assert.ok(resultado.ok);
+  const msg = await um(`SELECT texto, status FROM "Mensagens" WHERE direcao = 'saida'`);
+  assert.deepEqual(msg, { texto: 'Planta do 2 dormitórios', status: 'pendente' });
+  assert.equal((await um(`SELECT count(*)::int AS n FROM "Midias" WHERE "mensagemId" IS NOT NULL`)).n, 1);
+});
+
+test('enviarMidia: mídia de outro produto é parametro_invalido', async () => {
+  const outro = await criarOutroProduto();
+  const midia = await um(
+    `INSERT INTO "Midias" (id, direcao, "produtoId", tipo, "updatedAt") VALUES (gen_random_uuid(), 'enviada', $1, 'imagem', now()) RETURNING id`,
+    [outro.id],
+  );
+  const { resultado } = await chamar('enviarMidia', { midiaId: midia.id });
+  assert.equal(resultado.codigo, 'parametro_invalido');
+});

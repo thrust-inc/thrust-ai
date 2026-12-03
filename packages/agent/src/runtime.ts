@@ -3,6 +3,7 @@
 // Turno perdido ou substituído para tudo sem gravar mais nada. O abort (deploy, prazo) é repassado
 // a quem chamou, que decide o fim do Turn.
 import {
+  montarContextoTurno,
   ErroTurnoPerdido,
   ErroTurnoSubstituido,
   finalizarTurno,
@@ -16,8 +17,8 @@ import {
   type TurnoEmCurso,
 } from '@thrust/domain';
 import type { ItemEntrada, Modelo, Uso } from './modelo.ts';
-import { DEFINICOES_TOOLS, TOOLS } from './tools.ts';
-import { INSTRUCOES, PROMPT_VERSION } from './prompt.ts';
+import { definicoesDasTools, ErroArgumento, TOOLS, type ContextoTool } from './tools.ts';
+import { montarInstrucoes, PROMPT_VERSION } from './prompt.ts';
 
 /** Teto de idas ao modelo num turno, contra laço infinito. */
 export const MAX_PASSOS = 6;
@@ -48,21 +49,26 @@ export async function rodarAgente(
 
   try {
     const turn = await db.cliente(CTX_AGENTE).turns.findUniqueOrThrow({ where: { id: turno.turnId } });
+    // O perfil e o contexto são calculados no início do turno e valem para o turno inteiro.
+    const { contexto, perfil, leadId, produtoAtivoId } = await montarContextoTurno(
+      db.cliente(CTX_AGENTE),
+      turn.conversaId,
+      relogio.agora(),
+    );
+    const instrucoes = montarInstrucoes(contexto);
+    const tools = definicoesDasTools(perfil.tools);
+    const ctx: ContextoTool = { db, relogio, turno, conversaId: turn.conversaId, leadId, produtoAtivoId };
     const entrada: ItemEntrada[] = (await obterHistoricoConversa(db, turn.conversaId)).map(paraEntrada);
 
     for (let passo = 0; passo < MAX_PASSOS; passo++) {
-      const resposta = await modelo.gerar({ instrucoes: INSTRUCOES, entrada, tools: DEFINICOES_TOOLS }, opcoes);
+      const resposta = await modelo.gerar({ instrucoes, entrada, tools }, opcoes);
       await somarUso(resposta.uso);
       if (resposta.chamadas.length === 0) return await fim('ok');
 
       for (const chamada of resposta.chamadas) {
         entrada.push({ tipo: 'chamada', ...chamada });
         const args = lerArgumentos(chamada.argumentos);
-        const tool = TOOLS.find((t) => t.nome === chamada.nome);
-        const resultado =
-          !tool || !args
-            ? { ok: false, codigo: 'parametro_invalido', orientacao: 'Tool desconhecida ou argumentos inválidos.' }
-            : await tool.executar(args, { db, relogio, turno });
+        const resultado = await guard(chamada.nome, args, perfil.tools, ctx);
         await registrarToolCall(
           db,
           turno,
@@ -78,6 +84,30 @@ export async function rodarAgente(
     if (erro instanceof ErroTurnoSubstituido) return { status: 'substituido' };
     if (opcoes.signal?.aborted) throw erro;
     return fim('falhou', erro instanceof Error ? erro.message : String(erro));
+  }
+}
+
+const invalido = (orientacao: string) => ({ ok: false, codigo: 'parametro_invalido', orientacao });
+
+/**
+ * GUARD: toda chamada passa por aqui antes do DOMAIN. Tool desconhecida, fora do perfil do turno ou
+ * com argumento do tipo errado volta como parametro_invalido; o resto das regras é do DOMAIN.
+ */
+async function guard(
+  nome: string,
+  args: Record<string, unknown> | null,
+  habilitadas: readonly string[],
+  ctx: ContextoTool,
+) {
+  const tool = TOOLS.find((t) => t.nome === nome);
+  if (!tool) return invalido('Essa tool não existe.');
+  if (!habilitadas.includes(nome)) return invalido('Essa tool não está disponível neste momento do atendimento.');
+  if (!args) return invalido('Os argumentos precisam ser um objeto JSON.');
+  try {
+    return await tool.executar(args, ctx);
+  } catch (erro) {
+    if (erro instanceof ErroArgumento) return invalido(erro.message);
+    throw erro;
   }
 }
 
