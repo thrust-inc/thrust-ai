@@ -385,6 +385,7 @@ model Conversas {
   status            StatusConversa @default(ativa)
   dataUltimaEntrada DateTime?      @db.Timestamptz(3)
   dataOptOut        DateTime?      @db.Timestamptz(3)
+  dataPedidoOptOut  DateTime?      @db.Timestamptz(3) // B7: pedido à espera da confirmação do lead
   atribuicaoAtivaId String?        @unique @db.Uuid
   produtoAtivoId    String?        @db.Uuid
   motivoParada      MotivoParada?

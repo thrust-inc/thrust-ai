@@ -168,6 +168,7 @@ erDiagram
     enum status "ativa, com_humano, encerrada"
     datetime dataUltimaEntrada
     datetime dataOptOut
+    datetime dataPedidoOptOut "B7, à espera da confirmação"
     string atribuicaoAtivaId FK
     string produtoAtivoId FK
     enum motivoParada "sem_resposta, desqualificado, qualificado_sem_visita, visita_sem_avanco, opt_out"
