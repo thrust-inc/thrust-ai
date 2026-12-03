@@ -20,3 +20,4 @@ export { buscarProdutos, MAXIMO_PRODUTOS_BUSCA } from './busca.ts';
 export type { FiltrosBusca, ProdutoEncontrado } from './busca.ts';
 export { definirPerfilComprador, registrarFicha } from './ficha.ts';
 export type { FichaProduto } from './ficha.ts';
+export { faixaDeRenda } from './faixa.ts';

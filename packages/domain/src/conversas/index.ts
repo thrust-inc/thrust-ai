@@ -6,3 +6,5 @@ export { obterConversaDoLead } from './leitura.ts';
 export type { ConversaDoLead } from './leitura.ts';
 export { transferirParaHumano } from './handoff.ts';
 export type { ArgsTransferir } from './handoff.ts';
+export { definirProdutoAtivo } from './produto-ativo.ts';
+export { enviarMidia } from './midia.ts';
