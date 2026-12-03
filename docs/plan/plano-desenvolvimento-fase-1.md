@@ -1,6 +1,6 @@
 # Plano de desenvolvimento — módulo de atendimento (Fase 1)
 
-Base: [especificação da Fase 1](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH), rev. 961.
+Base: [especificação da Fase 1](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH), rev. 964.
 
 A Fase 1 sai em 6 etapas. As etapas 1 a 5 entregam o núcleo: o agente atende no WhatsApp, qualifica, agenda, lembra a visita e passa a conversa para a equipe. A etapa 6 traz o que serve à equipe e às métricas: painel completo, Conversions API, relatórios e remarketing. Os dados dessas partes são gravados desde a etapa 3, então nada se perde enquanto elas esperam.
 
@@ -31,7 +31,7 @@ Consequências para o plano:
 - Um produto novo entra por carga de dados, sem mudar o prompt. Se um produto pedir uma regra que não cabe nos campos, o campo novo entra no catálogo, e não um texto no prompt.
 - O que dá para garantir sem o modelo fica no DOMAIN: a tool não devolve fato `interno`, marca o que está `a_validar`, troca códigos pelo `rotuloCliente` e calcula o enquadramento da unidade.
 - As evals do núcleo rodam em dois produtos fictícios com políticas opostas. Assim um comportamento que só funciona para um produto aparece cedo.
-- O formato `contexto-torre-bela-vista.json` é a referência da ficha (C7).
+- Na Fase 1, os produtos entram por uma carga feita pelo desenvolvimento, a partir de arquivos no formato do `contexto-torre-bela-vista.json`. Não há modelo de ficha para o time negocial: o cadastro de clientes e produtos será desenhado com a equipe numa fase seguinte (C7).
 
 Status das lacunas:
 
@@ -40,6 +40,7 @@ Status das lacunas:
 | A pedir / A confirmar com… / Pedido enviado | Falta um insumo ou a decisão de quem está indicado |
 | Adotada | Decisão tomada, falta implementar. Quando só parte já está no código, a coluna diz o que falta |
 | Resolvida | Implementada por inteiro, com teste passando |
+| Fora da Fase 1 | Sai do escopo e volta numa fase seguinte |
 
 A spec não trava o desenvolvimento: as etapas seguem o plano, o [schema](schema-fase-1.md) e os testes. Ela é atualizada uma vez no fim de cada etapa, com as lacunas resolvidas nela, e antes, só se for enviada a alguém. A primeira atualização também registra a saída dos alertas por e-mail.
 
@@ -200,7 +201,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 
 **Desenvolvimento**
 
-- [ ] Ficha no formato do `contexto-torre-bela-vista.json` e script de import idempotente (C7). Carregar 2 produtos fictícios com critérios e políticas opostas (por exemplo, composição de renda aceita num e vetada no outro, locação por temporada validada num e `a_validar` no outro), cada um com 2 personas e a persona padrão. Carregar o Torre Bela Vista com as pendências como `a_validar` (C11).
+- [ ] Script de import idempotente, que lê arquivos no formato do `contexto-torre-bela-vista.json`. Carregar 2 produtos fictícios com critérios e políticas opostas (por exemplo, composição de renda aceita num e vetada no outro, locação por temporada validada num e `a_validar` no outro), cada um com 2 personas e a persona padrão. Carregar o Torre Bela Vista com as pendências como `a_validar` (C11).
 - [ ] Prompt do núcleo versionado, a partir de [nucleo-agente.md](../nucleo-agente.md), e contexto do turno com produto, persona e gancho resolvidos (A14, A20). Escolher o modelo (A15).
 - [ ] Perfis calculados por turno, matriz de tools e GUARD com os 7 códigos de erro.
 - [ ] As 11 tools. A compatibilidade e o enquadramento ficam no DOMAIN e recalculam todos os produtos do lead (A21); o interesse real é a marcação do modelo, com os sinais gravados (B9). A tool de produto filtra pela exposição e pelo status (A22). `definirPerfilComprador` grava a persona observada, com o enum vindo das personas do produto. O registro do lead preenche a ficha de handoff aos poucos (A23). `agendarVisita` e `alterarVisita` marcam como feitos os envios já vencidos.
@@ -216,7 +217,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 | A21 | A qualificação só considera renda mínima. Produtos com unidades de interesse social têm teto de renda por categoria, e o enquadramento não pode ser deduzido pelo modelo. | Função no DOMAIN: faixa de renda, uso pretendido e categorias do produto dão as categorias elegíveis e o enquadramento provável (ou `a_confirmar`). O resultado vai para a ficha do especialista e nunca para o lead. | Adotada |
 | A22 | Nada garante que o agente não cite fato interno nem código de categoria. Isso fica só no prompt. | A tool de produto filtra antes de devolver: sem `interno`, `a_validar` marcado, `reativo` só quando o tema é pedido, `rotuloCliente` no lugar do código. O prompt reforça, mas a garantia é do DOMAIN. | Adotada |
 | B9 | O material da equipe diverge entre playbook, roteiros e docx em 13 pontos, entre eles a definição de lead qualificado (a recusa da faixa de renda impede o agendamento?), o momento do convite, o uso do nome e a coleta da idade. | Decidido sem o time negocial ([mapa de ingestão, seção 4](../mapa-ingestao-torre-bela-vista.md#4-divergências-que-precisam-de-decisão)). O agente não segue script; os roteiros são referência de tom. Qualificado = renda compatível e interesse real: a compatibilidade é do DOMAIN, pelos `criteriosQualificacao`, e o interesse real é julgado pelo modelo com os critérios do núcleo. A recusa da faixa de renda não reprova. O convite vem com a qualificação, sem teto de perguntas (sai `limitePerguntasAntesDoConvite`). Sem limite de uma pergunta por mensagem; os evals dizem se ele volta. Locação por temporada confirmada no Torre Bela Vista, nas unidades de mercado livre, o que libera a persona Investidor Airbnb. Perguntas depois do agendamento sem número fixo, só o necessário; a idade sai do Torre Bela Vista. Resgate e no-show seguem o desenho da Fase 1, o agente confirma a visita dentro da janela, a associação investidor premium e 2 dormitórios é tendência, personas sem trilha usam a persona padrão e o rótulo do atendente fica no produto, com sobrescrita por persona. | Adotada |
-| C7 | A carga da ficha é "direto no banco", mas não há formato de entrega pelo time negocial nem responsável. | A ficha segue o formato do `contexto-torre-bela-vista.json`, com script de import idempotente. Enquanto o time negocial entregar material em formato livre, a ingestão separa núcleo, produto e persona, como foi feito no Torre Bela Vista. | Pedido enviado, a confirmar com o time negocial |
+| C7 | A carga da ficha é "direto no banco", mas não há formato de entrega pelo time negocial nem responsável. | Sem modelo de ficha na Fase 1. O cadastro de clientes e produtos será desenhado com a equipe numa fase seguinte. Até lá, o desenvolvimento faz a carga com o script de import, e a ingestão do material em formato livre separa núcleo, produto e persona, como foi feito no Torre Bela Vista. | Fora da Fase 1 |
 | C10 | Os insumos do time negocial não têm prazo: valores de qualificação (decisão 1) e nome do agente (decisão 4). | A ficha do Torre Bela Vista chegou e foi ingerida. Os critérios de qualificação seguem na B9, e as pendências de dados na C11. O nome do agente é opcional: sem nome, ele se apresenta como assistente virtual, e um nome que venha depois entra como configuração, fora do texto do núcleo. Templates sem o nome, para uma troca não pedir nova aprovação da Meta. | Resolvida |
 
 ## Etapa 4 — WhatsApp real, mídia e Agendador
@@ -333,7 +334,7 @@ O go-live com leads reais depende de:
 | Risco | Efeito | O que fazer |
 | --- | --- | --- |
 | Acessos de staging do grupo não chegam antes da etapa 4 | Sem WhatsApp real | Seguir no simulador e adiantar a etapa 5. O adaptador da Meta entra quando os acessos chegarem. |
-| Cada produto novo chega como roteiro próprio, como o Torre Bela Vista | A ingestão vira trabalho manual por produto, e a pressão para pôr regra de produto no prompt volta | Combinar com o time negocial o formato da ficha (C7). Regra que não cabe nos campos vira campo novo no catálogo, nunca texto no núcleo. |
+| Cada produto novo chega como roteiro próprio, como o Torre Bela Vista | A ingestão vira trabalho manual por produto, e a pressão para pôr regra de produto no prompt volta | Na Fase 1, o desenvolvimento faz a ingestão de cada produto. O cadastro de produtos com a equipe vem numa fase seguinte (C7). Regra que não cabe nos campos vira campo novo no catálogo, nunca texto no núcleo. |
 | Templates não aprovados até a produção | Confirmação, lembrete e verificação não saem fora da janela | Aceitar no início do piloto: dentro da janela, o agente escreve essas mensagens. |
 | Parecer de LGPD não sai (decisão 7) | O aviso de repasse à incorporadora pode mudar o prompt | O go-live com leads reais espera o parecer. |
 | Uma etapa leva mais que o previsto | Atraso em cascata | Cortar primeiro itens da etapa 5, menos a produção e as evals das regras duras. |
