@@ -1,5 +1,7 @@
-// Leitura do arquivo de produto (C7): o formato do contexto-torre-bela-vista.json vira a carga
-// que o import grava. Função pura: confere o arquivo inteiro e recusa com todos os problemas.
+// Leitura do arquivo de produto (C7): o formato do torre-bela-vista.json vira a carga que o import
+// grava. Função pura: confere o arquivo inteiro e recusa com todos os problemas.
+// O catálogo não tem status por item: item preenchido vale, e item em branco não tem resposta.
+// O que falta confirmar fica fora do catálogo (no Torre Bela Vista, no mapa de ingestão).
 import {
   EstagioObra,
   Exposicao,
@@ -10,7 +12,6 @@ import {
   TipoPolitica,
   UsoImovel,
   type TipoNota,
-  type StatusValidacao,
 } from '../generated/prisma/enums.ts';
 
 /** Campos que os critérios de qualificação de um produto podem exigir. */
@@ -79,7 +80,6 @@ export interface CargaProduto {
     rotuloCliente: string;
     tetoRendaSm: number | null;
     usosPermitidos: UsoImovel[];
-    statusUsos: StatusValidacao;
     precoMin: number | null;
     observacao: string | null;
   }[];
@@ -87,7 +87,6 @@ export interface CargaProduto {
     tipo: TipoPolitica;
     valor: Record<string, unknown>;
     textoCliente: string | null;
-    status: StatusValidacao;
     exposicao: Exposicao;
     observacao: string | null;
   }[];
@@ -95,9 +94,9 @@ export interface CargaProduto {
     tipo: TipoNota;
     tema: string | null;
     titulo: string;
+    /** Vazio = o tema existe, mas não tem resposta: o agente diz que o especialista confirma. */
     texto: string;
     perguntaAntes: string | null;
-    status: StatusValidacao;
     exposicao: Exposicao;
     tipologia: string | null;
     fonte: string | null;
@@ -153,7 +152,7 @@ const POLITICAS: Record<string, TipoPolitica> = {
   vagas: 'vagas',
   usosPermitidos: 'usos_permitidos',
 };
-const CAMPOS_DE_CONTROLE = new Set(['status', 'exposicao', 'textoCliente', 'observacao']);
+const CAMPOS_DE_CONTROLE = new Set(['exposicao', 'textoCliente', 'observacao']);
 const DIAS: Record<string, number> = { dom: 0, seg: 1, ter: 2, qua: 3, qui: 4, sex: 5, sab: 6 };
 const MODOS: Record<string, string> = { a_pe: 'a pé', de_carro: 'de carro', de_metro: 'de metrô' };
 const PERSONA_PADRAO = 'padrao';
@@ -198,12 +197,9 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     problemas.push(`${onde}: valor desconhecido ${JSON.stringify(v)}`);
     return null;
   }
-  const status = (v: unknown, onde: string, padrao: StatusValidacao = 'a_validar'): StatusValidacao => {
-    if (v === undefined || v === null) return padrao;
-    if (v === 'validado') return 'validado';
-    if (v === 'a_validar' || v === 'pendente_decisao') return 'a_validar';
-    problemas.push(`${onde}.status: valor desconhecido ${JSON.stringify(v)}`);
-    return 'a_validar';
+  // Campos que saíram do formato: recusar evita carregar um arquivo antigo como se valesse tudo.
+  const semCampo = (o: Obj, onde: string, campo = 'status') => {
+    if (campo in o) problemas.push(`${onde}.${campo}: saiu do formato (item preenchido vale; em branco, sem resposta)`);
   };
   const exposicao = (v: unknown, onde: string, padrao: Exposicao): Exposicao =>
     valorDe(Exposicao, v, `${onde}.exposicao`) ?? padrao;
@@ -304,12 +300,12 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
   });
   const categorias = lista(p.categoriasUnidade, 'produto.categoriasUnidade').map((c, i) => {
     const onde = `produto.categoriasUnidade[${i}]`;
+    semCampo(c, onde, 'statusUsos');
     return {
       codigo: texto(c, 'codigoInterno', onde, true) ?? '',
       rotuloCliente: texto(c, 'rotuloCliente', onde, true) ?? '',
       tetoRendaSm: numero(c, 'tetoRendaSalariosMinimos', onde),
       usosPermitidos: enums(UsoImovel, c.usosPermitidos, `${onde}.usosPermitidos`),
-      statusUsos: status(c.statusUsos, `${onde}.statusUsos`),
       precoMin: numero(c, 'precoMin', onde),
       observacao: texto(c, 'observacao', onde),
     };
@@ -338,12 +334,12 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       problemas.push(`${onde}: deve ser objeto`);
       return [];
     }
+    semCampo(v, onde);
     return [
       {
         tipo,
         valor: Object.fromEntries(Object.entries(v).filter(([k]) => !CAMPOS_DE_CONTROLE.has(k))),
         textoCliente: texto(v, 'textoCliente', onde),
-        status: status(v.status, onde),
         exposicao: exposicao(v.exposicao, onde, 'reativo'),
         observacao: texto(v, 'observacao', onde),
       },
@@ -358,7 +354,6 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     notas.push({
       tema: null,
       perguntaAntes: null,
-      status: 'a_validar',
       exposicao: 'reativo',
       tipologia: null,
       fonte: null,
@@ -369,14 +364,13 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     const onde = `produto.fatos[${i}]`;
     const tipologia = texto(f, 'tipologia', onde);
     if (tipologia && !codigosTipologia.has(tipologia)) problemas.push(`${onde}.tipologia: ${tipologia} não existe`);
-    const st = status(f.status, onde);
-    // Um fato a_validar pode vir sem texto: o agente sabe que o tema existe e que o especialista confirma.
+    semCampo(f, onde);
+    // Fato sem texto: o agente sabe que o tema existe e que o especialista confirma.
     nota({
       tipo: 'fato',
       tema: texto(f, 'tema', onde),
       titulo: texto(f, 'id', onde, true) ?? '',
-      texto: texto(f, 'texto', onde, st === 'validado') ?? '',
-      status: st,
+      texto: texto(f, 'texto', onde) ?? '',
       exposicao: exposicao(f.exposicao, onde, 'reativo'),
       tipologia,
       fonte: texto(f, 'fonte', onde),
@@ -385,13 +379,15 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
   lista(p.objecoes, 'produto.objecoes').forEach((o, i) => {
     const onde = `produto.objecoes[${i}]`;
     const tema = texto(o, 'tema', onde, true) ?? '';
+    semCampo(o, onde);
+    semCampo(o, onde, 'fatosUsados');
+    // Objeção sem resposta é gravada vazia: o agente não improvisa, e a lacuna fica visível.
     nota({
       tipo: 'objecao',
       tema,
       titulo: tema,
-      texto: texto(o, 'respostaAprovada', onde, true) ?? '',
+      texto: texto(o, 'respostaAprovada', onde) ?? '',
       perguntaAntes: texto(o, 'perguntaAntes', onde),
-      status: status(o.status, onde, 'validado'),
       exposicao: exposicao(o.exposicao, onde, 'reativo'),
     });
   });
@@ -400,6 +396,7 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     const nome = texto(r, 'nome', onde, true) ?? '';
     const distancia = numero(r, 'distanciaM', onde);
     const modo = typeof r.modo === 'string' ? (MODOS[r.modo] ?? r.modo.replaceAll('_', ' ')) : null;
+    semCampo(r, onde);
     nota({
       tipo: 'fato',
       tema: 'localizacao',
@@ -407,20 +404,19 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       texto:
         [nome, distancia !== null ? `a ${distancia} m${modo ? ` ${modo}` : ''}` : null].filter(Boolean).join(', ') +
         '.',
-      status: status(r.status, onde),
       exposicao: exposicao(r.exposicao, onde, 'proativo'),
     });
   });
   if (ehObj(p.lazerEServicos)) {
     const l = p.lazerEServicos;
     const itens = textos(l.itens, 'produto.lazerEServicos.itens');
+    semCampo(l, 'produto.lazerEServicos');
     if (itens.length) {
       nota({
         tipo: 'diferencial',
         tema: 'lazer',
         titulo: 'lazer_e_servicos',
         texto: `Lazer e serviços: ${itens.join(', ')}.`,
-        status: status(l.status, 'produto.lazerEServicos'),
         exposicao: exposicao(l.exposicao, 'produto.lazerEServicos', 'proativo'),
       });
     }
@@ -428,20 +424,18 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
   if (ehObj(p.precoAPartirDe)) {
     const pr = p.precoAPartirDe;
     const valor = numero(pr, 'valor', 'produto.precoAPartirDe');
+    semCampo(pr, 'produto.precoAPartirDe');
     if (valor !== null) {
       nota({
         tipo: 'fato',
         tema: 'preco',
         titulo: 'preco_a_partir_de',
         texto: `A partir de ${valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}.`,
-        status: status(pr.status, 'produto.precoAPartirDe'),
         exposicao: exposicao(pr.exposicao, 'produto.precoAPartirDe', 'proativo'),
       });
     }
   }
-  textos(p.pendencias, 'produto.pendencias').forEach((t) =>
-    nota({ tipo: 'pendencia', titulo: t, texto: t, status: 'a_validar', exposicao: 'interno' }),
-  );
+  semCampo(p, 'produto', 'pendencias');
 
   // Janelas de visita: uma linha por dia, em hora local do produto (A7).
   const janelas: CargaProduto['janelas'] = [];
@@ -463,21 +457,19 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       else janelas.push({ diaSemana: dia, horaInicio, horaFim, duracaoSlotMin });
     });
     const local = texto(j, 'local', onde);
+    semCampo(j, onde);
+    if (ehObj(j.duracaoVisita)) semCampo(j.duracaoVisita, `${onde}.duracaoVisita`);
     const duracao = ehObj(j.duracaoVisita) ? numero(j.duracaoVisita, 'minutos', `${onde}.duracaoVisita`) : null;
     if (local || duracao) {
       const partes = [
         local ? `A visita é feita ${local}` : 'A visita',
         duracao ? `${local ? ' e' : ''} dura cerca de ${duracao} minutos` : '',
       ];
-      const statusDuracao = ehObj(j.duracaoVisita)
-        ? status(j.duracaoVisita.status, `${onde}.duracaoVisita`)
-        : 'validado';
       nota({
         tipo: 'fato',
         tema: 'visita',
         titulo: 'local_e_duracao_da_visita',
         texto: `${partes.join('')}.`,
-        status: status(j.status, onde) === 'validado' && statusDuracao === 'validado' ? 'validado' : 'a_validar',
         exposicao: 'proativo',
       });
     }

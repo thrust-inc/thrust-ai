@@ -18,13 +18,12 @@
     "situacaoObra": "pronto",
     "rotuloAtendente": "especialista de vendas",
     "prazoMaximoMeses": 12,
-    "precoAPartirDe": { "valor": null, "status": "a_validar" },
+    "precoAPartirDe": { "valor": null },
     "janelaVisitas": {
       "diasSemana": ["seg", "ter", "qua", "qui", "sex", "sab", "dom"],
       "inicio": "10:00",
       "fim": "19:00",
-      "local": "no próprio empreendimento",
-      "status": "validado"
+      "local": "no próprio empreendimento"
     },
     "formatosAtendimento": ["visita_presencial", "reuniao_online"],
     "tipologias": [
@@ -43,8 +42,7 @@
         "codigoInterno": "LIVRE",
         "rotuloCliente": "todas as unidades",
         "tetoRendaSalariosMinimos": null,
-        "usosPermitidos": ["moradia", "locacao_tradicional", "locacao_temporada"],
-        "statusUsos": "validado"
+        "usosPermitidos": ["moradia", "locacao_tradicional", "locacao_temporada"]
       }
     ],
     "faixasRenda": [
@@ -61,61 +59,50 @@
       "locacaoTemporada": {
         "permitida": true,
         "categorias": ["LIVRE"],
-        "status": "validado",
         "exposicao": "proativo",
         "textoCliente": "Todas as unidades podem ser alugadas por temporada, conforme a convenção."
       },
       "composicaoRenda": {
         "aceita": false,
-        "status": "validado",
         "exposicao": "reativo",
         "textoCliente": "Neste empreendimento, o financiamento considera a renda de uma pessoa só."
       },
       "permuta": {
         "aceita": true,
-        "status": "validado",
         "exposicao": "reativo",
         "textoCliente": "É possível dar um imóvel como parte do pagamento, sujeito a avaliação."
       },
       "vagas": {
-        "disponibilidade": null,
-        "status": "a_validar"
+        "disponibilidade": null
       },
       "usosPermitidos": {
-        "valores": ["moradia", "locacao_tradicional", "locacao_temporada"],
-        "status": "validado"
+        "valores": ["moradia", "locacao_tradicional", "locacao_temporada"]
       }
     },
     "lazerEServicos": {
-      "status": "validado",
       "itens": ["piscina com borda infinita", "academia", "coworking", "deck para o rio"]
     },
-    "pontosReferencia": [
-      { "nome": "Marina do Rio", "distanciaM": 400, "modo": "a_pe", "status": "validado", "exposicao": "reativo" }
-    ],
+    "pontosReferencia": [{ "nome": "Marina do Rio", "distanciaM": 400, "modo": "a_pe", "exposicao": "reativo" }],
     "fatos": [
       {
         "id": "pronto_com_vista",
         "tema": "status",
         "texto": "O prédio está pronto, e as unidades de frente têm vista para o rio.",
-        "status": "validado",
         "exposicao": "proativo"
       },
       {
         "id": "administradora_temporada",
         "tema": "uso_unidade",
         "texto": "O condomínio tem uma administradora parceira para quem quiser alugar por temporada.",
-        "status": "validado",
         "exposicao": "reativo"
       },
       {
         "id": "estoque_studios",
         "tema": "comercial",
         "texto": "Restam poucas unidades studio no estoque da construtora.",
-        "status": "validado",
         "exposicao": "interno"
       },
-      { "id": "iptu", "tema": "custos", "texto": null, "status": "a_validar", "exposicao": "reativo" }
+      { "id": "iptu", "tema": "custos", "texto": null, "exposicao": "reativo" }
     ],
     "objecoes": [
       {

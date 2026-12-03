@@ -56,10 +56,11 @@ test('políticas viram linhas por tipo, com o valor sem os campos de controle', 
   ]);
   const temporada = politicas.find((p) => p.tipo === 'locacao_temporada')!;
   assert.deepEqual(temporada.valor, { permitida: true, categorias: ['R2V'] });
-  assert.equal(temporada.status, 'validado');
   assert.equal(temporada.exposicao, 'proativo');
+  assert.ok(!('status' in temporada), 'o catálogo não tem status: item preenchido vale');
   const composicao = politicas.find((p) => p.tipo === 'composicao_renda')!;
-  assert.equal(composicao.status, 'a_validar');
+  assert.deepEqual(composicao.valor, { aceita: null, maximoPessoas: null }, 'política sem resposta');
+  assert.equal(composicao.textoCliente, null);
   assert.equal(composicao.exposicao, 'reativo', 'sem exposição no arquivo, a política é reativa');
 });
 
@@ -96,27 +97,21 @@ test('janela de visitas vira uma linha por dia, com domingo = 0', () => {
 
 test('notas: fatos, objeções, pontos de referência, lazer e local da visita', () => {
   const a = copia();
-  a.produto.pontosReferencia = [{ nome: 'Metrô Anhangabaú', distanciaM: 550, modo: 'a_pe', status: 'validado' }];
+  a.produto.pontosReferencia = [{ nome: 'Metrô Anhangabaú', distanciaM: 550, modo: 'a_pe' }];
   const notas = lerArquivoProduto(a).notas;
   const por = (tipo: string) => notas.filter((n) => n.tipo === tipo);
   assert.equal(por('objecao').length, 10);
-  assert.equal(por('pendencia').length, 0, 'o que falta confirmar fica no mapa de ingestão, não no catálogo');
 
   const portaria = notas.find((n) => n.titulo === 'portaria_24h')!;
   assert.deepEqual([portaria.tipo, portaria.texto], ['fato', ''], 'sem confirmação, o fato fica sem texto');
 
   const seguranca = por('objecao').find((n) => n.tema === 'seguranca')!;
   assert.match(seguranca.perguntaAntes!, /chegada e a saída/);
-  assert.equal(seguranca.status, 'validado');
 
   const metro = notas.find((n) => n.titulo === 'Metrô Anhangabaú')!;
-  assert.deepEqual(
-    [metro.tema, metro.status, metro.texto],
-    ['localizacao', 'validado', 'Metrô Anhangabaú, a 550 m a pé.'],
-  );
+  assert.deepEqual([metro.tema, metro.texto], ['localizacao', 'Metrô Anhangabaú, a 550 m a pé.']);
 
   const visita = notas.find((n) => n.tema === 'visita')!;
-  assert.equal(visita.status, 'validado');
   assert.match(visita.texto, /no próprio empreendimento.*20 minutos/);
 
   assert.ok(notas.some((n) => n.tema === 'lazer' && /piscina coberta/.test(n.texto)));
@@ -126,10 +121,37 @@ test('notas: fatos, objeções, pontos de referência, lazer e local da visita',
   );
 });
 
-test('status pendente_decisao entra como a_validar', () => {
+test('objeção com tema e resposta em branco é gravada sem resposta, para o agente não improvisar', () => {
   const a = copia();
-  a.produto.fatos[0].status = 'pendente_decisao';
-  assert.equal(lerArquivoProduto(a).notas.find((n) => n.titulo === 'pronto_para_morar')!.status, 'a_validar');
+  a.produto.objecoes.push({ tema: 'acessibilidade', perguntaAntes: null, respostaAprovada: null });
+  const n = lerArquivoProduto(a).notas.find((x) => x.tipo === 'objecao' && x.tema === 'acessibilidade')!;
+  assert.equal(n.texto, '');
+});
+
+test('o formato não tem mais status, pendências nem fatosUsados', () => {
+  const a = copia();
+  a.produto.fatos[0].status = 'validado';
+  a.produto.politicas.vagas.status = 'validado';
+  a.produto.categoriasUnidade[0].statusUsos = 'validado';
+  a.produto.pendencias = ['preço'];
+  a.produto.objecoes[0].fatosUsados = ['regiao_revitalizacao'];
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) => {
+      assert.ok(e instanceof ErroArquivoProduto);
+      const texto = e.problemas.join('\n');
+      for (const trecho of [
+        'fatos[0].status',
+        'vagas.status',
+        'categoriasUnidade[0].statusUsos',
+        'pendencias',
+        'fatosUsados',
+      ]) {
+        assert.ok(texto.includes(trecho), trecho);
+      }
+      return true;
+    },
+  );
 });
 
 test('anúncios da lista apontam para a persona pelo código; sem persona, usam a padrão', () => {

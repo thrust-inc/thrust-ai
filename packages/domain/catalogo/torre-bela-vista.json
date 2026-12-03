@@ -8,7 +8,6 @@
       "Agentes 01 a 04 (docx, 26/nov/2026)"
     ],
     "enums": {
-      "status": ["validado", "a_validar", "pendente_decisao"],
       "exposicao": ["proativo", "reativo", "interno"],
       "formatoAtendimento": ["visita_presencial", "reuniao_online"],
       "regraRenda": ["sempre", "se_financiado"],
@@ -33,18 +32,15 @@
     "escopoVenda": "residencial",
     "rotuloAtendente": "especialista do empreendimento",
     "precoAPartirDe": {
-      "valor": null,
-      "status": "a_validar"
+      "valor": null
     },
     "janelaVisitas": {
       "diasSemana": ["seg", "ter", "qua", "qui", "sex", "sab", "dom"],
       "inicio": "08:00",
       "fim": "20:00",
       "local": "no próprio empreendimento",
-      "status": "validado",
       "duracaoVisita": {
-        "minutos": 20,
-        "status": "validado"
+        "minutos": 20
       }
     },
     "formatosAtendimento": ["visita_presencial", "reuniao_online"],
@@ -54,16 +50,14 @@
         "nome": "Studio",
         "areaPrivativaM2": 25.02,
         "dormitorios": 0,
-        "observacoes": [],
-        "status": "validado"
+        "observacoes": []
       },
       {
         "codigo": "dois_dormitorios",
         "nome": "2 dormitórios",
         "areaPrivativaM2": 43.26,
         "dormitorios": 2,
-        "observacoes": ["É possível retirar um dos quartos para ampliar o living."],
-        "status": "validado"
+        "observacoes": ["É possível retirar um dos quartos para ampliar o living."]
       }
     ],
     "categoriasUnidade": [
@@ -71,15 +65,13 @@
         "codigoInterno": "R2V",
         "rotuloCliente": "unidades de mercado livre, sem limite de renda",
         "tetoRendaSalariosMinimos": null,
-        "usosPermitidos": ["moradia", "locacao_tradicional", "locacao_temporada"],
-        "statusUsos": "validado"
+        "usosPermitidos": ["moradia", "locacao_tradicional", "locacao_temporada"]
       },
       {
         "codigoInterno": "HMP",
         "rotuloCliente": "unidades para renda familiar de até 10 salários mínimos",
         "tetoRendaSalariosMinimos": 10,
         "usosPermitidos": ["moradia", "locacao_tradicional"],
-        "statusUsos": "validado",
         "observacao": "O playbook apresenta esta faixa ao lead como 'de 6 a 10 salários mínimos'. Decreto municipal 63.130/2024, alterado pelo 64.244/2025: comprador com renda familiar comprovada na faixa (certidão); por 10 anos, locação só para família enquadrada, com certidão e cláusula no contrato, aluguel até 30% da renda máxima da faixa; aluguel de curta duração (Airbnb) fora do regime e proibido segundo a Prefeitura."
       },
       {
@@ -87,7 +79,6 @@
         "rotuloCliente": "unidades para renda familiar de até 6 salários mínimos",
         "tetoRendaSalariosMinimos": 6,
         "usosPermitidos": ["moradia", "locacao_tradicional"],
-        "statusUsos": "validado",
         "observacao": "Decreto municipal 63.130/2024, alterado pelo 64.244/2025: comprador com renda familiar comprovada na faixa (certidão); por 10 anos, locação só para família enquadrada, com certidão e cláusula no contrato, aluguel até 30% da renda máxima da faixa; aluguel de curta duração (Airbnb) fora do regime e proibido segundo a Prefeitura."
       }
     ],
@@ -131,33 +122,27 @@
       "locacaoTemporada": {
         "permitida": true,
         "categorias": ["R2V"],
-        "status": "validado",
         "exposicao": "proativo",
         "textoCliente": "As unidades de mercado livre podem ser usadas para locação por temporada (Airbnb), conforme a convenção."
       },
       "composicaoRenda": {
         "aceita": null,
-        "maximoPessoas": null,
-        "status": "a_validar"
+        "maximoPessoas": null
       },
       "permuta": {
-        "aceita": null,
-        "status": "a_validar"
+        "aceita": null
       },
       "vagas": {
         "disponibilidade": "algumas_unidades",
-        "status": "validado",
         "exposicao": "reativo",
         "textoCliente": "Há vagas de garagem apenas para unidades selecionadas, sujeitas à disponibilidade na tabela vigente."
       },
       "usosPermitidos": {
         "valores": ["moradia", "locacao_tradicional", "locacao_temporada"],
-        "status": "validado",
         "observacao": "Por categoria: no mercado livre os três usos; nas faixas de renda moradia e aluguel tradicional com as restrições da lei, sem temporada (ver categoriasUnidade e o fato regras_faixas_renda)."
       }
     },
     "lazerEServicos": {
-      "status": "validado",
       "itens": [
         "piscina coberta",
         "piscina externa",
@@ -176,70 +161,60 @@
         "id": "pronto_para_morar",
         "tema": "status",
         "texto": "O prédio está pronto para morar, sem espera de obra.",
-        "status": "validado",
         "exposicao": "proativo"
       },
       {
         "id": "torre_elevadores",
         "tema": "estrutura",
         "texto": "Torre de 40 pavimentos, com cerca de 130 m de altura e 7 elevadores.",
-        "status": "validado",
         "exposicao": "proativo"
       },
       {
         "id": "lojas_terreo",
         "tema": "escopo",
         "texto": "O térreo tem pontos comerciais que trazem conveniência, mas só as unidades residenciais estão à venda.",
-        "status": "validado",
         "exposicao": "reativo"
       },
       {
         "id": "mobilia",
         "tema": "entrega",
         "texto": "As unidades são entregues conforme o memorial descritivo, sem mobília. Há pacotes de mobília e decoração tratados na negociação.",
-        "status": "validado",
         "exposicao": "reativo"
       },
       {
         "id": "unidade_46m2_video",
         "tema": "tipologias",
         "texto": "O apartamento de 46 m² dos vídeos é uma unidade decorada de referência. A grade vigente é de 25,02 m² e 43,26 m².",
-        "status": "validado",
         "exposicao": "reativo"
       },
       {
         "id": "regiao_revitalizacao",
         "tema": "seguranca",
         "texto": "A região passa por revitalização e reocupação institucional, incluindo a transferência da sede administrativa do Governo do Estado para o Centro. O entorno tem base do Smart Sampa e vigilância contínua.",
-        "status": "validado",
         "exposicao": "reativo"
       },
       {
         "id": "portaria_24h",
         "tema": "seguranca",
         "texto": null,
-        "status": "a_validar",
         "exposicao": "reativo"
       },
       {
         "id": "condominio_iptu",
         "tema": "custos",
         "texto": null,
-        "status": "a_validar",
         "exposicao": "reativo"
       },
       {
         "id": "sauna_mirante",
         "tema": "lazer",
         "texto": null,
-        "status": "a_validar",
         "exposicao": "reativo"
       },
       {
         "id": "regras_faixas_renda",
         "tema": "uso_unidade",
         "texto": "Nas unidades das faixas de renda, quem compra precisa comprovar que a renda familiar está dentro da faixa. Durante 10 anos, elas só podem ser alugadas para famílias também dentro da faixa, com valor de aluguel limitado, e não podem ser usadas para temporada (Airbnb). É regra da Prefeitura de São Paulo para esse tipo de unidade.",
-        "status": "validado",
         "exposicao": "reativo",
         "fonte": "Decreto municipal 63.130/2024, arts. 5º a 7º-A, com as alterações do Decreto 64.244/2025; critérios de renda e certidão na Portaria SEHAB 61/2024",
         "observacao": "O texto não diz de quando contam os 10 anos de propósito. O decreto conta da expedição do certificado de conclusão (o Habite-se); a Lei 16.050/2014, art. 47, §8º (Lei 17.975/2023), conta da venda à família enquadrada. A lei prevalece sobre o decreto, mas o agente não precisa citar o marco."
@@ -248,7 +223,6 @@
         "id": "teto_venda_faixas_renda",
         "tema": "preco",
         "texto": "Preço máximo de venda definido pela Prefeitura, corrigido pelo INCC: HIS-2 R$ 383.636,74; HMP R$ 537.672,71.",
-        "status": "validado",
         "exposicao": "interno",
         "fonte": "Decreto 63.130/2024, art. 6º-A, redação do Decreto 64.895/2026"
       }
@@ -257,54 +231,44 @@
       {
         "tema": "seguranca",
         "perguntaAntes": "Sua preocupação é mais com a chegada e a saída, com o entorno do prédio ou com a região em geral?",
-        "respostaAprovada": "A região passa por um processo de revitalização e reocupação institucional, incluindo a transferência da sede do Governo do Estado para o Centro. No entorno há base do Smart Sampa, vigilância contínua e movimento diário de servidores, advogados e estudantes. E o prédio tem mini mercado, lavanderia e lazer completo, o que reduz a necessidade de sair.",
-        "fatosUsados": ["regiao_revitalizacao"]
+        "respostaAprovada": "A região passa por um processo de revitalização e reocupação institucional, incluindo a transferência da sede do Governo do Estado para o Centro. No entorno há base do Smart Sampa, vigilância contínua e movimento diário de servidores, advogados e estudantes. E o prédio tem mini mercado, lavanderia e lazer completo, o que reduz a necessidade de sair."
       },
       {
         "tema": "vaga",
         "respostaAprovada": "Temos vagas para unidades selecionadas, sujeitas à disponibilidade na tabela vigente. O especialista verifica quais unidades com vaga estão disponíveis na visita ou na reunião online.",
-        "fatosUsados": ["politicas.vagas"],
         "observacao": "Registrar se o lead usa carro."
       },
       {
         "tema": "metragem",
-        "respostaAprovada": "O studio tem 25,02 m² e o 2 dormitórios tem 43,26 m², onde dá para retirar um quarto e ampliar o living. O condomínio funciona como extensão do apartamento, com Sky Gourmet no rooftop, lounge, duas piscinas, academia, mini mercado, lavanderia, salão de jogos e salão de festas.",
-        "fatosUsados": []
+        "respostaAprovada": "O studio tem 25,02 m² e o 2 dormitórios tem 43,26 m², onde dá para retirar um quarto e ampliar o living. O condomínio funciona como extensão do apartamento, com Sky Gourmet no rooftop, lounge, duas piscinas, academia, mini mercado, lavanderia, salão de jogos e salão de festas."
       },
       {
         "tema": "lojas_terreo",
-        "respostaAprovada": "O prédio tem espaços comerciais no térreo, mas a venda é só das unidades residenciais, studios de 25,02 m² e 2 dormitórios de 43,26 m².",
-        "fatosUsados": ["lojas_terreo"]
+        "respostaAprovada": "O prédio tem espaços comerciais no térreo, mas a venda é só das unidades residenciais, studios de 25,02 m² e 2 dormitórios de 43,26 m²."
       },
       {
         "tema": "unidade_46m2",
-        "respostaAprovada": "A unidade do vídeo é um decorado de referência. A grade vigente tem studios de 25,02 m² e 2 dormitórios de 43,26 m², e a disponibilidade exata o especialista confere na tabela.",
-        "fatosUsados": ["unidade_46m2_video"]
+        "respostaAprovada": "A unidade do vídeo é um decorado de referência. A grade vigente tem studios de 25,02 m² e 2 dormitórios de 43,26 m², e a disponibilidade exata o especialista confere na tabela."
       },
       {
         "tema": "mobilia",
-        "respostaAprovada": "As unidades são entregues conforme o memorial descritivo; as imagens mobiliadas são do decorado. Há pacotes de mobília e decoração que podem entrar na negociação.",
-        "fatosUsados": ["mobilia"]
+        "respostaAprovada": "As unidades são entregues conforme o memorial descritivo; as imagens mobiliadas são do decorado. Há pacotes de mobília e decoração que podem entrar na negociação."
       },
       {
         "tema": "rentabilidade_diaria",
-        "respostaAprovada": "Por política comercial, não fazemos estimativa de diária nem projeção de retorno por aqui. Na visita ou na reunião online, o especialista apresenta a tabela e cenários da região para você avaliar com segurança.",
-        "fatosUsados": []
+        "respostaAprovada": "Por política comercial, não fazemos estimativa de diária nem projeção de retorno por aqui. Na visita ou na reunião online, o especialista apresenta a tabela e cenários da região para você avaliar com segurança."
       },
       {
         "tema": "locacao_temporada_permitida",
-        "respostaAprovada": "Sim. As unidades de mercado livre podem ser usadas para locação por temporada, como Airbnb, conforme a convenção do condomínio. Nas unidades das faixas de renda a regra da Prefeitura não permite temporada, e o aluguel tradicional só é possível para famílias dentro da faixa, com valor limitado. O especialista mostra na tabela quais unidades se encaixam no que você procura.",
-        "fatosUsados": ["politicas.locacaoTemporada", "regras_faixas_renda"]
+        "respostaAprovada": "Sim. As unidades de mercado livre podem ser usadas para locação por temporada, como Airbnb, conforme a convenção do condomínio. Nas unidades das faixas de renda a regra da Prefeitura não permite temporada, e o aluguel tradicional só é possível para famílias dentro da faixa, com valor limitado. O especialista mostra na tabela quais unidades se encaixam no que você procura."
       },
       {
         "tema": "condominio_iptu_financiamento",
-        "respostaAprovada": "Esses valores variam conforme a metragem e o perfil de compra. Na visita ou na reunião online, o especialista abre a tabela atualizada com a previsão de condomínio e a simulação.",
-        "fatosUsados": ["condominio_iptu"]
+        "respostaAprovada": "Esses valores variam conforme a metragem e o perfil de compra. Na visita ou na reunião online, o especialista abre a tabela atualizada com a previsão de condomínio e a simulação."
       },
       {
         "tema": "lazer_sauna_mirante",
         "respostaAprovada": "A torre tem 40 pavimentos, com Sky Gourmet no rooftop, lounge, duas piscinas, academia, mini mercado, lavanderia, salão de jogos e salão de festas. Na visita apresentamos todos os espaços e como cada um funciona.",
-        "fatosUsados": ["torre_elevadores"],
         "observacao": "Não confirmar sauna nem mirante enquanto sauna_mirante estiver a_validar."
       }
     ]

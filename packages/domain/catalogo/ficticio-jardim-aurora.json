@@ -19,7 +19,6 @@
     "rotuloAtendente": "consultor do empreendimento",
     "precoAPartirDe": {
       "valor": 289000,
-      "status": "validado",
       "exposicao": "proativo"
     },
     "janelaVisitas": {
@@ -27,8 +26,7 @@
       "inicio": "09:00",
       "fim": "18:00",
       "local": "no estande de vendas, na Rua das Acácias, 120",
-      "status": "validado",
-      "duracaoVisita": { "minutos": 45, "status": "validado" }
+      "duracaoVisita": { "minutos": 45 }
     },
     "formatosAtendimento": ["visita_presencial"],
     "tipologias": [
@@ -46,15 +44,13 @@
         "codigoInterno": "HIS-1",
         "rotuloCliente": "unidades para renda familiar de até 3 salários mínimos",
         "tetoRendaSalariosMinimos": 3,
-        "usosPermitidos": ["moradia"],
-        "statusUsos": "validado"
+        "usosPermitidos": ["moradia"]
       },
       {
         "codigoInterno": "MERC",
         "rotuloCliente": "unidades sem limite de renda",
         "tetoRendaSalariosMinimos": null,
-        "usosPermitidos": ["moradia", "locacao_tradicional"],
-        "statusUsos": "validado"
+        "usosPermitidos": ["moradia", "locacao_tradicional"]
       }
     ],
     "faixasRenda": [
@@ -68,61 +64,50 @@
     },
     "politicas": {
       "locacaoTemporada": {
-        "permitida": null,
-        "status": "a_validar"
+        "permitida": null
       },
       "composicaoRenda": {
         "aceita": true,
         "maximoPessoas": 2,
-        "status": "validado",
         "exposicao": "proativo",
         "textoCliente": "A renda de até duas pessoas que participam da compra pode ser somada."
       },
       "permuta": {
         "aceita": false,
-        "status": "validado",
         "exposicao": "reativo",
         "textoCliente": "Este empreendimento não aceita imóvel como parte do pagamento."
       },
       "vagas": {
         "disponibilidade": "todas_as_unidades",
-        "status": "validado",
         "exposicao": "proativo",
         "textoCliente": "Todas as unidades têm uma vaga de garagem."
       },
       "usosPermitidos": {
-        "valores": ["moradia", "locacao_tradicional"],
-        "status": "validado"
+        "valores": ["moradia", "locacao_tradicional"]
       }
     },
     "lazerEServicos": {
-      "status": "validado",
       "itens": ["piscina", "playground", "churrasqueira", "bicicletário"]
     },
-    "pontosReferencia": [
-      { "nome": "Estação Aurora do metrô", "distanciaM": 600, "modo": "a_pe", "status": "validado" }
-    ],
+    "pontosReferencia": [{ "nome": "Estação Aurora do metrô", "distanciaM": 600, "modo": "a_pe" }],
     "fatos": [
       {
         "id": "previsao_entrega",
         "tema": "entrega",
         "texto": "A previsão de entrega é dezembro de 2028.",
-        "status": "validado",
         "exposicao": "proativo"
       },
       {
         "id": "escola_no_bairro",
         "tema": "localizacao",
         "texto": "Há uma escola estadual a duas quadras.",
-        "status": "validado",
         "exposicao": "reativo"
       },
-      { "id": "condominio", "tema": "custos", "texto": null, "status": "a_validar", "exposicao": "reativo" },
+      { "id": "condominio", "tema": "custos", "texto": null, "exposicao": "reativo" },
       {
         "id": "comissao_parceiros",
         "tema": "comercial",
         "texto": "A comissão de parceiros é de 4% sobre o valor da unidade.",
-        "status": "validado",
         "exposicao": "interno"
       }
     ],
