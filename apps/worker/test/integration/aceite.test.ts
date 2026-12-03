@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { recriarBanco, limparTabelas, novoPool } from '../../../../packages/domain/test/integration/banco.ts';
 import { criarDb, relogioFixo, registrarEventoEntrada, CTX_SISTEMA } from '@thrust/domain';
 import { criarCanalSimulador, payloadSimulador, PHONE_NUMBER_ID_SIMULADOR } from '@thrust/channel';
-import { modeloRoteirizado, type Modelo } from '@thrust/agent';
+import { modeloRoteirizado, type Modelo, type ModeloRoteirizado } from '@thrust/agent';
 import { criarTasks } from '../../src/tasks/index.ts';
 import { drenar, helpersFalsos } from './apoio.ts';
 
@@ -30,7 +30,7 @@ after(async () => {
   await Promise.all([db.fechar(), pool.end()]);
 });
 
-function respondeOi(): Modelo {
+function respondeOi(): ModeloRoteirizado {
   return modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi! Como posso ajudar?' } }], []], {
     nome: 'modelo-falso',
     preco: PRECO,

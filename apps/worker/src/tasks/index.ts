@@ -1,20 +1,106 @@
-import type { TaskList } from 'graphile-worker';
-import type { Db } from '@thrust/domain';
+import type { JobHelpers, TaskList } from 'graphile-worker';
+import {
+  controlarTurno,
+  devolverTurno,
+  enviarMensagem,
+  executarManutencao,
+  finalizarTurno,
+  pegarTurnPendente,
+  processarEvento,
+  renovarLease,
+  PRAZO_TURNO_MS,
+  type Db,
+  type Relogio,
+  type TurnoEmCurso,
+} from '@thrust/domain';
+import { rodarAgente, type Modelo } from '@thrust/agent';
+import type { Canal } from '@thrust/channel';
 
-export type Dependencias = { db: Db };
+export type Dependencias = { db: Db; relogio: Relogio; canal: Canal; modelo: Modelo; workerId: string };
 
-/** Tasks do worker. Etapa 1: ping (smoke test) e a manutenção ainda sem efeito. */
-export function criarTasks(_deps: Dependencias): TaskList {
+/** Renovação da lease do Turn (90 s) enquanto o turno roda. */
+export const RENOVAR_LEASE_MS = 20_000;
+/** O indicador de digitação dura até 25 s na Meta. */
+export const RENOVAR_DIGITANDO_MS = 25_000;
+/** Folga antes do prazo de 60 s, para gravar o fim do turno ainda como dono. */
+export const FOLGA_PRAZO_MS = 5_000;
+
+const id = (payload: unknown, campo: string): string => {
+  const v = (payload as Record<string, unknown> | null)?.[campo];
+  if (typeof v !== 'string') throw new Error(`payload sem ${campo}: ${JSON.stringify(payload)}`);
+  return v;
+};
+
+/** Tasks do worker. Cada job só carrega ids; a task lê o estado atual no banco. */
+export function criarTasks(deps: Dependencias): TaskList {
   return {
     async ping(payload, helpers) {
       helpers.logger.info(`ping ${JSON.stringify(payload)}`);
     },
-    async manutencao(_payload, helpers) {
-      // Etapa 2: leases vencidas de Turns e Mensagens e reenfileiramento do que está parado.
-      helpers.logger.debug('manutencao');
+
+    async processarEvento(payload) {
+      const { db, relogio, canal } = deps;
+      await processarEvento(db, id(payload, 'eventoId'), { relogio, lerEventos: (p) => canal.lerEventos(p) });
+    },
+
+    async rodarTurno(payload, helpers) {
+      const { db, relogio, workerId } = deps;
+      const pego = await pegarTurnPendente(db, { conversaId: id(payload, 'conversaId'), workerId, relogio });
+      if (!pego) return; // outro turno rodando, ou o debounce ainda não venceu
+      await rodarTurno(deps, { turnId: pego.id, workerId }, helpers);
+    },
+
+    async enviarMensagem(payload) {
+      const { db, relogio, canal } = deps;
+      await enviarMensagem(db, id(payload, 'mensagemId'), { canal, relogio });
+    },
+
+    async manutencao() {
+      await executarManutencao(deps.db, deps.relogio);
     },
   };
 }
 
-/** Agendador e manutenção a cada minuto. Remarketing e expurgo entram na etapa 6. */
+async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobHelpers): Promise<void> {
+  const { db, relogio, canal, modelo } = deps;
+  const desligando = helpers.abortSignal;
+  if (desligando?.aborted) return devolverTurno(db, turno, relogio);
+
+  const decisao = await controlarTurno(db, turno, relogio);
+  if (decisao.acao === 'pular') return; // o Controle encerrou o turno, e o "digitando" não sai (A3)
+
+  const cancelar = new AbortController();
+  const aoDesligar = () => cancelar.abort(desligando?.reason);
+  desligando?.addEventListener('abort', aoDesligar);
+  const prazo = setTimeout(() => cancelar.abort(new Error('prazo do turno')), PRAZO_TURNO_MS - FOLGA_PRAZO_MS);
+  const lease = setInterval(() => {
+    renovarLease(db, turno, relogio).catch((e) => helpers.logger.error(`renovar lease: ${String(e)}`));
+  }, RENOVAR_LEASE_MS);
+  const alvo = decisao.ultimaMensagemLead;
+  const digitar = () => {
+    if (alvo) canal.digitando(alvo).catch((e) => helpers.logger.warn(`indicador de digitação: ${String(e)}`));
+  };
+  digitar();
+  const digitando = setInterval(digitar, RENOVAR_DIGITANDO_MS);
+
+  try {
+    const fim = await rodarAgente({ db, modelo, relogio }, turno, { signal: cancelar.signal });
+    if (fim.status === 'perdido') helpers.logger.warn(`turno ${turno.turnId} perdido para outro worker`);
+  } catch (erro) {
+    if (desligando?.aborted) {
+      // Parada no deploy: o turno volta para pendente em vez de esperar a lease vencer.
+      await devolverTurno(db, turno, relogio);
+      return;
+    }
+    // Prazo do turno estourado. O fallback ao lead entra na etapa 4.
+    await finalizarTurno(db, turno, { status: 'falhou', lastError: `prazo do turno: ${String(erro)}` }, relogio);
+  } finally {
+    clearTimeout(prazo);
+    clearInterval(lease);
+    clearInterval(digitando);
+    desligando?.removeEventListener('abort', aoDesligar);
+  }
+}
+
+/** Manutenção a cada minuto. O Agendador entra na etapa 4; remarketing e expurgo, na etapa 6. */
 export const CRONTAB = ['* * * * * manutencao'].join('\n');
