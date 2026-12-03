@@ -245,8 +245,8 @@ erDiagram
     datetime lockedUntil "lease de 90 s"
     int attempts
     string lastError
-    int tokens
-    decimal cost
+    int tokens "soma de todas as idas ao modelo, inclusive descartadas"
+    decimal cost "US$, idem"
     string promptVersion "A14"
     string modelo "A15"
   }

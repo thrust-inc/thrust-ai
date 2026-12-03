@@ -5,4 +5,6 @@ export { finalizarTurno, devolverTurno, enfileirarPendente, encerrarTurno } from
 export type { ResultadoTurno } from './fim.ts';
 export { executarManutencao, DEVOLUCOES_MAXIMAS, PARADO_MS } from './manutencao.ts';
 export { registrarToolCall } from './tool-calls.ts';
+export { somarUsoTurno } from './uso.ts';
+export type { UsoTurno } from './uso.ts';
 export type { NovaToolCall } from './tool-calls.ts';

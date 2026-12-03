@@ -109,7 +109,7 @@ test('turno sem responder é silêncio: termina ok, sem mensagem', async () => {
   assert.equal((await turnsDa(pool, conversaId))[0].status, 'ok');
 });
 
-test('turno perdido termina sem gravar nada e sem erro', async () => {
+test('turno perdido termina sem erro e sem gravar resposta, mas o gasto com o modelo fica no Turn', async () => {
   await pool.query(`UPDATE "Turns" SET "lockedBy" = 'B' WHERE id = $1`, [turno.turnId]);
   const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi!' } }], []], {
     nome: 'modelo-falso',
@@ -121,8 +121,11 @@ test('turno perdido termina sem gravar nada e sem erro', async () => {
   assert.equal(modelo.pedidos.length, 1, 'o agente para no primeiro erro de dono');
   assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0);
   const [turn] = await turnsDa(pool, conversaId);
-  assert.equal(turn.lockedBy, 'B', 'nada é gravado por cima do novo dono');
-  assert.equal(turn.tokens, null);
+  assert.equal(turn.lockedBy, 'B', 'o novo dono continua dono');
+  assert.equal(turn.status, 'rodando');
+  // A chamada ao modelo já foi paga: o gasto é somado ao Turn, sem apagar o do novo dono.
+  assert.equal(turn.tokens, 1000 + 200);
+  assert.equal(Number(turn.cost), 0.0045);
 });
 
 test('mensagem nova no meio do turno: o agente para e o turno fica substituido', async () => {
@@ -142,4 +145,32 @@ test('mensagem nova no meio do turno: o agente para e o turno fica substituido',
     turns.map((t) => t.status),
     ['substituido', 'pendente'],
   );
+  assert.equal(turns[0].tokens, 1000 + 200, 'a resposta descartada também custou');
+  assert.equal(Number(turns[0].cost), 0.0045);
+  assert.equal(turns[0].modelo, 'modelo-falso');
+  assert.ok(turns[0].promptVersion);
+});
+
+test('o gasto de cada ida ao modelo fica gravado mesmo se o turno não chega ao fim', async () => {
+  // A segunda ida ao modelo é cancelada (prazo ou deploy): a primeira já foi paga.
+  const cancelar = new AbortController();
+  const roteiro = modeloRoteirizado([[{ nome: 'parametro_qualquer', argumentos: {} }]], {
+    nome: 'modelo-falso',
+    preco: PRECO,
+    uso: USO,
+  });
+  const modelo = {
+    ...roteiro,
+    async gerar(...args: Parameters<typeof roteiro.gerar>) {
+      if (roteiro.pedidos.length === 1) {
+        cancelar.abort(new Error('prazo do turno'));
+        throw cancelar.signal.reason;
+      }
+      return roteiro.gerar(...args);
+    },
+  };
+  await assert.rejects(rodarAgente({ db, modelo, relogio }, turno, { signal: cancelar.signal }));
+  const [turn] = await turnsDa(pool, conversaId);
+  assert.equal(turn.status, 'rodando', 'quem chamou decide o fim do turno');
+  assert.equal(turn.tokens, 1000 + 200);
 });

@@ -3,15 +3,8 @@ import { enfileirarTurno } from '../entrada/index.ts';
 import { comoDono, type TurnoEmCurso } from './dono.ts';
 import { ErroTurnoPerdido } from './erros.ts';
 
-export type ResultadoTurno = {
-  status: 'ok' | 'falhou';
-  tokens?: number;
-  /** Custo em US$. */
-  custo?: number;
-  modelo?: string;
-  promptVersion?: string;
-  lastError?: string;
-};
+/** O gasto com o modelo não entra aqui: é somado a cada ida ao modelo (somarUsoTurno). */
+export type ResultadoTurno = { status: 'ok' | 'falhou'; lastError?: string };
 
 /** Se a conversa tem um Turn pendente, enfileira o job dele no runAt. */
 export async function enfileirarPendente(tx: Transacao, conversaId: string): Promise<void> {
@@ -31,10 +24,6 @@ export async function encerrarTurno(
     data: {
       status: r.status,
       lockedUntil: null,
-      tokens: r.tokens ?? null,
-      cost: r.custo ?? null,
-      modelo: r.modelo ?? null,
-      promptVersion: r.promptVersion ?? null,
       lastError: r.lastError ?? null,
       updatedAt: agora,
     },
