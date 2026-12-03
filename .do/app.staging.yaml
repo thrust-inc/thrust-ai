@@ -25,6 +25,7 @@ services:
       http_path: /api/health
     envs:
       - { key: DATABASE_URL, scope: RUN_TIME, type: SECRET } # URL do connection pool "web"
+      - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' } # CA do banco gerenciado (TLS verificado)
       - { key: DB_POOL_MAX, scope: RUN_TIME, value: '3' }
 
   - name: webhook
@@ -40,6 +41,7 @@ services:
       http_path: /health
     envs:
       - { key: DATABASE_URL, scope: RUN_TIME, type: SECRET } # URL do connection pool "webhook"
+      - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' } # CA do banco gerenciado (TLS verificado)
       - { key: DB_POOL_MAX, scope: RUN_TIME, value: '3' }
 
 workers:
@@ -51,6 +53,7 @@ workers:
     instance_count: 1
     envs:
       - { key: DATABASE_URL_DIRECT, scope: RUN_TIME, value: '${db.DATABASE_URL}' } # conexão direta (LISTEN)
+      - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' } # CA do banco gerenciado (TLS verificado)
       - { key: WORKER_CONCURRENCY, scope: RUN_TIME, value: '5' }
       - { key: DB_POOL_MAX, scope: RUN_TIME, value: '7' }
       - { key: SPACES_ENDPOINT, scope: RUN_TIME, value: 'https://nyc3.digitaloceanspaces.com' }
@@ -68,3 +71,4 @@ jobs:
     run_command: sh -c "cd /app && npm run db:migrate -w @thrust/domain"
     envs:
       - { key: DATABASE_URL_DIRECT, scope: RUN_TIME, value: '${db.DATABASE_URL}' }
+      - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' } # CA do banco gerenciado (TLS verificado)

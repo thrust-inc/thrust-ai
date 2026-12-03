@@ -36,6 +36,8 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
    ```
 
    O worker e o job de migration usam a conexão direta (`${db.DATABASE_URL}`), porque o LISTEN do Graphile não funciona num pool em modo transaction.
+
+   **TLS.** O banco usa um certificado assinado por uma CA da própria DO. O `pg` trata `sslmode=require` como `verify-full`, então, com a URL como a DO entrega, a conexão falha com `SELF_SIGNED_CERT_IN_CHAIN`. Por isso, todos os componentes recebem `DATABASE_CA_CERT` (`${db.CA_CERT}`) e o `criarPool` verifica o certificado com essa CA. O Prisma (`migrate deploy`) aceita a URL sem a CA.
 4. **Spaces.** Criar o bucket `thrust-staging-midias` em `nyc3`, privado, e uma chave de acesso com escopo nesse bucket.
 5. **Secrets.** Copiar o spec para `.do/app.staging.local.yaml`, que fica fora do git, e preencher o `value` de cada secret:
    - `DATABASE_URL` do web: `connection.uri` do pool `web`.
