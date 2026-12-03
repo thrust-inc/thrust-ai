@@ -1,14 +1,14 @@
 # Pedidos da etapa 1 (C1, C2, B9, C7, C11)
 
-Rascunhos das duas mensagens que saem na etapa 1. São os insumos que mais podem atrasar o plano. Ver [plano de desenvolvimento](plano-desenvolvimento-fase-1.md#chaves-e-acessos-a-pedir-ao-grupo).
+As duas mensagens da etapa 1: ao grupo e ao time negocial, já enviadas. São os insumos que mais podem atrasar o plano. Ver [plano de desenvolvimento](plano-desenvolvimento-fase-1.md#chaves-e-acessos-a-pedir-ao-grupo).
 
 | Pedido | Para | Precisa chegar antes da | Status |
 | --- | --- | --- | --- |
-| Acessos de staging (C1) | Grupo | Etapa 4 | A enviar |
-| Acessos de produção (C2) | Grupo | Etapa 5 | A enviar |
-| Decisões sobre o material do Torre Bela Vista, a começar pelos critérios de qualificação (B9) | Time negocial | Etapa 3 | A enviar |
-| Pendências de dados do Torre Bela Vista (C11) | Time negocial | Go-live | A enviar |
-| Formato da ficha dos próximos produtos (C7) | Time negocial | Próximo produto | A enviar |
+| Acessos de staging (C1) | Grupo | Etapa 4 | Enviado, aguardando resposta |
+| Acessos de produção (C2) | Grupo | Etapa 5 | Enviado, aguardando resposta |
+| Decisões sobre o material do Torre Bela Vista, a começar pelos critérios de qualificação (B9) | Time negocial | Etapa 3 | Não precisa: decidido sem o time negocial |
+| Pendências de dados do Torre Bela Vista (C11) | Time negocial | Go-live | Enviado, aguardando resposta |
+| Formato da ficha dos próximos produtos (C7) | Time negocial | Próximo produto | Enviado, aguardando resposta |
 
 A ficha do produto real (C10) chegou com o material do Torre Bela Vista. O nome do agente é opcional: sem resposta, ele se apresenta como assistente virtual, sem nome. Os textos dos templates e dos avisos fixos (C3, A16) foram definidos pelo desenvolvimento, em [textos-fixos.md](../textos-fixos.md), e não entram no pedido.
 
