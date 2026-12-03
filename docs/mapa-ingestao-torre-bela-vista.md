@@ -168,7 +168,7 @@ A regra entra como fato `regras_faixas_renda` (validado, reativo), e a resposta 
 *Decisão:* tendência na persona, não regra.
 
 **11. Fatos que o playbook trata como certos e os docx pedem para validar:** janela 8h às 20h, visita de 20 minutos, 550 m do Metrô Anhangabaú e demais distâncias, nomes oficiais das áreas comuns.
-*Decisão:* a janela de visitas (todos os dias, das 8h às 20h) está confirmada e entra como `validado`. A duração de 20 minutos, as distâncias e os nomes das áreas comuns seguem `a_validar`.
+*Decisão:* a janela de visitas (todos os dias, das 8h às 20h) e a duração de 20 minutos estão confirmadas e entram como `validado`. As distâncias e os nomes das áreas comuns seguem `a_validar`.
 
 **12. Personas sem trilha.** O PDF traz Jovem (quem decide e paga são os pais), Profissional Sênior e Investidor Residencial, que não têm funil. O Solteiro LGBTQIA+ (criativos 18 a 25, pausado) nem aparece no PDF.
 *Decisão:* sem configuração agora. Esses leads caem na persona padrão do produto. A lição do Jovem (quem conversa não é quem decide) já está no núcleo.
@@ -186,8 +186,7 @@ Consolidado dos dois checklists com o que faltou nos materiais:
 2. Portaria 24h (confirmação formal da AAM).
 3. Condomínio e IPTU de referência, com periodicidade.
 4. Regras de acesso à sauna e ao mirante.
-5. Duração da visita (a janela já está confirmada).
-6. Distâncias e nomes oficiais das áreas comuns.
-7. Quais unidades têm vaga.
-8. **Ganchos por criativo:** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.
-9. Como o ID do anúncio chega (referral da Meta ou código no texto pré-preenchido).
+5. Distâncias e nomes oficiais das áreas comuns.
+6. Quais unidades têm vaga.
+7. **Ganchos por criativo:** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.
+8. Como o ID do anúncio chega (referral da Meta ou código no texto pré-preenchido).

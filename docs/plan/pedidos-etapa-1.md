@@ -46,7 +46,7 @@ Enviar junto o [mapa de ingestão](../mapa-ingestao-torre-bela-vista.md), que tr
 >
 > Olá! Recebemos o material do Torre Bela Vista e já organizamos tudo para o agente. Separamos o que é comportamento do agente, igual para todo produto, do que é do empreendimento e de cada persona. O mapa em anexo mostra essa separação. Para seguir, precisamos de:
 >
-> 1. **Dados pendentes do Torre Bela Vista** (seção 5). O primeiro trava o início do atendimento: o preço "a partir de" por tipologia e por categoria. Depois: a duração da visita, portaria 24h, condomínio e IPTU de referência, regras da sauna e do mirante, distâncias e nomes oficiais das áreas comuns, quais unidades têm vaga e os ganchos de cada criativo. Enquanto um dado não vem, o agente não afirma nada sobre ele e diz que o especialista confirma.
+> 1. **Dados pendentes do Torre Bela Vista** (seção 5). O primeiro trava o início do atendimento: o preço "a partir de" por tipologia e por categoria. Depois: portaria 24h, condomínio e IPTU de referência, regras da sauna e do mirante, distâncias e nomes oficiais das áreas comuns, quais unidades têm vaga e os ganchos de cada criativo. Enquanto um dado não vem, o agente não afirma nada sobre ele e diz que o especialista confirma.
 > 2. **Formato dos próximos produtos.** Vamos enviar um modelo de ficha com as partes do produto, das personas e dos anúncios. Se os próximos produtos vierem nesse formato, eles entram sem retrabalho.
 >
 > Opcional: se quiserem um nome para o agente, é só nos dizer. Sem nome, ele se apresenta como assistente virtual.

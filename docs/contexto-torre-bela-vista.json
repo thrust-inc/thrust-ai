@@ -73,8 +73,7 @@
       "status": "validado",
       "duracaoVisita": {
         "minutos": 20,
-        "status": "a_validar",
-        "observacao": "Só a janela foi confirmada. Enquanto a duração estiver a_validar, o agente não promete visita de 20 minutos."
+        "status": "validado"
       }
     },
     "formatosAtendimento": [
@@ -429,7 +428,6 @@
       "Portaria 24h",
       "Condomínio e IPTU de referência",
       "Regras de sauna e mirante",
-      "Duração da visita",
       "Distâncias e nomes oficiais das áreas comuns",
       "Unidades com vaga",
       "Gancho de cada um dos 35 criativos",
