@@ -3,7 +3,7 @@
 FROM node:24-slim
 ENV NODE_ENV=production
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json tsconfig.base.json ./
 COPY apps/web/package.json apps/web/
 COPY apps/webhook/package.json apps/webhook/
 COPY apps/worker/package.json apps/worker/

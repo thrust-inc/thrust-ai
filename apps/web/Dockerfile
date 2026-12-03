@@ -1,7 +1,7 @@
 # Contexto de build: raiz do repositório (docker build -f apps/web/Dockerfile .)
 FROM node:24-slim AS build
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json tsconfig.base.json ./
 COPY apps/web/package.json apps/web/
 COPY apps/webhook/package.json apps/webhook/
 COPY apps/worker/package.json apps/worker/
