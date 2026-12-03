@@ -245,7 +245,9 @@ erDiagram
     datetime lockedUntil "lease de 90 s"
     int attempts
     string lastError
-    int tokens "soma de todas as idas ao modelo, inclusive descartadas"
+    int tokensEntrada "soma de todas as idas ao modelo, inclusive descartadas"
+    int tokensSaida "idem"
+    int tokensCache "parte da entrada lida do cache"
     string promptVersion "A14"
     string modelo "A15"
   }

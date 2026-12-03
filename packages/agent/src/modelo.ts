@@ -19,7 +19,8 @@ export type PedidoModelo = { instrucoes: string; entrada: ItemEntrada[]; tools: 
 
 export type ChamadaTool = { callId: string; nome: string; argumentos: string };
 
-export type Uso = { tokensEntrada: number; tokensSaida: number };
+/** Tokens de uma ida ao modelo. tokensCache é a parte da entrada lida do cache, cobrada mais barato. */
+export type Uso = { tokensEntrada: number; tokensSaida: number; tokensCache: number };
 
 export type RespostaModelo = { chamadas: ChamadaTool[]; uso: Uso };
 

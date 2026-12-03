@@ -21,7 +21,7 @@ export function modeloRoteirizado(
       const passo = passos.shift() ?? [];
       return {
         chamadas: passo.map((c) => ({ callId: `call_${++n}`, nome: c.nome, argumentos: JSON.stringify(c.argumentos) })),
-        uso: opcoes.uso ?? { tokensEntrada: 0, tokensSaida: 0 },
+        uso: opcoes.uso ?? { tokensEntrada: 0, tokensSaida: 0, tokensCache: 0 },
       };
     },
   };

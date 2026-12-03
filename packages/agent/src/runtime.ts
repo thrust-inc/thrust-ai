@@ -38,7 +38,9 @@ export async function rodarAgente(
     }));
   const somarUso = (uso: Uso) =>
     somarUsoTurno(db, turno.turnId, {
-      tokens: uso.tokensEntrada + uso.tokensSaida,
+      tokensEntrada: uso.tokensEntrada,
+      tokensSaida: uso.tokensSaida,
+      tokensCache: uso.tokensCache,
       modelo: modelo.nome,
       promptVersion: PROMPT_VERSION,
     });

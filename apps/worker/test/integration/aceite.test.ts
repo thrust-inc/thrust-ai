@@ -12,7 +12,7 @@ import { drenar, helpersFalsos } from './apoio.ts';
 const db = criarDb(novoPool());
 const pool = novoPool();
 const TELEFONE = '5511988887777';
-const USO = { tokensEntrada: 10, tokensSaida: 10 };
+const USO = { tokensEntrada: 10, tokensSaida: 10, tokensCache: 0 };
 // Os jobs sem run_at usam o now() do banco: o relógio do teste fica à frente do relógio real.
 const T0 = new Date(Math.ceil(Date.now() / 1000) * 1000 + 3600_000);
 let relogio: ReturnType<typeof relogioFixo>;

@@ -2,7 +2,14 @@
 // chega. A chamada já foi paga mesmo que o turno seja perdido, substituído ou cancelado depois.
 import { CTX_AGENTE, type Db } from '../base/index.ts';
 
-export type UsoTurno = { tokens: number; modelo: string; promptVersion: string };
+/** tokensCache é a parte de tokensEntrada lida do cache, como a OpenAI conta. */
+export type UsoTurno = {
+  tokensEntrada: number;
+  tokensSaida: number;
+  tokensCache: number;
+  modelo: string;
+  promptVersion: string;
+};
 
 /**
  * Soma os tokens de uma ida ao modelo no Turn. Não confere o dono: um worker que perdeu o turno
@@ -12,7 +19,9 @@ export type UsoTurno = { tokens: number; modelo: string; promptVersion: string }
 export async function somarUsoTurno(db: Db, turnId: string, uso: UsoTurno): Promise<void> {
   await db.cliente(CTX_AGENTE).$executeRaw`
     UPDATE "Turns"
-       SET tokens = COALESCE(tokens, 0) + ${uso.tokens}::int,
+       SET "tokensEntrada" = COALESCE("tokensEntrada", 0) + ${uso.tokensEntrada}::int,
+           "tokensSaida" = COALESCE("tokensSaida", 0) + ${uso.tokensSaida}::int,
+           "tokensCache" = COALESCE("tokensCache", 0) + ${uso.tokensCache}::int,
            modelo = ${uso.modelo},
            "promptVersion" = ${uso.promptVersion}
      WHERE id = ${turnId}::uuid`;

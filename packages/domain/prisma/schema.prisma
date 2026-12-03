@@ -503,7 +503,9 @@ model Turns {
   lockedUntil        DateTime?   @db.Timestamptz(3)
   attempts           Int         @default(0)
   lastError          String?
-  tokens             Int?
+  tokensEntrada      Int?
+  tokensSaida        Int?
+  tokensCache        Int?
   promptVersion      String?
   modelo             String?
   createdAt          DateTime    @default(now()) @db.Timestamptz(3)
