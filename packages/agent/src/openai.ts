@@ -37,12 +37,17 @@ export function criarModeloOpenAI(config: ConfigOpenAI): Modelo {
   };
 }
 
-/** A OpenAI conta os tokens lidos do cache dentro de input_tokens; o raciocínio, dentro de output_tokens. */
+/**
+ * A OpenAI conta os tokens lidos e gravados no cache dentro de input_tokens, e o raciocínio dentro
+ * de output_tokens. A gravação no cache usa o tempo de vida padrão, de 30 minutos: o de 12 horas
+ * tem outro preço, e pedir esse tempo exigiria separar os gravados por tempo de vida.
+ */
 export function usoDaResposta(usage: ResponseUsage | undefined): Uso {
   return {
     tokensEntrada: usage?.input_tokens ?? 0,
     tokensSaida: usage?.output_tokens ?? 0,
-    tokensCache: usage?.input_tokens_details?.cached_tokens ?? 0,
+    tokensCacheLido: usage?.input_tokens_details?.cached_tokens ?? 0,
+    tokensCacheGravado: usage?.input_tokens_details?.cache_write_tokens ?? 0,
   };
 }
 

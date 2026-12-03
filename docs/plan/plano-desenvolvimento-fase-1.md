@@ -165,7 +165,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [x] `rodarTurno` com lease, checagem de dono em toda escrita e prazo de 60 s. Turno `substituido` quando chega mensagem no meio dele. Manutenção a cada minuto.
 - [x] Controle: `retomarConversa`, `atribuirAnuncio`, opt-out por palavra-chave com confirmação do lead (B7; pede uma migration com o campo `dataPedidoOptOut` em Conversas), limite por conversa e encaminhamento ao CHAT em `com_humano`. O `atribuirAnuncio` roda na ENTRADA, porque o `referral` só existe no payload do evento.
 - [x] SAÍDA: uma mensagem por vez por conversa, na ordem (A1). Validação de envio numa função só, usada pelo GUARD e pelo VALIDAR ENVIO. Indicador de digitação no simulador (A3).
-- [x] Agente mínimo: Responses API com `responder` e ids injetados. Grava ToolCalls e tokens em Turns, com entrada, saída e cache separados. Sem `OPENAI_API_KEY` e `OPENAI_MODEL`, o worker não sobe.
+- [x] Agente mínimo: Responses API com `responder` e ids injetados. Grava ToolCalls e tokens em Turns, com entrada, saída, cache lido e cache gravado separados. Sem `OPENAI_API_KEY` e `OPENAI_MODEL`, o worker não sobe.
 - [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
 **Lacunas resolvidas nesta etapa**

@@ -19,8 +19,11 @@ export type PedidoModelo = { instrucoes: string; entrada: ItemEntrada[]; tools: 
 
 export type ChamadaTool = { callId: string; nome: string; argumentos: string };
 
-/** Tokens de uma ida ao modelo. tokensCache é a parte da entrada lida do cache, cobrada mais barato. */
-export type Uso = { tokensEntrada: number; tokensSaida: number; tokensCache: number };
+/**
+ * Tokens de uma ida ao modelo. Os de cache são parte de tokensEntrada, cada um com o seu preço:
+ * lidos do cache saem mais baratos, e gravados no cache saem mais caros (GPT-5.6 em diante).
+ */
+export type Uso = { tokensEntrada: number; tokensSaida: number; tokensCacheLido: number; tokensCacheGravado: number };
 
 export type RespostaModelo = { chamadas: ChamadaTool[]; uso: Uso };
 

@@ -40,7 +40,8 @@ export async function rodarAgente(
     somarUsoTurno(db, turno.turnId, {
       tokensEntrada: uso.tokensEntrada,
       tokensSaida: uso.tokensSaida,
-      tokensCache: uso.tokensCache,
+      tokensCacheLido: uso.tokensCacheLido,
+      tokensCacheGravado: uso.tokensCacheGravado,
       modelo: modelo.nome,
       promptVersion: PROMPT_VERSION,
     });

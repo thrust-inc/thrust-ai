@@ -14,7 +14,7 @@ import { rodarAgente, modeloRoteirizado } from '../../src/index.ts';
 const db = criarDb(novoPool());
 const pool = novoPool();
 const T0 = new Date('2026-12-01T12:00:00Z');
-const USO = { tokensEntrada: 1000, tokensSaida: 200, tokensCache: 800 };
+const USO = { tokensEntrada: 1000, tokensSaida: 200, tokensCacheLido: 800, tokensCacheGravado: 150 };
 let relogio: ReturnType<typeof relogioFixo>;
 let conversaId: string;
 let turno: TurnoEmCurso;
@@ -93,7 +93,8 @@ test('grava ToolCalls, e tokens, modelo e versão do prompt em Turns', async () 
   assert.equal(turn.status, 'ok');
   assert.equal(turn.tokensEntrada, 2 * 1000);
   assert.equal(turn.tokensSaida, 2 * 200);
-  assert.equal(turn.tokensCache, 2 * 800);
+  assert.equal(turn.tokensCacheLido, 2 * 800);
+  assert.equal(turn.tokensCacheGravado, 2 * 150);
   assert.equal(turn.modelo, 'modelo-falso');
   assert.ok(turn.promptVersion);
 });
@@ -120,7 +121,10 @@ test('turno perdido termina sem erro e sem gravar resposta, mas os tokens gastos
   assert.equal(turn.lockedBy, 'B', 'o novo dono continua dono');
   assert.equal(turn.status, 'rodando');
   // A chamada ao modelo já foi paga: os tokens são somados ao Turn, sem apagar os do novo dono.
-  assert.deepEqual([turn.tokensEntrada, turn.tokensSaida, turn.tokensCache], [1000, 200, 800]);
+  assert.deepEqual(
+    [turn.tokensEntrada, turn.tokensSaida, turn.tokensCacheLido, turn.tokensCacheGravado],
+    [1000, 200, 800, 150],
+  );
 });
 
 test('mensagem nova no meio do turno: o agente para e o turno fica substituido', async () => {
@@ -140,8 +144,8 @@ test('mensagem nova no meio do turno: o agente para e o turno fica substituido',
     ['substituido', 'pendente'],
   );
   assert.deepEqual(
-    [turns[0].tokensEntrada, turns[0].tokensSaida, turns[0].tokensCache],
-    [1000, 200, 800],
+    [turns[0].tokensEntrada, turns[0].tokensSaida, turns[0].tokensCacheLido, turns[0].tokensCacheGravado],
+    [1000, 200, 800, 150],
     'a resposta descartada também custou',
   );
   assert.equal(turns[0].modelo, 'modelo-falso');
@@ -168,5 +172,8 @@ test('os tokens de cada ida ao modelo ficam gravados mesmo se o turno não chega
   await assert.rejects(rodarAgente({ db, modelo, relogio }, turno, { signal: cancelar.signal }));
   const [turn] = await turnsDa(pool, conversaId);
   assert.equal(turn.status, 'rodando', 'quem chamou decide o fim do turno');
-  assert.deepEqual([turn.tokensEntrada, turn.tokensSaida, turn.tokensCache], [1000, 200, 800]);
+  assert.deepEqual(
+    [turn.tokensEntrada, turn.tokensSaida, turn.tokensCacheLido, turn.tokensCacheGravado],
+    [1000, 200, 800, 150],
+  );
 });

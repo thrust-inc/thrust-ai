@@ -2,11 +2,12 @@
 // chega. A chamada já foi paga mesmo que o turno seja perdido, substituído ou cancelado depois.
 import { CTX_AGENTE, type Db } from '../base/index.ts';
 
-/** tokensCache é a parte de tokensEntrada lida do cache, como a OpenAI conta. */
+/** Os tokens de cache, lidos e gravados, são parte de tokensEntrada, como a OpenAI conta. */
 export type UsoTurno = {
   tokensEntrada: number;
   tokensSaida: number;
-  tokensCache: number;
+  tokensCacheLido: number;
+  tokensCacheGravado: number;
   modelo: string;
   promptVersion: string;
 };
@@ -21,7 +22,8 @@ export async function somarUsoTurno(db: Db, turnId: string, uso: UsoTurno): Prom
     UPDATE "Turns"
        SET "tokensEntrada" = COALESCE("tokensEntrada", 0) + ${uso.tokensEntrada}::int,
            "tokensSaida" = COALESCE("tokensSaida", 0) + ${uso.tokensSaida}::int,
-           "tokensCache" = COALESCE("tokensCache", 0) + ${uso.tokensCache}::int,
+           "tokensCacheLido" = COALESCE("tokensCacheLido", 0) + ${uso.tokensCacheLido}::int,
+           "tokensCacheGravado" = COALESCE("tokensCacheGravado", 0) + ${uso.tokensCacheGravado}::int,
            modelo = ${uso.modelo},
            "promptVersion" = ${uso.promptVersion}
      WHERE id = ${turnId}::uuid`;

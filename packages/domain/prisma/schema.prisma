@@ -505,7 +505,8 @@ model Turns {
   lastError          String?
   tokensEntrada      Int?
   tokensSaida        Int?
-  tokensCache        Int?
+  tokensCacheLido    Int?
+  tokensCacheGravado Int?
   promptVersion      String?
   modelo             String?
   createdAt          DateTime    @default(now()) @db.Timestamptz(3)

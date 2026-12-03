@@ -16,12 +16,20 @@ import {
 const db = criarDb(novoPool());
 const pool = novoPool();
 const T0 = new Date('2026-12-01T12:00:00Z');
-const USO = { tokensEntrada: 1000, tokensSaida: 200, tokensCache: 800, modelo: 'modelo-falso', promptVersion: 'v1' };
-const tokens = (t: { tokensEntrada: number; tokensSaida: number; tokensCache: number }) => [
-  t.tokensEntrada,
-  t.tokensSaida,
-  t.tokensCache,
-];
+const USO = {
+  tokensEntrada: 1000,
+  tokensSaida: 200,
+  tokensCacheLido: 800,
+  tokensCacheGravado: 150,
+  modelo: 'modelo-falso',
+  promptVersion: 'v1',
+};
+const tokens = (t: {
+  tokensEntrada: number;
+  tokensSaida: number;
+  tokensCacheLido: number;
+  tokensCacheGravado: number;
+}) => [t.tokensEntrada, t.tokensSaida, t.tokensCacheLido, t.tokensCacheGravado];
 let relogio: ReturnType<typeof relogioFixo>;
 let conversaId: string;
 
@@ -47,9 +55,15 @@ async function pegar(workerId: string): Promise<TurnoEmCurso> {
 test('os tokens de cada ida ao modelo são somados ao Turn', async () => {
   const a = await pegar('A');
   await somarUsoTurno(db, a.turnId, USO);
-  await somarUsoTurno(db, a.turnId, { ...USO, tokensEntrada: 300, tokensSaida: 50, tokensCache: 0 });
+  await somarUsoTurno(db, a.turnId, {
+    ...USO,
+    tokensEntrada: 300,
+    tokensSaida: 50,
+    tokensCacheLido: 0,
+    tokensCacheGravado: 30,
+  });
   const [turn] = await turnsDa(pool, conversaId);
-  assert.deepEqual(tokens(turn), [1300, 250, 800], 'entrada, saída e cache somados em separado');
+  assert.deepEqual(tokens(turn), [1300, 250, 800, 180], 'cada tipo de token somado em separado');
   assert.equal(turn.modelo, 'modelo-falso');
   assert.equal(turn.promptVersion, 'v1');
 });
@@ -60,7 +74,7 @@ test('o fim do turno não apaga os tokens, nem quando termina falhou pelo prazo'
   assert.equal(await finalizarTurno(db, a, { status: 'falhou', lastError: 'prazo do turno' }, relogio), true);
   const [turn] = await turnsDa(pool, conversaId);
   assert.equal(turn.status, 'falhou');
-  assert.deepEqual(tokens(turn), [1000, 200, 800]);
+  assert.deepEqual(tokens(turn), [1000, 200, 800, 150]);
 });
 
 test('o Turn que volta para a fila soma os tokens de todas as tentativas', async () => {
@@ -78,7 +92,7 @@ test('o Turn que volta para a fila soma os tokens de todas as tentativas', async
 
   const [turn] = await turnsDa(pool, conversaId);
   assert.equal(turn.status, 'ok');
-  assert.deepEqual(tokens(turn), [4000, 800, 3200]);
+  assert.deepEqual(tokens(turn), [4000, 800, 3200, 600]);
 });
 
 test('somar os tokens não mexe em updatedAt, que ordena os turnos terminados', async () => {

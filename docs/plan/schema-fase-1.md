@@ -247,7 +247,8 @@ erDiagram
     string lastError
     int tokensEntrada "soma de todas as idas ao modelo, inclusive descartadas"
     int tokensSaida "idem"
-    int tokensCache "parte da entrada lida do cache"
+    int tokensCacheLido "parte da entrada lida do cache"
+    int tokensCacheGravado "parte da entrada gravada no cache"
     string promptVersion "A14"
     string modelo "A15"
   }
