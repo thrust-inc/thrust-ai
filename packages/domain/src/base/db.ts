@@ -51,8 +51,23 @@ export interface Db {
   fechar(): Promise<void>;
 }
 
-export function criarPool(connectionString: string, max: number): pg.Pool {
-  return new pg.Pool({ connectionString, max });
+// Parâmetros de SSL da URL que o pg lê por cima da opção ssl.
+const PARAMETROS_SSL = ['sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'uselibpqcompat', 'ssl'];
+
+/**
+ * Opções do pg para a URL. O banco gerenciado da DO usa uma CA própria, e o pg trata
+ * sslmode=require como verify-full: sem a CA, a conexão falha. Com a CA
+ * (DATABASE_CA_CERT, vinda de ${db.CA_CERT}), o TLS verifica o certificado com ela.
+ */
+export function opcoesConexao(connectionString: string, ca?: string): pg.PoolConfig {
+  if (!ca) return { connectionString };
+  const url = new URL(connectionString);
+  for (const p of PARAMETROS_SSL) url.searchParams.delete(p);
+  return { connectionString: url.toString(), ssl: { ca, rejectUnauthorized: true } };
+}
+
+export function criarPool(connectionString: string, max: number, ca?: string): pg.Pool {
+  return new pg.Pool({ ...opcoesConexao(connectionString, ca), max });
 }
 
 export function criarDb(pool: pg.Pool): Db {
