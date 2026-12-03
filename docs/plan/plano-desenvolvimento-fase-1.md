@@ -190,9 +190,9 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [x] Perfis: a matriz de tools por perfil, incluindo `alterarVisita` só com visita futura e o pós-visita pela visita mais antiga sem resultado.
 - [x] `obterJanelaVisitas` (A7): janelas menos bloqueios, antecedência de 2 h, horizonte de 14 dias e um produto em America/Manaus.
 - [x] `agendarVisita`: lead sem a qualificação `qualificado` no produto (compatibilidade do DOMAIN e marcação do modelo) recebe `nao_qualificado`. Horário fora da janela recebe `horario_indisponivel`. Segunda visita ativa no mesmo produto é recusada. Visita com menos de 24 h já nasce com a confirmação marcada, e com menos de 2 h também com o lembrete. Limpa `dataOptOut`. Notificacao, EventosMeta e AcessosLead são gravados na mesma transação, e uma falha desfaz tudo.
-- [ ] `transferirParaHumano`: pedido do lead sem qualificação `qualificado` em nenhum produto é recusado com `nao_qualificado`. Irritação ou reclamação passa sem qualificação.
+- [x] `transferirParaHumano`: pedido do lead sem qualificação `qualificado` em nenhum produto é recusado com `nao_qualificado`. Irritação ou reclamação passa sem qualificação.
 - [x] `alterarVisita`: remarcar limpa e recalcula as marcas e não gera novo evento da Meta.
-- [ ] `encerrarConversa` com motivo `opt_out` (B7): envia a mesma pergunta de confirmação e não encerra a conversa antes da resposta do lead.
+- [x] `encerrarConversa` com motivo `opt_out` (B7): envia a mesma pergunta de confirmação e não encerra a conversa antes da resposta do lead.
 - [ ] `buscarProdutos`: só produtos ativos, só com requisitos atendidos, sem os desqualificados, no máximo 3.
 - [x] EventosMeta: a primeira qualificação de uma atribuição gera um evento, e a segunda não.
 - [x] Produto completo (A24): a função diz se o produto está completo e, se não estiver, o que falta. O import recusa gravar `ativo` um produto incompleto.
