@@ -1,7 +1,7 @@
 # App Platform — staging da Fase 1 (cenário mínimo, cerca de US$ 44/mês).
 # O spec não cria o banco: o cluster thrust-staging-db precisa existir antes.
 # Criar a partir de uma cópia local com os secrets (ver docs/staging.md).
-name: thrust-atendimento-staging
+name: thrust-staging
 region: nyc
 
 databases:

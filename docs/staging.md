@@ -54,7 +54,8 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
 
    Para mudanças posteriores, partir do spec atual do app (`doctl apps spec get <app-id>`), que traz os secrets já cifrados (`EV[...]`), e aplicar com `doctl apps update <app-id> --spec ...`. Não reenviar o `.do/app.staging.yaml` do repositório, que não tem os valores dos secrets.
 7. **Deploy.** O job `migrar` (PRE_DEPLOY) roda as migrations do Prisma e do Graphile antes de cada deploy. Se ele falhar, o deploy para.
-8. **Smoke test.**
+8. **Fontes confiáveis.** No banco, em Settings → Trusted Sources, deixar só o app `thrust-staging` e, se for preciso acessar o banco de fora, o IP de quem acessa. Um IP fora da lista não conecta, nem pelo `doctl` nem pelo `psql`.
+9. **Smoke test.**
    - `GET https://<app>/api/health` e `GET https://<app>/webhook/health` respondem `{"ok":true,"banco":true}`.
    - Os logs do worker mostram a `manutencao` a cada minuto (nível debug) e nenhum erro de conexão.
    - Enfileirar um `ping` pelo console do banco e conferir nos logs do worker:
