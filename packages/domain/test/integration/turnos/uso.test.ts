@@ -16,7 +16,7 @@ import {
 const db = criarDb(novoPool());
 const pool = novoPool();
 const T0 = new Date('2026-12-01T12:00:00Z');
-const USO = { tokens: 1200, custo: 0.0045, modelo: 'modelo-falso', promptVersion: 'v1' };
+const USO = { tokens: 1200, modelo: 'modelo-falso', promptVersion: 'v1' };
 let relogio: ReturnType<typeof relogioFixo>;
 let conversaId: string;
 
@@ -39,28 +39,26 @@ async function pegar(workerId: string): Promise<TurnoEmCurso> {
   return { turnId: turno.id, workerId };
 }
 
-test('o gasto de cada ida ao modelo é somado ao Turn', async () => {
+test('os tokens de cada ida ao modelo são somados ao Turn', async () => {
   const a = await pegar('A');
   await somarUsoTurno(db, a.turnId, USO);
-  await somarUsoTurno(db, a.turnId, { ...USO, tokens: 300, custo: 0.001 });
+  await somarUsoTurno(db, a.turnId, { ...USO, tokens: 300 });
   const [turn] = await turnsDa(pool, conversaId);
   assert.equal(turn.tokens, 1500);
-  assert.equal(Number(turn.cost), 0.0055);
   assert.equal(turn.modelo, 'modelo-falso');
   assert.equal(turn.promptVersion, 'v1');
 });
 
-test('o fim do turno não apaga o gasto, nem quando termina falhou pelo prazo', async () => {
+test('o fim do turno não apaga os tokens, nem quando termina falhou pelo prazo', async () => {
   const a = await pegar('A');
   await somarUsoTurno(db, a.turnId, USO);
   assert.equal(await finalizarTurno(db, a, { status: 'falhou', lastError: 'prazo do turno' }, relogio), true);
   const [turn] = await turnsDa(pool, conversaId);
   assert.equal(turn.status, 'falhou');
   assert.equal(turn.tokens, 1200);
-  assert.equal(Number(turn.cost), 0.0045);
 });
 
-test('o Turn que volta para a fila soma o gasto de todas as tentativas', async () => {
+test('o Turn que volta para a fila soma os tokens de todas as tentativas', async () => {
   const a = await pegar('A');
   await somarUsoTurno(db, a.turnId, USO);
   await devolverTurno(db, a, relogio); // deploy
@@ -69,17 +67,16 @@ test('o Turn que volta para a fila soma o gasto de todas as tentativas', async (
   relogio.avancar(91_000);
   await executarManutencao(db, relogio); // lease vencida
   const c = await pegar('C');
-  await somarUsoTurno(db, a.turnId, USO); // o worker B, atrasado, ainda soma o que gastou
+  await somarUsoTurno(db, a.turnId, USO); // o worker B, atrasado, ainda soma os tokens que gastou
   await somarUsoTurno(db, c.turnId, USO);
   await finalizarTurno(db, c, { status: 'ok' }, relogio);
 
   const [turn] = await turnsDa(pool, conversaId);
   assert.equal(turn.status, 'ok');
   assert.equal(turn.tokens, 4 * 1200);
-  assert.equal(Number(turn.cost), 4 * 0.0045);
 });
 
-test('somar o gasto não mexe em updatedAt, que ordena os turnos terminados', async () => {
+test('somar os tokens não mexe em updatedAt, que ordena os turnos terminados', async () => {
   const a = await pegar('A');
   await finalizarTurno(db, a, { status: 'ok' }, relogio);
   const antes = (await turnsDa(pool, conversaId))[0].updatedAt;

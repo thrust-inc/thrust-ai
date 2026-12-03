@@ -1,6 +1,6 @@
 // Modelo falso: devolve chamadas de tool roteirizadas, sem chamar a OpenAI. Cada chamada a gerar
 // consome um passo do roteiro; sem roteiro, o modelo termina sem chamar nada.
-import type { Modelo, PedidoModelo, Preco, Uso } from './modelo.ts';
+import type { Modelo, PedidoModelo, Uso } from './modelo.ts';
 
 export type PassoRoteiro = { nome: string; argumentos: Record<string, unknown> }[];
 
@@ -8,14 +8,13 @@ export type ModeloRoteirizado = Modelo & { readonly pedidos: PedidoModelo[] };
 
 export function modeloRoteirizado(
   roteiro: PassoRoteiro[],
-  opcoes: { nome?: string; preco?: Preco; uso?: Uso } = {},
+  opcoes: { nome?: string; uso?: Uso } = {},
 ): ModeloRoteirizado {
   const passos = [...roteiro];
   const pedidos: PedidoModelo[] = [];
   let n = 0;
   return {
     nome: opcoes.nome ?? 'modelo-falso',
-    preco: opcoes.preco ?? { entradaPorMilhaoUsd: 0, saidaPorMilhaoUsd: 0 },
     pedidos,
     async gerar(pedido) {
       pedidos.push(structuredClone(pedido));

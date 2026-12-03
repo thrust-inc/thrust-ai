@@ -13,14 +13,7 @@ export function lerConfig(env: NodeJS.ProcessEnv) {
     concorrencia,
     // Concorrência + LISTEN + uma folga para o crontab (A17).
     poolMax: Number(env.DB_POOL_MAX ?? concorrencia + 2),
-    // Modelo em configuração (A15). Preço em US$ por milhão de tokens, para o custo em Turns.
-    openai: {
-      apiKey,
-      modelo,
-      preco: {
-        entradaPorMilhaoUsd: Number(env.OPENAI_PRECO_ENTRADA ?? 0),
-        saidaPorMilhaoUsd: Number(env.OPENAI_PRECO_SAIDA ?? 0),
-      },
-    },
+    // Modelo em configuração (A15).
+    openai: { apiKey, modelo },
   };
 }

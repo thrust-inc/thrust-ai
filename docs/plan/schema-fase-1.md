@@ -246,7 +246,6 @@ erDiagram
     int attempts
     string lastError
     int tokens "soma de todas as idas ao modelo, inclusive descartadas"
-    decimal cost "US$, idem"
     string promptVersion "A14"
     string modelo "A15"
   }

@@ -23,16 +23,7 @@ export type Uso = { tokensEntrada: number; tokensSaida: number };
 
 export type RespostaModelo = { chamadas: ChamadaTool[]; uso: Uso };
 
-/** Preço em US$ por milhão de tokens. */
-export type Preco = { entradaPorMilhaoUsd: number; saidaPorMilhaoUsd: number };
-
 export interface Modelo {
   readonly nome: string;
-  readonly preco: Preco;
   gerar(pedido: PedidoModelo, opcoes: { signal?: AbortSignal }): Promise<RespostaModelo>;
-}
-
-export function custoUsd(uso: Uso, preco: Preco): number {
-  const custo = (uso.tokensEntrada * preco.entradaPorMilhaoUsd + uso.tokensSaida * preco.saidaPorMilhaoUsd) / 1e6;
-  return Math.round(custo * 1e6) / 1e6;
 }

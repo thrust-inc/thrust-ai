@@ -5,15 +5,5 @@ export { modeloRoteirizado } from './falso.ts';
 export type { ModeloRoteirizado, PassoRoteiro } from './falso.ts';
 export { criarModeloOpenAI } from './openai.ts';
 export type { ConfigOpenAI } from './openai.ts';
-export { custoUsd } from './modelo.ts';
-export type {
-  Modelo,
-  PedidoModelo,
-  RespostaModelo,
-  ChamadaTool,
-  DefinicaoTool,
-  ItemEntrada,
-  Preco,
-  Uso,
-} from './modelo.ts';
+export type { Modelo, PedidoModelo, RespostaModelo, ChamadaTool, DefinicaoTool, ItemEntrada, Uso } from './modelo.ts';
 export { PROMPT_VERSION } from './prompt.ts';

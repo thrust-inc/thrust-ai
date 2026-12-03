@@ -3,7 +3,7 @@ import { enfileirarTurno } from '../entrada/index.ts';
 import { comoDono, type TurnoEmCurso } from './dono.ts';
 import { ErroTurnoPerdido } from './erros.ts';
 
-/** O gasto com o modelo não entra aqui: é somado a cada ida ao modelo (somarUsoTurno). */
+/** Os tokens não entram aqui: são somados a cada ida ao modelo (somarUsoTurno). */
 export type ResultadoTurno = { status: 'ok' | 'falhou'; lastError?: string };
 
 /** Se a conversa tem um Turn pendente, enfileira o job dele no runAt. */

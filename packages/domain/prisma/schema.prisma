@@ -504,7 +504,6 @@ model Turns {
   attempts           Int         @default(0)
   lastError          String?
   tokens             Int?
-  cost               Decimal?    @db.Decimal(12, 6)
   promptVersion      String?
   modelo             String?
   createdAt          DateTime    @default(now()) @db.Timestamptz(3)

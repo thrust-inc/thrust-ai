@@ -1,5 +1,5 @@
 // Runtime do agente: roda o laço com o modelo, executa as tools pelo DOMAIN e grava o fim do turno.
-// O gasto de cada ida ao modelo é somado ao Turn assim que a resposta chega, porque já foi pago.
+// Os tokens de cada ida ao modelo são somados ao Turn assim que a resposta chega, porque já foram pagos.
 // Turno perdido ou substituído para tudo sem gravar mais nada. O abort (deploy, prazo) é repassado
 // a quem chamou, que decide o fim do Turn.
 import {
@@ -15,7 +15,7 @@ import {
   type Relogio,
   type TurnoEmCurso,
 } from '@thrust/domain';
-import { custoUsd, type ItemEntrada, type Modelo, type Uso } from './modelo.ts';
+import type { ItemEntrada, Modelo, Uso } from './modelo.ts';
 import { DEFINICOES_TOOLS, TOOLS } from './tools.ts';
 import { INSTRUCOES, PROMPT_VERSION } from './prompt.ts';
 
@@ -33,13 +33,12 @@ export async function rodarAgente(
 ): Promise<FimAgente> {
   const { db, modelo, relogio } = deps;
   const fim = (status: 'ok' | 'falhou', lastError?: string) =>
-    finalizarTurno(db, turno, { status, ...(lastError ? { lastError } : {}) }, relogio).then(
-      (gravou): FimAgente => ({ status: gravou ? status : 'perdido' }),
-    );
+    finalizarTurno(db, turno, { status, ...(lastError ? { lastError } : {}) }, relogio).then((gravou): FimAgente => ({
+      status: gravou ? status : 'perdido',
+    }));
   const somarUso = (uso: Uso) =>
     somarUsoTurno(db, turno.turnId, {
       tokens: uso.tokensEntrada + uso.tokensSaida,
-      custo: custoUsd(uso, modelo.preco),
       modelo: modelo.nome,
       promptVersion: PROMPT_VERSION,
     });

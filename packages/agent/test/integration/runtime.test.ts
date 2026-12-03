@@ -14,7 +14,6 @@ import { rodarAgente, modeloRoteirizado } from '../../src/index.ts';
 const db = criarDb(novoPool());
 const pool = novoPool();
 const T0 = new Date('2026-12-01T12:00:00Z');
-const PRECO = { entradaPorMilhaoUsd: 2.5, saidaPorMilhaoUsd: 10 };
 const USO = { tokensEntrada: 1000, tokensSaida: 200 };
 let relogio: ReturnType<typeof relogioFixo>;
 let conversaId: string;
@@ -43,7 +42,7 @@ test('responder grava a mensagem pendente, e os ids informados pelo modelo são 
       [{ nome: 'responder', argumentos: { texto: 'Oi! Que bom que escreveu.', conversaId: outroId, turnId: outroId } }],
       [], // com o retorno da tool, o modelo termina sem chamar mais nada
     ],
-    { nome: 'modelo-falso', preco: PRECO, uso: USO },
+    { nome: 'modelo-falso', uso: USO },
   );
   const r = await rodarAgente({ db, modelo, relogio }, turno);
   assert.equal(r.status, 'ok');
@@ -59,7 +58,6 @@ test('responder grava a mensagem pendente, e os ids informados pelo modelo são 
 test('o modelo não vê os ids no schema da tool, e recebe o histórico e o retorno da tool', async () => {
   const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi!' } }], []], {
     nome: 'modelo-falso',
-    preco: PRECO,
     uso: USO,
   });
   await rodarAgente({ db, modelo, relogio }, turno);
@@ -77,10 +75,9 @@ test('o modelo não vê os ids no schema da tool, e recebe o histórico e o reto
   );
 });
 
-test('grava ToolCalls, e tokens, custo, modelo e versão do prompt em Turns', async () => {
+test('grava ToolCalls, e tokens, modelo e versão do prompt em Turns', async () => {
   const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi!' } }], []], {
     nome: 'modelo-falso',
-    preco: PRECO,
     uso: USO,
   });
   await rodarAgente({ db, modelo, relogio }, turno);
@@ -95,25 +92,22 @@ test('grava ToolCalls, e tokens, custo, modelo e versão do prompt em Turns', as
   const [turn] = await turnsDa(pool, conversaId);
   assert.equal(turn.status, 'ok');
   assert.equal(turn.tokens, 2 * (1000 + 200));
-  // 2 chamadas × (1.000 × 2,50 + 200 × 10) / 1.000.000
-  assert.equal(Number(turn.cost), 0.009);
   assert.equal(turn.modelo, 'modelo-falso');
   assert.ok(turn.promptVersion);
 });
 
 test('turno sem responder é silêncio: termina ok, sem mensagem', async () => {
-  const modelo = modeloRoteirizado([[]], { nome: 'modelo-falso', preco: PRECO, uso: USO });
+  const modelo = modeloRoteirizado([[]], { nome: 'modelo-falso', uso: USO });
   const r = await rodarAgente({ db, modelo, relogio }, turno);
   assert.equal(r.status, 'ok');
   assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0);
   assert.equal((await turnsDa(pool, conversaId))[0].status, 'ok');
 });
 
-test('turno perdido termina sem erro e sem gravar resposta, mas o gasto com o modelo fica no Turn', async () => {
+test('turno perdido termina sem erro e sem gravar resposta, mas os tokens gastos ficam no Turn', async () => {
   await pool.query(`UPDATE "Turns" SET "lockedBy" = 'B' WHERE id = $1`, [turno.turnId]);
   const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi!' } }], []], {
     nome: 'modelo-falso',
-    preco: PRECO,
     uso: USO,
   });
   const r = await rodarAgente({ db, modelo, relogio }, turno);
@@ -123,9 +117,8 @@ test('turno perdido termina sem erro e sem gravar resposta, mas o gasto com o mo
   const [turn] = await turnsDa(pool, conversaId);
   assert.equal(turn.lockedBy, 'B', 'o novo dono continua dono');
   assert.equal(turn.status, 'rodando');
-  // A chamada ao modelo já foi paga: o gasto é somado ao Turn, sem apagar o do novo dono.
+  // A chamada ao modelo já foi paga: os tokens são somados ao Turn, sem apagar os do novo dono.
   assert.equal(turn.tokens, 1000 + 200);
-  assert.equal(Number(turn.cost), 0.0045);
 });
 
 test('mensagem nova no meio do turno: o agente para e o turno fica substituido', async () => {
@@ -133,7 +126,6 @@ test('mensagem nova no meio do turno: o agente para e o turno fica substituido',
   await receberTexto(db, relogio, 'esqueci: tem varanda?');
   const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'resposta velha' } }], []], {
     nome: 'modelo-falso',
-    preco: PRECO,
     uso: USO,
   });
   const r = await rodarAgente({ db, modelo, relogio }, turno);
@@ -146,17 +138,15 @@ test('mensagem nova no meio do turno: o agente para e o turno fica substituido',
     ['substituido', 'pendente'],
   );
   assert.equal(turns[0].tokens, 1000 + 200, 'a resposta descartada também custou');
-  assert.equal(Number(turns[0].cost), 0.0045);
   assert.equal(turns[0].modelo, 'modelo-falso');
   assert.ok(turns[0].promptVersion);
 });
 
-test('o gasto de cada ida ao modelo fica gravado mesmo se o turno não chega ao fim', async () => {
+test('os tokens de cada ida ao modelo ficam gravados mesmo se o turno não chega ao fim', async () => {
   // A segunda ida ao modelo é cancelada (prazo ou deploy): a primeira já foi paga.
   const cancelar = new AbortController();
   const roteiro = modeloRoteirizado([[{ nome: 'parametro_qualquer', argumentos: {} }]], {
     nome: 'modelo-falso',
-    preco: PRECO,
     uso: USO,
   });
   const modelo = {
