@@ -19,6 +19,29 @@ export async function enfileirarPendente(tx: Transacao, conversaId: string): Pro
   if (pendente) await enfileirarTurno(tx, conversaId, pendente.runAt);
 }
 
+/** Grava o fim do turno e enfileira o próximo pendente. Para quem já conferiu o dono na transação. */
+export async function encerrarTurno(
+  tx: Transacao,
+  turn: { id: string; conversaId: string },
+  r: ResultadoTurno,
+  agora: Date,
+): Promise<void> {
+  await tx.turns.update({
+    where: { id: turn.id },
+    data: {
+      status: r.status,
+      lockedUntil: null,
+      tokens: r.tokens ?? null,
+      cost: r.custo ?? null,
+      modelo: r.modelo ?? null,
+      promptVersion: r.promptVersion ?? null,
+      lastError: r.lastError ?? null,
+      updatedAt: agora,
+    },
+  });
+  await enfileirarPendente(tx, turn.conversaId);
+}
+
 /**
  * Grava o fim do turno, conferindo o dono, e enfileira o próximo Turn pendente da conversa.
  * Falso se o worker perdeu o turno: nada é gravado.
@@ -30,22 +53,7 @@ export async function finalizarTurno(
   relogio: Relogio,
 ): Promise<boolean> {
   try {
-    await comoDono(db, turno, relogio, async (tx, turn, agora) => {
-      await tx.turns.update({
-        where: { id: turn.id },
-        data: {
-          status: r.status,
-          lockedUntil: null,
-          tokens: r.tokens ?? null,
-          cost: r.custo ?? null,
-          modelo: r.modelo ?? null,
-          promptVersion: r.promptVersion ?? null,
-          lastError: r.lastError ?? null,
-          updatedAt: agora,
-        },
-      });
-      await enfileirarPendente(tx, turn.conversaId);
-    });
+    await comoDono(db, turno, relogio, (tx, turn, agora) => encerrarTurno(tx, turn, r, agora));
     return true;
   } catch (erro) {
     if (erro instanceof ErroTurnoPerdido) return false;

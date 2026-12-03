@@ -1,0 +1,138 @@
+// Controle: decide o caminho do turno por regras determinísticas, sem LLM. A ordem é retomar a
+// conversa, opt-out por palavra-chave, com_humano, limite por conversa e, então, o agente.
+// Quando pula o agente, o próprio Controle encerra o turno, e o indicador de digitação não sai (A3).
+import type { Db, Relogio, Transacao } from '../base/index.ts';
+import type { AlvoDigitando } from '../canal/index.ts';
+import { comoDono, encerrarTurno, type TurnoDono, type TurnoEmCurso } from '../turnos/index.ts';
+import { enfileirarEnvio } from '../saida/index.ts';
+import { TEXTOS_FIXOS } from './textos.ts';
+import { ehConfirmacaoOptOut, ehPalavraChaveOptOut } from './opt-out.ts';
+
+/** Mensagens do lead por hora antes do aviso e da pausa. Padrão a calibrar nas evals. */
+export const LIMITE_MENSAGENS_POR_HORA = 30;
+const HORA_MS = 3600_000;
+
+export type DecisaoControle =
+  | {
+      acao: 'agente';
+      conversaId: string;
+      trigger: TurnoDono['trigger'];
+      /** Para o indicador de digitação: a última mensagem do lead neste turno. */
+      ultimaMensagemLead: AlvoDigitando | null;
+    }
+  | { acao: 'pular'; motivo: 'com_humano' | 'limite_conversa' | 'opt_out' };
+
+export async function controlarTurno(db: Db, turno: TurnoEmCurso, relogio: Relogio): Promise<DecisaoControle> {
+  return comoDono(db, turno, relogio, async (tx, turn, agora) => {
+    const pular = async (motivo: 'com_humano' | 'limite_conversa' | 'opt_out') => {
+      await encerrarTurno(tx, turn, { status: 'ok' }, agora);
+      return { acao: 'pular', motivo } as const;
+    };
+
+    const ultima =
+      turn.trigger === 'mensagem_lead'
+        ? await tx.mensagens.findFirst({
+            where: { turnId: turn.id, direcao: 'entrada' },
+            orderBy: [{ dataWhatsapp: 'desc' }, { createdAt: 'desc' }],
+            select: { texto: true, waMessageId: true },
+          })
+        : null;
+    if (ultima) await retomarConversa(tx, turn.conversaId, agora);
+
+    const conversa = await tx.conversas.findUniqueOrThrow({
+      where: { id: turn.conversaId },
+      include: { waAccount: { select: { phoneNumberId: true } } },
+    });
+
+    if (ultima?.texto != null) {
+      if (conversa.dataPedidoOptOut) {
+        if (ehConfirmacaoOptOut(ultima.texto)) {
+          await tx.conversas.update({
+            where: { id: conversa.id },
+            data: {
+              status: 'encerrada',
+              dataOptOut: agora,
+              dataPedidoOptOut: null,
+              motivoParada: 'opt_out',
+              dataParada: agora,
+              updatedAt: agora,
+            },
+          });
+          await enviarAviso(tx, turn, TEXTOS_FIXOS.optOutAplicado, agora);
+          return pular('opt_out');
+        }
+        await tx.conversas.update({ where: { id: conversa.id }, data: { dataPedidoOptOut: null, updatedAt: agora } });
+      } else if (ehPalavraChaveOptOut(ultima.texto)) {
+        await tx.conversas.update({ where: { id: conversa.id }, data: { dataPedidoOptOut: agora, updatedAt: agora } });
+        await enviarAviso(tx, turn, TEXTOS_FIXOS.confirmacaoOptOut, agora);
+        return pular('opt_out');
+      }
+    }
+
+    // Em com_humano, a mensagem já gravada aparece no CHAT, e a equipe responde.
+    if (conversa.status === 'com_humano') return pular('com_humano');
+
+    if (ultima) {
+      const umaHoraAtras = new Date(agora.getTime() - HORA_MS);
+      const naHora = await tx.mensagens.count({
+        where: { conversaId: conversa.id, direcao: 'entrada', origem: 'lead', createdAt: { gt: umaHoraAtras } },
+      });
+      if (naHora > LIMITE_MENSAGENS_POR_HORA) {
+        const avisado = await tx.mensagens.count({
+          where: {
+            conversaId: conversa.id,
+            origem: 'sistema',
+            texto: TEXTOS_FIXOS.limiteConversa,
+            createdAt: { gt: umaHoraAtras },
+          },
+        });
+        if (avisado === 0) await enviarAviso(tx, turn, TEXTOS_FIXOS.limiteConversa, agora);
+        return pular('limite_conversa');
+      }
+    }
+
+    return {
+      acao: 'agente',
+      conversaId: conversa.id,
+      trigger: turn.trigger,
+      ultimaMensagemLead: ultima?.waMessageId
+        ? { phoneNumberId: conversa.waAccount.phoneNumberId, waMessageId: ultima.waMessageId }
+        : null,
+    };
+  });
+}
+
+/**
+ * retomarConversa: roda em toda mensagem do lead. Zera os nudges, limpa sem_resposta e reabre
+ * a conversa encerrada. Uma conversa com_humano continua com_humano.
+ */
+async function retomarConversa(tx: Transacao, conversaId: string, agora: Date): Promise<void> {
+  const c = await tx.conversas.findUniqueOrThrow({ where: { id: conversaId } });
+  await tx.conversas.update({
+    where: { id: conversaId },
+    data: {
+      nudgesEnviados: 0,
+      ...(c.motivoParada === 'sem_resposta' ? { motivoParada: null, dataParada: null } : {}),
+      ...(c.status === 'encerrada' ? { status: 'ativa' } : {}),
+      updatedAt: agora,
+    },
+  });
+}
+
+/** Aviso fixo com origem sistema, na fila de saída como as outras mensagens (A16). */
+async function enviarAviso(tx: Transacao, turn: TurnoDono, texto: string, agora: Date): Promise<void> {
+  const m = await tx.mensagens.create({
+    data: {
+      conversaId: turn.conversaId,
+      turnId: turn.id,
+      direcao: 'saida',
+      origem: 'sistema',
+      texto,
+      status: 'pendente',
+      createdAt: agora,
+      updatedAt: agora,
+    },
+    select: { id: true },
+  });
+  await enfileirarEnvio(tx, m.id);
+}

@@ -9,3 +9,4 @@ export * from './entrada/index.ts';
 export * from './conversas/index.ts';
 export * from './saida/index.ts';
 export * from './turnos/index.ts';
+export * from './controle/index.ts';
