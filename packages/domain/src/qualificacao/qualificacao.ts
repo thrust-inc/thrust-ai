@@ -199,7 +199,7 @@ async function eventoStatus(
 
 const num = (v: Prisma.Decimal | null | undefined) => (v === null || v === undefined ? null : Number(v));
 
-function paraCompatibilidade(
+export function paraCompatibilidade(
   d: Awaited<ReturnType<Transacao['dadosLead']['findUnique']>>,
   salarioMinimo: number,
 ): DadosParaCompatibilidade {
@@ -233,7 +233,7 @@ function paraCompatibilidade(
   };
 }
 
-async function produtoParaCompatibilidade(tx: Transacao, produtoId: string) {
+export async function produtoParaCompatibilidade(tx: Transacao, produtoId: string) {
   const p = await tx.produtos.findUniqueOrThrow({
     where: { id: produtoId },
     include: { tipologias: true, categorias: true },
