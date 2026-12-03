@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { opcoesConexao } from '../../../src/base/db.ts';
+import { criarPool, opcoesConexao } from '../../../src/base/db.ts';
 
 const CA = '-----BEGIN CERTIFICATE-----\nabc\n-----END CERTIFICATE-----';
 
@@ -25,4 +25,10 @@ test('com CA, tira da URL os parâmetros de SSL que sobrescreveriam o ssl', () =
 test('CA vazia conta como ausente', () => {
   const url = 'postgresql://u:s@host:25060/defaultdb?sslmode=require';
   assert.deepEqual(opcoesConexao(url, ''), { connectionString: url });
+});
+
+test('o pool trata erro de conexão ociosa sem derrubar o processo', async () => {
+  const pool = criarPool('postgresql://u:s@localhost:1/x', 1);
+  assert.equal(pool.listenerCount('error'), 1);
+  await pool.end();
 });
