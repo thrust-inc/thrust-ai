@@ -12,7 +12,7 @@ Não criar o app pelo console a partir do repositório. Sem o spec, ele detecta 
 
 Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de API com escrita (`doctl auth init`, token criado em API → Tokens).
 
-1. **Repositório.** Na DigitalOcean, autorizar o app do GitHub a ler o repositório `thrust-inc/thrust-ai` (Settings → GitHub). Basta permissão de leitura.
+1. **Repositório.** O app `digitalocean` do GitHub precisa estar instalado na organização `thrust-inc` com acesso ao repositório `thrust-ai`. Não há tela para isso nas configurações da DigitalOcean: a instalação acontece no fluxo de criação de app do console (Create → App Platform → GitHub), e o acesso se gerencia no GitHub, em Settings → GitHub Apps da organização. Para conferir pelo terminal: `gh api /orgs/thrust-inc/installations`.
 2. **Banco.** Criar o Postgres 17 de 1 GiB e esperar o status `online`:
 
    ```sh
