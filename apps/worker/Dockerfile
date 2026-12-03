@@ -2,8 +2,11 @@
 # O Node 24 roda o TypeScript direto (type stripping), sem etapa de build.
 FROM node:24-slim
 ENV NODE_ENV=production
+# O schema engine do Prisma (migrate deploy, no job migrar) precisa do OpenSSL.
+RUN apt-get update && apt-get install -y --no-install-recommends openssl \
+  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json tsconfig.base.json ./
 COPY apps/web/package.json apps/web/
 COPY apps/webhook/package.json apps/webhook/
 COPY apps/worker/package.json apps/worker/
