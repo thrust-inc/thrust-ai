@@ -27,6 +27,7 @@ services:
       - { key: DATABASE_URL, scope: RUN_TIME, type: SECRET } # URL do connection pool "web"
       - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' } # CA do banco gerenciado (TLS verificado)
       - { key: DB_POOL_MAX, scope: RUN_TIME, value: '3' }
+      - { key: SIMULADOR_ATIVO, scope: RUN_TIME, value: 'false' } # 'true' liga a tela /simulador
 
   - name: webhook
     github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: true }
@@ -59,9 +60,10 @@ workers:
       - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' } # CA do banco gerenciado (TLS verificado)
       - { key: WORKER_CONCURRENCY, scope: RUN_TIME, value: '5' }
       - { key: DB_POOL_MAX, scope: RUN_TIME, value: '7' }
-      # OpenAI: sem OPENAI_API_KEY e OPENAI_MODEL o worker não sobe. O modelo é escolhido na
-      # etapa 3 (A15).
+      # OpenAI: os valores são preenchidos no console. Sem OPENAI_API_KEY ou OPENAI_MODEL o worker
+      # não sobe e o deploy falha. O modelo final é escolhido na etapa 3 (A15).
       - { key: OPENAI_API_KEY, scope: RUN_TIME, type: SECRET }
+      - { key: OPENAI_MODEL, scope: RUN_TIME }
       - { key: SPACES_ENDPOINT, scope: RUN_TIME, value: 'https://nyc3.digitaloceanspaces.com' }
       - { key: SPACES_BUCKET, scope: RUN_TIME, value: 'thrust-staging-midias' }
       - { key: SPACES_KEY, scope: RUN_TIME, type: SECRET }
