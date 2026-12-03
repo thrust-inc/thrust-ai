@@ -1,6 +1,7 @@
 // atribuirAnuncio: cada referral vira uma linha em AtribuicoesAnuncio, e a conversa passa a
 // apontar para a mais recente. Roda na ENTRADA, porque o referral só existe no payload do evento.
-// Anúncio desconhecido nasce sem produto (A20); com produto, ele vira o produto ativo da conversa.
+// Anúncio desconhecido nasce sem produto (A20); com produto ativo, ele vira o produto ativo da
+// conversa. Produto que não está ativo não recebe lead (A24): a atribuição fica, sem produto.
 import type { Transacao } from '../base/index.ts';
 import type { Referral } from '../canal/index.ts';
 
@@ -10,8 +11,11 @@ export async function atribuirAnuncio(
 ): Promise<void> {
   const { conversaId, referral, dataReferral, agora } = p;
   const anuncio =
-    (await tx.anunciosMeta.findUnique({ where: { sourceId: referral.sourceId } })) ??
-    (await tx.anunciosMeta.create({ data: { sourceId: referral.sourceId, createdAt: agora, updatedAt: agora } }));
+    (await tx.anunciosMeta.findUnique({ where: { sourceId: referral.sourceId }, include: { produto: true } })) ??
+    (await tx.anunciosMeta.create({
+      data: { sourceId: referral.sourceId, createdAt: agora, updatedAt: agora },
+      include: { produto: true },
+    }));
   const atribuicao = await tx.atribuicoesAnuncio.create({
     data: {
       conversaId,
@@ -27,7 +31,7 @@ export async function atribuirAnuncio(
     where: { id: conversaId },
     data: {
       atribuicaoAtivaId: atribuicao.id,
-      ...(anuncio.produtoId ? { produtoAtivoId: anuncio.produtoId } : {}),
+      ...(anuncio.produto?.status === 'ativo' ? { produtoAtivoId: anuncio.produto.id } : {}),
       updatedAt: agora,
     },
   });

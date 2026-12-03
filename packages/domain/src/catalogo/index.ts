@@ -12,3 +12,5 @@ export type {
 } from './arquivo.ts';
 export { consultarProduto } from './consulta.ts';
 export type { ItemProduto, ResumoProduto, ResultadoConsulta } from './consulta.ts';
+export { resolverAnuncio } from './anuncio.ts';
+export type { AnuncioResolvido, PersonaContexto } from './anuncio.ts';

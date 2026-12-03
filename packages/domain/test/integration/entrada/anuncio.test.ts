@@ -80,3 +80,12 @@ test('um referral novo na mesma conversa vira a atribuição ativa', async () =>
   assert.equal(c.atribuicaoAtivaId, lista[1].id);
   assert.equal(c.produtoAtivoId, outroProduto);
 });
+
+test('anúncio de produto que não está ativo não vira o produto ativo da conversa (A24)', async () => {
+  await pool.query(`UPDATE "Produtos" SET status = 'rascunho' WHERE id = $1`, [canal.produtoId]);
+  await cadastrarAnuncio('ad-1', canal.produtoId);
+  await receberTexto(db, relogio, 'vi o anúncio', { referral: { sourceId: 'ad-1' } });
+  const c = await conversaDoLead(pool);
+  assert.ok(c.atribuicaoAtivaId, 'a atribuição é gravada mesmo assim, para a Meta e para a equipe');
+  assert.equal(c.produtoAtivoId, null);
+});
