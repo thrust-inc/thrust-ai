@@ -13,3 +13,4 @@ export * from './controle/index.ts';
 export * from './catalogo/index.ts';
 export * from './qualificacao/index.ts';
 export * from './visitas/index.ts';
+export * from './efeitos/index.ts';

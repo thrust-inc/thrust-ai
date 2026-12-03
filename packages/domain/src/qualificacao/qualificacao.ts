@@ -4,6 +4,7 @@
 // marcação é apagada: se o dado voltar, o modelo precisa marcar de novo.
 import type { Relogio, Transacao } from '../base/index.ts';
 import { registrarEvento } from '../auditoria/index.ts';
+import { concederAcesso, registrarEventoMeta } from '../efeitos/index.ts';
 import type { CriteriosQualificacao } from '../catalogo/index.ts';
 import type { Prisma } from '../generated/prisma/client.ts';
 import type { SinalInteresse, StatusQualificacao } from '../generated/prisma/enums.ts';
@@ -121,10 +122,12 @@ const SINAIS_SEM_RENDA: SinalInteresse[] = ['recursos', 'prazo'];
 /**
  * Marcação do interesse real pelo modelo. "real" qualifica o lead se a compatibilidade bate e os
  * sinais seguem a regra do núcleo; "curiosidade" desfaz a marcação e volta para em_andamento.
+ * Ao qualificar, o tenant do produto passa a ver o lead e, com a conversa, a primeira qualificação
+ * depois da atribuição ativa gera o QualifiedLead (um por atribuição, em qualquer produto).
  */
 export async function marcarInteresse(
   tx: Transacao,
-  p: { leadId: string; produtoId: string; interesse: Interesse },
+  p: { leadId: string; produtoId: string; conversaId?: string; interesse: Interesse },
   relogio: Relogio,
 ): Promise<ResultadoMarcacao> {
   const agora = relogio.agora();
@@ -166,6 +169,10 @@ export async function marcarInteresse(
     data: { status, sinaisInteresse: sinais, dataMarcacaoInteresse: agora, updatedAt: agora },
   });
   if (status !== q.status) await eventoStatus(tx, q.id, q.status, status, relogio, { sinais });
+  if (status === 'qualificado') {
+    await concederAcesso(tx, { leadId: p.leadId, produtoId: p.produtoId, motivo: 'qualificado' }, relogio);
+    if (p.conversaId) await registrarEventoMeta(tx, p.conversaId, 'QualifiedLead', relogio);
+  }
   return { ok: true, status };
 }
 

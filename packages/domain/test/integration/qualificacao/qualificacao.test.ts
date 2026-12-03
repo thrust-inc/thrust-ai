@@ -177,3 +177,44 @@ test('a qualificação manual não é recalculada', async () => {
   assert.equal(q.status, 'qualificado');
   assert.equal(q.origem, 'manual');
 });
+
+test('a primeira qualificação da atribuição gera o QualifiedLead e o acesso do tenant; a segunda, só o acesso', async () => {
+  const um = async (sql: string, p: unknown[] = []) => (await pool.query(sql, p)).rows[0];
+  const wa = await um(
+    `INSERT INTO "WaAccounts" (id, "wabaId", "phoneNumberId", "updatedAt") VALUES (gen_random_uuid(), 'w', 'p', now()) RETURNING id`,
+  );
+  const conversa = await um(
+    `INSERT INTO "Conversas" (id, "leadId", "waAccountId", "updatedAt") VALUES (gen_random_uuid(), $1, $2, now()) RETURNING id`,
+    [leadId, wa.id],
+  );
+  const atribuicao = await um(
+    `INSERT INTO "AtribuicoesAnuncio" (id, "conversaId", "anuncioId", "sourceId", "ctwaClid", "dataReferral", "updatedAt")
+     SELECT gen_random_uuid(), $1, id, "sourceId", 'clid', now(), now() FROM "AnunciosMeta" WHERE "sourceId" = 'ficticio-aurora-01' RETURNING id`,
+    [conversa.id],
+  );
+  await pool.query(`UPDATE "Conversas" SET "atribuicaoAtivaId" = $2 WHERE id = $1`, [conversa.id, atribuicao.id]);
+
+  await gravar(COMPATIVEL_COM_OS_DOIS, aurora);
+  await gravar({}, mirante);
+  const marcarNa = (produtoId: string) =>
+    tx((t) =>
+      marcarInteresse(
+        t,
+        { leadId, produtoId, conversaId: conversa.id, interesse: { tipo: 'real', sinais: ['prazo', 'recursos'] } },
+        relogio,
+      ),
+    );
+  await marcarNa(aurora);
+  await marcarNa(mirante);
+
+  const { rows: eventos } = await pool.query(`SELECT "eventName", status FROM "EventosMeta"`);
+  assert.deepEqual(eventos, [{ eventName: 'QualifiedLead', status: 'pendente' }]);
+  const { rows: acessos } = await pool.query(`SELECT "produtoId", motivo FROM "AcessosLead" ORDER BY "createdAt"`);
+  assert.deepEqual(
+    acessos.map((a) => [a.produtoId, a.motivo]),
+    [
+      [aurora, 'qualificado'],
+      [mirante, 'qualificado'],
+    ],
+  );
+});
