@@ -70,7 +70,7 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
     cd /app && npm run catalogo:importar -w @thrust/domain
     ```
 
-    Sem argumentos, o script importa todos os arquivos da pasta, inclusive os dois produtos fictícios usados nos testes e no simulador. Para importar só alguns, passe os caminhos dos arquivos depois de `--`.
+    Sem argumentos, o script importa todos os arquivos da pasta, inclusive os dois produtos fictícios usados nos testes e no simulador. Ele mostra os avisos e o que falta em cada produto, e recusa gravar como `ativo` um produto incompleto (A24). O Torre Bela Vista fica em `rascunho` até chegar o preço "a partir de". Para importar só alguns, passe os caminhos dos arquivos depois de `--`.
 
 ## Conexões do banco (A17)
 
