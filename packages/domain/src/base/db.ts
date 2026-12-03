@@ -67,7 +67,11 @@ export function opcoesConexao(connectionString: string, ca?: string): pg.PoolCon
 }
 
 export function criarPool(connectionString: string, max: number, ca?: string): pg.Pool {
-  return new pg.Pool({ ...opcoesConexao(connectionString, ca), max });
+  const pool = new pg.Pool({ ...opcoesConexao(connectionString, ca), max });
+  // Uma conexão ociosa encerrada pelo servidor emite 'error' no pool; sem handler, o
+  // processo cai. O pool descarta a conexão e abre outra na próxima consulta.
+  pool.on('error', (erro) => console.error('pool do banco: conexão ociosa com erro', erro.message));
+  return pool;
 }
 
 export function criarDb(pool: pg.Pool): Db {
