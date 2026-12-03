@@ -8,6 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test:unit": "node --test \"test/unit/**/*.test.ts\""
+    "test:unit": "node --test \"test/unit/**/*.test.ts\"",
+    "test:integration": "node --env-file-if-exists=../../.env --test --test-concurrency=1 \"test/integration/**/*.test.ts\""
   }
 }

@@ -1,0 +1,141 @@
+import { before, beforeEach, after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { recriarBanco, limparTabelas, novoPool } from '../../../domain/test/integration/banco.ts';
+import {
+  criarCanal,
+  receberTexto,
+  conversaDoLead,
+  turnsDa,
+  mensagensDa,
+} from '../../../domain/test/integration/conversa.ts';
+import { criarDb, relogioFixo, pegarTurnPendente, type TurnoEmCurso } from '@thrust/domain';
+import { rodarAgente, modeloRoteirizado } from '../../src/index.ts';
+
+const db = criarDb(novoPool());
+const pool = novoPool();
+const T0 = new Date('2026-12-01T12:00:00Z');
+const PRECO = { entradaPorMilhaoUsd: 2.5, saidaPorMilhaoUsd: 10 };
+const USO = { tokensEntrada: 1000, tokensSaida: 200 };
+let relogio: ReturnType<typeof relogioFixo>;
+let conversaId: string;
+let turno: TurnoEmCurso;
+
+before(recriarBanco);
+beforeEach(async () => {
+  await limparTabelas(pool);
+  await criarCanal(pool);
+  relogio = relogioFixo(T0);
+  await receberTexto(db, relogio, 'oi, quero saber do apartamento');
+  conversaId = (await conversaDoLead(pool)).id;
+  relogio.avancar(5000);
+  const pego = await pegarTurnPendente(db, { conversaId, workerId: 'A', relogio });
+  assert.ok(pego);
+  turno = { turnId: pego.id, workerId: 'A' };
+});
+after(async () => {
+  await Promise.all([db.fechar(), pool.end()]);
+});
+
+test('responder grava a mensagem pendente, e os ids informados pelo modelo são ignorados', async () => {
+  const outroId = crypto.randomUUID();
+  const modelo = modeloRoteirizado(
+    [
+      [{ nome: 'responder', argumentos: { texto: 'Oi! Que bom que escreveu.', conversaId: outroId, turnId: outroId } }],
+      [], // com o retorno da tool, o modelo termina sem chamar mais nada
+    ],
+    { nome: 'modelo-falso', preco: PRECO, uso: USO },
+  );
+  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  assert.equal(r.status, 'ok');
+
+  const saida = await mensagensDa(pool, conversaId, 'saida');
+  assert.equal(saida.length, 1);
+  assert.equal(saida[0].texto, 'Oi! Que bom que escreveu.');
+  assert.equal(saida[0].status, 'pendente');
+  assert.equal(saida[0].turnId, turno.turnId);
+  assert.equal((await pool.query(`SELECT 1 FROM "Mensagens" WHERE "conversaId" = $1`, [outroId])).rowCount, 0);
+});
+
+test('o modelo não vê os ids no schema da tool, e recebe o histórico e o retorno da tool', async () => {
+  const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi!' } }], []], {
+    nome: 'modelo-falso',
+    preco: PRECO,
+    uso: USO,
+  });
+  await rodarAgente({ db, modelo, relogio }, turno);
+
+  const [primeiro, segundo] = modelo.pedidos;
+  const responderTool = primeiro!.tools.find((t) => t.nome === 'responder');
+  assert.ok(responderTool, 'responder está entre as tools');
+  assert.deepEqual(Object.keys(responderTool.parametros.properties).sort(), ['categoria', 'texto']);
+  assert.ok(primeiro!.instrucoes.length > 0);
+  assert.match(JSON.stringify(primeiro!.entrada), /oi, quero saber do apartamento/);
+  assert.match(JSON.stringify(segundo!.entrada), /"ok":true/, 'o retorno da tool volta ao modelo');
+});
+
+test('grava ToolCalls, e tokens, custo, modelo e versão do prompt em Turns', async () => {
+  const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi!' } }], []], {
+    nome: 'modelo-falso',
+    preco: PRECO,
+    uso: USO,
+  });
+  await rodarAgente({ db, modelo, relogio }, turno);
+
+  const { rows: chamadas } = await pool.query(`SELECT * FROM "ToolCalls" WHERE "turnId" = $1`, [turno.turnId]);
+  assert.equal(chamadas.length, 1);
+  assert.equal(chamadas[0].tool, 'responder');
+  assert.ok(chamadas[0].callId);
+  assert.deepEqual(chamadas[0].args, { texto: 'Oi!' });
+  assert.equal(chamadas[0].result.ok, true);
+
+  const [turn] = await turnsDa(pool, conversaId);
+  assert.equal(turn.status, 'ok');
+  assert.equal(turn.tokens, 2 * (1000 + 200));
+  // 2 chamadas × (1.000 × 2,50 + 200 × 10) / 1.000.000
+  assert.equal(Number(turn.cost), 0.009);
+  assert.equal(turn.modelo, 'modelo-falso');
+  assert.ok(turn.promptVersion);
+});
+
+test('turno sem responder é silêncio: termina ok, sem mensagem', async () => {
+  const modelo = modeloRoteirizado([[]], { nome: 'modelo-falso', preco: PRECO, uso: USO });
+  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  assert.equal(r.status, 'ok');
+  assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0);
+  assert.equal((await turnsDa(pool, conversaId))[0].status, 'ok');
+});
+
+test('turno perdido termina sem gravar nada e sem erro', async () => {
+  await pool.query(`UPDATE "Turns" SET "lockedBy" = 'B' WHERE id = $1`, [turno.turnId]);
+  const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi!' } }], []], {
+    nome: 'modelo-falso',
+    preco: PRECO,
+    uso: USO,
+  });
+  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  assert.equal(r.status, 'perdido');
+  assert.equal(modelo.pedidos.length, 1, 'o agente para no primeiro erro de dono');
+  assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0);
+  const [turn] = await turnsDa(pool, conversaId);
+  assert.equal(turn.lockedBy, 'B', 'nada é gravado por cima do novo dono');
+  assert.equal(turn.tokens, null);
+});
+
+test('mensagem nova no meio do turno: o agente para e o turno fica substituido', async () => {
+  relogio.avancar(2000);
+  await receberTexto(db, relogio, 'esqueci: tem varanda?');
+  const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'resposta velha' } }], []], {
+    nome: 'modelo-falso',
+    preco: PRECO,
+    uso: USO,
+  });
+  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  assert.equal(r.status, 'substituido');
+  assert.equal(modelo.pedidos.length, 1);
+  assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0);
+  const turns = await turnsDa(pool, conversaId);
+  assert.deepEqual(
+    turns.map((t) => t.status),
+    ['substituido', 'pendente'],
+  );
+});
