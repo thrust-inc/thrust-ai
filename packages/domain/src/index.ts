@@ -11,3 +11,4 @@ export * from './saida/index.ts';
 export * from './turnos/index.ts';
 export * from './controle/index.ts';
 export * from './catalogo/index.ts';
+export * from './qualificacao/index.ts';
