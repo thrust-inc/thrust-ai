@@ -12,3 +12,4 @@ export * from './turnos/index.ts';
 export * from './controle/index.ts';
 export * from './catalogo/index.ts';
 export * from './qualificacao/index.ts';
+export * from './visitas/index.ts';
