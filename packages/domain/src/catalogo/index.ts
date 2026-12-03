@@ -10,3 +10,5 @@ export type {
   FaixaRenda,
   InstrucoesPorPolitica,
 } from './arquivo.ts';
+export { consultarProduto } from './consulta.ts';
+export type { ItemProduto, ResumoProduto, ResultadoConsulta } from './consulta.ts';
