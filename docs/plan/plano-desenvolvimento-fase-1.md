@@ -1,6 +1,6 @@
 # Plano de desenvolvimento — módulo de atendimento (Fase 1)
 
-Base: [especificação da Fase 1](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH), rev. 935.
+Base: [especificação da Fase 1](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH), rev. 961.
 
 A Fase 1 sai em 6 etapas. As etapas 1 a 5 entregam o núcleo: o agente atende no WhatsApp, qualifica, agenda, lembra a visita e passa a conversa para a equipe. A etapa 6 traz o que serve à equipe e às métricas: painel completo, Conversions API, relatórios e remarketing. Os dados dessas partes são gravados desde a etapa 3, então nada se perde enquanto elas esperam.
 
@@ -113,13 +113,13 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 
 **Desenvolvimento**
 
-- [x] Pedir ao grupo as chaves e os acessos de staging e de produção (C1, C2). Pedir ao time negocial os dados que faltam do Torre Bela Vista (C11), e o formato da ficha dos próximos produtos (C7). A ficha do produto real (C10) já chegou. São os insumos que mais podem atrasar o plano. Mensagens em [pedidos-etapa-1.md](pedidos-etapa-1.md): as duas já enviadas.
+- [x] Pedir ao grupo as chaves e os acessos de staging e de produção (C1, C2). Pedir ao time negocial os dados que faltam do Torre Bela Vista (C11), e o formato da ficha dos próximos produtos (C7). A ficha do produto real (C10) já chegou. São os insumos que mais podem atrasar o plano. As duas mensagens já foram enviadas.
 - [x] Textos dos templates e dos avisos fixos (C3, A16, B8), definidos pelo desenvolvimento em [textos-fixos.md](../textos-fixos.md).
 - [x] Monorepo: apps `web`, `webhook` e `worker`, pacotes `domain`, `agent` e `channel`, com lint, typecheck e testes. Uma regra de lint impede o `web` de importar o Prisma.
 - [x] Schema Prisma das 32 tabelas, conforme [schema-fase-1.md](schema-fase-1.md), com os campos de A4 a A8, A16, o catálogo em três camadas (A19, A20, A23) e a Notificacoes como aviso no painel. Os índices únicos parciais ficam no schema, com a preview feature `partialIndexes`: Turn pendente e rodando, mensagem enviando, visita ativa, persona padrão.
 - [x] Graphile Worker com conexão direta, crontab, concorrência 5 e prioridades. Módulo de fila do DOMAIN com `FOR UPDATE SKIP LOCKED` e `add_job` dentro da transação.
 - [x] Staging no App Platform: 3 componentes, Postgres e Spaces (C8). Medir o limite de conexões do banco (A17). Deploy no ar, smoke test e medição registrados em [staging.md](../staging.md).
-- [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
+- [x] Atualizar a spec com as lacunas resolvidas nesta etapa (rev. 961), incluindo a saída dos alertas por e-mail.
 
 **Lacunas resolvidas nesta etapa**
 
