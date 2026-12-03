@@ -63,8 +63,7 @@ export async function controlarTurno(db: Db, turno: TurnoEmCurso, relogio: Relog
         }
         await tx.conversas.update({ where: { id: conversa.id }, data: { dataPedidoOptOut: null, updatedAt: agora } });
       } else if (ehPalavraChaveOptOut(ultima.texto)) {
-        await tx.conversas.update({ where: { id: conversa.id }, data: { dataPedidoOptOut: agora, updatedAt: agora } });
-        await enviarAviso(tx, turn, TEXTOS_FIXOS.confirmacaoOptOut, agora);
+        await pedirConfirmacaoOptOut(tx, turn, agora);
         return pular('opt_out');
       }
     }
@@ -117,6 +116,21 @@ async function retomarConversa(tx: Transacao, conversaId: string, agora: Date): 
       updatedAt: agora,
     },
   });
+}
+
+/**
+ * Pedido de opt-out (B7), por palavra-chave ou por encerrarConversa: grava dataPedidoOptOut e envia
+ * a pergunta fixa. A conversa só é encerrada quando o lead confirma. Com o pedido já pendente, não
+ * repete a pergunta. Devolve se pediu agora.
+ */
+export async function pedirConfirmacaoOptOut(tx: Transacao, turn: TurnoDono, agora: Date): Promise<boolean> {
+  const r = await tx.conversas.updateMany({
+    where: { id: turn.conversaId, dataPedidoOptOut: null },
+    data: { dataPedidoOptOut: agora, updatedAt: agora },
+  });
+  if (r.count === 0) return false;
+  await enviarAviso(tx, turn, TEXTOS_FIXOS.confirmacaoOptOut, agora);
+  return true;
 }
 
 /** Aviso fixo com origem sistema, na fila de saída como as outras mensagens (A16). */
