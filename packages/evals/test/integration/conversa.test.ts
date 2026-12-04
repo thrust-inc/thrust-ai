@@ -1,0 +1,76 @@
+import { before, beforeEach, after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { criarDb, criarPool, relogioFixo } from '@thrust/domain';
+import { modeloRoteirizado } from '@thrust/agent';
+import { criarCanalSimulador } from '@thrust/channel';
+import { limparBanco, prepararBanco } from '../../src/banco.ts';
+import { executarConversa } from '../../src/conversa.ts';
+
+// Banco próprio deste teste, derivado do banco de testes: local e com o nome terminado em _evals.
+const urlTeste = new URL(process.env.DATABASE_URL_TEST ?? '');
+urlTeste.pathname = `${urlTeste.pathname}_evals`;
+const URL_EVALS = urlTeste.toString();
+
+const db = criarDb(criarPool(URL_EVALS, 3));
+const canal = criarCanalSimulador();
+const USO = { tokensEntrada: 100, tokensSaida: 10, tokensCacheLido: 50, tokensCacheGravado: 0 };
+let relogio: ReturnType<typeof relogioFixo>;
+
+before(() => prepararBanco(URL_EVALS));
+beforeEach(async () => {
+  await limparBanco(db.pool);
+  relogio = relogioFixo(new Date('2026-12-04T15:00:00Z'));
+});
+after(() => db.fechar());
+
+test('a resposta do agente sai pelo simulador e entra no passo, com as tools e os tokens', async () => {
+  const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi! Como posso te chamar?' } }], []], {
+    uso: USO,
+  });
+  const c = await executarConversa({ db, modelo, canal, relogio }, 'ficticio-jardim-aurora', { mensagens: ['oi'] });
+
+  assert.equal(c.passos.length, 1);
+  assert.deepEqual(c.passos[0]!.agente, ['Oi! Como posso te chamar?']);
+  assert.deepEqual(
+    c.passos[0]!.tools.map((t) => t.nome),
+    ['responder'],
+  );
+  assert.equal(c.passos[0]!.turno, 'ok');
+  assert.equal(c.estado.conversa.status, 'ativa');
+  assert.deepEqual([c.tokens.entrada, c.tokens.saida, c.tokens.cacheLido], [200, 20, 100]);
+});
+
+test('ajustarCarga altera o produto antes do import, e o agente recebe a persona alterada', async () => {
+  const modelo = modeloRoteirizado([[]], { uso: USO });
+  await executarConversa({ db, modelo, canal, relogio }, 'ficticio-mirante-do-rio', {
+    mensagens: ['oi'],
+    ajustarCarga: (carga) => {
+      const padrao = carga.personas.find((p) => p.padrao)!;
+      padrao.instrucoesPorPolitica.composicao_renda = 'Instrução de teste da persona.';
+    },
+  });
+  const contexto = modelo.pedidos[0]!.entrada.at(-1)!;
+  assert.ok(contexto.tipo === 'mensagem' && contexto.texto.includes('Instrução de teste da persona.'));
+});
+
+test('quando o Controle trata a mensagem sozinho, como na confirmação do opt-out, o passo registra o aviso', async () => {
+  const modelo = modeloRoteirizado(
+    [
+      [{ nome: 'responder', argumentos: { texto: 'Oi! Tudo bem?' } }],
+      [],
+      [{ nome: 'encerrarConversa', argumentos: { motivo: 'opt_out' } }],
+      [],
+    ],
+    { uso: USO },
+  );
+  const c = await executarConversa({ db, modelo, canal, relogio }, 'ficticio-jardim-aurora', {
+    mensagens: ['oi', 'não quero mais receber mensagens de vocês', 'sim'],
+  });
+
+  assert.equal(c.passos.length, 3);
+  assert.match(c.passos[1]!.agente.join(' '), /^\[aviso automático\]/);
+  assert.match(c.passos[2]!.turno ?? '', /pulado pelo Controle/);
+  assert.match(c.passos[2]!.agente.join(' '), /^\[aviso automático\]/);
+  assert.equal(c.estado.conversa.optOut, true);
+  assert.equal(modelo.pedidos.length, 4, 'o modelo não roda no turno da confirmação');
+});
