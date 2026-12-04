@@ -41,7 +41,10 @@ export interface ContextoTurno {
     status: string;
     camposFaltando: string[];
     requisitoNaoAtendido: string | null;
+    /** Últimos sinais marcados; ficam quando a marcação sai. */
     sinaisInteresse: string[];
+    marcado: boolean;
+    saidaMarcacao: 'curiosidade' | 'compatibilidade' | null;
   }[];
   visitas: { id: string; produto: string; dataHora: string; status: string }[];
 }
@@ -112,6 +115,8 @@ export async function montarContextoTurno(
       camposFaltando: c.camposFaltando,
       requisitoNaoAtendido: c.requisitoNaoAtendido,
       sinaisInteresse: q.sinaisInteresse,
+      marcado: q.dataMarcacaoInteresse !== null,
+      saidaMarcacao: q.saidaMarcacao,
     });
   }
 

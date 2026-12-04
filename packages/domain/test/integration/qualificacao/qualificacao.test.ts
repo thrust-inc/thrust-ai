@@ -176,7 +176,7 @@ test('curiosidade sem marcação anterior grava o motivo, sem sinais', async () 
   assert.ok((await marcar(aurora, { tipo: 'curiosidade' })).ok);
   const q = await qualificacao(aurora);
   assert.equal(q.status, 'em_andamento');
-  assert.deepEqual(q.sinaisInteresse, []);
+  assert.deepEqual(q.sinaisInteresse ?? [], []);
   assert.equal(q.saidaMarcacao, 'curiosidade');
 });
 

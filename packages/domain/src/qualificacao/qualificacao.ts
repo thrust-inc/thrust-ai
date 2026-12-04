@@ -103,7 +103,10 @@ export async function recalcularQualificacoes(
         motivoDesqualificacao: compatibilidade.requisitoNaoAtendido,
         categoriasElegiveis: compatibilidade.enquadramento.categoriasElegiveis,
         enquadramentoAConfirmar: compatibilidade.enquadramento.aConfirmar,
-        ...(compativel ? {} : { sinaisInteresse: [], dataMarcacaoInteresse: null }),
+        // Os sinais ficam: o que o lead disse continua valendo quando o dado volta.
+        ...(!compativel && q.dataMarcacaoInteresse !== null
+          ? { dataMarcacaoInteresse: null, saidaMarcacao: 'compatibilidade' as const }
+          : {}),
         updatedAt: agora,
       },
     });
@@ -159,7 +162,8 @@ const SINAIS_SEM_RENDA: SinalInteresse[] = ['recursos', 'prazo'];
 
 /**
  * Marcação do interesse real pelo modelo. "real" qualifica o lead se a compatibilidade bate e os
- * sinais seguem a regra do núcleo; "curiosidade" desfaz a marcação e volta para em_andamento.
+ * sinais seguem a regra do núcleo; "curiosidade" desfaz a marcação e volta para em_andamento,
+ * mantendo os sinais para uma nova marcação.
  * Ao qualificar, o tenant do produto passa a ver o lead e, com a conversa, a primeira qualificação
  * depois da atribuição ativa gera o QualifiedLead (um por atribuição, em qualquer produto).
  */
@@ -179,7 +183,7 @@ export async function marcarInteresse(
     const status = q.status === 'qualificado' && q.origem !== 'manual' ? 'em_andamento' : q.status;
     await tx.qualificacoes.update({
       where: { id: q.id },
-      data: { status, sinaisInteresse: [], dataMarcacaoInteresse: null, updatedAt: agora },
+      data: { status, dataMarcacaoInteresse: null, saidaMarcacao: 'curiosidade', updatedAt: agora },
     });
     if (status !== q.status) await eventoStatus(tx, q.id, q.status, status, relogio);
     return { ok: true, status };
@@ -204,7 +208,7 @@ export async function marcarInteresse(
   const status: StatusQualificacao = q.origem === 'manual' ? q.status : 'qualificado';
   await tx.qualificacoes.update({
     where: { id: q.id },
-    data: { status, sinaisInteresse: sinais, dataMarcacaoInteresse: agora, updatedAt: agora },
+    data: { status, sinaisInteresse: sinais, dataMarcacaoInteresse: agora, saidaMarcacao: null, updatedAt: agora },
   });
   if (status !== q.status) await eventoStatus(tx, q.id, q.status, status, relogio, { sinais });
   if (status === 'qualificado') {
