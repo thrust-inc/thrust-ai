@@ -25,6 +25,7 @@ import {
   type DadosLeadInformados,
   type FichaProduto,
   type NomeTool,
+  type QualificacaoCalculada,
   type Relogio,
   type Transacao,
   type TurnoEmCurso,
@@ -92,6 +93,28 @@ const SEM_PRODUTO = {
 const produtoDe = (a: Args, ctx: ContextoTool) => texto(a, 'produtoId') ?? ctx.produtoAtivoId;
 const comoDonoDo = <T>(ctx: ContextoTool, fn: (tx: Transacao) => Promise<T>) =>
   comoDono(ctx.db, ctx.turno, ctx.relogio, (tx) => fn(tx));
+/** Produtos em que o dado novo apagou a marcação de interesse, com o que falta e a visita mantida. */
+async function marcacoesRemovidas(
+  tx: Transacao,
+  ctx: ContextoTool,
+  qualificacoes: Record<string, QualificacaoCalculada>,
+) {
+  const ids = Object.keys(qualificacoes).filter((id) => qualificacoes[id]!.marcacaoRemovida);
+  if (!ids.length) return [];
+  const produtos = await tx.produtos.findMany({ where: { id: { in: ids } }, select: { id: true, nome: true } });
+  const visitas = await tx.visitas.findMany({
+    where: { leadId: ctx.leadId, produtoId: { in: ids }, status: 'agendada', dataHora: { gt: ctx.relogio.agora() } },
+    select: { produtoId: true },
+  });
+  return ids.map((id) => ({
+    produtoId: id,
+    produto: produtos.find((p) => p.id === id)?.nome ?? null,
+    status: qualificacoes[id]!.status,
+    camposFaltando: qualificacoes[id]!.compatibilidade.camposFaltando,
+    requisitoNaoAtendido: qualificacoes[id]!.compatibilidade.requisitoNaoAtendido,
+    visitaMantida: visitas.some((v) => v.produtoId === id),
+  }));
+}
 const leitura = <T>(ctx: ContextoTool, fn: (tx: Transacao) => Promise<T>) =>
   ctx.db.cliente(CTX_AGENTE).$transaction(fn);
 
@@ -239,7 +262,7 @@ const tools: Tool[] = [
   {
     nome: 'registrarQualificacao',
     descricao:
-      'Registra o que o lead contou, assim que aparecer: dados do perfil e a ficha para o especialista. Nenhum campo é obrigatório. Devolve o status, os campos que faltam e o requisito que não bateu.',
+      'Registra o que o lead contou, assim que aparecer: dados do perfil e a ficha para o especialista. Nenhum campo é obrigatório. Devolve o status, os campos que faltam e o requisito que não bateu. Se um dado novo apagou a marcação de interesse em algum produto, devolve também marcacaoRemovida, com o que falta em cada um e se há visita mantida.',
     parametros: schema({
       produtoId: PRODUTO_ID,
       finalidade: { type: 'string', enum: ['morar', 'investir', 'base_na_cidade', 'uso_misto'] },
@@ -307,12 +330,14 @@ const tools: Tool[] = [
         const r = await registrarFicha(tx, { leadId: ctx.leadId, produtoId, ficha }, ctx.relogio);
         if (!r.ok) return r;
         const q = qualificacoes[produtoId]!;
+        const removidas = await marcacoesRemovidas(tx, ctx, qualificacoes);
         // O enquadramento (A21) fica na ficha do especialista: não volta ao modelo.
         return {
           ok: true,
           status: q.status,
           camposFaltando: q.compatibilidade.camposFaltando,
           requisitoNaoAtendido: q.compatibilidade.requisitoNaoAtendido,
+          ...(removidas.length ? { marcacaoRemovida: removidas } : {}),
         };
       });
     },

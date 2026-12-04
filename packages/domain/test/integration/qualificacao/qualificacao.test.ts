@@ -44,6 +44,22 @@ const gravar = (dados: DadosLeadInformados, produtoId?: string) =>
   tx<Awaited<ReturnType<typeof gravarDadosLead>>>((t) => gravarDadosLead(t, { leadId, produtoId, dados }, relogio));
 const marcar = (produtoId: string, interesse: Parameters<typeof marcarInteresse>[1]['interesse']) =>
   tx<Awaited<ReturnType<typeof marcarInteresse>>>((t) => marcarInteresse(t, { leadId, produtoId, interesse }, relogio));
+/** Visita do lead no produto, numa conversa nova. */
+async function criarVisita(produtoId: string, dataHora: string, status = 'agendada') {
+  const wa = await pool.query(
+    `INSERT INTO "WaAccounts" (id, "wabaId", "phoneNumberId", "updatedAt") VALUES (gen_random_uuid(), 'w', 'p', now()) RETURNING id`,
+  );
+  const conversa = await pool.query(
+    `INSERT INTO "Conversas" (id, "leadId", "waAccountId", "updatedAt") VALUES (gen_random_uuid(), $1, $2, now()) RETURNING id`,
+    [leadId, wa.rows[0].id],
+  );
+  const v = await pool.query(
+    `INSERT INTO "Visitas" (id, "leadId", "produtoId", "conversaId", "dataHora", status, "updatedAt")
+     VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, now()) RETURNING id`,
+    [leadId, produtoId, conversa.rows[0].id, dataHora, status],
+  );
+  return v.rows[0].id as string;
+}
 async function qualificacao(produtoId: string) {
   const { rows } = await pool.query(
     `SELECT *, "sinaisInteresse"::text[] AS "sinaisInteresse" FROM "Qualificacoes" WHERE "leadId" = $1 AND "produtoId" = $2`,
@@ -151,6 +167,63 @@ test('dado novo que quebra a compatibilidade derruba a qualificação e apaga a 
   q = await qualificacao(aurora);
   assert.equal(q.status, 'em_andamento');
   assert.equal(q.motivoDesqualificacao, null);
+});
+
+test('o recálculo informa a marcação removida, inclusive nos outros produtos do lead', async () => {
+  await gravar({ ...COMPATIVEL_COM_OS_DOIS, prazoMeses: 6 }, aurora);
+  await gravar({}, mirante);
+  await marcar(aurora, { tipo: 'real', sinais: ['prazo', 'recursos'] });
+  await marcar(mirante, { tipo: 'real', sinais: ['prazo', 'recursos'] });
+
+  // Prazo de 24 meses: o Mirante aceita no máximo 12, o Aurora não exige prazo.
+  const { qualificacoes } = await gravar({ prazoMeses: 24 }, aurora);
+  assert.equal(qualificacoes[aurora]!.marcacaoRemovida, false);
+  assert.equal(qualificacoes[mirante]!.marcacaoRemovida, true);
+  assert.equal(qualificacoes[mirante]!.status, 'desqualificado');
+
+  // Sem marcação para apagar, nada é informado.
+  const de_novo = await gravar({ prazoMeses: 24 }, aurora);
+  assert.equal(de_novo.qualificacoes[mirante]!.marcacaoRemovida, false);
+});
+
+test('dado que passa a faltar também remove a marcação, e o status volta para em_andamento', async () => {
+  // À vista, o Mirante não pede a faixa de renda; financiado, passa a pedir.
+  await gravar({ finalidade: 'morar', formaPagamento: 'a_vista', prazoMeses: 6 }, mirante);
+  assert.ok((await marcar(mirante, { tipo: 'real', sinais: ['prazo', 'recursos'] })).ok);
+  const { qualificacoes } = await gravar({ formaPagamento: 'financiado' });
+  assert.equal(qualificacoes[mirante]!.marcacaoRemovida, true);
+  assert.equal(qualificacoes[mirante]!.status, 'em_andamento');
+  assert.ok(qualificacoes[mirante]!.compatibilidade.camposFaltando.length);
+});
+
+test('lead que perde a qualificação com visita futura: a visita continua e a equipe recebe um alerta', async () => {
+  await gravar(COMPATIVEL_COM_OS_DOIS, aurora);
+  await marcar(aurora, { tipo: 'real', sinais: ['prazo', 'recursos'] });
+  const visita = await criarVisita(aurora, '2026-12-05T13:00:00Z');
+
+  await gravar({ regioes: ['Zona Norte'] });
+  const v = (await pool.query(`SELECT status FROM "Visitas" WHERE id = $1`, [visita])).rows[0];
+  assert.equal(v.status, 'agendada');
+  const { rows } = await pool.query(`SELECT tipo, ator, dados FROM "Eventos" WHERE "entidadeId" = $1`, [visita]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].tipo, 'alerta_visita_sem_qualificacao');
+  assert.equal(rows[0].ator, 'sistema');
+  assert.equal(rows[0].dados.status, 'desqualificado');
+  assert.equal(rows[0].dados.requisitoNaoAtendido, 'regiao');
+
+  // O mesmo dado de novo não repete o alerta: o lead já não estava qualificado.
+  await gravar({ regioes: ['Zona Norte'] });
+  const n = await pool.query(`SELECT 1 FROM "Eventos" WHERE "entidadeId" = $1`, [visita]);
+  assert.equal(n.rowCount, 1);
+});
+
+test('lead que perde a qualificação sem visita futura não gera alerta', async () => {
+  await gravar(COMPATIVEL_COM_OS_DOIS, aurora);
+  await marcar(aurora, { tipo: 'real', sinais: ['prazo', 'recursos'] });
+  await criarVisita(aurora, '2026-11-20T13:00:00Z', 'realizada');
+  await gravar({ regioes: ['Zona Norte'] });
+  const n = await pool.query(`SELECT 1 FROM "Eventos" WHERE tipo = 'alerta_visita_sem_qualificacao'`);
+  assert.equal(n.rowCount, 0);
 });
 
 test('o recálculo alcança todos os produtos do lead e nunca marca interesse nos outros', async () => {

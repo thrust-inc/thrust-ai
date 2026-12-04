@@ -1,7 +1,9 @@
 // Qualificação gravada (B9, A21). O lead está qualificado num produto quando a compatibilidade,
 // calculada aqui, bate e o modelo marcou o interesse real com sinais que seguem a regra do núcleo.
 // Todo dado novo recalcula todos os produtos do lead. Quando a compatibilidade deixa de bater, a
-// marcação é apagada: se o dado voltar, o modelo precisa marcar de novo.
+// marcação é apagada: se o dado voltar, o modelo precisa marcar de novo, e pode aproveitar os sinais
+// que já observou. Se o lead perde a qualificação com visita futura no produto, a visita continua
+// agendada e a equipe recebe um alerta em Eventos.
 import type { Cliente, Relogio, Transacao } from '../base/index.ts';
 import { registrarEvento } from '../auditoria/index.ts';
 import { concederAcesso, registrarEventoMeta } from '../efeitos/index.ts';
@@ -40,6 +42,8 @@ export type DadosLeadInformados = Partial<
 export interface QualificacaoCalculada {
   status: StatusQualificacao;
   compatibilidade: Compatibilidade;
+  /** A marcação de interesse do modelo foi apagada neste recálculo. */
+  marcacaoRemovida: boolean;
 }
 
 /** Grava os dados do lead e recalcula todas as qualificações dele, criando a do produto informado. */
@@ -85,7 +89,7 @@ export async function recalcularQualificacoes(
       salarioMinimoEm(agora),
     );
     if (q.origem === 'manual') {
-      r[q.produtoId] = { status: q.status, compatibilidade };
+      r[q.produtoId] = { status: q.status, compatibilidade, marcacaoRemovida: false };
       continue;
     }
     const compativel = compatibilidade.resultado === 'compativel';
@@ -104,9 +108,43 @@ export async function recalcularQualificacoes(
       },
     });
     if (status !== q.status) await eventoStatus(tx, q.id, q.status, status, relogio);
-    r[q.produtoId] = { status, compatibilidade };
+    if (q.status === 'qualificado' && status !== 'qualificado') {
+      await alertarVisitasFuturas(tx, { leadId, produtoId: q.produtoId, status, compatibilidade }, relogio);
+    }
+    const marcacaoRemovida = !compativel && q.dataMarcacaoInteresse !== null;
+    r[q.produtoId] = { status, compatibilidade, marcacaoRemovida };
   }
   return r;
+}
+
+/** A visita continua agendada; a equipe decide pelo alerta no DASH. */
+async function alertarVisitasFuturas(
+  tx: Transacao,
+  p: { leadId: string; produtoId: string; status: StatusQualificacao; compatibilidade: Compatibilidade },
+  relogio: Relogio,
+) {
+  const visitas = await tx.visitas.findMany({
+    where: { leadId: p.leadId, produtoId: p.produtoId, status: 'agendada', dataHora: { gt: relogio.agora() } },
+    select: { id: true },
+  });
+  for (const v of visitas) {
+    await registrarEvento(
+      tx,
+      {
+        tipo: 'alerta_visita_sem_qualificacao',
+        entidade: 'Visitas',
+        entidadeId: v.id,
+        ator: 'sistema',
+        dados: {
+          produtoId: p.produtoId,
+          status: p.status,
+          requisitoNaoAtendido: p.compatibilidade.requisitoNaoAtendido,
+          camposFaltando: p.compatibilidade.camposFaltando,
+        },
+      },
+      relogio,
+    );
+  }
 }
 
 export type Interesse = { tipo: 'real'; sinais: SinalInteresse[] } | { tipo: 'curiosidade' };

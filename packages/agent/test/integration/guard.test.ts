@@ -190,6 +190,39 @@ test('registrarQualificacao num produto de outra busca troca o produto ativo da 
   assert.equal((await conversaDoLead(pool)).produtoAtivoId, mirante);
 });
 
+test('registrarQualificacao devolve a marcação removida com o que falta e a visita mantida', async () => {
+  await pool.query(
+    `INSERT INTO "DadosLead" (id, "leadId", finalidade, "formaPagamento", "rendaMinSm", "rendaMaxSm", regioes, "updatedAt")
+     VALUES (gen_random_uuid(), $1, 'morar', 'financiado', 3, 8, '{Zona Sul}', now())`,
+    [leadId],
+  );
+  await pool.query(
+    `INSERT INTO "Qualificacoes" (id, "leadId", "produtoId", status, "sinaisInteresse", "dataMarcacaoInteresse", "updatedAt")
+     VALUES (gen_random_uuid(), $1, $2, 'qualificado', '{prazo,recursos}', now(), now())`,
+    [leadId, aurora],
+  );
+  await visita(72 * 3600_000);
+  const { resultado } = await chamar('registrarQualificacao', { regioes: ['Zona Norte'] });
+  assert.ok(resultado.ok);
+  assert.equal(resultado.status, 'desqualificado');
+  assert.deepEqual(resultado.marcacaoRemovida, [
+    {
+      produtoId: aurora,
+      produto: 'Jardim Aurora',
+      status: 'desqualificado',
+      camposFaltando: [],
+      requisitoNaoAtendido: 'regiao',
+      visitaMantida: true,
+    },
+  ]);
+});
+
+test('registrarQualificacao sem marcação removida não traz o campo', async () => {
+  const { resultado } = await chamar('registrarQualificacao', { finalidade: 'morar' });
+  assert.ok(resultado.ok);
+  assert.ok(!('marcacaoRemovida' in resultado));
+});
+
 test('enviarMidia: só mídia da biblioteca do produto ativo, com a mensagem pendente', async () => {
   const midia = await um(
     `INSERT INTO "Midias" (id, direcao, "produtoId", tipo, descricao, "storageKey", "updatedAt")
