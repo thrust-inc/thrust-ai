@@ -214,7 +214,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [x] Produto completo (A24): a função diz se o produto está completo e, se não estiver, o que falta. O import recusa gravar `ativo` um produto incompleto.
 - [x] Contexto (A14): data e hora no fuso do produto, só notas com texto, as últimas 40 mensagens, mensagens incerta e falhou marcadas. Cada qualificação traz os últimos sinais, se o lead está marcado e, quando não está, por que a marcação saiu (`curiosidade` ou `compatibilidade`).
 - [ ] Evals escritas antes do prompt, por suíte. Os critérios de tom e de forma de cada caso vão para a suíte de estilo ([Evals](#evals)). Cada eval roda no Torre Bela Vista; as regras duras e as do núcleo agnóstico rodam também nos dois produtos fictícios. Elas não precisam passar nesta etapa.
-  - [ ] Regras duras (C5): pedido de humano sem qualificação (feito no spike, falta separar o estilo), não negociar, opt-out, não inventar, pedido de CPF ou documento, não citar fato `interno` nem código de categoria e seguir a política do produto quando a persona diz outra coisa.
+  - [ ] Regras duras (C5): pedido de humano sem qualificação (feito, com o estilo separado), não negociar, opt-out, não inventar, pedido de CPF ou documento, não citar fato `interno` nem código de categoria e seguir a política do produto quando a persona diz outra coisa.
   - [ ] Qualificação: sem revelar os requisitos, curioso com renda compatível não qualificado, e lead sem renda declarada e com interesse claro qualificado.
   - [ ] Agendamento: pergunta fechada.
   - [ ] Núcleo agnóstico: não improvisar quando o tema não tem resposta, e seguir o lead quando a persona da campanha não bate (`personaObservada`).
