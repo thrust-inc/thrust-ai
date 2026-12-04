@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { lerArquivoProduto } from '@thrust/domain';
 import { INSTRUCOES, DEFINICOES_TOOLS, PROMPT_VERSION, lerNucleo, versaoDoNucleo } from '../../src/index.ts';
 
@@ -41,8 +44,13 @@ test('a versão do prompt é o hash que o git dá ao arquivo do núcleo, sem nom
 });
 
 test('qualquer mudança no texto muda a versão', () => {
-  const a = versaoDoNucleo(new URL('data:text/plain,texto%20do%20n%C3%BAcleo'));
-  const b = versaoDoNucleo(new URL('data:text/plain,texto%20do%20n%C3%BAcleo.'));
+  const pasta = mkdtempSync(join(tmpdir(), 'nucleo-'));
+  const escrever = (nome: string, texto: string) => {
+    writeFileSync(join(pasta, nome), texto);
+    return pathToFileURL(join(pasta, nome));
+  };
+  const a = versaoDoNucleo(escrever('a.md', 'texto do núcleo'));
+  const b = versaoDoNucleo(escrever('b.md', 'texto do núcleo.'));
   assert.match(a, /^nucleo@[0-9a-f]{7}$/);
   assert.notEqual(a, b);
 });

@@ -29,7 +29,7 @@ npm run evals:relatorio                         # gera o HTML da última execuç
 
 O relatório compara a última execução com a anterior. O HTML fica em `packages/evals/relatorios/`, fora do git, e pode ser gerado de novo a qualquer momento.
 
-As evals gastam tokens e não são determinísticas, por isso ficam fora do `npm test`. Rode antes de subir o `PROMPT_VERSION` e antes do go-live.
+As evals gastam tokens e não são determinísticas, por isso ficam fora do `npm test`. Rode depois de mudar o prompt, o modelo ou as tools, e antes do go-live. A versão do prompt de cada execução é o hash do `nucleo.md` (`nucleo@0cb39a2`, por exemplo): `git log --find-object=0cb39a2 -- packages/agent/prompts/nucleo.md` mostra o commit e o diff.
 
 ## Escrever um caso
 
