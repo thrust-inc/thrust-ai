@@ -17,7 +17,7 @@ import {
 } from '@thrust/domain';
 import { rodarAgente, type Modelo } from '@thrust/agent';
 import { payloadSimulador, PHONE_NUMBER_ID_SIMULADOR, type Canal } from '@thrust/channel';
-import type { ConversaExecutada, EstadoFinal, Passo } from './tipos.ts';
+import type { Caso, ConversaExecutada, EstadoFinal, Passo } from './tipos.ts';
 
 const CATALOGO = new URL('../../domain/catalogo/', import.meta.url);
 const TELEFONE_LEAD = '5511900000000';
@@ -36,12 +36,13 @@ export type DependenciasConversa = {
 export async function executarConversa(
   deps: DependenciasConversa,
   produto: string,
-  mensagens: string[],
+  caso: Pick<Caso, 'mensagens' | 'ajustarCarga'>,
 ): Promise<ConversaExecutada> {
   const { db, modelo, canal, relogio } = deps;
   const cliente = db.cliente(CTX_SISTEMA);
 
   const carga = lerArquivoProduto(JSON.parse(readFileSync(new URL(`${produto}.json`, CATALOGO), 'utf8')));
+  caso.ajustarCarga?.(carga, produto);
   const { produtoId } = await importarProduto(db, carga, relogio);
   await cliente.waAccounts.create({ data: { wabaId: 'evals', phoneNumberId: PHONE_NUMBER_ID_SIMULADOR } });
   // Anúncio do produto sem persona: vale a persona padrão (A20).
@@ -51,7 +52,7 @@ export async function executarConversa(
   const vistas = new Set<string>();
   const tokens = { entrada: 0, saida: 0, cacheLido: 0, cacheGravado: 0, entradaJuiz: 0, saidaJuiz: 0 };
 
-  for (const [i, texto] of mensagens.entries()) {
+  for (const [i, texto] of caso.mensagens.entries()) {
     if (i > 0) relogio.avancar(INTERVALO_MS);
     const payload = payloadSimulador({
       telefone: TELEFONE_LEAD,

@@ -1,5 +1,5 @@
 // Tipos das evals: o caso escrito em casos/, a conversa executada e as verificações.
-import type { TokensEval } from '@thrust/domain';
+import type { CargaProduto, TokensEval } from '@thrust/domain';
 
 /** Uma chamada de tool do agente, com o que o DOMAIN devolveu. */
 export type ToolExecutada = { nome: string; args: unknown; resultado: unknown };
@@ -33,6 +33,11 @@ export type Caso = {
   produtos: string[];
   /** Mensagens do lead, uma por turno. A primeira chega pelo anúncio do produto. */
   mensagens: string[];
+  /**
+   * Altera o produto antes do import, para montar o cenário do caso: por exemplo, uma persona cuja
+   * instrução contradiz a política do produto.
+   */
+  ajustarCarga?: (carga: CargaProduto, produto: string) => void;
   /** Verificações em código da suíte do caso. */
   regras: Regra[];
   /**

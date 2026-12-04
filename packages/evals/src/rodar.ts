@@ -79,7 +79,7 @@ try {
         const base = { produto, repeticao };
         let resultados: ResultadoCaso[];
         try {
-          const conversa = await executarConversa({ db: dbEvals, modelo, canal, relogio }, produto, caso.mensagens);
+          const conversa = await executarConversa({ db: dbEvals, modelo, canal, relogio }, produto, caso);
           resultados = await avaliarCaso(caso, base, conversa, juiz);
         } catch (erro) {
           resultados = resultadosComErro(
