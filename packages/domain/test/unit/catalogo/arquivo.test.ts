@@ -121,6 +121,18 @@ test('notas: fatos, objeções, pontos de referência, lazer e local da visita',
   );
 });
 
+test('ponto de referência com o tempo de deslocamento', () => {
+  const a = copia();
+  a.produto.pontosReferencia = [
+    { nome: 'Metrô Sé', distanciaM: 700, minutos: 9, modo: 'a_pe' },
+    { nome: 'Fórum', minutos: 5 },
+  ];
+  const textos = lerArquivoProduto(a)
+    .notas.filter((n) => n.tema === 'localizacao')
+    .map((n) => n.texto);
+  assert.deepEqual(textos, ['Metrô Sé, a 700 m a pé, cerca de 9 minutos.', 'Fórum, cerca de 5 minutos.']);
+});
+
 test('objeção com tema e resposta em branco é gravada sem resposta, para o agente não improvisar', () => {
   const a = copia();
   a.produto.objecoes.push({ tema: 'acessibilidade', perguntaAntes: null, respostaAprovada: null });
