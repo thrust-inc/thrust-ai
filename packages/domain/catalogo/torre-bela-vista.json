@@ -22,7 +22,7 @@
     "fusoHorario": "America/Sao_Paulo",
     "incorporadora": "AAM",
     "endereco": {
-      "logradouro": "Rua Dona Maria Paula, 184",
+      "logradouro": "Rua Maria Paula, 184",
       "bairro": "Bela Vista",
       "regiao": "Centro",
       "cidade": "São Paulo",
@@ -32,7 +32,7 @@
     "escopoVenda": "residencial",
     "rotuloAtendente": "especialista do empreendimento",
     "precoAPartirDe": {
-      "valor": null
+      "valor": 321929
     },
     "janelaVisitas": {
       "diasSemana": ["seg", "ter", "qua", "qui", "sex", "sab", "dom"],
@@ -48,16 +48,33 @@
       {
         "codigo": "studio",
         "nome": "Studio",
-        "areaPrivativaM2": 25.02,
+        "areaMinM2": 24,
+        "areaMaxM2": 30,
         "dormitorios": 0,
-        "observacoes": []
+        "precoMin": 321929,
+        "observacoes": [
+          "Studio de 24 m² nas unidades de até 6 salários mínimos e de mercado livre; studio de 30 m² nas unidades de até 10 salários mínimos."
+        ]
+      },
+      {
+        "codigo": "um_dormitorio",
+        "nome": "1 dormitório",
+        "areaPrivativaM2": 43,
+        "dormitorios": 1,
+        "precoMin": 571992,
+        "observacoes": [
+          "É a planta do 2 dormitórios com um dos quartos removido para ampliar a sala.",
+          "Nas unidades de mercado livre não há 1 dormitório disponível no momento."
+        ]
       },
       {
         "codigo": "dois_dormitorios",
         "nome": "2 dormitórios",
-        "areaPrivativaM2": 43.26,
+        "areaMinM2": 43,
+        "areaMaxM2": 45,
         "dormitorios": 2,
-        "observacoes": ["É possível retirar um dos quartos para ampliar o living."]
+        "precoMin": 571992,
+        "observacoes": ["A versão com um dos quartos removido e a sala ampliada é o 1 dormitório."]
       }
     ],
     "categoriasUnidade": [
@@ -65,21 +82,24 @@
         "codigoInterno": "R2V",
         "rotuloCliente": "unidades de mercado livre, sem limite de renda",
         "tetoRendaSalariosMinimos": null,
-        "usosPermitidos": ["moradia", "locacao_tradicional", "locacao_temporada"]
+        "usosPermitidos": ["moradia", "locacao_tradicional", "locacao_temporada"],
+        "precoMin": 400852
       },
       {
         "codigoInterno": "HMP",
         "rotuloCliente": "unidades para renda familiar de até 10 salários mínimos",
         "tetoRendaSalariosMinimos": 10,
         "usosPermitidos": ["moradia", "locacao_tradicional"],
-        "observacao": "O playbook apresenta esta faixa ao lead como 'de 6 a 10 salários mínimos'. Decreto municipal 63.130/2024, alterado pelo 64.244/2025: comprador com renda familiar comprovada na faixa (certidão); por 10 anos, locação só para família enquadrada, com certidão e cláusula no contrato, aluguel até 30% da renda máxima da faixa; aluguel de curta duração (Airbnb) fora do regime e proibido segundo a Prefeitura."
+        "observacao": "O playbook apresenta esta faixa ao lead como 'de 6 a 10 salários mínimos'. Decreto municipal 63.130/2024, alterado pelo 64.244/2025: comprador com renda familiar comprovada na faixa (certidão); por 10 anos, locação só para família enquadrada, com certidão e cláusula no contrato, aluguel até 30% da renda máxima da faixa; aluguel de curta duração (Airbnb) fora do regime e proibido segundo a Prefeitura.",
+        "precoMin": 458321
       },
       {
         "codigoInterno": "HIS-2",
         "rotuloCliente": "unidades para renda familiar de até 6 salários mínimos",
         "tetoRendaSalariosMinimos": 6,
         "usosPermitidos": ["moradia", "locacao_tradicional"],
-        "observacao": "Decreto municipal 63.130/2024, alterado pelo 64.244/2025: comprador com renda familiar comprovada na faixa (certidão); por 10 anos, locação só para família enquadrada, com certidão e cláusula no contrato, aluguel até 30% da renda máxima da faixa; aluguel de curta duração (Airbnb) fora do regime e proibido segundo a Prefeitura."
+        "observacao": "Decreto municipal 63.130/2024, alterado pelo 64.244/2025: comprador com renda familiar comprovada na faixa (certidão); por 10 anos, locação só para família enquadrada, com certidão e cláusula no contrato, aluguel até 30% da renda máxima da faixa; aluguel de curta duração (Airbnb) fora do regime e proibido segundo a Prefeitura.",
+        "precoMin": 321929
       }
     ],
     "faixasRenda": [
@@ -135,7 +155,8 @@
       "vagas": {
         "disponibilidade": "algumas_unidades",
         "exposicao": "reativo",
-        "textoCliente": "Há vagas de garagem apenas para unidades selecionadas, sujeitas à disponibilidade na tabela vigente."
+        "textoCliente": "Há unidades com e sem vaga. Consulte a disponibilidade.",
+        "observacao": "Têm 1 vaga as unidades de 1 e 2 dormitórios de mercado livre. O 1 dormitório de mercado livre está sem unidade disponível no momento."
       },
       "usosPermitidos": {
         "valores": ["moradia", "locacao_tradicional", "locacao_temporada"],
@@ -144,18 +165,36 @@
     },
     "lazerEServicos": {
       "itens": [
-        "piscina coberta",
-        "piscina externa",
-        "academia",
-        "mini mercado",
-        "lavanderia",
-        "salão de jogos",
-        "salão de festas",
-        "lounge",
-        "Sky Gourmet no rooftop"
+        "3º subsolo: bicicletário, lavanderia e lazer descoberto",
+        "2º subsolo: bicicletário, redário, fire pit e pet place",
+        "1º subsolo: piscina coberta de 20 m, descanso e sauna úmida",
+        "térreo: lobby com lounge, sala delivery, 2 salões de festas (um com copa), fitness e coworking",
+        "19º andar: piscina descoberta",
+        "28º andar: Terraço Pôr do Sol",
+        "39º andar: salão de jogos e mirantes Paulista-Sé e Vale do Anhangabaú",
+        "40º andar: espaço gourmet"
       ]
     },
-    "pontosReferencia": [],
+    "pontosReferencia": [
+      {
+        "nome": "Metrô Anhangabaú",
+        "distanciaM": 550,
+        "minutos": 7,
+        "modo": "a_pe"
+      },
+      {
+        "nome": "Metrô Sé",
+        "distanciaM": 700,
+        "minutos": 9,
+        "modo": "a_pe"
+      },
+      {
+        "nome": "Metrô Japão-Liberdade",
+        "distanciaM": 750,
+        "minutos": 10,
+        "modo": "a_pe"
+      }
+    ],
     "fatos": [
       {
         "id": "pronto_para_morar",
@@ -184,7 +223,7 @@
       {
         "id": "unidade_46m2_video",
         "tema": "tipologias",
-        "texto": "O apartamento de 46 m² dos vídeos é uma unidade decorada de referência. A grade vigente é de 25,02 m² e 43,26 m².",
+        "texto": "O apartamento de 46 m² dos vídeos é uma unidade decorada de referência. A grade vigente tem studios de 24 e 30 m², 1 dormitório de 43 m² e 2 dormitórios de 43 a 45 m².",
         "exposicao": "reativo"
       },
       {
@@ -194,22 +233,34 @@
         "exposicao": "reativo"
       },
       {
+        "id": "seguranca_predio",
+        "tema": "seguranca",
+        "texto": "O prédio tem portaria blindada (portas e vidros), clausura nos portões de pedestres e veículos, infraestrutura para câmeras, proteção perimetral e gerador para áreas comuns, elevadores e portões.",
+        "exposicao": "reativo"
+      },
+      {
         "id": "portaria_24h",
         "tema": "seguranca",
-        "texto": null,
+        "texto": "Não temos confirmação de que a portaria funcione 24 horas. Não afirme portaria 24h: diga que não tem essa informação confirmada e que o especialista responde.",
         "exposicao": "reativo"
       },
       {
         "id": "condominio_iptu",
         "tema": "custos",
-        "texto": null,
+        "texto": "Valores mensais de referência (nov/2026), sujeitos a alteração. Studio de 24 m²: condomínio de cerca de R$ 320 a R$ 330 e IPTU de cerca de R$ 83 a R$ 85. Studio de 30 m²: condomínio de cerca de R$ 410 a R$ 420 e IPTU de cerca de R$ 107. 1 e 2 dormitórios sem vaga: condomínio de cerca de R$ 570 a R$ 600 e IPTU de cerca de R$ 148 a R$ 155. 1 e 2 dormitórios com vaga: condomínio de cerca de R$ 720 a R$ 750 e IPTU de cerca de R$ 188 a R$ 195.",
         "exposicao": "reativo"
       },
       {
         "id": "sauna_mirante",
         "tema": "lazer",
-        "texto": null,
+        "texto": "A sauna é úmida e fica no 1º subsolo, junto com a piscina coberta e o descanso. Os mirantes Paulista-Sé e Vale do Anhangabaú ficam no 39º andar.",
         "exposicao": "reativo"
+      },
+      {
+        "id": "areas_comuns_entrega",
+        "tema": "lazer",
+        "texto": "As áreas comuns são entregues equipadas e decoradas, com wi-fi.",
+        "exposicao": "proativo"
       },
       {
         "id": "regras_faixas_renda",
@@ -218,6 +269,12 @@
         "exposicao": "reativo",
         "fonte": "Decreto municipal 63.130/2024, arts. 5º a 7º-A, com as alterações do Decreto 64.244/2025; critérios de renda e certidão na Portaria SEHAB 61/2024",
         "observacao": "O texto não diz de quando contam os 10 anos de propósito. O decreto conta da expedição do certificado de conclusão (o Habite-se); a Lei 16.050/2014, art. 47, §8º (Lei 17.975/2023), conta da venda à família enquadrada. A lei prevalece sobre o decreto, mas o agente não precisa citar o marco."
+      },
+      {
+        "id": "tabela_precos",
+        "tema": "preco",
+        "texto": "Preços a partir de, por tipo de unidade. Unidades para renda familiar de até 6 salários mínimos: studio de 24 m² a partir de R$ 321.929. Unidades para renda familiar de até 10 salários mínimos: studio de 30 m² a partir de R$ 458.321; 1 dormitório (43 m²) e 2 dormitórios (43 a 45 m²) a partir de R$ 571.992. Unidades de mercado livre: studio de 24 m² a partir de R$ 400.852; 2 dormitórios com vaga (43 m²) a partir de R$ 793.029; 1 dormitório sem unidade disponível no momento.",
+        "exposicao": "reativo"
       },
       {
         "id": "teto_venda_faixas_renda",
@@ -231,24 +288,24 @@
       {
         "tema": "seguranca",
         "perguntaAntes": "Sua preocupação é mais com a chegada e a saída, com o entorno do prédio ou com a região em geral?",
-        "respostaAprovada": "A região passa por um processo de revitalização e reocupação institucional, incluindo a transferência da sede do Governo do Estado para o Centro. No entorno há base do Smart Sampa, vigilância contínua e movimento diário de servidores, advogados e estudantes. E o prédio tem mini mercado, lavanderia e lazer completo, o que reduz a necessidade de sair."
+        "respostaAprovada": "A região passa por um processo de revitalização e reocupação institucional, incluindo a transferência da sede do Governo do Estado para o Centro. No entorno há base do Smart Sampa, vigilância contínua e movimento diário de servidores, advogados e estudantes. O prédio tem portaria blindada, clausura nos portões de pedestres e veículos e proteção perimetral, além de lavanderia, sala delivery e lazer completo, o que reduz a necessidade de sair."
       },
       {
         "tema": "vaga",
-        "respostaAprovada": "Temos vagas para unidades selecionadas, sujeitas à disponibilidade na tabela vigente. O especialista verifica quais unidades com vaga estão disponíveis na visita ou na reunião online.",
+        "respostaAprovada": "Temos unidades com e sem vaga. Consulte a disponibilidade: o especialista verifica quais unidades com vaga estão disponíveis na visita ou na reunião online.",
         "observacao": "Registrar se o lead usa carro."
       },
       {
         "tema": "metragem",
-        "respostaAprovada": "O studio tem 25,02 m² e o 2 dormitórios tem 43,26 m², onde dá para retirar um quarto e ampliar o living. O condomínio funciona como extensão do apartamento, com Sky Gourmet no rooftop, lounge, duas piscinas, academia, mini mercado, lavanderia, salão de jogos e salão de festas."
+        "respostaAprovada": "O studio tem de 24 a 30 m², o 1 dormitório tem 43 m², com a sala ampliada, e o 2 dormitórios tem de 43 a 45 m². O condomínio funciona como extensão do apartamento, com espaço gourmet no 40º andar, Terraço Pôr do Sol, piscinas coberta e descoberta, fitness, coworking, salão de jogos e salões de festas, tudo entregue equipado e decorado."
       },
       {
         "tema": "lojas_terreo",
-        "respostaAprovada": "O prédio tem espaços comerciais no térreo, mas a venda é só das unidades residenciais, studios de 25,02 m² e 2 dormitórios de 43,26 m²."
+        "respostaAprovada": "O prédio tem espaços comerciais no térreo, mas a venda é só das unidades residenciais: studios, 1 e 2 dormitórios."
       },
       {
         "tema": "unidade_46m2",
-        "respostaAprovada": "A unidade do vídeo é um decorado de referência. A grade vigente tem studios de 25,02 m² e 2 dormitórios de 43,26 m², e a disponibilidade exata o especialista confere na tabela."
+        "respostaAprovada": "A unidade do vídeo é um decorado de referência. A grade vigente tem studios de 24 e 30 m², 1 dormitório de 43 m² e 2 dormitórios de 43 a 45 m², e a disponibilidade exata o especialista confere na tabela."
       },
       {
         "tema": "mobilia",
@@ -264,12 +321,11 @@
       },
       {
         "tema": "condominio_iptu_financiamento",
-        "respostaAprovada": "Esses valores variam conforme a metragem e o perfil de compra. Na visita ou na reunião online, o especialista abre a tabela atualizada com a previsão de condomínio e a simulação."
+        "respostaAprovada": "Como referência, o condomínio vai de cerca de R$ 320 por mês no studio de 24 m² a cerca de R$ 750 no 2 dormitórios com vaga, e o IPTU de cerca de R$ 83 a R$ 195 por mês. São valores de referência, sujeitos a alteração. A simulação do financiamento o especialista faz na visita ou na reunião online."
       },
       {
         "tema": "lazer_sauna_mirante",
-        "respostaAprovada": "A torre tem 40 pavimentos, com Sky Gourmet no rooftop, lounge, duas piscinas, academia, mini mercado, lavanderia, salão de jogos e salão de festas. Na visita apresentamos todos os espaços e como cada um funciona.",
-        "observacao": "Não confirmar sauna nem mirante enquanto sauna_mirante estiver a_validar."
+        "respostaAprovada": "A torre tem 40 pavimentos, com piscina coberta de 20 m e sauna úmida no 1º subsolo, piscina descoberta no 19º andar, Terraço Pôr do Sol no 28º, salão de jogos e mirantes Paulista-Sé e Vale do Anhangabaú no 39º e espaço gourmet no 40º, além de fitness, coworking e salões de festas. Na visita apresentamos todos os espaços."
       }
     ]
   },
@@ -355,9 +411,9 @@
       "categoriasElegiveis": ["R2V", "HMP", "HIS-2"],
       "formatosAtendimento": ["visita_presencial"],
       "argumentosLocais": [
-        "Perto do Metrô Anhangabaú, do Bixiga e do Teatro Renault.",
+        "A 7 minutos a pé do Metrô Anhangabaú, perto do Bixiga e do Teatro Renault.",
         "Visitas todos os dias, inclusive fim de semana.",
-        "Para a objeção de metragem: Sky Gourmet, lounge, salão de festas, salão de jogos, academia e duas piscinas como extensão do apartamento."
+        "Para a objeção de metragem: espaço gourmet, Terraço Pôr do Sol, lounge, salões de festas, salão de jogos, fitness e duas piscinas como extensão do apartamento."
       ],
       "instrucoesPorPolitica": [
         "composicaoRenda: se a política aceitar a soma, ofereça-a quando quem participa da compra não alcançar a faixa, sem prometer aprovação. Se a política não tiver resposta, não diga que somar rendas facilita (a soma pode ultrapassar o teto da faixa) e diga que o especialista confirma."
@@ -408,7 +464,7 @@
       "formatosAtendimento": ["reuniao_online", "visita_presencial"],
       "argumentosLocais": [
         "Perto da Câmara, da OAB, do TRE, do Teatro Renault e do Fórum João Mendes: demanda jurídica e cultural contínua no entorno.",
-        "7 elevadores, mini mercado, academia, piscinas e Sky Gourmet."
+        "7 elevadores, fitness, coworking, piscinas e espaço gourmet, com as áreas comuns entregues equipadas e decoradas."
       ],
       "instrucoesPorPolitica": [
         "locacaoTemporada: use como argumento principal e no gancho ('com Airbnb liberado'), sempre ligada às unidades de mercado livre e sem prometer diária, ocupação ou retorno.",
@@ -455,8 +511,8 @@
       "categoriasElegiveis": ["R2V", "HMP", "HIS-2"],
       "formatosAtendimento": ["reuniao_online", "visita_presencial"],
       "argumentosLocais": [
-        "Perto do Metrô Anhangabaú.",
-        "Lavanderia, mini mercado, academia, piscinas coberta e externa, 7 elevadores e Sky Gourmet.",
+        "A 7 minutos a pé do Metrô Anhangabaú.",
+        "Lavanderia, sala delivery, fitness, coworking, piscinas coberta e descoberta, 7 elevadores e espaço gourmet.",
         "Reunião online antes da próxima viagem, ou visita quando estiver na cidade."
       ],
       "instrucoesPorPolitica": [
