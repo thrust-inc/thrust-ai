@@ -102,8 +102,17 @@ export async function executarConversa(
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
 
+    const foraDeResponder = await cliente.eventos.findMany({
+      where: { entidade: 'Turns', entidadeId: turno.turnId, tipo: 'turno.texto_fora_de_tool' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { dados: true },
+    });
+
     passos.push({
       lead: texto,
+      ...(foraDeResponder.length
+        ? { foraDeResponder: foraDeResponder.map((e) => String((e.dados as { texto?: unknown }).texto ?? '')) }
+        : {}),
       agente: novas.map((m) => (m.origem === 'agente' ? (m.texto ?? '') : `[aviso automático] ${m.texto ?? ''}`)),
       tools: tools.map((t) => ({ nome: t.tool, args: t.args, resultado: t.result })),
       turno: turn.lastError ? `${status}: ${turn.lastError}` : status,

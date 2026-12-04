@@ -134,8 +134,11 @@ function detalheResultado(r: ResultadoEval): string {
         .map((t) => `<div class="tool">${esc(t.nome)} → ${esc(resumoResultado(t.resultado))}</div>`)
         .join('');
       const agente = (p.agente ?? []).map((m) => `<div class="msg agente">${esc(m)}</div>`).join('');
+      const fora = (p.foraDeResponder ?? [])
+        .map((t) => `<div class="tool">fora de responder, o lead não recebeu: ${esc(t)}</div>`)
+        .join('');
       const turno = p.turno && p.turno !== 'ok' ? `<div class="tool">turno: ${esc(p.turno)}</div>` : '';
-      return `<div class="msg lead">${esc(p.lead)}</div>${tools}${agente}${turno}`;
+      return `<div class="msg lead">${esc(p.lead)}</div>${tools}${fora}${agente}${turno}`;
     })
     .join('');
   const lista = verificacoes

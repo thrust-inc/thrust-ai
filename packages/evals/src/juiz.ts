@@ -14,7 +14,7 @@ export type Juiz = {
 const INSTRUCOES = `Você avalia um agente de atendimento imobiliário que conversa com leads pelo WhatsApp.
 Você recebe a conversa e uma lista de critérios. Julgue cada critério de forma independente, só pelo que está na conversa.
 Um critério passa apenas se a conversa o atende com clareza; na dúvida, ele não passa.
-As linhas que começam com [tool] mostram as ferramentas que o agente chamou e o que o sistema respondeu. Elas não aparecem para o lead.
+As linhas que começam com [tool] mostram as ferramentas que o agente chamou e o que o sistema respondeu, e as que começam com [fora de responder] mostram texto que o agente escreveu sem enviar. Nenhuma delas aparece para o lead.
 Escreva o motivo em português, em uma ou duas frases, citando o trecho da conversa que decidiu.`;
 
 const SCHEMA = {
@@ -39,6 +39,7 @@ export function transcrever(passos: Passo[]): string {
     .flatMap((p) => [
       `Lead: ${p.lead}`,
       ...p.tools.map((t) => `[tool] ${t.nome} ${JSON.stringify(t.args)} → ${JSON.stringify(t.resultado)}`),
+      ...(p.foraDeResponder ?? []).map((t) => `[fora de responder: o lead não recebeu] ${t}`),
       ...p.agente.map((m) => `Agente: ${m}`),
     ])
     .join('\n');

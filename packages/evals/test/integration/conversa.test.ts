@@ -40,6 +40,13 @@ test('a resposta do agente sai pelo simulador e entra no passo, com as tools e o
   assert.deepEqual([c.tokens.entrada, c.tokens.saida, c.tokens.cacheLido], [200, 20, 100]);
 });
 
+test('o texto do modelo fora de responder aparece no passo, sem chegar ao lead (A27)', async () => {
+  const modelo = modeloRoteirizado([{ texto: 'Oi! Como posso te chamar?', chamadas: [] }], { uso: USO });
+  const c = await executarConversa({ db, modelo, canal, relogio }, 'ficticio-jardim-aurora', { mensagens: ['oi'] });
+  assert.deepEqual(c.passos[0]!.agente, []);
+  assert.deepEqual(c.passos[0]!.foraDeResponder, ['Oi! Como posso te chamar?']);
+});
+
 test('ajustarCarga altera o produto antes do import, e o agente recebe a persona alterada', async () => {
   const modelo = modeloRoteirizado([[]], { uso: USO });
   await executarConversa({ db, modelo, canal, relogio }, 'ficticio-mirante-do-rio', {

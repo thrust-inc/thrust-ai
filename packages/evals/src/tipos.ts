@@ -5,7 +5,14 @@ import type { CargaProduto, TokensEval } from '@thrust/domain';
 export type ToolExecutada = { nome: string; args: unknown; resultado: unknown };
 
 /** Uma mensagem do lead e o que veio depois dela: mensagens enviadas e tools do turno. */
-export type Passo = { lead: string; agente: string[]; tools: ToolExecutada[]; turno?: string };
+export type Passo = {
+  lead: string;
+  agente: string[];
+  tools: ToolExecutada[];
+  turno?: string;
+  /** Texto que o modelo escreveu fora de responder: o lead não recebeu (A27). */
+  foraDeResponder?: string[];
+};
 
 /** O estado do banco no fim do caso, para as verificações por regra e para o relatório. */
 export type EstadoFinal = {
