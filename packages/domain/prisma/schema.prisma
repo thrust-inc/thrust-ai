@@ -936,3 +936,58 @@ model Qualificacoes {
 
   @@unique([leadId, produtoId])
 }
+
+// ---------- Evals ----------
+// Resultados das evals do agente (plano, seção Evals). Gravados só no staging; em produção ficam
+// vazias. Globais, sem tenantId: a eval é do sistema. O produto é o nome do arquivo do catálogo, e
+// não uma FK, porque o agente roda num banco local das evals, com outros ids.
+
+model ExecucoesEval {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  iniciadaEm         DateTime  @db.Timestamptz(3)
+  terminadaEm        DateTime? @db.Timestamptz(3) // vazia enquanto roda ou se a execução caiu
+  promptVersion      String // A14
+  modelo             String // A15, modelo do agente
+  modeloJuiz         String
+  commit             String
+  rodadaPor          String
+  repeticoes         Int       @default(3)
+  tokensEntrada      Int       @default(0) // soma do agente em todos os casos
+  tokensSaida        Int       @default(0)
+  tokensCacheLido    Int       @default(0)
+  tokensCacheGravado Int       @default(0)
+  tokensEntradaJuiz  Int       @default(0)
+  tokensSaidaJuiz    Int       @default(0)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(3)
+
+  resultados ResultadosEval[]
+
+  @@index([iniciadaEm])
+}
+
+model ResultadosEval {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  execucaoId         String   @db.Uuid
+  suite              String
+  caso               String
+  produto            String // arquivo do catálogo, ex.: torre-bela-vista
+  repeticao          Int
+  passou             Boolean // todas as verificações passaram
+  conversa           Json // mensagens do lead e do agente, com as tools e os resultados
+  verificacoes       Json // critério, tipo (regra ou juiz), passou, motivo do juiz
+  estadoFinal        Json? // qualificação, visita e handoff no fim do caso
+  erro               String? // falha do runner, não do agente
+  tokensEntrada      Int      @default(0)
+  tokensSaida        Int      @default(0)
+  tokensCacheLido    Int      @default(0)
+  tokensCacheGravado Int      @default(0)
+  tokensEntradaJuiz  Int      @default(0)
+  tokensSaidaJuiz    Int      @default(0)
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
+
+  execucao ExecucoesEval @relation(fields: [execucaoId], references: [id], onDelete: Cascade)
+
+  @@unique([execucaoId, suite, caso, produto, repeticao])
+}
