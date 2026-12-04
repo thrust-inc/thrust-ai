@@ -132,6 +132,52 @@ test('texto do modelo fora de responder fica registrado em Eventos, e o lead nã
   assert.deepEqual(rows[0].dados, { texto: 'Oi! Como posso te chamar?' });
 });
 
+test('texto sem responder volta ao modelo uma vez, avisando que o lead não recebeu, e a resposta sai (A27)', async () => {
+  const modelo = modeloRoteirizado(
+    [
+      { texto: 'Oi! Como posso te chamar?', chamadas: [] },
+      [{ nome: 'responder', argumentos: { texto: 'Oi! Como posso te chamar?' } }],
+      [],
+    ],
+    { uso: USO },
+  );
+  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  assert.equal(r.status, 'ok');
+  const saida = await mensagensDa(pool, conversaId, 'saida');
+  assert.deepEqual(
+    saida.map((m) => m.texto),
+    ['Oi! Como posso te chamar?'],
+  );
+  const segunda = modelo.pedidos[1]!.entrada;
+  const [texto, aviso] = segunda.slice(-2);
+  assert.ok(texto?.tipo === 'mensagem' && texto.papel === 'assistant' && texto.texto === 'Oi! Como posso te chamar?');
+  assert.ok(aviso?.tipo === 'mensagem' && aviso.papel === 'developer' && /não foi enviado/.test(aviso.texto));
+});
+
+test('o runtime insiste uma vez só: texto de novo sem responder termina em silêncio (A27)', async () => {
+  const modelo = modeloRoteirizado(
+    [
+      { texto: 'Oi!', chamadas: [] },
+      { texto: 'Oi de novo!', chamadas: [] },
+    ],
+    { uso: USO },
+  );
+  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  assert.equal(r.status, 'ok');
+  assert.equal(modelo.pedidos.length, 2);
+  assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0);
+});
+
+test('depois de responder, texto solto não volta ao modelo (A27)', async () => {
+  const modelo = modeloRoteirizado(
+    [[{ nome: 'responder', argumentos: { texto: 'Oi!' } }], { texto: 'Pronto, mensagem enviada.', chamadas: [] }],
+    { uso: USO },
+  );
+  await rodarAgente({ db, modelo, relogio }, turno);
+  assert.equal(modelo.pedidos.length, 2);
+  assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 1);
+});
+
 test('turno sem responder é silêncio: termina ok, sem mensagem', async () => {
   const modelo = modeloRoteirizado([[]], { nome: 'modelo-falso', uso: USO });
   const r = await rodarAgente({ db, modelo, relogio }, turno);
