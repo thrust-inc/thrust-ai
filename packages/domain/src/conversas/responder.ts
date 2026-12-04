@@ -27,6 +27,13 @@ const ORIENTACAO: Record<'janela_fechada' | 'opt_out', string> = {
 export type ArgsResponder = { texto: string; categoria?: string };
 
 /**
+ * Sem essa orientação, o modelo não sabia que a mensagem já tinha chegado ao lead: mandava outra
+ * versão dela ou chamava responder vazio para encerrar (A27, visto nas evals).
+ */
+export const ORIENTACAO_ENVIADA =
+  'Mensagem enviada ao lead. Não repita a mensagem nem a pergunta. Se não falta registrar nada, termine o turno sem chamar mais nenhuma tool.';
+
+/**
  * Lança ErroTurnoPerdido (nada gravado) ou ErroTurnoSubstituido (o turno terminou porque chegou
  * mensagem nova do lead). Depois de dois descartes seguidos na conversa, a resposta sai mesmo assim.
  */
@@ -35,7 +42,7 @@ export async function responder(
   turno: TurnoEmCurso,
   args: ArgsResponder,
   relogio: Relogio,
-): Promise<{ ok: true; mensagemId: string } | ErroTool> {
+): Promise<{ ok: true; mensagemId: string; orientacao: string } | ErroTool> {
   const texto = typeof args.texto === 'string' ? args.texto.trim() : '';
   if (!texto || texto.length > LIMITE_TEXTO_RESPOSTA) {
     return {
@@ -76,7 +83,7 @@ export async function responder(
       select: { id: true },
     });
     await enfileirarEnvio(tx, mensagem.id);
-    return { ok: true, mensagemId: mensagem.id } as const;
+    return { ok: true, mensagemId: mensagem.id, orientacao: ORIENTACAO_ENVIADA } as const;
   });
   if (r === 'substituido') throw new ErroTurnoSubstituido(turno.turnId);
   return r;
