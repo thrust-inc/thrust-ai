@@ -105,6 +105,7 @@ test('código de categoria vira o rótulo do cliente, na política e no texto', 
 });
 
 test('produto que não está ativo não é consultado (A24)', async () => {
+  await pool.query(`UPDATE "Produtos" SET status = 'rascunho' WHERE id = $1`, [tbv]);
   const r = await consultar(tbv);
   assert.ok(!r.ok);
   assert.equal(r.codigo, 'parametro_invalido');

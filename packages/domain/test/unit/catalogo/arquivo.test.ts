@@ -10,7 +10,7 @@ test('o arquivo do Torre Bela Vista vira a carga do produto', () => {
   const c = lerArquivoProduto(TBV);
   assert.equal(c.tenant.nome, 'AAM');
   assert.equal(c.produto.codigo, 'torre_bela_vista');
-  assert.equal(c.produto.status, 'rascunho');
+  assert.equal(c.produto.status, 'ativo');
   assert.equal(c.produto.estagioObra, 'pronto');
   assert.equal(c.produto.endereco, 'Rua Maria Paula, 184');
   assert.deepEqual(c.produto.regioesAtendidas, ['Centro']);

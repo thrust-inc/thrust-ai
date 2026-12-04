@@ -44,6 +44,7 @@ test('horários livres agrupados por dia, no fuso do produto (A7)', async () => 
 });
 
 test('produto que não está ativo não tem horários', async () => {
+  await pool.query(`UPDATE "Produtos" SET status = 'rascunho' WHERE id = $1`, [tbv]);
   const r = await obterJanelaVisitas(db.cliente(), tbv, relogio);
   assert.ok(!r.ok);
   assert.equal(r.codigo, 'parametro_invalido');

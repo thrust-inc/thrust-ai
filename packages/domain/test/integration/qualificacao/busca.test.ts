@@ -23,9 +23,11 @@ before(recriarBanco);
 beforeEach(async () => {
   await limparTabelas(pool);
   ids = {};
-  // Aurora: Zona Sul, faixa de renda sempre. Mirante: Manaus, prazo até 12 meses. TBV: rascunho.
+  // Aurora: Zona Sul, faixa de renda sempre. Mirante: Manaus, prazo até 12 meses. TBV: forçado a rascunho.
   for (const nome of ['ficticio-jardim-aurora.json', 'ficticio-mirante-do-rio.json', 'torre-bela-vista.json']) {
-    const c = lerArquivoProduto(ler(nome));
+    const a = ler(nome);
+    if (nome === 'torre-bela-vista.json') a.produto.status = 'rascunho';
+    const c = lerArquivoProduto(a);
     ids[c.produto.codigo] = (await importarProduto(db, c, relogio)).produtoId;
   }
   // Dois clones do Aurora, para passar de 3 produtos compatíveis.
