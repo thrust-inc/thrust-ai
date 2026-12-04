@@ -61,9 +61,7 @@ test('cada item da lista bloqueia sozinho', () => {
 
 test('o que não bloqueia vira aviso: política, objeção e fato sem resposta, rótulo do atendente', () => {
   const r = avaliarProdutoCompleto(lerArquivoProduto(arquivo('torre-bela-vista.json')));
-  const avisos = r.avisos.join('\n');
-  assert.match(avisos, /política permuta sem resposta/);
-  assert.doesNotMatch(avisos, /composicao_renda/, 'a AAM aceita compor renda');
+  assert.deepEqual(r.avisos, [], 'o Torre Bela Vista não tem item sem resposta');
 
   const semComposicao = arquivo('torre-bela-vista.json');
   semComposicao.produto.politicas.composicaoRenda = { aceita: null, maximoPessoas: null };
@@ -78,6 +76,7 @@ test('o que não bloqueia vira aviso: política, objeção e fato sem resposta, 
   a.produto.fatos.push({ id: 'portaria_24h', tema: 'seguranca' });
   delete a.produto.rotuloAtendente;
   const avisosAurora = avaliarProdutoCompleto(lerArquivoProduto(a)).avisos.join('\n');
+  assert.match(avisosAurora, /política locacao_temporada sem resposta/);
   assert.match(avisosAurora, /objeção acessibilidade sem resposta/);
   assert.match(avisosAurora, /fato portaria_24h sem texto/);
   assert.match(avisosAurora, /rótulo do atendente/);

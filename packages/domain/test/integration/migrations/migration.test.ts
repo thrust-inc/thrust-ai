@@ -35,6 +35,13 @@ test('a migration aplica do zero num banco vazio', async () => {
     const tipo = await pool.query(`SELECT 1 FROM pg_type WHERE typname = 'StatusValidacao'`);
     assert.equal(tipo.rowCount, 0);
 
+    // Permuta não é política do catálogo.
+    const politicas = await pool.query(`SELECT unnest(enum_range(NULL::"TipoPolitica"))::text AS v`);
+    assert.deepEqual(
+      politicas.rows.map((r) => r.v),
+      ['locacao_temporada', 'composicao_renda', 'vagas', 'usos_permitidos'],
+    );
+
     const graphile = await pool.query(`SELECT 1 FROM pg_namespace WHERE nspname = 'graphile_worker'`);
     assert.equal(graphile.rowCount, 1);
   } finally {

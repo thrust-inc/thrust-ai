@@ -51,7 +51,6 @@ test('políticas viram linhas por tipo, com o valor sem os campos de controle', 
   assert.deepEqual(politicas.map((p) => p.tipo).sort(), [
     'composicao_renda',
     'locacao_temporada',
-    'permuta',
     'usos_permitidos',
     'vagas',
   ]);
@@ -62,10 +61,22 @@ test('políticas viram linhas por tipo, com o valor sem os campos de controle', 
   const composicao = politicas.find((p) => p.tipo === 'composicao_renda')!;
   assert.deepEqual(composicao.valor, { aceita: true, maximoPessoas: 3 });
   assert.match(composicao.textoCliente!, /compor renda.*até 3 pessoas/);
-  const permuta = politicas.find((p) => p.tipo === 'permuta')!;
-  assert.deepEqual(permuta.valor, { aceita: null }, 'política sem resposta');
-  assert.equal(permuta.textoCliente, null);
-  assert.equal(permuta.exposicao, 'reativo', 'sem exposição no arquivo, a política é reativa');
+  const a = copia();
+  a.produto.politicas.vagas = { disponibilidade: null };
+  const vagas = lerArquivoProduto(a).politicas.find((p) => p.tipo === 'vagas')!;
+  assert.deepEqual(vagas.valor, { disponibilidade: null }, 'política sem resposta');
+  assert.equal(vagas.textoCliente, null);
+  assert.equal(vagas.exposicao, 'reativo', 'sem exposição no arquivo, a política é reativa');
+});
+
+test('permuta não é política do catálogo', () => {
+  const a = copia();
+  a.produto.politicas.permuta = { aceita: false };
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) =>
+      e instanceof ErroArquivoProduto && e.problemas.includes('produto.politicas.permuta: política desconhecida'),
+  );
 });
 
 test('personas: as 4 com trilha e a padrão, com as instruções por política indexadas pelo tipo', () => {

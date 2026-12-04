@@ -44,7 +44,8 @@ test('sem tema: o resumo traz só o que é proativo, e a lista de temas', async 
     'unidades para renda familiar de até 3 salários mínimos',
     'unidades sem limite de renda',
   ]);
-  assert.ok(r.temas.includes('localizacao') && r.temas.includes('custos') && r.temas.includes('permuta'));
+  assert.ok(!r.temas.includes('permuta'));
+  assert.ok(r.temas.includes('localizacao') && r.temas.includes('custos') && r.temas.includes('composicao_renda'));
   assert.ok(!r.temas.includes('comercial'), 'tema só de fato interno não aparece');
 });
 
