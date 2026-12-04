@@ -60,9 +60,12 @@ test('políticas viram linhas por tipo, com o valor sem os campos de controle', 
   assert.equal(temporada.exposicao, 'proativo');
   assert.ok(!('status' in temporada), 'o catálogo não tem status: item preenchido vale');
   const composicao = politicas.find((p) => p.tipo === 'composicao_renda')!;
-  assert.deepEqual(composicao.valor, { aceita: null, maximoPessoas: null }, 'política sem resposta');
-  assert.equal(composicao.textoCliente, null);
-  assert.equal(composicao.exposicao, 'reativo', 'sem exposição no arquivo, a política é reativa');
+  assert.deepEqual(composicao.valor, { aceita: true, maximoPessoas: null });
+  assert.match(composicao.textoCliente!, /compor renda/);
+  const permuta = politicas.find((p) => p.tipo === 'permuta')!;
+  assert.deepEqual(permuta.valor, { aceita: null }, 'política sem resposta');
+  assert.equal(permuta.textoCliente, null);
+  assert.equal(permuta.exposicao, 'reativo', 'sem exposição no arquivo, a política é reativa');
 });
 
 test('personas: as 4 com trilha e a padrão, com as instruções por política indexadas pelo tipo', () => {

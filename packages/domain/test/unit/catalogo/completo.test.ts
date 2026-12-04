@@ -62,9 +62,16 @@ test('cada item da lista bloqueia sozinho', () => {
 test('o que não bloqueia vira aviso: política, objeção e fato sem resposta, rótulo do atendente', () => {
   const r = avaliarProdutoCompleto(lerArquivoProduto(arquivo('torre-bela-vista.json')));
   const avisos = r.avisos.join('\n');
-  assert.match(avisos, /política composicao_renda sem resposta/);
   assert.match(avisos, /política permuta sem resposta/);
-  assert.match(avisos, /persona casal: a instrução de composicao_renda depende de uma política sem resposta/);
+  assert.doesNotMatch(avisos, /composicao_renda/, 'a AAM aceita compor renda');
+
+  const semComposicao = arquivo('torre-bela-vista.json');
+  semComposicao.produto.politicas.composicaoRenda = { aceita: null, maximoPessoas: null };
+  delete semComposicao.produto.politicas.composicaoRenda.textoCliente;
+  assert.match(
+    avaliarProdutoCompleto(lerArquivoProduto(semComposicao)).avisos.join('\n'),
+    /persona casal: a instrução de composicao_renda depende de uma política sem resposta/,
+  );
 
   const a = structuredClone(AURORA);
   a.produto.objecoes.push({ tema: 'acessibilidade' });
