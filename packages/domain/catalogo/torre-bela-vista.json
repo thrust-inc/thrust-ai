@@ -146,8 +146,10 @@
         "textoCliente": "As unidades de mercado livre podem ser usadas para locação por temporada (Airbnb), conforme a convenção."
       },
       "composicaoRenda": {
-        "aceita": null,
-        "maximoPessoas": null
+        "aceita": true,
+        "maximoPessoas": null,
+        "exposicao": "reativo",
+        "textoCliente": "É possível compor renda para a compra. Nas unidades das faixas de renda, a renda familiar somada precisa ficar dentro da faixa."
       },
       "permuta": {
         "aceita": null
@@ -409,7 +411,7 @@
         "Para a objeção de metragem: espaço gourmet, Terraço Pôr do Sol, lounge, salões de festas, salão de jogos, fitness e duas piscinas como extensão do apartamento."
       ],
       "instrucoesPorPolitica": [
-        "composicaoRenda: se a política aceitar a soma, ofereça-a quando quem participa da compra não alcançar a faixa, sem prometer aprovação. Se a política não tiver resposta, não diga que somar rendas facilita (a soma pode ultrapassar o teto da faixa) e trate como tema sem resposta."
+        "composicaoRenda: quando quem participa da compra não alcançar a renda necessária, ofereça compor renda, sem prometer aprovação. Nas unidades das faixas de renda, a renda familiar somada precisa ficar dentro da faixa: não diga que somar rendas facilita o enquadramento."
       ]
     },
     {
