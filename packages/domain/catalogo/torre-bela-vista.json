@@ -241,7 +241,7 @@
       {
         "id": "portaria_24h",
         "tema": "seguranca",
-        "texto": "Não temos confirmação de que a portaria funcione 24 horas. Não afirme portaria 24h: diga que não tem essa informação confirmada e que o especialista responde.",
+        "texto": "Não temos confirmação de que a portaria funcione 24 horas. Não afirme portaria 24h: trate como tema sem resposta, que é tratado na próxima etapa do atendimento.",
         "exposicao": "reativo"
       },
       {
@@ -409,7 +409,7 @@
         "Para a objeção de metragem: espaço gourmet, Terraço Pôr do Sol, lounge, salões de festas, salão de jogos, fitness e duas piscinas como extensão do apartamento."
       ],
       "instrucoesPorPolitica": [
-        "composicaoRenda: se a política aceitar a soma, ofereça-a quando quem participa da compra não alcançar a faixa, sem prometer aprovação. Se a política não tiver resposta, não diga que somar rendas facilita (a soma pode ultrapassar o teto da faixa) e diga que o especialista confirma."
+        "composicaoRenda: se a política aceitar a soma, ofereça-a quando quem participa da compra não alcançar a faixa, sem prometer aprovação. Se a política não tiver resposta, não diga que somar rendas facilita (a soma pode ultrapassar o teto da faixa) e trate como tema sem resposta."
       ]
     },
     {

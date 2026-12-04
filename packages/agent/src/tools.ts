@@ -189,7 +189,7 @@ const tools: Tool[] = [
   {
     nome: 'consultarProduto',
     descricao:
-      'Consulta um tema do produto, entre os temas listados no contexto. Item com semResposta não tem resposta aprovada: não improvise, diga que o especialista confirma.',
+      'Consulta um tema do produto, entre os temas listados no contexto. Item com semResposta não tem resposta aprovada: não improvise, diga que é tratado na próxima etapa do atendimento e siga a qualificação.',
     parametros: schema({ tema: { type: 'string', description: 'Um dos temas do produto.' }, produtoId: PRODUTO_ID }, [
       'tema',
     ]),
