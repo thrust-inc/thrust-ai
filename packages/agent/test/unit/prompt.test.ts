@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { lerArquivoProduto } from '@thrust/domain';
-import { INSTRUCOES, DEFINICOES_TOOLS } from '../../src/index.ts';
+import { INSTRUCOES, DEFINICOES_TOOLS, lerNucleo } from '../../src/index.ts';
 
 const pasta = new URL('../../../domain/catalogo/', import.meta.url);
 const cargas = readdirSync(pasta)
@@ -21,6 +21,17 @@ const proibidos = cargas.flatMap((c) => [
 const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const cita = (texto: string, termo: string) =>
   new RegExp(`(?<![\\p{L}\\d_-])${escapar(termo)}(?![\\p{L}\\d_-])`, 'iu').test(texto);
+
+test('o prompt do núcleo vem de prompts/nucleo.md', () => {
+  const arquivo = readFileSync(new URL('../../prompts/nucleo.md', import.meta.url), 'utf8');
+  assert.equal(INSTRUCOES, arquivo.trim());
+  assert.match(INSTRUCOES, /^# Quem você é/);
+});
+
+test('sem o arquivo do núcleo, ou com ele vazio, a leitura falha e o worker não sobe', () => {
+  assert.throws(() => lerNucleo(new URL('../../prompts/nao-existe.md', import.meta.url)), /prompt do núcleo/);
+  assert.throws(() => lerNucleo(new URL('data:text/plain,')), /prompt do núcleo/);
+});
 
 test('o prompt do núcleo não contém o nome de nenhum produto, persona ou código de categoria do catálogo', () => {
   assert.ok(proibidos.length > 20);

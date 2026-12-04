@@ -9,7 +9,7 @@ import {
   mensagensDa,
 } from '../../../domain/test/integration/conversa.ts';
 import { criarDb, relogioFixo, pegarTurnPendente, type TurnoEmCurso } from '@thrust/domain';
-import { rodarAgente, modeloRoteirizado } from '../../src/index.ts';
+import { rodarAgente, modeloRoteirizado, INSTRUCOES } from '../../src/index.ts';
 
 const db = criarDb(novoPool());
 const pool = novoPool();
@@ -72,6 +72,26 @@ test('o modelo não vê os ids no schema da tool, e recebe o histórico e o reto
   assert.ok(
     retorno?.tipo === 'resultado' && JSON.parse(retorno.saida).ok === true,
     'o retorno da tool volta ao modelo',
+  );
+});
+
+test('a entrada vem na ordem do cache: instruções fixas, histórico e contexto do turno', async () => {
+  const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi!' } }], []], { uso: USO });
+  await rodarAgente({ db, modelo, relogio }, turno);
+
+  const [primeiro, segundo] = modelo.pedidos;
+  assert.equal(primeiro!.instrucoes, INSTRUCOES, 'as instruções não levam o contexto do turno');
+  const ultimo = primeiro!.entrada.at(-1)!;
+  assert.ok(ultimo.tipo === 'mensagem' && ultimo.papel === 'developer', 'o contexto fecha a entrada');
+  assert.match(ultimo.texto, /^# Contexto do turno/);
+  const historico = primeiro!.entrada.slice(0, -1);
+  assert.ok(historico.length > 0);
+  assert.ok(historico.every((i) => i.tipo === 'mensagem' && i.papel !== 'developer'));
+  // Na ida seguinte do mesmo turno, o prefixo é o mesmo, e as tools vêm depois do contexto.
+  assert.deepEqual(segundo!.entrada.slice(0, primeiro!.entrada.length), primeiro!.entrada);
+  assert.deepEqual(
+    segundo!.entrada.slice(primeiro!.entrada.length).map((i) => i.tipo),
+    ['chamada', 'resultado'],
   );
 });
 
