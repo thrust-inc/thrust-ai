@@ -11,3 +11,5 @@ packages/domain/src/generated/
 apps/web/next-env.d.ts
 .do/*.local.yaml
 packages/evals/relatorios/
+# Certificados (CA do banco) ficam fora do repositório
+*.crt
