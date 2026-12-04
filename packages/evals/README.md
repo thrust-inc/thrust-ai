@@ -25,6 +25,7 @@ npm run evals -- --suite regras_duras           # uma suíte
 npm run evals -- --caso humano --repeticoes 1   # casos com "humano" no nome, uma vez
 npm run evals -- --produto torre-bela-vista     # um produto
 npm run evals:relatorio                         # gera o HTML da última execução e abre no navegador
+npm run evals:relatorio -- --execucao <id>      # o HTML de uma execução, comparada com a anterior a ela
 ```
 
 O relatório compara a última execução com a anterior. O HTML fica em `packages/evals/relatorios/`, fora do git, e pode ser gerado de novo a qualquer momento.

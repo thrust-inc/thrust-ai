@@ -4,5 +4,6 @@ export {
   registrarResultadoEval,
   finalizarExecucaoEval,
   ultimasExecucoesEval,
+  execucaoEvalComAnterior,
 } from './resultados.ts';
 export type { NovaExecucaoEval, NovoResultadoEval, TokensEval, ExecucaoEval, ResultadoEval } from './resultados.ts';

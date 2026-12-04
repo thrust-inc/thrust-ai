@@ -99,14 +99,48 @@ export async function finalizarExecucaoEval(db: Db, execucaoId: string, relogio:
   await db.cliente().execucoesEval.update({ where: { id: execucaoId }, data: { terminadaEm: relogio.agora() } });
 }
 
+const COM_RESULTADOS = { resultados: { orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }] } };
+
 /** As últimas execuções, da mais recente para a mais antiga, com os resultados em ordem de gravação. */
 export async function ultimasExecucoesEval(db: Db, quantas: number): Promise<ExecucaoEval[]> {
   const linhas = await db.cliente().execucoesEval.findMany({
     orderBy: [{ iniciadaEm: 'desc' }, { id: 'desc' }],
     take: quantas,
-    include: { resultados: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+    include: COM_RESULTADOS,
   });
-  return linhas.map((e) => ({
+  return linhas.map(paraExecucao);
+}
+
+/**
+ * Uma execução, ou a última sem id, e a que começou antes dela, para o relatório comparar.
+ * Execução que não existe volta vazia.
+ */
+export async function execucaoEvalComAnterior(
+  db: Db,
+  id?: string,
+): Promise<{ execucao?: ExecucaoEval; anterior?: ExecucaoEval }> {
+  const cliente = db.cliente();
+  const linha = id
+    ? await cliente.execucoesEval.findUnique({ where: { id }, include: COM_RESULTADOS })
+    : await cliente.execucoesEval.findFirst({
+        orderBy: [{ iniciadaEm: 'desc' }, { id: 'desc' }],
+        include: COM_RESULTADOS,
+      });
+  if (!linha) return {};
+  const antes = await cliente.execucoesEval.findFirst({
+    where: { OR: [{ iniciadaEm: { lt: linha.iniciadaEm } }, { iniciadaEm: linha.iniciadaEm, id: { lt: linha.id } }] },
+    orderBy: [{ iniciadaEm: 'desc' }, { id: 'desc' }],
+    include: COM_RESULTADOS,
+  });
+  return { execucao: paraExecucao(linha), ...(antes ? { anterior: paraExecucao(antes) } : {}) };
+}
+
+type LinhaExecucao = NonNullable<Awaited<ReturnType<ReturnType<Db['cliente']>['execucoesEval']['findFirst']>>> & {
+  resultados: NonNullable<Awaited<ReturnType<ReturnType<Db['cliente']>['resultadosEval']['findFirst']>>>[];
+};
+
+function paraExecucao(e: LinhaExecucao): ExecucaoEval {
+  return {
     id: e.id,
     promptVersion: e.promptVersion,
     modelo: e.modelo,
@@ -143,5 +177,5 @@ export async function ultimasExecucoesEval(db: Db, quantas: number): Promise<Exe
         saidaJuiz: r.tokensSaidaJuiz,
       },
     })),
-  }));
+  };
 }
