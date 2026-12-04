@@ -9,7 +9,7 @@ test('a migration aplica do zero num banco vazio', async () => {
     const tabelas = await pool.query(
       `SELECT count(*)::int AS n FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`,
     );
-    assert.equal(tabelas.rows[0].n, 32);
+    assert.equal(tabelas.rows[0].n, 34);
 
     const parciais = await pool.query(
       `SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexdef LIKE '%WHERE%' ORDER BY indexname`,
@@ -41,6 +41,19 @@ test('a migration aplica do zero num banco vazio', async () => {
       politicas.rows.map((r) => r.v),
       ['locacao_temporada', 'composicao_renda', 'vagas', 'usos_permitidos'],
     );
+
+    // Evals: tabelas globais, sem tenantId, com um resultado por caso, produto e repetição.
+    const evals = await pool.query(
+      `SELECT table_name FROM information_schema.columns
+       WHERE table_schema = 'public' AND column_name = 'tenantId' AND table_name IN ('ExecucoesEval', 'ResultadosEval')`,
+    );
+    assert.deepEqual(evals.rows, []);
+    const unico = await pool.query(
+      `SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'ResultadosEval' AND indexdef LIKE 'CREATE UNIQUE%'
+         AND indexname <> 'ResultadosEval_pkey'`,
+    );
+    assert.equal(unico.rowCount, 1);
+    assert.match(unico.rows[0].indexdef, /\("execucaoId", suite, caso, produto, repeticao\)/);
 
     const graphile = await pool.query(`SELECT 1 FROM pg_namespace WHERE nspname = 'graphile_worker'`);
     assert.equal(graphile.rowCount, 1);
