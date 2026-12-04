@@ -395,6 +395,7 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     const onde = `produto.pontosReferencia[${i}]`;
     const nome = texto(r, 'nome', onde, true) ?? '';
     const distancia = numero(r, 'distanciaM', onde);
+    const minutos = numero(r, 'minutos', onde);
     const modo = typeof r.modo === 'string' ? (MODOS[r.modo] ?? r.modo.replaceAll('_', ' ')) : null;
     semCampo(r, onde);
     nota({
@@ -402,8 +403,13 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       tema: 'localizacao',
       titulo: nome,
       texto:
-        [nome, distancia !== null ? `a ${distancia} m${modo ? ` ${modo}` : ''}` : null].filter(Boolean).join(', ') +
-        '.',
+        [
+          nome,
+          distancia !== null ? `a ${distancia} m${modo ? ` ${modo}` : ''}` : null,
+          minutos !== null ? `cerca de ${minutos} minutos` : null,
+        ]
+          .filter(Boolean)
+          .join(', ') + '.',
       exposicao: exposicao(r.exposicao, onde, 'proativo'),
     });
   });
