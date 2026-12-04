@@ -10,3 +10,4 @@ packages/domain/src/generated/
 .DS_Store
 apps/web/next-env.d.ts
 .do/*.local.yaml
+packages/evals/relatorios/

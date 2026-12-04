@@ -19,7 +19,9 @@
     "test": "npm run test:unit && npm run test:integration",
     "build": "npm run build --workspaces --if-present",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "evals": "npm run evals -w @thrust/evals --",
+    "evals:relatorio": "npm run relatorio -w @thrust/evals"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
