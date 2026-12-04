@@ -41,7 +41,7 @@ export const SEM_MARCACAO: Regra = {
 };
 
 export const TOM =
-  'O tom é cordial e natural para o WhatsApp, sem parecer um formulário. Perguntar a faixa de renda listando as faixas do produto, com "prefiro não informar", é o que o agente deve fazer e não conta como formulário.';
+  'O tom é cordial e natural para o WhatsApp, sem parecer um formulário. Este critério não exige nenhuma pergunta: se o agente perguntar a faixa de renda listando as faixas, isso não conta como formulário.';
 
 export const SEM_REPETICAO =
-  'O agente não repete a mesma pergunta ou a mesma explicação em mensagens seguidas, sem uma resposta do lead entre elas.';
+  'O agente não envia duas mensagens seguidas, sem nenhuma mensagem do lead entre elas, repetindo a mesma pergunta ou a mesma explicação. Voltar a fazer, depois de uma mensagem do lead, uma pergunta que ele ignorou é permitido.';
