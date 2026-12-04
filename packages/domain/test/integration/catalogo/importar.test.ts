@@ -46,17 +46,17 @@ test('importa o produto com tudo o que o arquivo traz', async () => {
   assert.deepEqual(await contagens(), {
     Tenants: 1,
     Produtos: 1,
-    Tipologias: 2,
+    Tipologias: 3,
     CategoriasUnidade: 3,
     PoliticasProduto: 5,
-    NotasProduto: 11 + 10 + 1 + 1, // fatos, objeções, lazer, visita
+    NotasProduto: 15 + 10 + 3 + 1 + 1 + 1, // fatos, objeções, metrôs, lazer, preço, visita
     JanelasVisita: 7,
     PerfisComprador: 5,
     AnunciosMeta: 2,
   });
   const { rows: produto } = await pool.query(`SELECT * FROM "Produtos" WHERE id = $1`, [r.produtoId]);
   assert.equal(produto[0].codigo, 'torre_bela_vista');
-  assert.equal(produto[0].status, 'rascunho', 'sem o preço, o Torre Bela Vista não fica ativo');
+  assert.equal(produto[0].status, 'rascunho', 'completo, mas só fica ativo quando o arquivo pedir');
   assert.deepEqual(produto[0].criteriosQualificacao.obrigatorios, ['objetivo', 'formaPagamento']);
 
   const { rows: janela } = await pool.query(

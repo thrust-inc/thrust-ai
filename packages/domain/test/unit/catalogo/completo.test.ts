@@ -15,10 +15,10 @@ test('os dois produtos fictícios estão completos', () => {
   }
 });
 
-test('o Torre Bela Vista está incompleto enquanto falta o preço "a partir de"', () => {
+test('o Torre Bela Vista está completo com o preço "a partir de"', () => {
   const r = avaliarProdutoCompleto(lerArquivoProduto(arquivo('torre-bela-vista.json')));
-  assert.equal(r.completo, false);
-  assert.deepEqual(r.faltando, ['preço "a partir de"']);
+  assert.deepEqual(r.faltando, []);
+  assert.equal(r.completo, true);
 });
 
 test('cada item da lista bloqueia sozinho', () => {

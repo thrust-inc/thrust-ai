@@ -12,21 +12,22 @@ test('o arquivo do Torre Bela Vista vira a carga do produto', () => {
   assert.equal(c.produto.codigo, 'torre_bela_vista');
   assert.equal(c.produto.status, 'rascunho');
   assert.equal(c.produto.estagioObra, 'pronto');
-  assert.equal(c.produto.endereco, 'Rua Dona Maria Paula, 184');
+  assert.equal(c.produto.endereco, 'Rua Maria Paula, 184');
   assert.deepEqual(c.produto.regioesAtendidas, ['Centro']);
   assert.deepEqual(
-    c.tipologias.map((t) => [t.codigo, t.dormitorios, t.areaMinM2]),
+    c.tipologias.map((t) => [t.codigo, t.dormitorios, t.areaMinM2, t.areaMaxM2, t.precoMin]),
     [
-      ['studio', 0, 25.02],
-      ['dois_dormitorios', 2, 43.26],
+      ['studio', 0, 24, 30, 321929],
+      ['um_dormitorio', 1, 43, 43, 571992],
+      ['dois_dormitorios', 2, 43, 45, 571992],
     ],
   );
   assert.deepEqual(
-    c.categorias.map((x) => [x.codigo, x.tetoRendaSm]),
+    c.categorias.map((x) => [x.codigo, x.tetoRendaSm, x.precoMin]),
     [
-      ['R2V', null],
-      ['HMP', 10],
-      ['HIS-2', 6],
+      ['R2V', null, 400852],
+      ['HMP', 10, 458321],
+      ['HIS-2', 6, 321929],
     ],
   );
   assert.deepEqual(c.produto.faixasRenda.at(-1), {
@@ -115,10 +116,26 @@ test('notas: fatos, objeções, pontos de referência, lazer e local da visita',
   assert.match(visita.texto, /no próprio empreendimento.*20 minutos/);
 
   assert.ok(notas.some((n) => n.tema === 'lazer' && /piscina coberta/.test(n.texto)));
+  assert.ok(!notas.some((n) => /mini mercado/i.test(n.texto)), 'o mini mercado saiu da lista oficial');
+
+  const preco = notas.find((n) => n.titulo === 'preco_a_partir_de')!;
+  assert.equal(preco.texto, 'A partir de R$\u00a0321.929,00.');
+  a.produto.precoAPartirDe.valor = null;
   assert.ok(
-    !notas.some((n) => n.tema === 'preco' && n.titulo === 'preco_a_partir_de'),
+    !lerArquivoProduto(a).notas.some((n) => n.titulo === 'preco_a_partir_de'),
     'preço sem valor não vira nota',
   );
+});
+
+test('Torre Bela Vista: metrôs com distância e tempo a pé', () => {
+  const metros = lerArquivoProduto(TBV)
+    .notas.filter((n) => n.tema === 'localizacao')
+    .map((n) => n.texto);
+  assert.deepEqual(metros, [
+    'Metrô Anhangabaú, a 550 m a pé, cerca de 7 minutos.',
+    'Metrô Sé, a 700 m a pé, cerca de 9 minutos.',
+    'Metrô Japão-Liberdade, a 750 m a pé, cerca de 10 minutos.',
+  ]);
 });
 
 test('ponto de referência com o tempo de deslocamento', () => {
