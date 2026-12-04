@@ -10,9 +10,9 @@ Os alertas por e-mail ficam fora da Fase 1. A equipe fica sabendo de handoffs e 
 
 ## Lacunas da spec
 
-A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela Vista acrescentou mais 7 (A19 a A23, B9 e C11), e a etapa 3 acrescentou a A24. As de schema (A19, A20, A23) entraram na migration inicial. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
+A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela Vista acrescentou mais 7 (A19 a A23, B9 e C11), e a etapa 3 acrescentou a A24 e a A25. As de schema (A19, A20, A23) entraram na migration inicial. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
 
-- **A (24 lacunas): regras técnicas incompletas ou contraditórias.** A resolução está adotada e entra no código. Quem discordar deve avisar antes da etapa.
+- **A (25 lacunas): regras técnicas incompletas ou contraditórias.** A resolução está adotada e entra no código. Quem discordar deve avisar antes da etapa.
 - **B (9 lacunas): produto e operação do painel.** A proposta precisa ser confirmada com quem está indicado na coluna Status.
 - **C (11 lacunas): insumos externos e condições do go-live.** Dependem do grupo, do time negocial ou do jurídico.
 
@@ -304,11 +304,13 @@ Itens em ordem de prioridade. Cada um pode esperar pelo motivo indicado. No fim 
 | Restante das 14 suítes de eval e calibração dos parâmetros (C5) | As regras duras já são cobertas na etapa 5. |
 | Teste de falhas completo e runbook | Os casos principais (worker caindo no meio do turno e do envio) são testados nas etapas 2 e 4. |
 | Expurgo de EventosEntrada | Só tem efeito depois de 30 dias de operação. |
+| Parâmetros do sistema editáveis pelo painel (A25) | Sem tela, mudar um parâmetro no banco seria SQL direto, sem teste. Até lá, os valores ficam no código e mudam por commit. |
 
 **Lacunas resolvidas nesta etapa**
 
 | # | Lacuna | Resolução | Status |
 | --- | --- | --- | --- |
+| A25 | Valores que mudam fora do código estão fixos nele. O salário mínimo muda todo ano por decreto e a qualificação precisa do valor vigente na data. O limite de mensagens por hora, a antecedência e o horizonte de visita podem variar por cliente ou por empreendimento. | Salário mínimo numa tabela global própria, `SalariosMinimos` (início de vigência, valor e fonte), com aviso no Sentry quando faltar o valor do ano. Uma `ConfiguracoesTenant` com uma linha por cliente e colunas tipadas (limite de mensagens por hora e, com mais de um cliente, os textos fixos). Antecedência e horizonte de visita como campos do produto. Os valores atuais do código viram o padrão. Sem tabela genérica de chave e valor. Lease, debounce, prazo do turno e as regras de conduta do agente ficam no código. | Adotada |
 | A11 | Só `sem_resposta` e `opt_out` têm momento de gravação definido. `desqualificado`, `qualificado_sem_visita` e `visita_sem_avanco` não correspondem a mudanças de estado da conversa, e não há precedência entre motivos num campo único. | A rotina diária calcula o motivo das conversas sem mensagem do lead há 3 dias e sem visita futura. Precedência: `opt_out` (gravado na hora) > `visita_sem_avanco` > `qualificado_sem_visita` > `desqualificado` > `sem_resposta`. | A confirmar com o growth |
 | B6 | O DASH aparece em itens soltos pela spec, sem uma lista de telas. | Na etapa 5, só as listas de leads qualificados e de visitas. Nesta etapa, as telas da tabela acima. | A confirmar com a equipe Thrust |
 
