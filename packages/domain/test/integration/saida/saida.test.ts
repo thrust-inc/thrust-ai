@@ -63,6 +63,14 @@ async function duasRespostas() {
   return [r1.mensagemId, r2.mensagemId] as const;
 }
 
+test('o retorno de responder diz ao modelo que a mensagem foi enviada e que o turno pode terminar (A27)', async () => {
+  const r = await responder(db, turno, { texto: 'Oi! Como posso te chamar?' }, relogio);
+  assert.ok(r.ok);
+  assert.match(r.orientacao, /enviada ao lead/);
+  assert.match(r.orientacao, /não repita/i);
+  assert.match(r.orientacao, /termine o turno/i);
+});
+
 test('duas mensagens do mesmo turno saem na ordem, mesmo com os jobs fora de ordem', async () => {
   const [, segunda] = await duasRespostas();
   const { canal, enviarTexto } = canalFalso();
