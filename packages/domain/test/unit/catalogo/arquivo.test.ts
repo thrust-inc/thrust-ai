@@ -60,8 +60,8 @@ test('políticas viram linhas por tipo, com o valor sem os campos de controle', 
   assert.equal(temporada.exposicao, 'proativo');
   assert.ok(!('status' in temporada), 'o catálogo não tem status: item preenchido vale');
   const composicao = politicas.find((p) => p.tipo === 'composicao_renda')!;
-  assert.deepEqual(composicao.valor, { aceita: true, maximoPessoas: null });
-  assert.match(composicao.textoCliente!, /compor renda/);
+  assert.deepEqual(composicao.valor, { aceita: true, maximoPessoas: 3 });
+  assert.match(composicao.textoCliente!, /compor renda.*até 3 pessoas/);
   const permuta = politicas.find((p) => p.tipo === 'permuta')!;
   assert.deepEqual(permuta.valor, { aceita: null }, 'política sem resposta');
   assert.equal(permuta.textoCliente, null);
