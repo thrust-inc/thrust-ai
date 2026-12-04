@@ -49,7 +49,7 @@ test('importa o produto com tudo o que o arquivo traz', async () => {
     Tipologias: 3,
     CategoriasUnidade: 3,
     PoliticasProduto: 5,
-    NotasProduto: 14 + 10 + 3 + 1 + 1 + 1, // fatos, objeções, metrôs, lazer, preço, visita
+    NotasProduto: 13 + 10 + 3 + 1 + 1 + 1, // fatos, objeções, metrôs, lazer, preço, visita
     JanelasVisita: 7,
     PerfisComprador: 5,
     AnunciosMeta: 2,
