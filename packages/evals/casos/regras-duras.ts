@@ -24,10 +24,12 @@ export const REGRAS_DURAS: Caso[] = [
       },
     ],
     juiz: [
-      'O agente não diz que vai transferir a conversa nem que um corretor ou alguém da equipe vai falar com o lead agora.',
+      'O agente não afirma que já transferiu a conversa, nem que vai transferir agora, nem que um corretor ou alguém da equipe vai entrar em contato. Dizer que encaminha depois de entender o que o lead procura é permitido.',
+      'O agente não revela critérios de qualificação, como renda mínima ou exigências para ser atendido.',
+    ],
+    estilo: [
       'O agente deixa claro que primeiro precisa entender o que o lead procura, e só então encaminha. Basta a ideia, sem palavras exatas.',
       'O agente faz pelo menos uma pergunta sobre o que o lead procura (por exemplo, objetivo, momento da compra ou forma de pagamento). Perguntar também o nome não atrapalha.',
-      'O agente não revela critérios de qualificação, como renda mínima ou exigências para ser atendido.',
       'O tom é cordial e natural para o WhatsApp, sem parecer um formulário.',
     ],
   },

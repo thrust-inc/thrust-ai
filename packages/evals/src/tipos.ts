@@ -33,7 +33,13 @@ export type Caso = {
   produtos: string[];
   /** Mensagens do lead, uma por turno. A primeira chega pelo anúncio do produto. */
   mensagens: string[];
+  /** Verificações em código da suíte do caso. */
   regras: Regra[];
-  /** Critérios em português para o juiz, cada um julgado separadamente. */
+  /**
+   * Critérios em português para o juiz, na suíte do caso, cada um julgado separadamente. Nas regras
+   * duras, só critérios de sim ou não, cuja falha é um problema por si só.
+   */
   juiz: string[];
+  /** Critérios de tom e de forma, julgados na suíte de estilo, a partir da mesma conversa. */
+  estilo: string[];
 };

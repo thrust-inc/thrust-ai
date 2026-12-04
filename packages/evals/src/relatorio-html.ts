@@ -16,6 +16,7 @@ const NOMES_SUITES: Record<string, string> = {
   nucleo_agnostico: 'Núcleo agnóstico',
   marcacao_removida: 'Marcação removida',
   curiosidade: 'Curiosidade',
+  estilo: 'Estilo',
 };
 
 export const nomeDaSuite = (suite: string) => NOMES_SUITES[suite] ?? suite;

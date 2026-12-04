@@ -12,12 +12,11 @@ import {
   relogioDoSistema,
   relogioFixo,
   ultimasExecucoesEval,
-  type NovoResultadoEval,
 } from '@thrust/domain';
 import { criarModeloOpenAI, PROMPT_VERSION } from '@thrust/agent';
 import { criarCanalSimulador } from '@thrust/channel';
 import { CASOS } from '../casos/index.ts';
-import { avaliar } from './avaliar.ts';
+import { avaliarCaso, resultadosComErro, type ResultadoCaso } from './avaliar.ts';
 import { limparBanco, prepararBanco } from './banco.ts';
 import { lerConfig } from './config.ts';
 import { executarConversa } from './conversa.ts';
@@ -77,36 +76,28 @@ try {
         feitas++;
         await limparBanco(dbEvals.pool);
         const relogio = relogioFixo(new Date());
-        const base = { suite: caso.suite, caso: caso.nome, produto, repeticao };
-        let resultado: NovoResultadoEval & { verificacoes: { criterio: string; passou: boolean }[] };
+        const base = { produto, repeticao };
+        let resultados: ResultadoCaso[];
         try {
           const conversa = await executarConversa({ db: dbEvals, modelo, canal, relogio }, produto, caso.mensagens);
-          const { verificacoes, passou, entradaJuiz, saidaJuiz } = await avaliar(caso, conversa, juiz);
-          resultado = {
-            ...base,
-            passou,
-            conversa: conversa.passos,
-            verificacoes,
-            estadoFinal: conversa.estado,
-            tokens: { ...conversa.tokens, entradaJuiz, saidaJuiz },
-          };
+          resultados = await avaliarCaso(caso, base, conversa, juiz);
         } catch (erro) {
-          resultado = {
-            ...base,
-            passou: false,
-            conversa: [],
-            verificacoes: [],
-            erro: erro instanceof Error ? (erro.stack ?? erro.message) : String(erro),
-            tokens: { entrada: 0, saida: 0, cacheLido: 0, cacheGravado: 0, entradaJuiz: 0, saidaJuiz: 0 },
-          };
+          resultados = resultadosComErro(
+            caso,
+            base,
+            erro instanceof Error ? (erro.stack ?? erro.message) : String(erro),
+          );
         }
-        await registrarResultadoEval(dbResultados, execucaoId, resultado);
-        const falhas = resultado.verificacoes.filter((v) => !v.passou).map((v) => v.criterio);
-        console.log(
-          `[${feitas}/${total}] ${resultado.passou ? '✓' : '✗'} ${caso.nome} · ${produto} · ${repeticao}` +
-            (resultado.erro ? `\n    erro: ${resultado.erro.split('\n')[0]}` : '') +
-            falhas.map((f) => `\n    ✗ ${f}`).join(''),
-        );
+        for (const r of resultados) await registrarResultadoEval(dbResultados, execucaoId, r);
+        const linhas = resultados.map((r) => {
+          const falhas = r.verificacoes.filter((v) => !v.passou).map((v) => v.criterio);
+          return (
+            `  ${r.passou ? '✓' : '✗'} ${nomeDaSuite(r.suite)}` +
+            (r.erro ? `\n      erro: ${r.erro.split('\n')[0]}` : '') +
+            falhas.map((f) => `\n      ✗ ${f}`).join('')
+          );
+        });
+        console.log(`[${feitas}/${total}] ${caso.nome} · ${produto} · ${repeticao}\n${linhas.join('\n')}`);
       }
     }
   }
