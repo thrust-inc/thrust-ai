@@ -105,7 +105,11 @@ test('notas: fatos, objeções, pontos de referência, lazer e local da visita',
 
   const portaria = notas.find((n) => n.titulo === 'portaria_24h')!;
   assert.equal(portaria.tipo, 'fato');
-  assert.match(portaria.texto, /não.*confirmad.*especialista/s, 'sem confirmação, o agente não afirma portaria 24h');
+  assert.match(
+    portaria.texto,
+    /não.*confirmação.*próxima etapa do atendimento/is,
+    'sem confirmação, o agente não afirma portaria 24h',
+  );
 
   const seguranca = por('objecao').find((n) => n.tema === 'seguranca')!;
   assert.match(seguranca.perguntaAntes!, /chegada e a saída/);
@@ -122,10 +126,7 @@ test('notas: fatos, objeções, pontos de referência, lazer e local da visita',
   const preco = notas.find((n) => n.titulo === 'preco_a_partir_de')!;
   assert.equal(preco.texto, 'A partir de R$\u00a0321.929,00.');
   a.produto.precoAPartirDe.valor = null;
-  assert.ok(
-    !lerArquivoProduto(a).notas.some((n) => n.titulo === 'preco_a_partir_de'),
-    'preço sem valor não vira nota',
-  );
+  assert.ok(!lerArquivoProduto(a).notas.some((n) => n.titulo === 'preco_a_partir_de'), 'preço sem valor não vira nota');
 });
 
 test('Torre Bela Vista: metrôs com distância e tempo a pé', () => {
