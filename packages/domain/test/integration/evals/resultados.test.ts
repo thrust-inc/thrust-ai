@@ -8,6 +8,7 @@ import {
   registrarResultadoEval,
   finalizarExecucaoEval,
   ultimasExecucoesEval,
+  execucaoEvalComAnterior,
   type NovoResultadoEval,
 } from '../../../src/index.ts';
 
@@ -90,4 +91,25 @@ test('ultimasExecucoesEval devolve as mais recentes primeiro, com os resultados'
   assert.equal(anterior!.id, antiga);
   assert.equal(anterior!.resultados[0]!.passou, false);
   assert.deepEqual(anterior!.resultados[0]!.conversa, [{ lead: 'quero falar com um corretor' }]);
+});
+
+test('execucaoEvalComAnterior devolve a execução pedida e a que veio antes dela', async () => {
+  const primeira = await iniciarExecucaoEval(db, EXECUCAO, relogio);
+  relogio.avancar(60_000);
+  const segunda = await iniciarExecucaoEval(db, EXECUCAO, relogio);
+  await registrarResultadoEval(db, segunda, resultado());
+  relogio.avancar(60_000);
+  const terceira = await iniciarExecucaoEval(db, EXECUCAO, relogio);
+
+  const pedida = await execucaoEvalComAnterior(db, segunda);
+  assert.equal(pedida.execucao?.id, segunda);
+  assert.equal(pedida.execucao?.resultados.length, 1);
+  assert.equal(pedida.anterior?.id, primeira);
+
+  const ultima = await execucaoEvalComAnterior(db);
+  assert.equal(ultima.execucao?.id, terceira);
+  assert.equal(ultima.anterior?.id, segunda);
+
+  assert.deepEqual(await execucaoEvalComAnterior(db, primeira).then((r) => r.anterior), undefined);
+  assert.equal((await execucaoEvalComAnterior(db, '00000000-0000-0000-0000-000000000000')).execucao, undefined);
 });
