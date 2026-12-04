@@ -6,13 +6,13 @@ Roda casos de conversa no agente real (prompt, modelo, GUARD, tools e DOMAIN) e 
 
 No `.env` da raiz:
 
-| Variável                         | O que é                                                                                                                        |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL_EVALS`             | Banco local onde o agente roda. É apagado a cada caso, e o nome precisa terminar em `_evals`. O runner cria o banco se faltar. |
-| `EVALS_RESULTADOS_URL`           | Banco onde os resultados ficam: a conexão direta do staging.                                                                   |
-| `EVALS_RESULTADOS_CA_CERT`       | CA do banco do staging (em Settings, no painel da DigitalOcean).                                                               |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | Os mesmos do worker: o agente roda com o modelo de produção.                                                                   |
-| `EVALS_MODELO_JUIZ`              | Modelo do juiz, diferente do agente e mais forte.                                                                              |
+| Variável                         | O que é                                                                                                                                                                                  |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL_EVALS`             | Banco onde o agente roda. É apagado a cada caso, então o runner só aceita um banco local (`localhost`, `127.0.0.1` ou `::1`) com o nome terminado em `_evals`, e cria o banco se faltar. |
+| `EVALS_RESULTADOS_URL`           | Banco onde os resultados ficam: a conexão direta do staging.                                                                                                                             |
+| `EVALS_RESULTADOS_CA_CERT`       | CA do banco do staging (em Settings, no painel da DigitalOcean).                                                                                                                         |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | Os mesmos do worker: o agente roda com o modelo de produção.                                                                                                                             |
+| `EVALS_MODELO_JUIZ`              | Modelo do juiz, diferente do agente e mais forte.                                                                                                                                        |
 
 Para conectar no banco do staging, o seu IP precisa estar nas fontes confiáveis do banco ([staging.md](../../docs/staging.md), passo 8).
 

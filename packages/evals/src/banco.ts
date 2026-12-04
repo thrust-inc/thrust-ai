@@ -1,14 +1,20 @@
 // Banco local das evals: o agente roda nele, e ele é apagado a cada caso. Para não apagar outro
-// banco por engano, o nome dele precisa terminar em _evals.
+// banco por engano, como o do staging numa troca de URLs, o runner só aceita um banco local, com o
+// nome terminado em _evals.
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { runMigrations } from 'graphile-worker';
 
 const raizDomain = fileURLToPath(new URL('../../domain', import.meta.url));
+const HOSTS_LOCAIS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 export function conferirUrlEvals(url: string): void {
-  const nome = new URL(url).pathname.replace(/^\//, '');
+  const u = new URL(url);
+  if (!HOSTS_LOCAIS.has(u.hostname)) {
+    throw new Error(`o banco das evals é apagado a cada caso e precisa ser local (veio o host "${u.hostname}")`);
+  }
+  const nome = u.pathname.replace(/^\//, '');
   if (!nome.endsWith('_evals')) {
     throw new Error(
       `o banco das evals é apagado a cada caso, e o nome dele precisa terminar em _evals (veio "${nome}")`,
@@ -47,6 +53,9 @@ export async function prepararBanco(url: string): Promise<void> {
 
 /** Apaga os dados entre os casos, sem refazer o schema. */
 export async function limparBanco(pool: pg.Pool): Promise<void> {
+  conferirUrlEvals(pool.options.connectionString ?? '');
+  const { rows: atual } = await pool.query<{ nome: string }>('SELECT current_database() AS nome');
+  if (!atual[0]?.nome.endsWith('_evals')) throw new Error(`limparBanco recusou o banco "${atual[0]?.nome}"`);
   const { rows } = await pool.query<{ tablename: string }>(
     `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`,
   );
