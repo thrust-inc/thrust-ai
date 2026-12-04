@@ -2,6 +2,8 @@
 // últimas mensagens. Data e hora no fuso do produto ativo, perfil, produto (só o que é proativo e
 // tem texto, mais os temas), persona e gancho do anúncio, dados e qualificações do lead e visitas.
 // O enquadramento (A21) não entra: ele é da ficha do especialista.
+// Quando a persona tem instrução sobre uma política, a política vem junto, mesmo reativa ou sem
+// resposta (A26): o núcleo manda seguir a política, e o modelo precisa ver as duas.
 import type { Cliente, Transacao } from '../base/index.ts';
 import {
   consultarProduto,
@@ -49,11 +51,17 @@ export interface ContextoTurno {
   visitas: { id: string; produto: string; dataHora: string; status: string }[];
 }
 
-async function resumo(db: Cliente | Transacao, produtoId: string) {
+async function resumo(db: Cliente | Transacao, produtoId: string, politicasDaPersona: string[]) {
   const r = await consultarProduto(db, { produtoId });
   if (!r.ok || r.tipo !== 'resumo') return null;
   const comTexto = (i: ItemProduto) => i.resposta !== null || i.detalhes !== undefined;
-  return { ...r.produto, itens: r.itens.filter(comTexto), temas: r.temas };
+  const itens = r.itens.filter(comTexto);
+  for (const tema of politicasDaPersona) {
+    if (itens.some((i) => i.tipo === 'politica' && i.tema === tema)) continue;
+    const doTema = await consultarProduto(db, { produtoId, tema });
+    if (doTema.ok && doTema.tipo === 'tema') itens.push(...doTema.itens.filter((i) => i.tipo === 'politica'));
+  }
+  return { ...r.produto, itens, temas: r.temas };
 }
 
 const CAMPOS_DADOS = [
@@ -134,7 +142,8 @@ export async function montarContextoTurno(
   }));
   const foco = perfil.visitaEmFoco ? visitasCtx.find((v) => v.id === perfil.visitaEmFoco!.id) : undefined;
 
-  const resumoProduto = produtoAtivoId ? await resumo(db, produtoAtivoId) : null;
+  const politicasDaPersona = Object.keys(anuncio.persona?.instrucoesPorPolitica ?? {}).filter((t) => t !== 'geral');
+  const resumoProduto = produtoAtivoId ? await resumo(db, produtoAtivoId, politicasDaPersona) : null;
   const f = formatarNoFuso(agora, fuso);
   return {
     contexto: {
