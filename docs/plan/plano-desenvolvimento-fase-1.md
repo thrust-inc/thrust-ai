@@ -324,7 +324,7 @@ O go-live com leads reais depende de:
 
 - [ ] Acessos de produção do grupo recebidos e testados (C2).
 - [ ] Ficha e critérios do produto do piloto carregados (B9).
-- [ ] Pendências de dados do produto do piloto resolvidas, no mínimo o preço "a partir de" (C11).
+- [x] Pendências de dados do produto do piloto resolvidas, no mínimo o preço "a partir de" (C11).
 - [ ] Templates aprovados (C3). Sem eles, confirmação, lembrete e verificação não saem fora da janela.
 - [ ] Parecer de LGPD aplicado ao prompt e ao fluxo (C4).
 - [ ] Evals das regras duras passando com o prompt e o modelo de produção (C5).
@@ -336,7 +336,7 @@ O go-live com leads reais depende de:
 | --- | --- | --- | --- |
 | C4 | A spec diz que a LGPD (decisão 7) não impede o desenvolvimento. Ela impede o go-live? O aviso ao lead de que o perfil é repassado à incorporadora muda o prompt. | Tratar como condição do go-live com leads reais. | A confirmar com o jurídico |
 | C6 | A spec não define como o piloto entra: quantos anúncios e produtos, por quanto tempo, com que acompanhamento. | 1 produto e 1 campanha por 2 semanas, com a equipe lendo todas as conversas e um critério de expansão. | A confirmar com o growth |
-| C11 | O Torre Bela Vista chegou com 10 pendências de dados ([mapa, seção 5](../mapa-ingestao-torre-bela-vista.md#5-pendências-de-dados-bloqueiam-o-go-live)). A locação por temporada (B9), a janela e a duração das visitas já foram confirmadas, e restam 8: preço, portaria, condomínio e IPTU, sauna e mirante, distâncias, vagas, ganchos por criativo e a forma como o ID do anúncio chega. | Tudo fica em branco no catálogo, e o agente diz que o especialista confirma. Sem preço, o agente não responde a pergunta mais comum do lead, então ele bloqueia o go-live. Criativos cuja persona depende de uma política sem resposta não rodam até a confirmação. | Pedido enviado, aguardando o time negocial |
+| C11 | O Torre Bela Vista chegou com 10 pendências de dados ([mapa, seção 5](../mapa-ingestao-torre-bela-vista.md#5-pendências-de-dados-bloqueiam-o-go-live)). A locação por temporada (B9), a janela e a duração das visitas já foram confirmadas. Em 04/dez/2026 chegaram preço, condomínio e IPTU, sauna e mirante, distâncias, áreas comuns e vagas; a portaria 24h segue sem confirmação. | O que chegou está no catálogo, e o Torre Bela Vista passa no gate de produto completo. O agente não afirma portaria 24h: diz que não tem a informação e que o especialista responde. O que falta (ganchos por criativo, forma como o ID do anúncio chega, composição de renda e permuta) fica em branco, e o agente diz que o especialista confirma. Criativos cuja persona depende de uma política sem resposta não rodam até a confirmação. | Preço recebido. Faltam ganchos, ID do anúncio, composição de renda e permuta |
 
 ## Riscos
 

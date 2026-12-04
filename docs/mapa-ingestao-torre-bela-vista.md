@@ -56,7 +56,7 @@ Fontes lidas:
 
 ### 3.2 Contexto do produto (tool)
 
-Políticas (locação por temporada, composição de renda, permuta, vagas, usos permitidos), endereço, status "pronto", escopo residencial (lojas do térreo fora da venda), tipologias (25,02 m² e 43,26 m² com opção de retirar um quarto), categorias de unidade com teto de renda, usos permitidos e rótulo, lazer e serviços, pontos de referência com distância, janela de visitas e formatos, preço "a partir de", mobília (memorial + pacotes), unidade de 46 m² dos vídeos, respostas aprovadas às 9 objeções, restrições (portaria 24h, sauna e mirante) e pendências.
+Políticas (locação por temporada, composição de renda, permuta, vagas, usos permitidos), endereço, status "pronto", escopo residencial (lojas do térreo fora da venda), tipologias (studio de 24 e 30 m², 1 dormitório de 43 m², que é o 2 dormitórios com um quarto removido para ampliar a sala, e 2 dormitórios de 43 a 45 m²), categorias de unidade com teto de renda, usos permitidos e rótulo, lazer e serviços, pontos de referência com distância, janela de visitas e formatos, preço "a partir de", mobília (memorial + pacotes), unidade de 46 m² dos vídeos, respostas aprovadas às 10 objeções, condomínio e IPTU de referência, segurança do prédio (sem afirmar portaria 24h) e pendências.
 
 Item preenchido vale, e item em branco não tem resposta: o agente diz que o especialista confirma. O que falta confirmar fica na seção 5, fora do catálogo. Cada fato leva a exposição, que resolve parte das divergências abaixo:
 
@@ -181,12 +181,17 @@ A regra entra como fato `regras_faixas_renda` (reativo), e a resposta aprovada s
 
 Consolidado dos dois checklists com o que faltou nos materiais. No catálogo, item preenchido vale e item em branco não tem resposta, então o que está aqui fica em branco no `torre-bela-vista.json` até ser confirmado, e o agente diz que o especialista confirma.
 
-1. Preço "a partir de" por tipologia e por categoria de unidade.
-2. Portaria 24h (confirmação formal da AAM). O playbook afirma "Portaria 24h".
-3. Condomínio e IPTU de referência, com periodicidade.
-4. Regras de acesso à sauna e ao mirante. O playbook cita sauna e mirante no 39º e no 40º andares.
-5. Distâncias e nomes oficiais das áreas comuns. As distâncias a pé do playbook, por confirmar: Câmara Municipal 200 m, OAB-SP 220 m, TRE-SP 400 m, Teatro Renault 400 m, Faculdade de Direito da USP (São Francisco) 550 m, Metrô Anhangabaú 550 m, Fórum João Mendes 650 m e Metrô Sé 770 m. Os argumentos locais das personas dizem só "perto de", sem a distância.
-6. Quais unidades têm vaga.
+Os itens 1 a 6 chegaram do time negocial em 04/dez/2026 e estão no catálogo:
+
+1. **Preço "a partir de":** R$ 321.929 no produto, com a tabela por tipologia e categoria no fato `tabela_precos` (o 1 dormitório de mercado livre está sem unidade disponível). O 1 e o 2 dormitórios HMP saem a partir de R$ 571.992, acima do teto de venda do HMP (R$ 537.672,71); fica o valor informado pela equipe.
+2. **Portaria 24h:** sem confirmação. O agente não afirma portaria 24h: diz que não tem a informação confirmada e que o especialista responde. Os itens de segurança do prédio confirmados ficam no fato `seguranca_predio`.
+3. **Condomínio e IPTU:** valores mensais de referência de nov/2026 por tipologia e vaga, sempre como "valores de referência, sujeitos a alteração".
+4. **Sauna e mirante:** sauna úmida no 1º subsolo, mirantes no 39º andar. Horários e regras de uso ficam fora do atendimento, por ser detalhe que ele não precisa ter.
+5. **Distâncias e áreas comuns:** Metrô Anhangabaú (550 m, 7 min a pé), Sé (700 m, 9 min) e Japão-Liberdade (750 m, 10 min), e os nomes oficiais das áreas comuns por pavimento. O mini mercado saiu, porque não consta da lista oficial. As demais distâncias do playbook não foram confirmadas, e as personas citam esses locais só como "perto de".
+6. **Vagas:** têm vaga as unidades de 1 e 2 dormitórios de mercado livre. Para o lead, sempre "unidades com e sem vaga, consulte a disponibilidade".
+
+Seguem pendentes:
+
 7. **Ganchos por criativo:** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.
 8. Como o ID do anúncio chega (referral da Meta ou código no texto pré-preenchido).
 9. Composição de renda: se a AAM aceita somar rendas e em quais condições. O playbook proíbe dizer que somar rendas facilita, porque a soma pode ultrapassar o teto da faixa.
