@@ -4,3 +4,4 @@ package-lock.json
 docs/
 **/migrations/**
 **/next-env.d.ts
+packages/agent/prompts/

@@ -11,7 +11,7 @@ export type SchemaParametros = {
 export type DefinicaoTool = { nome: string; descricao: string; parametros: SchemaParametros };
 
 export type ItemEntrada =
-  | { tipo: 'mensagem'; papel: 'user' | 'assistant'; texto: string }
+  | { tipo: 'mensagem'; papel: 'user' | 'assistant' | 'developer'; texto: string }
   | { tipo: 'chamada'; callId: string; nome: string; argumentos: string }
   | { tipo: 'resultado'; callId: string; saida: string };
 

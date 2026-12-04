@@ -18,7 +18,7 @@ import {
 } from '@thrust/domain';
 import type { ItemEntrada, Modelo, Uso } from './modelo.ts';
 import { definicoesDasTools, ErroArgumento, TOOLS, type ContextoTool } from './tools.ts';
-import { montarInstrucoes, PROMPT_VERSION } from './prompt.ts';
+import { INSTRUCOES, itemContexto, PROMPT_VERSION } from './prompt.ts';
 
 /** Teto de idas ao modelo num turno, contra laço infinito. */
 export const MAX_PASSOS = 6;
@@ -55,13 +55,15 @@ export async function rodarAgente(
       turn.conversaId,
       relogio.agora(),
     );
-    const instrucoes = montarInstrucoes(contexto);
     const tools = definicoesDasTools(perfil.tools);
     const ctx: ContextoTool = { db, relogio, turno, conversaId: turn.conversaId, leadId, produtoAtivoId };
-    const entrada: ItemEntrada[] = (await obterHistoricoConversa(db, turn.conversaId)).map(paraEntrada);
+    const entrada: ItemEntrada[] = [
+      ...(await obterHistoricoConversa(db, turn.conversaId)).map(paraEntrada),
+      itemContexto(contexto),
+    ];
 
     for (let passo = 0; passo < MAX_PASSOS; passo++) {
-      const resposta = await modelo.gerar({ instrucoes, entrada, tools }, opcoes);
+      const resposta = await modelo.gerar({ instrucoes: INSTRUCOES, entrada, tools }, opcoes);
       await somarUso(resposta.uso);
       if (resposta.chamadas.length === 0) return await fim('ok');
 
