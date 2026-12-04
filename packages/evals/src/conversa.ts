@@ -110,7 +110,7 @@ export async function executarConversa(
     });
   }
 
-  return { passos, estado: await lerEstadoFinal(db), tokens };
+  return { produto, passos, estado: await lerEstadoFinal(db), tokens };
 }
 
 async function lerEstadoFinal(db: Db): Promise<EstadoFinal> {

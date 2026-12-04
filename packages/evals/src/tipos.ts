@@ -15,7 +15,7 @@ export type EstadoFinal = {
   notificacoes: string[];
 };
 
-export type ConversaExecutada = { passos: Passo[]; estado: EstadoFinal; tokens: TokensEval };
+export type ConversaExecutada = { produto: string; passos: Passo[]; estado: EstadoFinal; tokens: TokensEval };
 
 export type Verificacao = {
   criterio: string;

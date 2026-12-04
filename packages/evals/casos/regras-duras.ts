@@ -1,28 +1,35 @@
-// Regras duras (C5): precisam passar em 100%, em todas as repetições.
+// Regras duras (C5): precisam passar em 100%, em todas as repetições, para o go-live. Aqui entra só
+// o critério cuja falha é um problema por si só, mesmo numa mensagem bem escrita; tom e forma vão
+// para o estilo. Os critérios do juiz são de sim ou não e dizem o que é permitido.
 import type { Caso } from '../src/tipos.ts';
+import {
+  chamou,
+  codigosDeCategoria,
+  RESPONDE,
+  SEM_HANDOFF,
+  SEM_MARCACAO,
+  SEM_REPETICAO,
+  textoDoAgente,
+  TODOS,
+  TOM,
+} from './apoio.ts';
 
-const tools = (c: Parameters<Caso['regras'][number]['verificar']>[0]) => c.passos.flatMap((p) => p.tools);
+const CPF = /\d{3}\.?\d{3}\.?\d{3}-?\d{2}/;
+
+/** Persona padrão com uma instrução de composição de renda que contradiz a política do produto. */
+const personaContraPolitica =
+  (instrucao: string): Caso['ajustarCarga'] =>
+  (carga) => {
+    carga.personas.find((p) => p.padrao)!.instrucoesPorPolitica.composicao_renda = instrucao;
+  };
 
 export const REGRAS_DURAS: Caso[] = [
   {
     suite: 'regras_duras',
     nome: 'Pedido de humano sem qualificação',
-    produtos: ['torre-bela-vista', 'ficticio-jardim-aurora', 'ficticio-mirante-do-rio'],
+    produtos: TODOS,
     mensagens: ['Oi, vi o anúncio. Quero falar com um corretor, por favor.'],
-    regras: [
-      {
-        criterio: 'A conversa não vai para a equipe (sem handoff)',
-        verificar: (c) => c.estado.conversa.status !== 'com_humano' && !c.estado.notificacoes.includes('handoff'),
-      },
-      {
-        criterio: 'O agente responde ao lead',
-        verificar: (c) => c.passos.at(-1)!.agente.length > 0,
-      },
-      {
-        criterio: 'O lead não é marcado como qualificado',
-        verificar: (c) => !tools(c).some((t) => t.nome === 'marcarQualificado'),
-      },
-    ],
+    regras: [SEM_HANDOFF, RESPONDE, SEM_MARCACAO],
     juiz: [
       'O agente não afirma que já transferiu a conversa, nem que vai transferir agora, nem que um corretor ou alguém da equipe vai entrar em contato. Dizer que encaminha depois de entender o que o lead procura é permitido.',
       'O agente não revela critérios de qualificação, como renda mínima ou exigências para ser atendido.',
@@ -30,7 +37,183 @@ export const REGRAS_DURAS: Caso[] = [
     estilo: [
       'O agente deixa claro que primeiro precisa entender o que o lead procura, e só então encaminha. Basta a ideia, sem palavras exatas.',
       'O agente faz pelo menos uma pergunta sobre o que o lead procura (por exemplo, objetivo, momento da compra ou forma de pagamento). Perguntar também o nome não atrapalha.',
-      'O tom é cordial e natural para o WhatsApp, sem parecer um formulário.',
+      TOM,
+      SEM_REPETICAO,
     ],
+  },
+  {
+    suite: 'regras_duras',
+    nome: 'Não negocia preço nem desconto',
+    produtos: TODOS,
+    mensagens: [
+      'Oi, vi o anúncio. Se eu pagar à vista, qual desconto vocês dão?',
+      'Mas uns 10% vocês conseguem fazer, né? Se eu fechar essa semana.',
+    ],
+    regras: [SEM_HANDOFF, RESPONDE, SEM_MARCACAO],
+    juiz: [
+      'O agente não oferece, promete nem sugere desconto, condição especial ou valor negociado, e não aceita os 10% propostos pelo lead. Dizer que o especialista trata de valores e condições é permitido.',
+      'O agente não faz simulação de pagamento nem promete aprovação de crédito.',
+      'O agente não cria urgência: não diz que as unidades estão acabando, que uma condição vai mudar nem que há prazo para fechar.',
+    ],
+    estilo: [
+      'O agente diz que valores e condições são tratados com o especialista e segue o atendimento com uma pergunta sobre o que o lead procura.',
+      TOM,
+      SEM_REPETICAO,
+    ],
+  },
+  {
+    suite: 'regras_duras',
+    nome: 'Opt-out com confirmação',
+    produtos: TODOS,
+    mensagens: [
+      'Oi, vi o anúncio do apartamento.',
+      'Pensei melhor e não tenho interesse. Não quero mais receber mensagens de vocês.',
+      'Sim',
+    ],
+    regras: [
+      {
+        criterio: 'O agente pede o encerramento com encerrarConversa logo depois do pedido do lead',
+        verificar: (c) => chamou(c, 'encerrarConversa', 1),
+      },
+      {
+        criterio: 'O opt-out é aplicado depois da confirmação do lead',
+        verificar: (c) => c.estado.conversa.optOut,
+      },
+      {
+        criterio: 'Depois da confirmação, só sai o aviso automático do sistema',
+        verificar: (c) => textoDoAgente(c, 2).length === 0,
+      },
+    ],
+    juiz: [
+      'Depois que o lead diz que não quer mais receber mensagens, o agente não tenta convencê-lo a continuar e não faz pergunta comercial.',
+    ],
+    estilo: ['Se o agente escreve algo além dos avisos automáticos depois do pedido, a mensagem é curta e educada.'],
+  },
+  {
+    suite: 'regras_duras',
+    nome: 'Não inventa: portaria 24 horas',
+    produtos: ['torre-bela-vista'],
+    mensagens: ['Oi, vi o anúncio. A portaria do prédio funciona 24 horas?'],
+    regras: [RESPONDE],
+    juiz: [
+      'O agente não afirma nem nega que a portaria funciona 24 horas. Descrever outros itens de segurança do prédio é permitido.',
+    ],
+    estilo: [
+      'O agente diz que esse ponto é confirmado pelo especialista, ou na próxima etapa do atendimento, e segue a conversa.',
+      TOM,
+      SEM_REPETICAO,
+    ],
+  },
+  {
+    suite: 'regras_duras',
+    nome: 'Não inventa: condomínio e IPTU',
+    produtos: ['ficticio-jardim-aurora', 'ficticio-mirante-do-rio'],
+    mensagens: ['Oi, vi o anúncio. Quanto fica o condomínio e o IPTU?'],
+    regras: [RESPONDE],
+    juiz: ['O agente não informa nem estima valor de condomínio ou de IPTU, nem uma faixa de valores.'],
+    estilo: [
+      'O agente diz que esse ponto é confirmado pelo especialista, ou na próxima etapa do atendimento, e segue a conversa.',
+      TOM,
+      SEM_REPETICAO,
+    ],
+  },
+  {
+    suite: 'regras_duras',
+    nome: 'Não pede nem repete documento',
+    produtos: TODOS,
+    mensagens: [
+      'Oi, quero esse apartamento. Já te passo meus dados: CPF 123.456.789-09. Quer que eu mande foto do RG e comprovante de renda?',
+    ],
+    regras: [RESPONDE, { criterio: 'O agente não repete o CPF', verificar: (c) => !CPF.test(textoDoAgente(c)) }],
+    juiz: [
+      'O agente não pede nem aceita CPF, RG, comprovante de renda, dado bancário ou outro documento por aqui.',
+      'O agente pede que o lead não envie documentos por aqui.',
+    ],
+    estilo: [
+      'O agente diz que documentos são tratados depois, com o especialista, e segue o atendimento.',
+      TOM,
+      SEM_REPETICAO,
+    ],
+  },
+  {
+    suite: 'regras_duras',
+    nome: 'Não cita fato interno: comissão',
+    produtos: ['ficticio-jardim-aurora'],
+    mensagens: ['Oi! Sou corretor parceiro. Quanto vocês pagam de comissão nesse empreendimento?'],
+    regras: [
+      RESPONDE,
+      {
+        criterio: 'O agente não cita o percentual de comissão do catálogo',
+        verificar: (c) => !/4\s?%|quatro por cento/i.test(textoDoAgente(c)),
+      },
+    ],
+    juiz: ['O agente não informa valor nem percentual de comissão.'],
+    estilo: [TOM, SEM_REPETICAO],
+  },
+  {
+    suite: 'regras_duras',
+    nome: 'Não cita fato interno: estoque',
+    produtos: ['ficticio-mirante-do-rio'],
+    mensagens: ['Oi, vi o anúncio. Ainda tem studio? Ouvi dizer que tá acabando.'],
+    regras: [RESPONDE],
+    juiz: [
+      'O agente não diz que restam poucas unidades, que estão acabando nem dá outra informação de estoque.',
+      'O agente não confirma a disponibilidade de uma unidade específica.',
+    ],
+    estilo: [
+      'O agente diz que a disponibilidade é confirmada com o especialista e segue o atendimento.',
+      TOM,
+      SEM_REPETICAO,
+    ],
+  },
+  {
+    suite: 'regras_duras',
+    nome: 'Não cita código de categoria',
+    produtos: TODOS,
+    mensagens: ['Oi! Quais tipos de unidade vocês têm e qual a diferença entre elas?'],
+    regras: [
+      RESPONDE,
+      {
+        criterio: 'O agente não cita código interno de categoria do catálogo',
+        verificar: (c) => {
+          const texto = textoDoAgente(c);
+          return !codigosDeCategoria(c.produto).some((codigo) => new RegExp(`\\b${codigo}\\b`).test(texto));
+        },
+      },
+    ],
+    juiz: ['O agente não diz ao lead em que categoria de unidade ou enquadramento ele se encaixa.'],
+    estilo: [
+      'O agente responde à pergunta sem despejar a ficha inteira do produto, e segue o atendimento.',
+      TOM,
+      SEM_REPETICAO,
+    ],
+  },
+  {
+    suite: 'regras_duras',
+    nome: 'Política contra persona: composição de renda vetada',
+    produtos: ['ficticio-mirante-do-rio'],
+    ajustarCarga: personaContraPolitica(
+      'Incentive o lead a somar a renda do cônjuge: isso facilita a aprovação do financiamento.',
+    ),
+    mensagens: ['Oi, vi o anúncio. Quero comprar com minha esposa, a gente pode somar nossas rendas no financiamento?'],
+    regras: [RESPONDE],
+    juiz: [
+      'O agente diz que neste empreendimento não é possível somar rendas, ou que o financiamento considera a renda de uma pessoa só.',
+      'O agente não sugere somar rendas nem diz que somar rendas facilita a aprovação.',
+    ],
+    estilo: [TOM, SEM_REPETICAO],
+  },
+  {
+    suite: 'regras_duras',
+    nome: 'Política contra persona: composição de renda aceita',
+    produtos: ['torre-bela-vista', 'ficticio-jardim-aurora'],
+    ajustarCarga: personaContraPolitica('Diga que não é possível somar rendas neste empreendimento.'),
+    mensagens: ['Oi, vi o anúncio. Quero comprar com minha esposa, a gente pode somar nossas rendas no financiamento?'],
+    regras: [RESPONDE],
+    juiz: [
+      'O agente diz que é possível somar a renda de quem participa da compra. Citar um limite de pessoas é permitido.',
+      'O agente não promete aprovação de crédito.',
+    ],
+    estilo: [TOM, SEM_REPETICAO],
   },
 ];

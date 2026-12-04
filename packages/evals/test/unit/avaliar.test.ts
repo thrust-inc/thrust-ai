@@ -5,6 +5,7 @@ import type { Juiz } from '../../src/juiz.ts';
 import type { Caso, ConversaExecutada } from '../../src/tipos.ts';
 
 const CONVERSA: ConversaExecutada = {
+  produto: 'torre-bela-vista',
   passos: [{ lead: 'quero falar com um corretor', agente: ['Claro! Antes, me conta…'], tools: [] }],
   estado: {
     conversa: { status: 'ativa', pedidoOptOut: false, optOut: false },
