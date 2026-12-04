@@ -24,6 +24,13 @@ import { INSTRUCOES, itemContexto, PROMPT_VERSION } from './prompt.ts';
 /** Teto de idas ao modelo num turno, contra laço infinito. */
 export const MAX_PASSOS = 6;
 
+/**
+ * O modelo às vezes escreve a resposta como texto, fora de responder, e o lead não recebe nada
+ * (A27). Sem ter respondido no turno, ele volta ao modelo uma vez com este aviso.
+ */
+export const AVISO_TEXTO_SOLTO =
+  'O texto acima não foi enviado: o lead só recebe o que passa pela tool responder. Se era para o lead, envie com responder. Se o turno é de silêncio, não chame nada.';
+
 export type DependenciasAgente = { db: Db; modelo: Modelo; relogio: Relogio };
 
 export type FimAgente = { status: 'ok' | 'falhou' | 'perdido' | 'substituido' };
@@ -63,11 +70,19 @@ export async function rodarAgente(
       itemContexto(contexto),
     ];
 
+    let respondeu = false;
+    let insistiu = false;
     for (let passo = 0; passo < MAX_PASSOS; passo++) {
       const resposta = await modelo.gerar({ instrucoes: INSTRUCOES, entrada, tools }, opcoes);
       await somarUso(resposta.uso);
       if (resposta.texto) await registrarTextoForaDeTool(db, turno, resposta.texto, relogio);
-      if (resposta.chamadas.length === 0) return await fim('ok');
+      if (resposta.chamadas.length === 0) {
+        if (!resposta.texto || respondeu || insistiu) return await fim('ok');
+        insistiu = true;
+        entrada.push({ tipo: 'mensagem', papel: 'assistant', texto: resposta.texto });
+        entrada.push({ tipo: 'mensagem', papel: 'developer', texto: AVISO_TEXTO_SOLTO });
+        continue;
+      }
 
       for (const chamada of resposta.chamadas) {
         entrada.push({ tipo: 'chamada', ...chamada });
@@ -79,6 +94,7 @@ export async function rodarAgente(
           { callId: chamada.callId, tool: chamada.nome, args: args ?? chamada.argumentos, result: resultado },
           relogio,
         );
+        if (chamada.nome === 'responder' && (resultado as { ok?: unknown }).ok === true) respondeu = true;
         entrada.push({ tipo: 'resultado', callId: chamada.callId, saida: JSON.stringify(resultado) });
       }
     }
