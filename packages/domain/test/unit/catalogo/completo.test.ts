@@ -64,13 +64,14 @@ test('o que não bloqueia vira aviso: política, objeção e fato sem resposta, 
   const avisos = r.avisos.join('\n');
   assert.match(avisos, /política composicao_renda sem resposta/);
   assert.match(avisos, /política permuta sem resposta/);
-  assert.match(avisos, /fato portaria_24h sem texto/);
   assert.match(avisos, /persona casal: a instrução de composicao_renda depende de uma política sem resposta/);
 
   const a = structuredClone(AURORA);
   a.produto.objecoes.push({ tema: 'acessibilidade' });
+  a.produto.fatos.push({ id: 'portaria_24h', tema: 'seguranca' });
   delete a.produto.rotuloAtendente;
   const avisosAurora = avaliarProdutoCompleto(lerArquivoProduto(a)).avisos.join('\n');
   assert.match(avisosAurora, /objeção acessibilidade sem resposta/);
+  assert.match(avisosAurora, /fato portaria_24h sem texto/);
   assert.match(avisosAurora, /rótulo do atendente/);
 });

@@ -49,7 +49,7 @@ test('importa o produto com tudo o que o arquivo traz', async () => {
     Tipologias: 3,
     CategoriasUnidade: 3,
     PoliticasProduto: 5,
-    NotasProduto: 15 + 10 + 3 + 1 + 1 + 1, // fatos, objeções, metrôs, lazer, preço, visita
+    NotasProduto: 14 + 10 + 3 + 1 + 1 + 1, // fatos, objeções, metrôs, lazer, preço, visita
     JanelasVisita: 7,
     PerfisComprador: 5,
     AnunciosMeta: 2,
@@ -149,6 +149,7 @@ test('dois produtos da mesma incorporadora ficam no mesmo tenant', async () => {
 test('produto incompleto não é gravado como ativo, e nada do arquivo entra (A24)', async () => {
   const a = structuredClone(TBV);
   a.produto.status = 'ativo';
+  a.produto.precoAPartirDe = { valor: null };
   await assert.rejects(importarProduto(db, lerArquivoProduto(a), relogio), (e: unknown) => {
     assert.ok(e instanceof ErroProdutoIncompleto);
     assert.deepEqual(e.faltando, ['preço "a partir de"']);
@@ -156,7 +157,7 @@ test('produto incompleto não é gravado como ativo, e nada do arquivo entra (A2
   });
   assert.equal(Number((await pool.query(`SELECT count(*) FROM "Produtos"`)).rows[0].count), 0);
 
-  a.produto.precoAPartirDe = { valor: 320000 };
+  a.produto.precoAPartirDe = { valor: 321929 };
   await importarProduto(db, lerArquivoProduto(a), relogio);
   assert.equal((await pool.query(`SELECT status FROM "Produtos"`)).rows[0].status, 'ativo');
 });

@@ -104,7 +104,8 @@ test('notas: fatos, objeções, pontos de referência, lazer e local da visita',
   assert.equal(por('objecao').length, 10);
 
   const portaria = notas.find((n) => n.titulo === 'portaria_24h')!;
-  assert.deepEqual([portaria.tipo, portaria.texto], ['fato', ''], 'sem confirmação, o fato fica sem texto');
+  assert.equal(portaria.tipo, 'fato');
+  assert.match(portaria.texto, /não.*confirmad.*especialista/s, 'sem confirmação, o agente não afirma portaria 24h');
 
   const seguranca = por('objecao').find((n) => n.tema === 'seguranca')!;
   assert.match(seguranca.perguntaAntes!, /chegada e a saída/);
