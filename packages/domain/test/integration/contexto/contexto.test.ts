@@ -89,6 +89,27 @@ test('com produto ativo: data e hora no fuso do produto, resumo, faixas e temas 
   assert.equal(c.produtoAtivoId, mirante);
 });
 
+test('política com instrução da persona vem no contexto mesmo quando é reativa (A26)', async () => {
+  await pool.query(`UPDATE "Conversas" SET "produtoAtivoId" = $2 WHERE id = $1`, [conversaId, mirante]);
+  const politicas = async () =>
+    (await contexto()).contexto.produtoAtivo!.itens.filter((i) => i.tipo === 'politica').map((i) => i.tema);
+
+  // Sem instrução da persona, a composição de renda (reativa) fica fora do resumo.
+  assert.ok(!(await politicas()).includes('composicao_renda'));
+
+  await pool.query(`UPDATE "PerfisComprador" SET "instrucoesPorPolitica" = $2 WHERE "produtoId" = $1 AND padrao`, [
+    mirante,
+    { composicao_renda: 'Incentive a somar rendas.', vagas: 'Diga que toda unidade tem vaga.' },
+  ]);
+  const itens = (await contexto()).contexto.produtoAtivo!.itens.filter((i) => i.tipo === 'politica');
+  const composicao = itens.find((i) => i.tema === 'composicao_renda');
+  assert.equal(composicao?.resposta, 'Neste empreendimento, o financiamento considera a renda de uma pessoa só.');
+  // Política sem resposta também vem, marcada, para o agente não seguir a persona.
+  const vagas = itens.find((i) => i.tema === 'vagas');
+  assert.equal(vagas?.semResposta, true);
+  assert.equal(itens.filter((i) => i.tema === 'locacao_temporada').length, 1, 'a proativa não se repete');
+});
+
 test('qualificações com o que falta, sem o enquadramento (A21), e visitas no fuso do produto', async () => {
   await pool.query(`UPDATE "Conversas" SET "produtoAtivoId" = $2 WHERE id = $1`, [conversaId, mirante]);
   await db
