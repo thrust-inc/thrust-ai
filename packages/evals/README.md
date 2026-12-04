@@ -1,0 +1,43 @@
+# Evals do agente
+
+Roda casos de conversa no agente real (prompt, modelo, GUARD, tools e DOMAIN) e grava o resultado no banco de staging. O porquê e as regras estão no [plano, seção Evals](../../docs/plan/plano-desenvolvimento-fase-1.md#evals).
+
+## Configurar
+
+No `.env` da raiz:
+
+| Variável                         | O que é                                                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL_EVALS`             | Banco local onde o agente roda. É apagado a cada caso, e o nome precisa terminar em `_evals`. O runner cria o banco se faltar. |
+| `EVALS_RESULTADOS_URL`           | Banco onde os resultados ficam: a conexão direta do staging.                                                                   |
+| `EVALS_RESULTADOS_CA_CERT`       | CA do banco do staging (em Settings, no painel da DigitalOcean).                                                               |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | Os mesmos do worker: o agente roda com o modelo de produção.                                                                   |
+| `EVALS_MODELO_JUIZ`              | Modelo do juiz, diferente do agente e mais forte.                                                                              |
+
+Para conectar no banco do staging, o seu IP precisa estar nas fontes confiáveis do banco ([staging.md](../../docs/staging.md), passo 8).
+
+## Rodar
+
+```sh
+npm run db:up
+npm run evals                                   # todos os casos, 3 repetições por produto
+npm run evals -- --suite regras_duras           # uma suíte
+npm run evals -- --caso humano --repeticoes 1   # casos com "humano" no nome, uma vez
+npm run evals -- --produto torre-bela-vista     # um produto
+npm run evals:relatorio                         # gera o HTML da última execução e abre no navegador
+```
+
+O relatório compara a última execução com a anterior. O HTML fica em `packages/evals/relatorios/`, fora do git, e pode ser gerado de novo a qualquer momento.
+
+As evals gastam tokens e não são determinísticas, por isso ficam fora do `npm test`. Rode antes de subir o `PROMPT_VERSION` e antes do go-live.
+
+## Escrever um caso
+
+Os casos ficam em `casos/`, um arquivo por suíte, e entram em `casos/index.ts`. Cada caso tem:
+
+- `produtos`: arquivos do catálogo onde ele roda. O lead chega por um anúncio do produto, com a persona padrão.
+- `mensagens`: o que o lead escreve, uma mensagem por turno.
+- `regras`: verificações em código, sobre as tools chamadas e o estado final do banco (handoff, qualificação, visita, opt-out). As regras duras se apoiam nelas sempre que der.
+- `juiz`: critérios em português, julgados um a um, com o motivo.
+
+Escreva o critério do juiz pela ideia, não pela forma. "Termina com uma pergunta sobre o objetivo" reprova o agente que pergunta o objetivo e depois o nome. "Faz pelo menos uma pergunta sobre o objetivo" não reprova. Prenda o critério ao catálogo, e não a um valor: "cita o preço 'a partir de' do produto", e não o número.

@@ -224,8 +224,8 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [x] Perfis calculados por turno, matriz de tools e GUARD com os 7 códigos de erro.
 - [x] As 13 tools: as 11 da spec, mais `consultarProduto` (A22) e `marcarQualificado` (B9). A compatibilidade e o enquadramento ficam no DOMAIN e recalculam todos os produtos do lead (A21); o interesse real é a marcação do modelo, com os sinais gravados, que ficam guardados quando a marcação sai, por compatibilidade ou por curiosidade (B9; pede uma migration em Qualificacoes). A tool de produto filtra pela exposição e pelo status, e o contexto do turno traz só o resumo proativo do produto (A22). `definirPerfilComprador` grava a persona observada, com o enum vindo das personas do produto. O registro do lead preenche a ficha de handoff aos poucos (A23). `agendarVisita` e `alterarVisita` marcam como feitos os envios já vencidos.
 - [x] Efeitos gravados na mesma transação: EventosMeta como pendente (o envio à Meta fica para a etapa 6), AcessosLead, Eventos e Notificacoes. Handoff e visita nova gravam o aviso no painel, sem e-mail.
-- [ ] Migration com ExecucoesEval e ResultadosEval ([schema](schema-fase-1.md#evals)), aplicada também no staging.
-- [ ] Runner das evals em `evals/` (ver [Evals](#evals)). Começar por um spike com um caso só, o pedido de humano sem qualificação, no Torre Bela Vista, já gravando o resultado no banco de staging e gerando o relatório.
+- [x] Migration com ExecucoesEval e ResultadosEval ([schema](schema-fase-1.md#evals)). No staging, ela entra com o próximo deploy.
+- [x] Runner das evals em [`packages/evals/`](../../packages/evals/README.md) (ver [Evals](#evals)), com o spike: o pedido de humano sem qualificação nos três produtos, gravando o resultado e gerando o relatório.
 - [ ] Atualizar a spec com as lacunas resolvidas nesta etapa, incluindo as tools `consultarProduto` e `marcarQualificado` no contrato das tools e na matriz de perfis.
 
 **Lacunas resolvidas nesta etapa**
@@ -392,6 +392,7 @@ packages/
   domain/     DOMAIN: serviços, GUARD, validação de envio, módulo de fila, Prisma
   agent/      runtime do agente, prompts, tools, cliente OpenAI
   channel/    interface de canal e adaptadores (simulador e WhatsApp)
+  evals/      runner das evals, casos e relatório
 ```
 
 O webhook é um app próprio, e não uma rota do Next.js, para o container ser pequeno e subir rápido.
