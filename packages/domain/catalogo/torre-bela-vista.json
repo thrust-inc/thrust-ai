@@ -147,9 +147,9 @@
       },
       "composicaoRenda": {
         "aceita": true,
-        "maximoPessoas": null,
+        "maximoPessoas": 3,
         "exposicao": "reativo",
-        "textoCliente": "É possível compor renda para a compra. Nas unidades das faixas de renda, a renda familiar somada precisa ficar dentro da faixa."
+        "textoCliente": "É possível compor renda de até 3 pessoas para a compra. Nas unidades das faixas de renda, a renda familiar somada precisa ficar dentro da faixa."
       },
       "permuta": {
         "aceita": null

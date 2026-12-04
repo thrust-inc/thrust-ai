@@ -194,5 +194,5 @@ Seguem pendentes:
 
 7. **Ganchos por criativo:** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.
 8. Como o ID do anúncio chega (referral da Meta ou código no texto pré-preenchido).
-9. Composição de renda: a AAM aceita (confirmado em 04/dez/2026). Falta saber se há limite de pessoas. Nas faixas de renda, a soma precisa caber no teto, então o agente não diz que somar rendas facilita.
+9. Composição de renda: a AAM aceita a soma de até 3 pessoas (confirmado em 04/dez/2026). Nas faixas de renda, a soma precisa caber no teto, então o agente não diz que somar rendas facilita.
 10. Permuta: nenhum material do Torre Bela Vista trata disso.
