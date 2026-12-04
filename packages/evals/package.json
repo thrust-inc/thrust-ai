@@ -1,0 +1,23 @@
+{
+  "name": "@thrust/evals",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@thrust/agent": "^0.0.0",
+    "@thrust/channel": "^0.0.0",
+    "@thrust/domain": "^0.0.0",
+    "graphile-worker": "^0.18.0",
+    "openai": "^7.69.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
+  },
+  "scripts": {
+    "evals": "node --env-file-if-exists=../../.env src/rodar.ts",
+    "relatorio": "node --env-file-if-exists=../../.env src/relatorio.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test:unit": "node --test \"test/unit/**/*.test.ts\""
+  }
+}
