@@ -38,7 +38,12 @@ export function transcrever(passos: Passo[]): string {
   return passos
     .flatMap((p) => [
       `Lead: ${p.lead}`,
-      ...p.tools.map((t) => `[tool] ${t.nome} ${JSON.stringify(t.args)} → ${JSON.stringify(t.resultado)}`),
+      // O texto enviado já aparece na linha do agente: repetido na tool, o juiz lia duas mensagens.
+      ...p.tools.map((t) =>
+        t.nome === 'responder' && (t.resultado as { ok?: unknown } | null)?.ok === true
+          ? '[tool] responder → enviada'
+          : `[tool] ${t.nome} ${JSON.stringify(t.args)} → ${JSON.stringify(t.resultado)}`,
+      ),
       ...(p.foraDeResponder ?? []).map((t) => `[fora de responder: o lead não recebeu] ${t}`),
       ...p.agente.map((m) => `Agente: ${m}`),
     ])
