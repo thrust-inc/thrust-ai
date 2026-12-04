@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { usoDaResposta } from '../../src/openai.ts';
+import { textoDaResposta, usoDaResposta } from '../../src/openai.ts';
 
 test('o uso da OpenAI vira entrada, saída, cache lido e cache gravado, com o cache contido na entrada', () => {
   const usage = {
@@ -25,4 +25,23 @@ test('sem usage na resposta, o uso é zero', () => {
     tokensCacheLido: 0,
     tokensCacheGravado: 0,
   });
+});
+
+test('o texto que o modelo escreve fora das tools é lido das mensagens da resposta (A27)', () => {
+  const output = [
+    { type: 'reasoning', id: 'r1', summary: [] },
+    {
+      type: 'message',
+      id: 'm1',
+      role: 'assistant',
+      status: 'completed',
+      content: [
+        { type: 'output_text', text: 'Oi! Como posso te chamar?', annotations: [] },
+        { type: 'output_text', text: 'Busca para morar?', annotations: [] },
+      ],
+    },
+    { type: 'function_call', id: 'f1', call_id: 'c1', name: 'responder', arguments: '{}' },
+  ];
+  assert.equal(textoDaResposta(output as never), 'Oi! Como posso te chamar?\nBusca para morar?');
+  assert.equal(textoDaResposta([output[2]] as never), '');
 });

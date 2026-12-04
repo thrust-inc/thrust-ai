@@ -119,6 +119,19 @@ test('grava ToolCalls, e tokens, modelo e versão do prompt em Turns', async () 
   assert.ok(turn.promptVersion);
 });
 
+test('texto do modelo fora de responder fica registrado em Eventos, e o lead não recebe nada (A27)', async () => {
+  const modelo = modeloRoteirizado([{ texto: 'Oi! Como posso te chamar?', chamadas: [] }], { uso: USO });
+  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  assert.equal(r.status, 'ok');
+  assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0);
+  const { rows } = await pool.query(`SELECT * FROM "Eventos" WHERE tipo = 'turno.texto_fora_de_tool'`);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].entidade, 'Turns');
+  assert.equal(rows[0].entidadeId, turno.turnId);
+  assert.equal(rows[0].ator, 'agente');
+  assert.deepEqual(rows[0].dados, { texto: 'Oi! Como posso te chamar?' });
+});
+
 test('turno sem responder é silêncio: termina ok, sem mensagem', async () => {
   const modelo = modeloRoteirizado([[]], { nome: 'modelo-falso', uso: USO });
   const r = await rodarAgente({ db, modelo, relogio }, turno);
