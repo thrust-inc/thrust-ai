@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { lerArquivoProduto } from '@thrust/domain';
-import { INSTRUCOES, DEFINICOES_TOOLS, lerNucleo } from '../../src/index.ts';
+import { INSTRUCOES, DEFINICOES_TOOLS, PROMPT_VERSION, lerNucleo, versaoDoNucleo } from '../../src/index.ts';
 
 const pasta = new URL('../../../domain/catalogo/', import.meta.url);
 const cargas = readdirSync(pasta)
@@ -31,6 +32,19 @@ test('o prompt do núcleo vem de prompts/nucleo.md', () => {
 test('sem o arquivo do núcleo, ou com ele vazio, a leitura falha e o worker não sobe', () => {
   assert.throws(() => lerNucleo(new URL('../../prompts/nao-existe.md', import.meta.url)), /prompt do núcleo/);
   assert.throws(() => lerNucleo(new URL('data:text/plain,')), /prompt do núcleo/);
+});
+
+test('a versão do prompt é o hash que o git dá ao arquivo do núcleo, sem nome manual', () => {
+  const arquivo = new URL('../../prompts/nucleo.md', import.meta.url);
+  const blob = execFileSync('git', ['hash-object', arquivo.pathname], { encoding: 'utf8' }).trim();
+  assert.equal(PROMPT_VERSION, `nucleo@${blob.slice(0, 7)}`);
+});
+
+test('qualquer mudança no texto muda a versão', () => {
+  const a = versaoDoNucleo(new URL('data:text/plain,texto%20do%20n%C3%BAcleo'));
+  const b = versaoDoNucleo(new URL('data:text/plain,texto%20do%20n%C3%BAcleo.'));
+  assert.match(a, /^nucleo@[0-9a-f]{7}$/);
+  assert.notEqual(a, b);
 });
 
 test('o prompt do núcleo não contém o nome de nenhum produto, persona ou código de categoria do catálogo', () => {
