@@ -26,11 +26,18 @@
       "inicio": "09:00",
       "fim": "18:00",
       "local": "no estande de vendas, na Rua das Acácias, 120",
-      "duracaoVisita": { "minutos": 45 }
+      "duracaoVisita": {
+        "minutos": 45
+      }
     },
     "formatosAtendimento": ["visita_presencial"],
     "tipologias": [
-      { "codigo": "um_dormitorio", "nome": "1 dormitório", "areaPrivativaM2": 32, "dormitorios": 1 },
+      {
+        "codigo": "um_dormitorio",
+        "nome": "1 dormitório",
+        "areaPrivativaM2": 32,
+        "dormitorios": 1
+      },
       {
         "codigo": "dois_dormitorios",
         "nome": "2 dormitórios com varanda",
@@ -54,10 +61,29 @@
       }
     ],
     "faixasRenda": [
-      { "codigo": "ate_3_sm", "rotuloCliente": "até 3 salários mínimos", "deSm": 0, "ateSm": 3 },
-      { "codigo": "de_3_a_8_sm", "rotuloCliente": "de 3 a 8 salários mínimos", "deSm": 3, "ateSm": 8 },
-      { "codigo": "acima_8_sm", "rotuloCliente": "acima de 8 salários mínimos", "deSm": 8, "ateSm": null },
-      { "codigo": "nao_informada", "rotuloCliente": "prefiro não informar", "recusa": true }
+      {
+        "codigo": "ate_3_sm",
+        "rotuloCliente": "até 3 salários mínimos",
+        "deSm": 0,
+        "ateSm": 3
+      },
+      {
+        "codigo": "de_3_a_8_sm",
+        "rotuloCliente": "de 3 a 8 salários mínimos",
+        "deSm": 3,
+        "ateSm": 8
+      },
+      {
+        "codigo": "acima_8_sm",
+        "rotuloCliente": "acima de 8 salários mínimos",
+        "deSm": 8,
+        "ateSm": null
+      },
+      {
+        "codigo": "nao_informada",
+        "rotuloCliente": "prefiro não informar",
+        "recusa": true
+      }
     ],
     "criteriosQualificacao": {
       "obrigatorios": ["objetivo", "formaPagamento", "faixaRenda", "regiao"]
@@ -72,11 +98,6 @@
         "exposicao": "proativo",
         "textoCliente": "A renda de até duas pessoas que participam da compra pode ser somada."
       },
-      "permuta": {
-        "aceita": false,
-        "exposicao": "reativo",
-        "textoCliente": "Este empreendimento não aceita imóvel como parte do pagamento."
-      },
       "vagas": {
         "disponibilidade": "todas_as_unidades",
         "exposicao": "proativo",
@@ -89,7 +110,13 @@
     "lazerEServicos": {
       "itens": ["piscina", "playground", "churrasqueira", "bicicletário"]
     },
-    "pontosReferencia": [{ "nome": "Estação Aurora do metrô", "distanciaM": 600, "modo": "a_pe" }],
+    "pontosReferencia": [
+      {
+        "nome": "Estação Aurora do metrô",
+        "distanciaM": 600,
+        "modo": "a_pe"
+      }
+    ],
     "fatos": [
       {
         "id": "previsao_entrega",
@@ -103,7 +130,12 @@
         "texto": "Há uma escola estadual a duas quadras.",
         "exposicao": "reativo"
       },
-      { "id": "condominio", "tema": "custos", "texto": null, "exposicao": "reativo" },
+      {
+        "id": "condominio",
+        "tema": "custos",
+        "texto": null,
+        "exposicao": "reativo"
+      },
       {
         "id": "comissao_parceiros",
         "tema": "comercial",
@@ -131,7 +163,9 @@
       "status": "ativa",
       "hipotese": "Casal ou pessoa jovem que paga aluguel e quer sair dele com uma parcela parecida.",
       "tom": "leve, próximo, sem jargão",
-      "emojis": { "maximoPorMensagem": 1 },
+      "emojis": {
+        "maximoPorMensagem": 1
+      },
       "anguloConexao": "trocar o aluguel por uma parcela que vira patrimônio",
       "ganchoPadrao": "sair do aluguel com uma parcela que cabe no bolso",
       "descobrirAntesDoConvite": ["objetivo", "composicao", "faixaRenda", "regiao"],
@@ -154,7 +188,9 @@
       "status": "ativa",
       "hipotese": "Família com filho pequeno que precisa de mais um quarto e de lazer no condomínio.",
       "tom": "acolhedor e prático",
-      "emojis": { "maximoPorMensagem": 1 },
+      "emojis": {
+        "maximoPorMensagem": 1
+      },
       "anguloConexao": "espaço para a família e lazer seguro dentro do condomínio",
       "ganchoPadrao": "dois dormitórios com varanda e lazer para as crianças",
       "descobrirAntesDoConvite": ["objetivo", "paraQuem", "faixaRenda"],
@@ -172,7 +208,9 @@
   "personaPadrao": {
     "descricao": "Lead sem anúncio conhecido ou de anúncio sem persona.",
     "tom": "cordial e direto",
-    "emojis": { "maximoPorMensagem": 1 },
+    "emojis": {
+      "maximoPorMensagem": 1
+    },
     "descobrirAntesDoConvite": ["objetivo", "faixaRenda", "regiao"],
     "regraRenda": "sempre",
     "perguntasComplementares": ["moradiaAtual", "prazoCompra"],
@@ -186,8 +224,15 @@
         "persona": "primeiro_imovel",
         "gancho": "troque o aluguel por um apartamento seu"
       },
-      { "sourceId": "ficticio-aurora-02", "nome": "familia_c01", "persona": "familia_crescendo" },
-      { "sourceId": "ficticio-aurora-03", "nome": "institucional" }
+      {
+        "sourceId": "ficticio-aurora-02",
+        "nome": "familia_c01",
+        "persona": "familia_crescendo"
+      },
+      {
+        "sourceId": "ficticio-aurora-03",
+        "nome": "institucional"
+      }
     ]
   }
 }

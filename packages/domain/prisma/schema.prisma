@@ -157,7 +157,6 @@ enum Exposicao {
 enum TipoPolitica {
   locacao_temporada
   composicao_renda
-  permuta
   vagas
   usos_permitidos
 }

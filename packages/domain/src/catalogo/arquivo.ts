@@ -148,7 +148,6 @@ export class ErroArquivoProduto extends Error {
 const POLITICAS: Record<string, TipoPolitica> = {
   locacaoTemporada: 'locacao_temporada',
   composicaoRenda: 'composicao_renda',
-  permuta: 'permuta',
   vagas: 'vagas',
   usosPermitidos: 'usos_permitidos',
 };

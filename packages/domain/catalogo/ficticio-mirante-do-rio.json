@@ -18,7 +18,9 @@
     "situacaoObra": "pronto",
     "rotuloAtendente": "especialista de vendas",
     "prazoMaximoMeses": 12,
-    "precoAPartirDe": { "valor": 450000 },
+    "precoAPartirDe": {
+      "valor": 450000
+    },
     "janelaVisitas": {
       "diasSemana": ["seg", "ter", "qua", "qui", "sex", "sab", "dom"],
       "inicio": "10:00",
@@ -27,7 +29,12 @@
     },
     "formatosAtendimento": ["visita_presencial", "reuniao_online"],
     "tipologias": [
-      { "codigo": "studio", "nome": "Studio", "areaPrivativaM2": 28, "dormitorios": 0 },
+      {
+        "codigo": "studio",
+        "nome": "Studio",
+        "areaPrivativaM2": 28,
+        "dormitorios": 0
+      },
       {
         "codigo": "tres_suites",
         "nome": "3 suítes com vista para o rio",
@@ -46,14 +53,38 @@
       }
     ],
     "faixasRenda": [
-      { "codigo": "ate_10_sm", "rotuloCliente": "até 10 salários mínimos", "deSm": 0, "ateSm": 10 },
-      { "codigo": "de_10_a_20_sm", "rotuloCliente": "de 10 a 20 salários mínimos", "deSm": 10, "ateSm": 20 },
-      { "codigo": "acima_20_sm", "rotuloCliente": "acima de 20 salários mínimos", "deSm": 20, "ateSm": null },
-      { "codigo": "nao_informada", "rotuloCliente": "prefiro não informar", "recusa": true }
+      {
+        "codigo": "ate_10_sm",
+        "rotuloCliente": "até 10 salários mínimos",
+        "deSm": 0,
+        "ateSm": 10
+      },
+      {
+        "codigo": "de_10_a_20_sm",
+        "rotuloCliente": "de 10 a 20 salários mínimos",
+        "deSm": 10,
+        "ateSm": 20
+      },
+      {
+        "codigo": "acima_20_sm",
+        "rotuloCliente": "acima de 20 salários mínimos",
+        "deSm": 20,
+        "ateSm": null
+      },
+      {
+        "codigo": "nao_informada",
+        "rotuloCliente": "prefiro não informar",
+        "recusa": true
+      }
     ],
     "criteriosQualificacao": {
       "obrigatorios": ["objetivo", "formaPagamento", "prazo"],
-      "condicionais": [{ "campo": "faixaRenda", "quando": "formaPagamento = financiado" }]
+      "condicionais": [
+        {
+          "campo": "faixaRenda",
+          "quando": "formaPagamento = financiado"
+        }
+      ]
     },
     "politicas": {
       "locacaoTemporada": {
@@ -67,11 +98,6 @@
         "exposicao": "reativo",
         "textoCliente": "Neste empreendimento, o financiamento considera a renda de uma pessoa só."
       },
-      "permuta": {
-        "aceita": true,
-        "exposicao": "reativo",
-        "textoCliente": "É possível dar um imóvel como parte do pagamento, sujeito a avaliação."
-      },
       "vagas": {
         "disponibilidade": null
       },
@@ -82,7 +108,14 @@
     "lazerEServicos": {
       "itens": ["piscina com borda infinita", "academia", "coworking", "deck para o rio"]
     },
-    "pontosReferencia": [{ "nome": "Marina do Rio", "distanciaM": 400, "modo": "a_pe", "exposicao": "reativo" }],
+    "pontosReferencia": [
+      {
+        "nome": "Marina do Rio",
+        "distanciaM": 400,
+        "modo": "a_pe",
+        "exposicao": "reativo"
+      }
+    ],
     "fatos": [
       {
         "id": "pronto_com_vista",
@@ -102,7 +135,12 @@
         "texto": "Restam poucas unidades studio no estoque da construtora.",
         "exposicao": "interno"
       },
-      { "id": "iptu", "tema": "custos", "texto": null, "exposicao": "reativo" }
+      {
+        "id": "iptu",
+        "tema": "custos",
+        "texto": null,
+        "exposicao": "reativo"
+      }
     ],
     "objecoes": [
       {
@@ -124,7 +162,9 @@
       "status": "ativa",
       "hipotese": "Quer comprar para alugar por temporada para turistas e executivos.",
       "tom": "objetivo e analítico",
-      "emojis": { "maximoPorMensagem": 0 },
+      "emojis": {
+        "maximoPorMensagem": 0
+      },
       "anguloConexao": "localização perto da marina e locação por temporada permitida",
       "ganchoPadrao": "studio pronto com locação por temporada liberada",
       "descobrirAntesDoConvite": ["objetivo", "formaPagamento", "prazo"],
@@ -148,7 +188,9 @@
       "status": "ativa",
       "hipotese": "Profissional transferido para Manaus que quer morar perto do rio e tem pressa.",
       "tom": "direto e cordial",
-      "emojis": { "maximoPorMensagem": 1 },
+      "emojis": {
+        "maximoPorMensagem": 1
+      },
       "anguloConexao": "mudança rápida para um prédio pronto",
       "ganchoPadrao": "pronto para morar, com vista para o rio",
       "descobrirAntesDoConvite": ["objetivo", "prazo", "paraQuem"],
@@ -165,7 +207,9 @@
   "personaPadrao": {
     "descricao": "Lead sem anúncio conhecido ou de anúncio sem persona.",
     "tom": "cordial e direto",
-    "emojis": { "maximoPorMensagem": 1 },
+    "emojis": {
+      "maximoPorMensagem": 1
+    },
     "descobrirAntesDoConvite": ["objetivo", "formaPagamento", "prazo"],
     "regraRenda": "se_financiado",
     "perguntasComplementares": ["moradiaAtual", "decisor"],
@@ -173,7 +217,11 @@
   },
   "anuncios": {
     "lista": [
-      { "sourceId": "ficticio-mirante-01", "nome": "investidor_c01", "persona": "investidor_temporada" },
+      {
+        "sourceId": "ficticio-mirante-01",
+        "nome": "investidor_c01",
+        "persona": "investidor_temporada"
+      },
       {
         "sourceId": "ficticio-mirante-02",
         "nome": "executivo_c01",

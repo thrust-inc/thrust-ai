@@ -48,7 +48,7 @@ test('importa o produto com tudo o que o arquivo traz', async () => {
     Produtos: 1,
     Tipologias: 3,
     CategoriasUnidade: 3,
-    PoliticasProduto: 5,
+    PoliticasProduto: 4,
     NotasProduto: 13 + 10 + 3 + 1 + 1 + 1, // fatos, objeções, metrôs, lazer, preço, visita
     JanelasVisita: 7,
     PerfisComprador: 5,
