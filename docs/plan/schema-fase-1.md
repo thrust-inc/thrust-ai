@@ -1,6 +1,6 @@
 # Schema do banco — módulo de atendimento (Fase 1)
 
-As 30 tabelas da [especificação](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH) (rev. 935), mais CategoriasUnidade e PoliticasProduto (A19), com os campos das lacunas resolvidas no [plano](plano-desenvolvimento-fase-1.md). Os campos vindos de lacunas trazem o número delas no comentário (por exemplo, `A5`). O comentário "plano" marca um campo que o plano precisou e que a spec não lista.
+As 30 tabelas da [especificação](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH) (rev. 935), mais CategoriasUnidade e PoliticasProduto (A19) e as duas tabelas das evals, com os campos das lacunas resolvidas no [plano](plano-desenvolvimento-fase-1.md). Os campos vindos de lacunas trazem o número delas no comentário (por exemplo, `A5`). O comentário "plano" marca um campo que o plano precisou e que a spec não lista.
 
 Convenções da spec:
 - Tabelas em PascalCase. Campos em camelCase, também no banco, sem `@map`. Valores de enum em snake_case.
@@ -526,6 +526,52 @@ erDiagram
   }
 ```
 
+## Evals
+
+Resultados das evals do agente ([plano, seção Evals](plano-desenvolvimento-fase-1.md#evals)). As evals gravam só no staging, e em produção as tabelas ficam vazias. São tabelas globais, sem `tenantId`: a eval é do sistema, não de um cliente, e fica fora do escopo por `ctx`. O produto é guardado pelo nome do arquivo do catálogo, e não por FK, porque o agente roda num banco local das evals, com outros ids.
+
+```mermaid
+erDiagram
+  ExecucoesEval ||--o{ ResultadosEval : ""
+
+  ExecucoesEval {
+    string id PK
+    datetime iniciadaEm
+    datetime terminadaEm "vazio enquanto roda ou se a execução caiu"
+    string promptVersion "A14"
+    string modelo "A15, modelo do agente"
+    string modeloJuiz
+    string commit
+    string rodadaPor
+    int repeticoes "padrão 3"
+    int tokensEntrada "soma do agente em todos os casos"
+    int tokensSaida "idem"
+    int tokensCacheLido "idem"
+    int tokensCacheGravado "idem"
+    int tokensEntradaJuiz
+    int tokensSaidaJuiz
+  }
+  ResultadosEval {
+    string id PK
+    string execucaoId FK
+    string suite "regras_duras, qualificacao, agendamento, nucleo_agnostico..."
+    string caso "nome do caso"
+    string produto "arquivo do catálogo, por exemplo torre-bela-vista"
+    int repeticao "1 a repeticoes"
+    boolean passou "todas as verificações passaram"
+    json conversa "mensagens do lead e do agente, com as tools e os resultados"
+    json verificacoes "critério, tipo (regra ou juiz), passou, motivo do juiz"
+    json estadoFinal "qualificação, visita e handoff no fim do caso"
+    string erro "falha do runner, não do agente"
+    int tokensEntrada
+    int tokensSaida
+    int tokensCacheLido
+    int tokensCacheGravado
+    int tokensEntradaJuiz
+    int tokensSaidaJuiz
+  }
+```
+
 ## Índices únicos e restrições
 
 Os índices únicos parciais ficam no `schema.prisma`, com `@@unique(..., where: { ... })` e a preview feature `partialIndexes` (Prisma 7.4 ou mais novo). Assim o Prisma os conhece e não gera `DROP INDEX` nas migrations seguintes. Só o trigger que torna Eventos somente de inserção fica em SQL escrito à mão.
@@ -550,3 +596,4 @@ Os índices únicos parciais ficam no `schema.prisma`, com `@@unique(..., where:
 | PoliticasProduto | Único em (`produtoId`, `tipo`) | Uma política de cada tipo por produto (A19) |
 | AcessosLead | Índice em (`tenantId`, `leadId`) | Escopo de dados por tenant |
 | DadosLead | Único em `leadId` | Uma linha por lead |
+| ResultadosEval | Único em (`execucaoId`, `suite`, `caso`, `produto`, `repeticao`) | Um resultado por caso, produto e repetição em cada execução |
