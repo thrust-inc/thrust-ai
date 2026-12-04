@@ -72,6 +72,15 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
 
     Sem argumentos, o script importa todos os arquivos da pasta, inclusive os dois produtos fictícios usados nos testes e no simulador. Ele mostra os avisos e o que falta em cada produto, e recusa gravar como `ativo` um produto incompleto (A24). O Torre Bela Vista fica em `rascunho` até chegar o preço "a partir de". Para importar só alguns, passe os caminhos dos arquivos depois de `--`.
 
+11. **Usuário das evals.** O runner das evals grava os resultados no banco do staging com um usuário próprio, `evals`, para a credencial na máquina de quem desenvolve não alcançar os dados de lead. Criar uma vez no painel do banco, em Users & Databases, com o nome `evals`. As permissões vêm da migration `evals_permissoes`, que só concede SELECT, INSERT e UPDATE em ExecucoesEval e ResultadosEval quando o usuário existe. Se o usuário for criado depois dessa migration já ter rodado, conceder à mão, conectado como `doadmin`:
+
+    ```sql
+    GRANT USAGE ON SCHEMA public TO evals;
+    GRANT SELECT, INSERT, UPDATE ON "ExecucoesEval", "ResultadosEval" TO evals;
+    ```
+
+    A connection string do `evals` vai no `.env` local de quem roda as evals, em `EVALS_RESULTADOS_URL` ([README das evals](../packages/evals/README.md)), nunca no App Platform.
+
 ## Conexões do banco (A17)
 
 O plano de 1 GiB tem um limite baixo de conexões. Medir em staging e registrar aqui antes de fechar a etapa 1.
