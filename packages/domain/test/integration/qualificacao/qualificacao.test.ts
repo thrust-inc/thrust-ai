@@ -142,31 +142,75 @@ test('sem renda declarada, recursos ou prazo precisam estar entre os sinais', as
   assert.equal((await qualificacao(mirante)).status, 'qualificado');
 });
 
-test('sinal de curiosidade volta a qualificação para em_andamento', async () => {
+test('sinal de curiosidade volta a qualificação para em_andamento e mantém os sinais', async () => {
   await gravar(COMPATIVEL_COM_OS_DOIS, aurora);
   await marcar(aurora, { tipo: 'real', sinais: ['prazo', 'recursos'] });
   const r = await marcar(aurora, { tipo: 'curiosidade' });
   assert.ok(r.ok);
+  let q = await qualificacao(aurora);
+  assert.equal(q.status, 'em_andamento');
+  assert.deepEqual(q.sinaisInteresse, ['prazo', 'recursos'], 'o que o lead disse continua valendo');
+  assert.equal(q.dataMarcacaoInteresse, null);
+  assert.equal(q.saidaMarcacao, 'curiosidade');
+
+  // Uma nova marcação aceita os sinais antigos e limpa o motivo da saída.
+  assert.ok((await marcar(aurora, { tipo: 'real', sinais: ['prazo', 'recursos'] })).ok);
+  q = await qualificacao(aurora);
+  assert.equal(q.status, 'qualificado');
+  assert.equal(q.saidaMarcacao, null);
+});
+
+test('curiosidade depois da marcação removida mantém os sinais e passa a ser o motivo da saída', async () => {
+  await gravar(COMPATIVEL_COM_OS_DOIS, aurora);
+  await marcar(aurora, { tipo: 'real', sinais: ['prazo', 'recursos'] });
+  await gravar({ regioes: ['Zona Norte'] });
+  assert.equal((await qualificacao(aurora)).saidaMarcacao, 'compatibilidade');
+  assert.ok((await marcar(aurora, { tipo: 'curiosidade' })).ok);
+  const q = await qualificacao(aurora);
+  assert.deepEqual(q.sinaisInteresse, ['prazo', 'recursos']);
+  assert.equal(q.saidaMarcacao, 'curiosidade');
+});
+
+test('curiosidade sem marcação anterior grava o motivo, sem sinais', async () => {
+  await gravar(COMPATIVEL_COM_OS_DOIS, aurora);
+  assert.ok((await marcar(aurora, { tipo: 'curiosidade' })).ok);
   const q = await qualificacao(aurora);
   assert.equal(q.status, 'em_andamento');
   assert.deepEqual(q.sinaisInteresse, []);
-  assert.equal(q.dataMarcacaoInteresse, null);
+  assert.equal(q.saidaMarcacao, 'curiosidade');
 });
 
-test('dado novo que quebra a compatibilidade derruba a qualificação e apaga a marcação', async () => {
+test('dado novo que quebra a compatibilidade derruba a qualificação e apaga a marcação, mas mantém os sinais', async () => {
   await gravar(COMPATIVEL_COM_OS_DOIS, aurora);
   await marcar(aurora, { tipo: 'real', sinais: ['prazo', 'recursos'] });
   await gravar({ regioes: ['Zona Norte'] });
   let q = await qualificacao(aurora);
   assert.equal(q.status, 'desqualificado');
   assert.equal(q.motivoDesqualificacao, 'regiao');
-  assert.deepEqual(q.sinaisInteresse, []);
+  assert.equal(q.dataMarcacaoInteresse, null);
+  assert.deepEqual(q.sinaisInteresse, ['prazo', 'recursos']);
+  assert.equal(q.saidaMarcacao, 'compatibilidade');
 
   // Corrigido o dado, a compatibilidade volta, mas o interesse precisa ser marcado de novo.
   await gravar({ regioes: ['Zona Sul'] });
   q = await qualificacao(aurora);
   assert.equal(q.status, 'em_andamento');
   assert.equal(q.motivoDesqualificacao, null);
+  assert.deepEqual(q.sinaisInteresse, ['prazo', 'recursos']);
+  assert.equal(q.saidaMarcacao, 'compatibilidade');
+
+  // O modelo marca de novo com os sinais guardados.
+  assert.ok((await marcar(aurora, { tipo: 'real', sinais: q.sinaisInteresse })).ok);
+  q = await qualificacao(aurora);
+  assert.equal(q.status, 'qualificado');
+  assert.equal(q.saidaMarcacao, null);
+});
+
+test('dado que quebra a compatibilidade sem marcação não muda o motivo da saída', async () => {
+  await gravar(COMPATIVEL_COM_OS_DOIS, aurora);
+  await marcar(aurora, { tipo: 'curiosidade' });
+  await gravar({ regioes: ['Zona Norte'] });
+  assert.equal((await qualificacao(aurora)).saidaMarcacao, 'curiosidade');
 });
 
 test('o recálculo informa a marcação removida, inclusive nos outros produtos do lead', async () => {

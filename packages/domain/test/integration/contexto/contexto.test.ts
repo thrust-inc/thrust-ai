@@ -9,6 +9,7 @@ import {
   lerArquivoProduto,
   importarProduto,
   gravarDadosLead,
+  marcarInteresse,
   montarContextoTurno,
 } from '../../../src/index.ts';
 
@@ -120,4 +121,36 @@ test('qualificações com o que falta, sem o enquadramento (A21), e visitas no f
     },
   ]);
   assert.equal(c.perfil.visitaEmFoco?.produtoId, mirante);
+});
+
+test('qualificações com os últimos sinais, se o lead está marcado e por que a marcação saiu', async () => {
+  const t = <T>(fn: Parameters<ReturnType<typeof db.cliente>['$transaction']>[0]) =>
+    db.cliente(CTX_AGENTE).$transaction(fn) as Promise<T>;
+  const gravar = (dados: Parameters<typeof gravarDadosLead>[1]['dados']) =>
+    t((x) => gravarDadosLead(x, { leadId, produtoId: mirante, dados }, relogio));
+  await gravar({ finalidade: 'morar', formaPagamento: 'a_vista', prazoMeses: 6 });
+  await t((x) =>
+    marcarInteresse(
+      x,
+      { leadId, produtoId: mirante, interesse: { tipo: 'real', sinais: ['prazo', 'recursos'] } },
+      relogio,
+    ),
+  );
+  let [q] = (await contexto()).contexto.qualificacoes;
+  assert.equal(q!.marcado, true);
+  assert.deepEqual(q!.sinaisInteresse, ['prazo', 'recursos']);
+  assert.equal(q!.saidaMarcacao, null);
+
+  // Prazo acima de 12 meses: a marcação sai, e os sinais ficam.
+  await gravar({ prazoMeses: 24 });
+  [q] = (await contexto()).contexto.qualificacoes;
+  assert.equal(q!.marcado, false);
+  assert.deepEqual(q!.sinaisInteresse, ['prazo', 'recursos']);
+  assert.equal(q!.saidaMarcacao, 'compatibilidade');
+
+  await t((x) => marcarInteresse(x, { leadId, produtoId: mirante, interesse: { tipo: 'curiosidade' } }, relogio));
+  [q] = (await contexto()).contexto.qualificacoes;
+  assert.equal(q!.marcado, false);
+  assert.deepEqual(q!.sinaisInteresse, ['prazo', 'recursos']);
+  assert.equal(q!.saidaMarcacao, 'curiosidade');
 });
