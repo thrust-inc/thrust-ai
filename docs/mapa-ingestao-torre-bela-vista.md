@@ -30,7 +30,7 @@ Fontes lidas:
 
 **Por que não há cadastro global de persona:** os materiais do Joy Lapa, Lagú, SWA Horizon e The One Saúde mostram personas de mesmo nome com regras opostas (Airbnb liberado no TBV só nas unidades de mercado livre, liberado no The One, proibido no Joy Lapa; composição de renda vetada no discurso do TBV e argumento central no Joy Lapa), além de muitas personas que só existem num produto. Com herança, a sobrescrita por produto cobriria quase todos os campos.
 
-**Divisão entre persona e produto:** o que é verdade do produto (locação por temporada, composição de renda, permuta, vagas, usos e faixas de renda) fica num bloco `politicas` do Produto. A persona carrega o que pode repetir à vontade (tom, gancho, perguntas, argumentos, armadilhas), referências ao produto (`tipologiasFoco`, `categoriasElegiveis`) e `instrucoesPorPolitica`, que dizem como agir diante de cada política. Assim, quando a AAM validar a convenção, a mudança acontece em um lugar só e vale para o Investidor e o Viajante ao mesmo tempo.
+**Divisão entre persona e produto:** o que é verdade do produto (locação por temporada, composição de renda, vagas, usos e faixas de renda) fica num bloco `politicas` do Produto. A persona carrega o que pode repetir à vontade (tom, gancho, perguntas, argumentos, armadilhas), referências ao produto (`tipologiasFoco`, `categoriasElegiveis`) e `instrucoesPorPolitica`, que dizem como agir diante de cada política. Assim, quando a AAM validar a convenção, a mudança acontece em um lugar só e vale para o Investidor e o Viajante ao mesmo tempo.
 
 ---
 
@@ -56,7 +56,7 @@ Fontes lidas:
 
 ### 3.2 Contexto do produto (tool)
 
-Políticas (locação por temporada, composição de renda, permuta, vagas, usos permitidos), endereço, status "pronto", escopo residencial (lojas do térreo fora da venda), tipologias (studio de 24 e 30 m², 1 dormitório de 43 m², que é o 2 dormitórios com um quarto removido para ampliar a sala, e 2 dormitórios de 43 a 45 m²), categorias de unidade com teto de renda, usos permitidos e rótulo, lazer e serviços, pontos de referência com distância, janela de visitas e formatos, preço "a partir de", mobília (memorial + pacotes), unidade de 46 m² dos vídeos, respostas aprovadas às 10 objeções, condomínio e IPTU de referência, segurança do prédio (sem afirmar portaria 24h) e pendências.
+Políticas (locação por temporada, composição de renda, vagas, usos permitidos), endereço, status "pronto", escopo residencial (lojas do térreo fora da venda), tipologias (studio de 24 e 30 m², 1 dormitório de 43 m², que é o 2 dormitórios com um quarto removido para ampliar a sala, e 2 dormitórios de 43 a 45 m²), categorias de unidade com teto de renda, usos permitidos e rótulo, lazer e serviços, pontos de referência com distância, janela de visitas e formatos, preço "a partir de", mobília (memorial + pacotes), unidade de 46 m² dos vídeos, respostas aprovadas às 10 objeções, condomínio e IPTU de referência, segurança do prédio (sem afirmar portaria 24h) e pendências.
 
 Item preenchido vale, e item em branco não tem resposta: o agente diz que o especialista confirma. O que falta confirmar fica na seção 5, fora do catálogo. Cada fato leva a exposição, que resolve parte das divergências abaixo:
 
@@ -195,4 +195,3 @@ Seguem pendentes:
 7. **Ganchos por criativo:** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.
 8. Como o ID do anúncio chega (referral da Meta ou código no texto pré-preenchido).
 9. Composição de renda: a AAM aceita a soma de até 3 pessoas (confirmado em 04/dez/2026). Nas faixas de renda, a soma precisa caber no teto, então o agente não diz que somar rendas facilita.
-10. Permuta: nenhum material do Torre Bela Vista trata disso.
