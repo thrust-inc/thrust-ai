@@ -25,7 +25,8 @@ export type ChamadaTool = { callId: string; nome: string; argumentos: string };
  */
 export type Uso = { tokensEntrada: number; tokensSaida: number; tokensCacheLido: number; tokensCacheGravado: number };
 
-export type RespostaModelo = { chamadas: ChamadaTool[]; uso: Uso };
+/** O texto é o que o modelo escreveu fora das tools: o lead não o recebe, e o runtime o registra (A27). */
+export type RespostaModelo = { chamadas: ChamadaTool[]; texto: string; uso: Uso };
 
 export interface Modelo {
   readonly nome: string;

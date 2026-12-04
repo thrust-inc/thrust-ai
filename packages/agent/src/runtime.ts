@@ -8,6 +8,7 @@ import {
   ErroTurnoSubstituido,
   finalizarTurno,
   obterHistoricoConversa,
+  registrarTextoForaDeTool,
   registrarToolCall,
   somarUsoTurno,
   CTX_AGENTE,
@@ -65,6 +66,7 @@ export async function rodarAgente(
     for (let passo = 0; passo < MAX_PASSOS; passo++) {
       const resposta = await modelo.gerar({ instrucoes: INSTRUCOES, entrada, tools }, opcoes);
       await somarUso(resposta.uso);
+      if (resposta.texto) await registrarTextoForaDeTool(db, turno, resposta.texto, relogio);
       if (resposta.chamadas.length === 0) return await fim('ok');
 
       for (const chamada of resposta.chamadas) {

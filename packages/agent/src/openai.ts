@@ -1,7 +1,7 @@
 // Modelo da OpenAI pela Responses API. O SDK repete sozinho erro de conexão, timeout, 429 e 5xx
 // (maxRetries 3, timeout 30 s, conforme a spec; os padrões do SDK são 2 e 10 minutos).
 import OpenAI from 'openai';
-import type { ResponseInputItem, ResponseUsage } from 'openai/resources/responses/responses';
+import type { ResponseInputItem, ResponseOutputItem, ResponseUsage } from 'openai/resources/responses/responses';
 import type { ItemEntrada, Modelo, Uso } from './modelo.ts';
 
 export type ConfigOpenAI = { apiKey: string; modelo: string };
@@ -31,10 +31,20 @@ export function criarModeloOpenAI(config: ConfigOpenAI): Modelo {
         chamadas: r.output
           .filter((o) => o.type === 'function_call')
           .map((o) => ({ callId: o.call_id, nome: o.name, argumentos: o.arguments })),
+        texto: textoDaResposta(r.output),
         uso: usoDaResposta(r.usage),
       };
     },
   };
+}
+
+/** O texto das mensagens da resposta: o que o modelo escreveu fora das tools (A27). */
+export function textoDaResposta(output: ResponseOutputItem[]): string {
+  return output
+    .flatMap((o) => (o.type === 'message' ? o.content : []))
+    .flatMap((c) => (c.type === 'output_text' ? [c.text] : []))
+    .join('\n')
+    .trim();
 }
 
 /**

@@ -4,7 +4,7 @@ export type { TurnoEmCurso, TurnoDono } from './dono.ts';
 export { finalizarTurno, devolverTurno, enfileirarPendente, encerrarTurno } from './fim.ts';
 export type { ResultadoTurno } from './fim.ts';
 export { executarManutencao, DEVOLUCOES_MAXIMAS, PARADO_MS } from './manutencao.ts';
-export { registrarToolCall } from './tool-calls.ts';
+export { registrarToolCall, registrarTextoForaDeTool } from './tool-calls.ts';
 export { somarUsoTurno } from './uso.ts';
 export type { UsoTurno } from './uso.ts';
 export type { NovaToolCall } from './tool-calls.ts';
