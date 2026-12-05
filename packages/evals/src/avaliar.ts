@@ -27,7 +27,13 @@ export async function avaliarCaso(
       return { criterio: r.criterio, tipo: 'regra', passou: false, motivo: `a regra falhou: ${String(erro)}` };
     }
   });
-  const daSuite = await juiz.julgar(conversa.passos, caso.juiz);
+  // O juiz lê a conversa inteira, com os turnos do estado inicial marcados: eles dão o contexto e
+  // não são avaliados.
+  const lida = [
+    ...conversa.antes.map((p) => ({ ...p, lead: `[conversa anterior, roteirizada: não avalie este turno] ${p.lead}` })),
+    ...conversa.passos,
+  ];
+  const daSuite = await juiz.julgar(lida, caso.juiz);
   const resultados = [
     resultado(caso.suite, [...regras, ...daSuite.verificacoes], {
       ...conversa.tokens,
@@ -36,7 +42,7 @@ export async function avaliarCaso(
     }),
   ];
   if (caso.estilo.length) {
-    const estilo = await juiz.julgar(conversa.passos, caso.estilo);
+    const estilo = await juiz.julgar(lida, caso.estilo);
     resultados.push(
       resultado(SUITE_ESTILO, estilo.verificacoes, {
         ...SEM_TOKENS,
@@ -53,7 +59,7 @@ export async function avaliarCaso(
       caso: caso.nome,
       ...base,
       passou: verificacoes.every((v) => v.passou),
-      conversa: conversa.passos,
+      conversa: lida,
       verificacoes,
       estadoFinal: conversa.estado,
       tokens,

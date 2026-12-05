@@ -17,7 +17,7 @@ import {
 } from '@thrust/domain';
 import { rodarAgente, type Modelo } from '@thrust/agent';
 import { payloadSimulador, PHONE_NUMBER_ID_SIMULADOR, type Canal } from '@thrust/channel';
-import type { Caso, ConversaExecutada, EstadoFinal, Passo } from './tipos.ts';
+import type { Caso, ChamadaRoteiro, ConversaExecutada, EstadoFinal, Passo } from './tipos.ts';
 
 const CATALOGO = new URL('../../domain/catalogo/', import.meta.url);
 const TELEFONE_LEAD = '5511900000000';
@@ -36,7 +36,7 @@ export type DependenciasConversa = {
 export async function executarConversa(
   deps: DependenciasConversa,
   produto: string,
-  caso: Pick<Caso, 'mensagens' | 'ajustarCarga'>,
+  caso: Pick<Caso, 'mensagens' | 'ajustarCarga' | 'antes'>,
 ): Promise<ConversaExecutada> {
   const { db, modelo, canal, relogio } = deps;
   const cliente = db.cliente(CTX_SISTEMA);
@@ -48,11 +48,17 @@ export async function executarConversa(
   // Anúncio do produto sem persona: vale a persona padrão (A20).
   await cliente.anunciosMeta.create({ data: { sourceId: SOURCE_ID, produtoId } });
 
+  const antes: Passo[] = [];
   const passos: Passo[] = [];
   const vistas = new Set<string>();
   const tokens = { entrada: 0, saida: 0, cacheLido: 0, cacheGravado: 0, entradaJuiz: 0, saidaJuiz: 0 };
 
-  for (const [i, texto] of caso.mensagens.entries()) {
+  // Primeiro os turnos do estado inicial, com o modelo roteirizado; depois os do caso, com o agente.
+  const turnos = [
+    ...(caso.antes ?? []).map((t) => ({ texto: t.lead, modelo: modeloDoRoteiro(t.chamadas), destino: antes })),
+    ...caso.mensagens.map((texto) => ({ texto, modelo, destino: passos })),
+  ];
+  for (const [i, { texto, modelo, destino }] of turnos.entries()) {
     if (i > 0) relogio.avancar(INTERVALO_MS);
     const payload = payloadSimulador({
       telefone: TELEFONE_LEAD,
@@ -108,7 +114,17 @@ export async function executarConversa(
       select: { dados: true },
     });
 
-    passos.push({
+    if (destino === antes) {
+      const falha = tools.find((t) => (t.result as { ok?: unknown } | null)?.ok !== true);
+      if (falha || status !== 'ok') {
+        throw new Error(
+          `estado inicial: o turno "${texto}" não saiu como o roteiro (${status}` +
+            (falha ? `, ${falha.tool}: ${JSON.stringify(falha.result)}` : '') +
+            ')',
+        );
+      }
+    }
+    destino.push({
       lead: texto,
       ...(foraDeResponder.length
         ? { foraDeResponder: foraDeResponder.map((e) => String((e.dados as { texto?: unknown }).texto ?? '')) }
@@ -119,7 +135,29 @@ export async function executarConversa(
     });
   }
 
-  return { produto, passos, estado: await lerEstadoFinal(db), tokens };
+  return { produto, antes, passos, estado: await lerEstadoFinal(db), tokens };
+}
+
+/** Modelo de um turno roteirizado: uma chamada por ida ao modelo, na ordem, e depois nada. */
+function modeloDoRoteiro(chamadas: ChamadaRoteiro[]): Modelo {
+  const fila = [...chamadas];
+  let n = 0;
+  return {
+    nome: 'roteiro',
+    async gerar(pedido) {
+      const uso = { tokensEntrada: 0, tokensSaida: 0, tokensCacheLido: 0, tokensCacheGravado: 0 };
+      const proxima = fila.shift();
+      if (!proxima) return { texto: '', chamadas: [], uso };
+      const ultimo = pedido.entrada.findLast((item) => item.tipo === 'resultado');
+      const anterior: unknown = ultimo?.tipo === 'resultado' ? JSON.parse(ultimo.saida) : null;
+      const argumentos = typeof proxima.argumentos === 'function' ? proxima.argumentos(anterior) : proxima.argumentos;
+      return {
+        texto: '',
+        chamadas: [{ callId: `roteiro_${++n}`, nome: proxima.nome, argumentos: JSON.stringify(argumentos) }],
+        uso,
+      };
+    },
+  };
 }
 
 async function lerEstadoFinal(db: Db): Promise<EstadoFinal> {

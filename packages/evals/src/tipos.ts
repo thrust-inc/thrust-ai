@@ -22,7 +22,31 @@ export type EstadoFinal = {
   notificacoes: string[];
 };
 
-export type ConversaExecutada = { produto: string; passos: Passo[]; estado: EstadoFinal; tokens: TokensEval };
+export type ConversaExecutada = {
+  produto: string;
+  /** Os turnos do cenário (estado inicial), roteirizados: não são avaliados. */
+  antes: Passo[];
+  /** Os turnos do agente real. As regras do caso contam os passos a partir daqui. */
+  passos: Passo[];
+  estado: EstadoFinal;
+  tokens: TokensEval;
+};
+
+/**
+ * Uma chamada de tool de um turno roteirizado. Os argumentos podem depender do resultado da chamada
+ * anterior do mesmo turno: agendar num dos horários que obterJanelaVisitas devolveu, por exemplo.
+ */
+export type ChamadaRoteiro = {
+  nome: string;
+  argumentos: Record<string, unknown> | ((anterior: unknown) => Record<string, unknown>);
+};
+
+/**
+ * Um turno do estado inicial do caso: a mensagem do lead e as chamadas de tool que o agente teria
+ * feito. Passa pelo mesmo caminho dos turnos reais (ENTRADA, Controle, GUARD, tools e SAÍDA), com
+ * um modelo roteirizado no lugar do agente: o estado no banco é o que o sistema grava de verdade.
+ */
+export type TurnoRoteiro = { lead: string; chamadas: ChamadaRoteiro[] };
 
 export type Verificacao = {
   criterio: string;
@@ -40,6 +64,11 @@ export type Caso = {
   produtos: string[];
   /** Mensagens do lead, uma por turno. A primeira chega pelo anúncio do produto. */
   mensagens: string[];
+  /**
+   * Estado inicial: a conversa que aconteceu antes das mensagens do caso (dados do lead,
+   * qualificação com ou sem marcação, sinais guardados, visita, histórico longo).
+   */
+  antes?: TurnoRoteiro[];
   /**
    * Altera o produto antes do import, para montar o cenário do caso: por exemplo, uma persona cuja
    * instrução contradiz a política do produto.
