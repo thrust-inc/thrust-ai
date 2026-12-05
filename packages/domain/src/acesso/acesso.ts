@@ -76,7 +76,8 @@ export function criarAcesso(db: Db, config: ConfigAcesso, relogio: Relogio = rel
 
   const auth = betterAuth({
     appName: 'Thrust',
-    baseURL: config.urlBase,
+    // Sem barra no fim: a origem aceita no login é comparada com esta URL.
+    baseURL: config.urlBase.replace(/\/+$/, ''),
     basePath: CAMINHO_BASE_ACESSO,
     secret: config.segredo,
     database: prismaAdapter(db.cliente(), { provider: 'postgresql', transaction: true }),
