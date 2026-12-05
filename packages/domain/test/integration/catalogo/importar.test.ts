@@ -23,6 +23,7 @@ async function contagens() {
     'CategoriasUnidade',
     'PoliticasProduto',
     'NotasProduto',
+    'PrecosUnidade',
     'JanelasVisita',
     'PerfisComprador',
     'AnunciosMeta',
@@ -49,7 +50,8 @@ test('importa o produto com tudo o que o arquivo traz', async () => {
     Tipologias: 3,
     CategoriasUnidade: 3,
     PoliticasProduto: 4,
-    NotasProduto: 13 + 10 + 3 + 1 + 1 + 1, // fatos, objeções, metrôs, lazer, preço, visita
+    NotasProduto: 12 + 10 + 3 + 1 + 1 + 1, // fatos, objeções, metrôs, lazer, preço, visita
+    PrecosUnidade: 6,
     JanelasVisita: 7,
     PerfisComprador: 5,
     AnunciosMeta: 2,
@@ -77,6 +79,26 @@ test('importa o produto com tudo o que o arquivo traz', async () => {
   );
   const { rows: padrao } = await pool.query(`SELECT codigo FROM "PerfisComprador" WHERE padrao`);
   assert.deepEqual(padrao, [{ codigo: 'padrao' }]);
+
+  // Tabela de preços (A29): cada linha aponta para a planta e a categoria do mesmo produto.
+  const { rows: precos } = await pool.query(
+    `SELECT t.codigo AS planta, c.codigo AS categoria, l."areaM2"::float AS area, l."precoMin"::float AS preco, l.vagas
+     FROM "PrecosUnidade" l
+     JOIN "Tipologias" t ON t.id = l."tipologiaId" AND t."produtoId" = l."produtoId"
+     JOIN "CategoriasUnidade" c ON c.id = l."categoriaId" AND c."produtoId" = l."produtoId"
+     ORDER BY l."precoMin", t.codigo`,
+  );
+  assert.deepEqual(
+    precos.map((l) => [l.planta, l.categoria, l.area, l.preco, l.vagas]),
+    [
+      ['studio', 'HIS-2', 24, 321929, null],
+      ['studio', 'R2V', 24, 400852, null],
+      ['studio', 'HMP', 30, 458321, null],
+      ['dois_dormitorios', 'HMP', 43, 571992, null],
+      ['um_dormitorio', 'HMP', 43, 571992, null],
+      ['dois_dormitorios', 'R2V', 43, 793029, 1],
+    ],
+  );
 });
 
 test('rodar de novo não duplica nada e mantém os ids', async () => {
@@ -103,6 +125,7 @@ test('o import atualiza o que mudou no arquivo', async () => {
   a.personas[0].tom = 'formal';
   a.anuncios.lista[0].persona = 'casal';
   a.produto.janelaVisitas.diasSemana = ['sab', 'dom'];
+  a.produto.tabelaPrecos = [{ tipologia: 'studio', categoria: 'HIS-2', areaM2: 24, precoMin: 330000 }];
   await importarProduto(db, lerArquivoProduto(a), relogio);
 
   const um = async (sql: string) => (await pool.query(sql)).rows[0];
@@ -124,6 +147,11 @@ test('o import atualiza o que mudou no arquivo', async () => {
     'casal',
   );
   assert.equal(Number((await um(`SELECT count(*) FROM "JanelasVisita"`)).count), 2);
+  assert.deepEqual(
+    (await pool.query(`SELECT "precoMin"::float AS preco FROM "PrecosUnidade"`)).rows,
+    [{ preco: 330000 }],
+    'a tabela de preços é trocada inteira',
+  );
 });
 
 test('anúncio desconhecido, criado pela ENTRADA antes do import, ganha produto e persona', async () => {

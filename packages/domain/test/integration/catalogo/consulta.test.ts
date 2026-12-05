@@ -105,6 +105,74 @@ test('código de categoria vira o rótulo do cliente, na política e no texto', 
   assert.ok(uso.itens.some((i) => i.resposta?.includes('As unidades todas as unidades de frente')));
 });
 
+test('tema de preço: traz o "a partir de" e a tabela em linhas, com o rótulo da categoria (A29)', async () => {
+  const r = await consultar(tbv, 'preco');
+  assert.ok(r.ok && r.tipo === 'tema');
+  assert.ok(r.itens.some((i) => i.titulo === 'preco_a_partir_de'));
+  const tabela = r.itens.find((i) => i.titulo === 'tabela_precos');
+  assert.ok(tabela, 'a tabela de preços vem no tema');
+  assert.equal(tabela.tema, 'preco');
+  assert.deepEqual(tabela.detalhes, {
+    linhas: [
+      {
+        planta: 'Studio',
+        categoria: 'unidades para renda familiar de até 6 salários mínimos',
+        areaM2: '24',
+        precoAPartirDe: 'R$\u00a0321.929,00',
+      },
+      {
+        planta: 'Studio',
+        categoria: 'unidades de mercado livre, sem limite de renda',
+        areaM2: '24',
+        precoAPartirDe: 'R$\u00a0400.852,00',
+      },
+      {
+        planta: 'Studio',
+        categoria: 'unidades para renda familiar de até 10 salários mínimos',
+        areaM2: '30',
+        precoAPartirDe: 'R$\u00a0458.321,00',
+      },
+      {
+        planta: '1 dormitório',
+        categoria: 'unidades para renda familiar de até 10 salários mínimos',
+        areaM2: '43',
+        precoAPartirDe: 'R$\u00a0571.992,00',
+      },
+      {
+        planta: '2 dormitórios',
+        categoria: 'unidades para renda familiar de até 10 salários mínimos',
+        areaM2: '43',
+        precoAPartirDe: 'R$\u00a0571.992,00',
+      },
+      {
+        planta: '2 dormitórios',
+        categoria: 'unidades de mercado livre, sem limite de renda',
+        areaM2: '43',
+        precoAPartirDe: 'R$\u00a0793.029,00',
+        vagas: 1,
+      },
+    ],
+  });
+  assert.doesNotMatch(JSON.stringify(r), /R2V|HMP|HIS-2/, 'código de categoria nunca');
+});
+
+test('a tabela de preços fica fora do resumo: só o preço "a partir de" vai em todo turno', async () => {
+  const r = await consultar(tbv);
+  assert.ok(r.ok && r.tipo === 'resumo');
+  assert.ok(r.itens.some((i) => i.titulo === 'preco_a_partir_de'));
+  assert.ok(!r.itens.some((i) => i.titulo === 'tabela_precos'));
+  assert.doesNotMatch(JSON.stringify(r), /793\.029/);
+});
+
+test('produto sem tabela de preços devolve só o "a partir de" no tema de preço', async () => {
+  const r = await consultar(mirante, 'preco');
+  assert.ok(r.ok && r.tipo === 'tema');
+  assert.deepEqual(
+    r.itens.map((i) => i.titulo),
+    ['preco_a_partir_de'],
+  );
+});
+
 test('produto que não está ativo não é consultado (A24)', async () => {
   await pool.query(`UPDATE "Produtos" SET status = 'rascunho' WHERE id = $1`, [tbv]);
   const r = await consultar(tbv);

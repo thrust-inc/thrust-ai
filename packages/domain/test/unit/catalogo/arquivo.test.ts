@@ -39,6 +39,61 @@ test('o arquivo do Torre Bela Vista vira a carga do produto', () => {
   });
 });
 
+test('tabela de preços vira linhas, com planta, categoria, área e preço a partir de (A29)', () => {
+  const c = lerArquivoProduto(TBV);
+  assert.deepEqual(
+    c.precos.map((l) => [l.tipologia, l.categoria, l.areaM2, l.precoMin, l.vagas]),
+    [
+      ['studio', 'HIS-2', 24, 321929, null],
+      ['studio', 'HMP', 30, 458321, null],
+      ['um_dormitorio', 'HMP', 43, 571992, null],
+      ['dois_dormitorios', 'HMP', 43, 571992, null],
+      ['studio', 'R2V', 24, 400852, null],
+      ['dois_dormitorios', 'R2V', 43, 793029, 1],
+    ],
+  );
+  // Só o que está à venda: o 1 dormitório de mercado livre, sem unidade, fica fora.
+  assert.ok(!c.precos.some((l) => l.tipologia === 'um_dormitorio' && l.categoria === 'R2V'));
+  // A tabela em prosa saiu, e o preço "a partir de" do produto continua.
+  assert.ok(!c.notas.some((n) => n.titulo === 'tabela_precos'));
+  assert.ok(c.notas.some((n) => n.titulo === 'preco_a_partir_de'));
+});
+
+test('produto sem tabela de preços é aceito, sem linhas', () => {
+  const a = copia();
+  delete a.produto.tabelaPrecos;
+  assert.deepEqual(lerArquivoProduto(a).precos, []);
+});
+
+test('linha de preço com planta ou categoria desconhecida, sem área, sem preço ou repetida é recusada', () => {
+  const a = copia();
+  a.produto.tabelaPrecos = [
+    { tipologia: 'cobertura', categoria: 'HMP', areaM2: 90, precoMin: 1 },
+    { tipologia: 'studio', categoria: 'HIS-9', areaM2: 24, precoMin: 1 },
+    { tipologia: 'studio', categoria: 'HMP', precoMin: 1 },
+    { tipologia: 'studio', categoria: 'HMP', areaM2: 30 },
+    { tipologia: 'studio', categoria: 'R2V', areaM2: 24, precoMin: 400852 },
+    { tipologia: 'studio', categoria: 'R2V', areaM2: 24, precoMin: 410000 },
+  ];
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) => {
+      assert.ok(e instanceof ErroArquivoProduto);
+      const texto = e.problemas.join('\n');
+      for (const trecho of [
+        'tabelaPrecos[0].tipologia',
+        'tabelaPrecos[1].categoria',
+        'tabelaPrecos[2].areaM2',
+        'tabelaPrecos[3].precoMin',
+        'tabelaPrecos[5]: linha repetida',
+      ]) {
+        assert.ok(texto.includes(trecho), `${trecho} em:\n${texto}`);
+      }
+      return true;
+    },
+  );
+});
+
 test('critérios de qualificação ficam estruturados, com o condicional lido do texto', () => {
   assert.deepEqual(lerArquivoProduto(TBV).produto.criteriosQualificacao, {
     obrigatorios: ['objetivo', 'formaPagamento'],
