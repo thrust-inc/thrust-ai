@@ -241,9 +241,9 @@ test('consultarProduto com planta consulta o preço dela, no lugar do tema (A29)
   assert.equal(comPlanta.ok, true);
   assert.equal(comPlanta.tipo, 'preco_planta');
   assert.equal(comPlanta.planta, '2 dormitórios com varanda');
-  // O Jardim Aurora não tem categoria com teto de renda: a consulta responde direto.
-  assert.deepEqual(comPlanta.falta, []);
-  assert.ok(Array.isArray(comPlanta.opcoes));
+  // Sem saber nada do lead, o preço da planta não sai: vale a regra geral, de uma informação em troca.
+  assert.equal(comPlanta.opcoes, null);
+  assert.equal(comPlanta.falta.length, 1);
   assert.equal(semPlanta.tipo, 'tema', 'sem planta, o tema de preço traz só o "a partir de" do produto');
 });
 

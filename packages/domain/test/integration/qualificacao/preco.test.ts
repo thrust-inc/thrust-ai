@@ -191,9 +191,53 @@ test('planta desconhecida devolve as plantas do produto', async () => {
   assert.match(r.orientacao, /Studio, 1 dormitório, 2 dormitórios/);
 });
 
-test('produto sem teto de renda nas categorias não pede nada pelo preço da planta', async () => {
-  const r = await preco('Studio', mirante);
+test('regra geral, sem teto de renda e sem regra do produto: uma informação do lead em troca do preço', async () => {
+  let r = await preco('Studio', mirante);
+  assert.ok(r.ok);
+  assert.equal(r.opcoes, null, 'sem saber nada do lead, o preço da planta não sai');
+  assert.deepEqual(r.falta, ['uma informação sobre a compra']);
+  assert.match(r.orientacao, /precisa de mais/i);
+
+  // Qualquer informação de qualificação vale: aqui, com quem ele compra.
+  await lead({ quemDecideJunto: 'a esposa' }, mirante);
+  r = await preco('Studio', mirante);
   assert.ok(r.ok);
   assert.deepEqual(r.falta, []);
-  assert.ok(Array.isArray(r.opcoes), 'a consulta responde direto');
+  assert.ok(Array.isArray(r.opcoes));
+});
+
+test('a recusa da renda não conta como informação dada em troca', async () => {
+  await lead(rendaInformada({ recusada: true }), mirante);
+  const r = await preco('Studio', mirante);
+  assert.ok(r.ok);
+  assert.equal(r.opcoes, null);
+});
+
+test('o produto pode dizer o que exige antes do preço da planta, no lugar da regra geral', async () => {
+  const a = arquivo('ficticio-mirante-do-rio.json');
+  a.produto.precoPlantaExige = ['formaPagamento'];
+  await importarProduto(db, a, relogio);
+  await lead({ finalidade: 'investir' }, mirante);
+  let r = await preco('Studio', mirante);
+  assert.ok(r.ok);
+  assert.equal(r.opcoes, null, 'outra informação não substitui a que o produto pede');
+  assert.deepEqual(r.falta, ['formaPagamento']);
+
+  await lead({ formaPagamento: 'a_vista' }, mirante);
+  r = await preco('Studio', mirante);
+  assert.ok(r.ok);
+  assert.ok(Array.isArray(r.opcoes));
+});
+
+test('com teto de renda, a renda é exigida além do que o produto declara, e fica por último', async () => {
+  const a = arquivo('torre-bela-vista.json');
+  a.produto.precoPlantaExige = ['formaPagamento'];
+  await importarProduto(db, a, relogio);
+  let r = await preco('2 dormitórios');
+  assert.ok(r.ok);
+  assert.deepEqual(r.falta, ['formaPagamento', 'renda']);
+  await lead(rendaInformada({ reais: 8000 }));
+  r = await preco('2 dormitórios');
+  assert.ok(r.ok);
+  assert.deepEqual(r.falta, ['formaPagamento']);
 });

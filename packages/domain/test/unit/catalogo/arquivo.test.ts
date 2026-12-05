@@ -213,6 +213,18 @@ test('a tipologia tem uma área só e uma categoria do produto (A29, A30)', () =
   );
 });
 
+test('o produto pode declarar o que exige do lead antes do preço da planta (A29)', () => {
+  assert.deepEqual(lerArquivoProduto(TBV).produto.precoPlantaExige, [], 'sem declarar, vale a regra geral');
+  const a = copia();
+  a.produto.precoPlantaExige = ['formaPagamento', 'faixaRenda'];
+  assert.deepEqual(lerArquivoProduto(a).produto.precoPlantaExige, ['formaPagamento', 'faixaRenda']);
+  a.produto.precoPlantaExige = ['signo'];
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) => e instanceof ErroArquivoProduto && e.problemas.some((p) => p.includes('precoPlantaExige')),
+  );
+});
+
 test('tipologia sem categoria, sem área e sem preço é aceita', () => {
   const a = copia();
   a.produto.tipologias = [{ codigo: 'loft', nome: 'Loft', dormitorios: 1 }];
