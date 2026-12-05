@@ -637,7 +637,6 @@ model Produtos {
   tenant          Tenants             @relation(fields: [tenantId], references: [id])
   tipologias      Tipologias[]
   categorias      CategoriasUnidade[]
-  precos          PrecosUnidade[]
   politicas       PoliticasProduto[]
   perfisComprador PerfisComprador[]
   notas           NotasProduto[]
@@ -673,10 +672,9 @@ model Tipologias {
   createdAt               DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt               DateTime        @updatedAt @db.Timestamptz(3)
 
-  produto Produtos        @relation(fields: [produtoId], references: [id])
+  produto Produtos       @relation(fields: [produtoId], references: [id])
   notas   NotasProduto[]
   midias  Midias[]
-  precos  PrecosUnidade[]
 
   @@unique([produtoId, id])
   @@unique([produtoId, codigo])
@@ -697,33 +695,9 @@ model CategoriasUnidade {
   createdAt      DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime    @updatedAt @db.Timestamptz(3)
 
-  produto Produtos        @relation(fields: [produtoId], references: [id])
-  precos  PrecosUnidade[]
+  produto Produtos @relation(fields: [produtoId], references: [id])
 
-  @@unique([produtoId, id])
   @@unique([produtoId, codigo])
-}
-
-// A29: tabela de preços. Uma linha por combinação à venda de planta e categoria, com a área e o
-// preço "a partir de" dela. Combinação sem unidade à venda não tem linha.
-model PrecosUnidade {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  produtoId   String   @db.Uuid
-  tipologiaId String   @db.Uuid
-  categoriaId String   @db.Uuid
-  areaM2      Decimal  @db.Decimal(8, 2)
-  precoMin    Decimal  @db.Decimal(12, 2) // "a partir de"
-  vagas       Int?
-  createdBy   String?  @db.Uuid
-  updatedBy   String?  @db.Uuid
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
-
-  produto   Produtos          @relation(fields: [produtoId], references: [id])
-  tipologia Tipologias        @relation(fields: [produtoId, tipologiaId], references: [produtoId, id], onDelete: Restrict, onUpdate: Restrict)
-  categoria CategoriasUnidade @relation(fields: [produtoId, categoriaId], references: [produtoId, id], onDelete: Restrict, onUpdate: Restrict)
-
-  @@unique([produtoId, tipologiaId, categoriaId, areaM2])
 }
 
 // A19: o que é verdade do produto. A persona só diz como agir (instrucoesPorPolitica).

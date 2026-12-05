@@ -83,14 +83,6 @@ export interface CargaProduto {
     precoMin: number | null;
     observacao: string | null;
   }[];
-  /** Tabela de preços (A29): uma linha por combinação à venda de planta e categoria. */
-  precos: {
-    tipologia: string;
-    categoria: string;
-    areaM2: number;
-    precoMin: number;
-    vagas: number | null;
-  }[];
   politicas: {
     tipo: TipoPolitica;
     valor: Record<string, unknown>;
@@ -319,29 +311,6 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
   });
   const codigosTipologia = new Set(tipologias.map((t) => t.codigo));
   const codigosCategoria = new Set(categorias.map((c) => c.codigo));
-
-  // Tabela de preços (A29): só o que está à venda. Cada linha tem uma área e um preço "a partir de".
-  const linhasVistas = new Set<string>();
-  const precos = lista(p.tabelaPrecos, 'produto.tabelaPrecos').flatMap((l, i) => {
-    const onde = `produto.tabelaPrecos[${i}]`;
-    const tipologia = texto(l, 'tipologia', onde, true);
-    const categoria = texto(l, 'categoria', onde, true);
-    const areaM2 = numero(l, 'areaM2', onde);
-    const precoMin = numero(l, 'precoMin', onde);
-    if (tipologia && !codigosTipologia.has(tipologia)) {
-      problemas.push(`${onde}.tipologia: tipologia desconhecida ${tipologia}`);
-    }
-    if (categoria && !codigosCategoria.has(categoria)) {
-      problemas.push(`${onde}.categoria: categoria desconhecida ${categoria}`);
-    }
-    if (areaM2 === null) problemas.push(`${onde}.areaM2: obrigatório`);
-    if (precoMin === null) problemas.push(`${onde}.precoMin: obrigatório`);
-    if (!tipologia || !categoria || areaM2 === null || precoMin === null) return [];
-    const chave = `${tipologia}|${categoria}|${areaM2}`;
-    if (linhasVistas.has(chave)) problemas.push(`${onde}: linha repetida (mesma planta, categoria e área)`);
-    linhasVistas.add(chave);
-    return [{ tipologia, categoria, areaM2, precoMin, vagas: numero(l, 'vagas', onde) }];
-  });
   repetidos(
     tipologias.map((t) => t.codigo),
     'produto.tipologias',
@@ -593,5 +562,5 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
 
   const tenant = { nome: texto(p, 'incorporadora', 'produto', true) ?? '' };
   if (problemas.length) throw new ErroArquivoProduto(problemas);
-  return { tenant, produto, tipologias, categorias, precos, politicas, notas, janelas, personas, anuncios };
+  return { tenant, produto, tipologias, categorias, politicas, notas, janelas, personas, anuncios };
 }

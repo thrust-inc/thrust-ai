@@ -1,6 +1,6 @@
 // Import do produto (C7): grava a carga numa transação e pode rodar de novo sem duplicar.
 // Produto, tipologias, categorias, políticas e personas são atualizados pela chave (código ou
-// tipo) e mantêm o id. Notas, janelas e a tabela de preços são trocadas inteiras.
+// tipo) e mantêm o id. Notas e janelas não têm chave no arquivo: são trocadas inteiras.
 // Bloqueios de visita são da operação e não são tocados.
 import type { Db, Relogio } from '../base/index.ts';
 import type { CargaProduto } from './arquivo.ts';
@@ -53,26 +53,13 @@ export async function importarProduto(
         tipologiaIds.set(t.codigo, r.id);
       }
 
-      const categoriaIds = new Map<string, string>();
       for (const c of carga.categorias) {
-        const r = await tx.categoriasUnidade.upsert({
+        await tx.categoriasUnidade.upsert({
           where: { produtoId_codigo: { produtoId, codigo: c.codigo } },
           create: { ...c, produtoId, ...datas },
           update: { ...c, updatedAt: agora },
         });
-        categoriaIds.set(c.codigo, r.id);
       }
-
-      await tx.precosUnidade.deleteMany({ where: { produtoId } });
-      await tx.precosUnidade.createMany({
-        data: carga.precos.map(({ tipologia, categoria, ...l }) => ({
-          ...l,
-          produtoId,
-          tipologiaId: tipologiaIds.get(tipologia)!,
-          categoriaId: categoriaIds.get(categoria)!,
-          ...datas,
-        })),
-      });
 
       for (const p of carga.politicas) {
         const dados = { ...p, valor: json(p.valor) };

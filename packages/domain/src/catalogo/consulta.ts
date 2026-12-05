@@ -1,7 +1,6 @@
 // consultarProduto (A22): o que o agente pode saber do produto, filtrado pelo DOMAIN.
 // Sem tema, o resumo para o contexto do turno: só o que é proativo, mais os nomes dos temas
 // disponíveis, para o modelo escolher entre eles. Com tema, os itens proativos e reativos dele.
-// A tabela de preços (A29) vem em linhas no tema de preço, e não entra no resumo.
 // Nunca devolve item interno nem código de categoria, e o item em branco volta sem resposta.
 // Produto que não está ativo não é consultado (A24).
 import type { Cliente, Transacao } from '../base/index.ts';
@@ -58,9 +57,6 @@ const normalizar = (s: string) =>
     .toLowerCase()
     .replace(/[\s-]+/g, '_');
 
-/** Tema do preço "a partir de" do produto e da tabela de preços. */
-const TEMA_PRECO = 'preco';
-
 const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export async function consultarProduto(
@@ -73,10 +69,6 @@ export async function consultarProduto(
       tipologias: { orderBy: { codigo: 'asc' } },
       categorias: { orderBy: { createdAt: 'asc' } },
       politicas: { where: { exposicao: { not: 'interno' } }, orderBy: { tipo: 'asc' } },
-      precos: {
-        orderBy: [{ precoMin: 'asc' }, { tipologia: { dormitorios: 'asc' } }, { areaM2: 'asc' }],
-        include: { tipologia: true, categoria: true },
-      },
       notas: {
         where: { exposicao: { not: 'interno' }, tipo: { not: 'pendencia' } },
         orderBy: { createdAt: 'asc' },
@@ -137,24 +129,6 @@ export async function consultarProduto(
       };
     }),
   ];
-  if (produto.precos.length) {
-    itens.push({
-      tipo: 'fato',
-      tema: TEMA_PRECO,
-      titulo: 'tabela_precos',
-      resposta: null,
-      detalhes: {
-        linhas: produto.precos.map((l) => ({
-          planta: l.tipologia.nome,
-          categoria: l.categoria.rotuloCliente,
-          areaM2: l.areaM2.toString().replace('.', ','),
-          precoAPartirDe: Number(l.precoMin).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }),
-          ...(l.vagas === null ? {} : { vagas: l.vagas }),
-        })),
-      },
-      proativo: false,
-    });
-  }
   const temas = [...new Set(itens.map((i) => i.tema))].sort();
   const semMarca = ({ proativo: _, ...i }: ItemProduto & { proativo: boolean }): ItemProduto => i;
 
