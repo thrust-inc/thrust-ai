@@ -1,11 +1,11 @@
 # Schema do banco — módulo de atendimento (Fase 1)
 
-As 30 tabelas da [especificação](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH) (rev. 935), mais CategoriasUnidade e PoliticasProduto (A19) e as duas tabelas das evals, com os campos das lacunas resolvidas no [plano](plano-desenvolvimento-fase-1.md). Os campos vindos de lacunas trazem o número delas no comentário (por exemplo, `A5`). O comentário "plano" marca um campo que o plano precisou e que a spec não lista.
+As 30 tabelas da [especificação](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH) (rev. 935), mais CategoriasUnidade e PoliticasProduto (A19), PrecosUnidade (A29) e as duas tabelas das evals, com os campos das lacunas resolvidas no [plano](plano-desenvolvimento-fase-1.md). Os campos vindos de lacunas trazem o número delas no comentário (por exemplo, `A5`). O comentário "plano" marca um campo que o plano precisou e que a spec não lista.
 
 Convenções da spec:
 - Tabelas em PascalCase. Campos em camelCase, também no banco, sem `@map`. Valores de enum em snake_case.
 - Todas as tabelas têm `createdAt` e `updatedAt`, omitidos nos diagramas.
-- Produtos, Tipologias, CategoriasUnidade, PoliticasProduto, PerfisComprador, NotasProduto e JanelasVisita também têm `createdBy` e `updatedBy`, opcionais.
+- Produtos, Tipologias, CategoriasUnidade, PrecosUnidade, PoliticasProduto, PerfisComprador, NotasProduto e JanelasVisita também têm `createdBy` e `updatedBy`, opcionais.
 - As tabelas do Graphile Worker ficam no schema `graphile_worker`, fora do Prisma.
 
 ## Visão geral
@@ -296,7 +296,7 @@ Notificacoes é o registro dos avisos no painel, e não mais de e-mails (B5).
 
 ## Produto
 
-O catálogo tem três camadas (A19): o produto (Produtos, Tipologias, CategoriasUnidade, PoliticasProduto, NotasProduto), a persona (PerfisComprador, que pertence ao produto) e o anúncio (AnunciosMeta, que aponta para produto e persona). Ver o [mapa de ingestão](../mapa-ingestao-torre-bela-vista.md).
+O catálogo tem três camadas (A19): o produto (Produtos, Tipologias, CategoriasUnidade, PrecosUnidade, PoliticasProduto, NotasProduto), a persona (PerfisComprador, que pertence ao produto) e o anúncio (AnunciosMeta, que aponta para produto e persona). Ver o [mapa de ingestão](../mapa-ingestao-torre-bela-vista.md).
 
 ```mermaid
 erDiagram
@@ -306,6 +306,9 @@ erDiagram
   Produtos ||--o{ PerfisComprador : ""
   Produtos ||--o{ NotasProduto : ""
   Tipologias |o--o{ NotasProduto : "FK composta com produtoId"
+  Produtos ||--o{ PrecosUnidade : ""
+  Tipologias ||--o{ PrecosUnidade : "FK composta com produtoId"
+  CategoriasUnidade ||--o{ PrecosUnidade : "FK composta com produtoId"
   Produtos |o--o{ AnunciosMeta : ""
   PerfisComprador |o--o{ AnunciosMeta : "FK composta com produtoId"
 
@@ -363,6 +366,15 @@ erDiagram
     enum[] usosPermitidos "A19, moradia, locacao_tradicional, locacao_temporada"
     decimal precoMin "A19, a partir de"
     string observacao
+  }
+  PrecosUnidade {
+    string id PK
+    string produtoId FK
+    string tipologiaId FK "A29, planta"
+    string categoriaId FK "A29"
+    decimal areaM2 "A29, área da combinação"
+    decimal precoMin "A29, a partir de"
+    int vagas "A29, opcional"
   }
   PoliticasProduto {
     string id PK
@@ -593,6 +605,8 @@ Os índices únicos parciais ficam no `schema.prisma`, com `@@unique(..., where:
 | Tipologias | Único em (`produtoId`, `id`) | FK composta de NotasProduto |
 | Tipologias | Único em (`produtoId`, `codigo`) | Referência de `tipologiasFoco` (A19) |
 | CategoriasUnidade | Único em (`produtoId`, `codigo`) | Referência de `categoriasElegiveis` (A19) |
+| CategoriasUnidade | Único em (`produtoId`, `id`) | FK composta de PrecosUnidade (A29) |
+| PrecosUnidade | Único em (`produtoId`, `tipologiaId`, `categoriaId`, `areaM2`) | Uma linha por combinação à venda; a planta e a categoria são sempre do mesmo produto (A29) |
 | PoliticasProduto | Único em (`produtoId`, `tipo`) | Uma política de cada tipo por produto (A19) |
 | AcessosLead | Índice em (`tenantId`, `leadId`) | Escopo de dados por tenant |
 | DadosLead | Único em `leadId` | Uma linha por lead |

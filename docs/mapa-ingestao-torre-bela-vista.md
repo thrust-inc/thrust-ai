@@ -183,7 +183,7 @@ Consolidado dos dois checklists com o que faltou nos materiais. No catálogo, it
 
 Os itens 1 a 6 chegaram do time negocial em 04/dez/2026 e estão no catálogo:
 
-1. **Preço "a partir de":** R$ 321.929 no produto, com a tabela por tipologia e categoria no fato `tabela_precos` (o 1 dormitório de mercado livre está sem unidade disponível).
+1. **Preço "a partir de":** R$ 321.929 no produto, com a tabela por tipologia e categoria em `tabelaPrecos`, uma linha por combinação à venda, com a área e o preço "a partir de" (o 1 dormitório de mercado livre está sem unidade disponível e fica fora da tabela; o 2 dormitórios de até 10 salários mínimos, de 43 a 45 m², entra com 43 m²).
 2. **Portaria 24h:** sem confirmação. O agente não afirma portaria 24h: diz que não tem a informação confirmada e que o especialista responde. Os itens de segurança do prédio confirmados ficam no fato `seguranca_predio`.
 3. **Condomínio e IPTU:** valores mensais de referência de nov/2026 por tipologia e vaga, sempre como "valores de referência, sujeitos a alteração".
 4. **Sauna e mirante:** sauna úmida no 1º subsolo, mirantes no 39º andar. Horários e regras de uso ficam fora do atendimento, por ser detalhe que ele não precisa ter.

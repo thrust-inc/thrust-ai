@@ -260,12 +260,11 @@ As conversas manuais com o agente e as evals mostraram que o modelo lê mal o qu
 
 Cada história abaixo só começa depois da decisão dela.
 
-- Preço: a área da linha quando a fonte dá uma faixa (no Torre Bela Vista, o 2 dormitórios de 43 a 45 m² tem um só preço "a partir de"); e se a tabela continua chegando ao modelo só pela consulta ao tema de preço, como hoje, ou entra no resumo de todo turno.
 - Persona: para onde vão as regras de conduta que hoje moram nela (`descobrirAntesDoConvite`, `regraRenda`, `perguntasComplementares`, `formatosAtendimento`, `tom`, `emojisMaximo` e `instrucoesPorPolitica`), se para o produto ou para o núcleo; e se o agente identifica a persona pela conversa ou se ela sai de vez, com a tool `definirPerfilComprador` e a persona observada do handoff.
 
 **Testes escritos antes**
 
-- [ ] Preço (A29): a tabela de preços do arquivo é lida como linhas, cada uma com planta, categoria, área e preço "a partir de", e a linha com planta ou categoria que não existe no produto é recusada. `consultarProduto` devolve as linhas no tema de preço, com o rótulo do cliente no lugar do código da categoria. O `precoAPartirDe` continua como está.
+- [x] Preço (A29): a tabela de preços do arquivo é lida como linhas, cada uma com planta, categoria, área e preço "a partir de", e a linha com planta ou categoria que não existe no produto é recusada. `consultarProduto` devolve as linhas no tema de preço, com o rótulo do cliente no lugar do código da categoria. O `precoAPartirDe` continua como está.
 - [ ] Área (A30): as tipologias não têm mais `areaMinM2` e `areaMaxM2`, e a área de cada planta no resumo do produto vem das linhas da tabela de preços. O resumo não mostra uma área que contradiz o tema de metragem.
 - [ ] Persona (A31): o contexto do turno não traz a persona. As regras de conduta que estavam nela continuam chegando ao modelo pelo destino decidido.
 - [ ] Evals das suítes que faltam, escritas antes da mudança do prompt ([Evals](#evals)). Os casos que dependem da persona são revistos com a A31.
@@ -280,7 +279,7 @@ Cada história abaixo só começa depois da decisão dela.
 
 **Desenvolvimento**
 
-- [ ] Preço (A29): linhas de preço no formato do arquivo, migration, import e `consultarProduto`. A tabela do Torre Bela Vista sai da prosa do fato `tabela_precos` e vira linhas, só com as combinações à venda: o 1 dormitório de mercado livre, sem unidade, fica fora.
+- [x] Preço (A29): linhas de preço no formato do arquivo, migration, import e `consultarProduto`. A tabela do Torre Bela Vista sai da prosa do fato `tabela_precos` e vira linhas, só com as combinações à venda: o 1 dormitório de mercado livre, sem unidade, fica fora. O 2 dormitórios de até 10 salários mínimos, de 43 a 45 m², entra com 43 m². A linha aceita também o número de vagas, opcional.
 - [ ] Área (A30): saem `areaMinM2` e `areaMaxM2` do formato do arquivo e do schema, e o resumo do produto passa a ler a área das linhas de preço.
 - [ ] Persona (A31): contexto do turno, núcleo, tools e resolução do anúncio (A20), conforme a decisão.
 - [ ] Resposta antes da consulta: o agente responde ao lead, consulta o produto e manda uma segunda mensagem no mesmo turno, que às vezes corrige a primeira (3 de 10 conversas na eval "não desmente o que já informou do catálogo"). Investigar o turno antes de escolher a correção.
@@ -293,7 +292,7 @@ Cada história abaixo só começa depois da decisão dela.
 
 | # | Lacuna | Resolução | Status |
 | --- | --- | --- | --- |
-| A29 | O preço do produto chega ao modelo sem a planta nem a categoria a que se refere. No Torre Bela Vista o preço depende das duas, e esse cruzamento só existe em prosa, num fato `reativo`. Perguntado sobre a metragem do preço anunciado, o agente diz que o valor não está ligado a uma metragem. | A tabela de preços vira linhas estruturadas, uma por combinação à venda, com planta, categoria, área e preço "a partir de". Combinação sem unidade à venda fica fora da tabela. O `precoAPartirDe` continua como está, no resumo de todo turno. | Adotada. Falta decidir a área da linha quando a fonte dá uma faixa e se a tabela entra no resumo |
+| A29 | O preço do produto chega ao modelo sem a planta nem a categoria a que se refere. No Torre Bela Vista o preço depende das duas, e esse cruzamento só existe em prosa, num fato `reativo`. Perguntado sobre a metragem do preço anunciado, o agente diz que o valor não está ligado a uma metragem. | A tabela de preços vira linhas estruturadas, uma por combinação à venda, com planta, categoria, área e preço "a partir de". Combinação sem unidade à venda fica fora da tabela. O `precoAPartirDe` continua como está, no resumo de todo turno. A tabela chega ao modelo só pela consulta ao tema de preço. Quando a fonte dá uma faixa de área para um só preço, a linha entra com a menor área. | Resolvida no DOMAIN, com teste. Falta conferir com o agente nas evals |
 | A30 | A área da tipologia é gravada como mínimo e máximo, e o resumo do produto mostra só o mínimo: o 2 dormitórios do Torre Bela Vista aparece com 43 m², e o tema de metragem diz de 43 a 45 m². Numa eval, o agente respondeu pelo resumo, consultou a metragem e mandou uma correção no mesmo turno. | A área passa a ficar na linha da tabela de preços (A29), e saem `areaMinM2` e `areaMaxM2` das tipologias. | Adotada |
 | A31 | A persona chega ao modelo pelo anúncio de origem (A20), e não há confirmação de que o anúncio vai identificá-la. Sem isso, todo lead cai na persona padrão. O bloco da persona também carrega regras de conduta do atendimento, de que o núcleo depende. | A persona deixa de ser entregue ao agente. | Adotada. Falta decidir o destino das regras de conduta e se o agente identifica a persona pela conversa |
 
