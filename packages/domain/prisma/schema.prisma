@@ -658,8 +658,9 @@ model Tipologias {
   descricao               String?
   dormitorios             Int
   suites                  Int?
-  areaMinM2               Decimal?        @db.Decimal(8, 2)
-  areaMaxM2               Decimal?        @db.Decimal(8, 2)
+  areaM2                  Decimal?        @db.Decimal(8, 2) // A30: uma área só por tipologia
+  categoriaId             String?         @db.Uuid // A29: planta, área e categoria
+  vagas                   Int?
   precoMin                Decimal?        @db.Decimal(12, 2)
   precoMax                Decimal?        @db.Decimal(12, 2)
   parcelaMin              Decimal?        @db.Decimal(12, 2)
@@ -672,9 +673,10 @@ model Tipologias {
   createdAt               DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt               DateTime        @updatedAt @db.Timestamptz(3)
 
-  produto Produtos       @relation(fields: [produtoId], references: [id])
-  notas   NotasProduto[]
-  midias  Midias[]
+  produto   Produtos           @relation(fields: [produtoId], references: [id])
+  categoria CategoriasUnidade? @relation(fields: [produtoId, categoriaId], references: [produtoId, id], onDelete: Restrict, onUpdate: Restrict)
+  notas     NotasProduto[]
+  midias    Midias[]
 
   @@unique([produtoId, id])
   @@unique([produtoId, codigo])
@@ -688,15 +690,16 @@ model CategoriasUnidade {
   rotuloCliente  String
   tetoRendaSm    Decimal?    @db.Decimal(6, 2) // vazio = sem teto
   usosPermitidos UsoImovel[]
-  precoMin       Decimal?    @db.Decimal(12, 2) // "a partir de"
   observacao     String?
   createdBy      String?     @db.Uuid
   updatedBy      String?     @db.Uuid
   createdAt      DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime    @updatedAt @db.Timestamptz(3)
 
-  produto Produtos @relation(fields: [produtoId], references: [id])
+  produto    Produtos     @relation(fields: [produtoId], references: [id])
+  tipologias Tipologias[]
 
+  @@unique([produtoId, id])
   @@unique([produtoId, codigo])
 }
 

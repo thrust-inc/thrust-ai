@@ -32,13 +32,13 @@
       {
         "codigo": "studio",
         "nome": "Studio",
-        "areaPrivativaM2": 28,
+        "areaM2": 28,
         "dormitorios": 0
       },
       {
         "codigo": "tres_suites",
         "nome": "3 suítes com vista para o rio",
-        "areaPrivativaM2": 110,
+        "areaM2": 110,
         "dormitorios": 3,
         "suites": 3,
         "rendaMinima": 18000
@@ -173,7 +173,7 @@
       "camposHandoffExtras": ["quantidadeUnidades"],
       "armadilhas": ["Nunca prometer diária, ocupação ou retorno."],
       "argumentosLocais": ["A 400 m da marina."],
-      "tipologiasFoco": ["studio"],
+      "tipologiasFoco": ["Studio"],
       "categoriasElegiveis": ["LIVRE"],
       "formatosAtendimento": ["visita_presencial", "reuniao_online"],
       "instrucoesPorPolitica": [
@@ -198,7 +198,7 @@
       "perguntasComplementares": ["dataMudanca", "decisor"],
       "camposHandoffExtras": ["empresa"],
       "armadilhas": ["Não presumir que a empresa paga o imóvel."],
-      "tipologiasFoco": ["tres_suites", "studio"],
+      "tipologiasFoco": ["3 suítes com vista para o rio", "Studio"],
       "categoriasElegiveis": ["LIVRE"],
       "formatosAtendimento": ["visita_presencial", "reuniao_online"],
       "instrucoesPorPolitica": []

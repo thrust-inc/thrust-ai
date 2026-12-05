@@ -36,7 +36,7 @@ export async function definirPerfilComprador(
 
 export interface FichaProduto {
   objecoes?: string[];
-  /** Nome ou código da tipologia do produto. */
+  /** Nome da planta do produto. A categoria da unidade não é escolha do lead nem do agente (A29). */
   tipologiaInteresse?: string;
   nivelIntencao?: NivelIntencao;
   valoriza?: string;
@@ -63,9 +63,10 @@ export async function registrarFicha(
       select: { codigo: true, nome: true },
     });
     const alvo = f.tipologiaInteresse.trim().toLowerCase();
-    const t = tipologias.find((x) => x.codigo.toLowerCase() === alvo || x.nome.toLowerCase() === alvo);
-    if (!t) return erro(`tipologiaInteresse precisa ser uma destas: ${tipologias.map((x) => x.nome).join(', ')}.`);
-    tipologiaInteresse = t.codigo;
+    const t = tipologias.find((x) => x.nome.toLowerCase() === alvo || x.codigo.toLowerCase() === alvo);
+    const plantas = [...new Set(tipologias.map((x) => x.nome))];
+    if (!t) return erro(`tipologiaInteresse precisa ser uma destas: ${plantas.join(', ')}.`);
+    tipologiaInteresse = t.nome;
   }
   const q = await garantirQualificacao(tx, p.leadId, p.produtoId, agora);
   const extrasAtuais = (q.extras ?? {}) as Record<string, unknown>;

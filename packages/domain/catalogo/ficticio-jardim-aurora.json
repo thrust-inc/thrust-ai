@@ -35,13 +35,13 @@
       {
         "codigo": "um_dormitorio",
         "nome": "1 dormitório",
-        "areaPrivativaM2": 32,
+        "areaM2": 32,
         "dormitorios": 1
       },
       {
         "codigo": "dois_dormitorios",
         "nome": "2 dormitórios com varanda",
-        "areaPrivativaM2": 48,
+        "areaM2": 48,
         "dormitorios": 2,
         "observacoes": ["A varanda pode ser fechada com vidro, conforme o padrão do condomínio."]
       }
@@ -175,7 +175,7 @@
       "armadilhas": ["Não presumir que é um casal.", "Não dizer que a parcela é igual ao aluguel."],
       "argumentosLocais": ["A 600 m da estação do metrô."],
       "exemplosFala": ["Que bom que você chegou até aqui! Hoje você paga aluguel?"],
-      "tipologiasFoco": ["um_dormitorio", "dois_dormitorios"],
+      "tipologiasFoco": ["1 dormitório", "2 dormitórios com varanda"],
       "categoriasElegiveis": ["HIS-1", "MERC"],
       "formatosAtendimento": ["visita_presencial"],
       "instrucoesPorPolitica": [
@@ -199,7 +199,7 @@
       "camposHandoffExtras": ["idadeFilhos"],
       "armadilhas": ["Não presumir o número de filhos."],
       "argumentosLocais": ["Escola estadual a duas quadras."],
-      "tipologiasFoco": ["dois_dormitorios"],
+      "tipologiasFoco": ["2 dormitórios com varanda"],
       "categoriasElegiveis": ["MERC"],
       "formatosAtendimento": ["visita_presencial"],
       "instrucoesPorPolitica": ["vagas: pode citar que toda unidade tem vaga."]

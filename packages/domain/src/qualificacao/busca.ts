@@ -75,7 +75,7 @@ export async function buscarProdutos(
       uf: c.uf,
       estagioObra: c.estagioObra,
       precoAPartirDe: c.notas[0]?.texto || null,
-      tipologias: c.tipologias.map((t) => t.nome),
+      tipologias: [...new Set(c.tipologias.map((t) => t.nome))],
       compativel: r.resultado === 'compativel',
     });
   }

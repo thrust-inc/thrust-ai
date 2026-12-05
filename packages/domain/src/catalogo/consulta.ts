@@ -33,11 +33,15 @@ export interface ResumoProduto {
     estagioObra: string | null;
     rotuloAtendente: string;
     formatosAtendimento: string[];
+    /**
+     * As plantas do produto (A29, A30): as tipologias agrupadas pelo nome, com as áreas em que a
+     * planta existe. Preço, categoria e vaga são de cada tipologia e não entram aqui.
+     */
     tipologias: {
       nome: string;
       dormitorios: number;
       suites: number | null;
-      areaM2: string | null;
+      areasM2: string[];
       descricao: string | null;
     }[];
     categorias: string[];
@@ -66,7 +70,7 @@ export async function consultarProduto(
   const produto = await db.produtos.findUnique({
     where: { id: p.produtoId },
     include: {
-      tipologias: { orderBy: { codigo: 'asc' } },
+      tipologias: { orderBy: [{ dormitorios: 'asc' }, { nome: 'asc' }, { areaM2: 'asc' }] },
       categorias: { orderBy: { createdAt: 'asc' } },
       politicas: { where: { exposicao: { not: 'interno' } }, orderBy: { tipo: 'asc' } },
       notas: {
@@ -157,13 +161,18 @@ export async function consultarProduto(
       estagioObra: produto.estagioObra,
       rotuloAtendente: produto.rotuloAtendente ?? 'especialista',
       formatosAtendimento: produto.formatosAtendimento,
-      tipologias: produto.tipologias.map((t) => ({
-        nome: t.nome,
-        dormitorios: t.dormitorios,
-        suites: t.suites,
-        areaM2: t.areaMinM2 ? t.areaMinM2.toString().replace('.', ',') : null,
-        descricao: t.descricao ? trocarCodigos(t.descricao) : null,
-      })),
+      tipologias: [...new Set(produto.tipologias.map((t) => t.nome))].map((nome) => {
+        const daPlanta = produto.tipologias.filter((t) => t.nome === nome);
+        const areas = [...new Set(daPlanta.flatMap((t) => (t.areaM2 === null ? [] : [Number(t.areaM2)])))];
+        const descricoes = [...new Set(daPlanta.flatMap((t) => (t.descricao ? [trocarCodigos(t.descricao)] : [])))];
+        return {
+          nome,
+          dormitorios: daPlanta[0]!.dormitorios,
+          suites: daPlanta.find((t) => t.suites !== null)?.suites ?? null,
+          areasM2: areas.sort((a, b) => a - b).map((a) => a.toString().replace('.', ',')),
+          descricao: descricoes.length ? descricoes.join(' ') : null,
+        };
+      }),
       categorias: produto.categorias.map((c) => c.rotuloCliente),
     },
     itens: itens.filter((i) => i.proativo).map(semMarca),

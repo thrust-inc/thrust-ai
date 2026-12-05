@@ -69,10 +69,14 @@ export interface CargaProduto {
     descricao: string | null;
     dormitorios: number;
     suites: number | null;
-    areaMinM2: number | null;
-    areaMaxM2: number | null;
+    /** Uma área só: planta com duas áreas são duas tipologias (A30). */
+    areaM2: number | null;
+    /** Código da categoria de unidade da tipologia (A29). Vazio = produto sem categorias por planta. */
+    categoria: string | null;
+    /** Vazio = a unidade existe, e o preço o atendente do produto confirma. */
     precoMin: number | null;
     precoMax: number | null;
+    vagas: number | null;
     rendaMinima: number | null;
   }[];
   categorias: {
@@ -80,7 +84,6 @@ export interface CargaProduto {
     rotuloCliente: string;
     tetoRendaSm: number | null;
     usosPermitidos: UsoImovel[];
-    precoMin: number | null;
     observacao: string | null;
   }[];
   politicas: {
@@ -280,7 +283,10 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
   // Tipologias e categorias
   const tipologias = lista(p.tipologias, 'produto.tipologias').map((t, i) => {
     const onde = `produto.tipologias[${i}]`;
-    const area = numero(t, 'areaPrivativaM2', onde);
+    // Uma área só por tipologia (A30).
+    for (const campo of ['areaMinM2', 'areaMaxM2', 'areaPrivativaM2']) {
+      if (campo in t) problemas.push(`${onde}.${campo}: saiu do formato (use areaM2, uma tipologia por área)`);
+    }
     const dormitorios = numero(t, 'dormitorios', onde);
     if (dormitorios === null) problemas.push(`${onde}.dormitorios: obrigatório`);
     const observacoes = textos(t.observacoes, `${onde}.observacoes`);
@@ -290,25 +296,33 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       descricao: texto(t, 'descricao', onde) ?? (observacoes.length ? observacoes.join(' ') : null),
       dormitorios: dormitorios ?? 0,
       suites: numero(t, 'suites', onde),
-      areaMinM2: numero(t, 'areaMinM2', onde) ?? area,
-      areaMaxM2: numero(t, 'areaMaxM2', onde) ?? area,
+      areaM2: numero(t, 'areaM2', onde),
+      categoria: texto(t, 'categoria', onde),
       precoMin: numero(t, 'precoMin', onde),
       precoMax: numero(t, 'precoMax', onde),
+      vagas: numero(t, 'vagas', onde),
       rendaMinima: numero(t, 'rendaMinima', onde),
     };
   });
   const categorias = lista(p.categoriasUnidade, 'produto.categoriasUnidade').map((c, i) => {
     const onde = `produto.categoriasUnidade[${i}]`;
     semCampo(c, onde, 'statusUsos');
+    if ('precoMin' in c) problemas.push(`${onde}.precoMin: saiu do formato (o preço fica na tipologia)`);
     return {
       codigo: texto(c, 'codigoInterno', onde, true) ?? '',
       rotuloCliente: texto(c, 'rotuloCliente', onde, true) ?? '',
       tetoRendaSm: numero(c, 'tetoRendaSalariosMinimos', onde),
       usosPermitidos: enums(UsoImovel, c.usosPermitidos, `${onde}.usosPermitidos`),
-      precoMin: numero(c, 'precoMin', onde),
       observacao: texto(c, 'observacao', onde),
     };
   });
+  for (const [i, t] of tipologias.entries()) {
+    if (t.categoria && !categorias.some((c) => c.codigo === t.categoria)) {
+      problemas.push(`produto.tipologias[${i}].categoria: categoria ${t.categoria} não existe`);
+    }
+  }
+  // O foco da persona e o interesse do lead são pela planta, que é o nome da tipologia.
+  const plantas = new Set(tipologias.map((t) => t.nome));
   const codigosTipologia = new Set(tipologias.map((t) => t.codigo));
   const codigosCategoria = new Set(categorias.map((c) => c.codigo));
   repetidos(
@@ -485,7 +499,7 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     const tipologiasFoco = textos(x.tipologiasFoco, `${onde}.tipologiasFoco`);
     const categoriasElegiveis = textos(x.categoriasElegiveis, `${onde}.categoriasElegiveis`);
     for (const t of tipologiasFoco) {
-      if (!codigosTipologia.has(t)) problemas.push(`${onde}.tipologiasFoco: tipologia ${t} não existe`);
+      if (!plantas.has(t)) problemas.push(`${onde}.tipologiasFoco: planta ${t} não existe`);
     }
     for (const c of categoriasElegiveis) {
       if (!codigosCategoria.has(c)) problemas.push(`${onde}.categoriasElegiveis: categoria ${c} não existe`);

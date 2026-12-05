@@ -67,7 +67,7 @@ export async function resolverAnuncio(db: Cliente | Transacao, conversaId: strin
   const persona = daCampanha ?? produto.perfisComprador.find((p) => p.padrao) ?? null;
 
   const rotuloCategoria = new Map(produto.categorias.map((c) => [c.codigo, c.rotuloCliente]));
-  const nomeTipologia = new Map(produto.tipologias.map((t) => [t.codigo, t.nome]));
+  const plantas = new Set(produto.tipologias.map((t) => t.nome));
   const personaContexto: PersonaContexto | null = persona && {
     codigo: persona.codigo,
     nome: persona.nome,
@@ -84,7 +84,7 @@ export async function resolverAnuncio(db: Cliente | Transacao, conversaId: strin
     armadilhas: persona.armadilhas,
     argumentosLocais: persona.argumentosLocais,
     exemplosFala: persona.exemplosFala,
-    tipologiasFoco: persona.tipologiasFoco.flatMap((c) => nomeTipologia.get(c) ?? []),
+    tipologiasFoco: persona.tipologiasFoco.filter((nome) => plantas.has(nome)),
     categoriasElegiveis: persona.categoriasElegiveis.flatMap((c) => rotuloCategoria.get(c) ?? []),
     formatosAtendimento: persona.formatosAtendimento,
     instrucoesPorPolitica: (persona.instrucoesPorPolitica ?? {}) as InstrucoesPorPolitica,

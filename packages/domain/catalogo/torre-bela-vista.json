@@ -46,34 +46,63 @@
     "formatosAtendimento": ["visita_presencial", "reuniao_online"],
     "tipologias": [
       {
-        "codigo": "studio",
+        "codigo": "studio_24_his2",
         "nome": "Studio",
-        "areaMinM2": 24,
-        "areaMaxM2": 30,
         "dormitorios": 0,
-        "precoMin": 321929,
-        "observacoes": [
-          "Studio de 24 m² nas unidades de até 6 salários mínimos e de mercado livre; studio de 30 m² nas unidades de até 10 salários mínimos."
-        ]
+        "areaM2": 24,
+        "categoria": "HIS-2",
+        "precoMin": 321929
       },
       {
-        "codigo": "um_dormitorio",
+        "codigo": "studio_24_r2v",
+        "nome": "Studio",
+        "dormitorios": 0,
+        "areaM2": 24,
+        "categoria": "R2V",
+        "precoMin": 400852
+      },
+      {
+        "codigo": "studio_30_hmp",
+        "nome": "Studio",
+        "dormitorios": 0,
+        "areaM2": 30,
+        "categoria": "HMP",
+        "precoMin": 458321
+      },
+      {
+        "codigo": "um_dormitorio_43_hmp",
         "nome": "1 dormitório",
-        "areaPrivativaM2": 43,
         "dormitorios": 1,
+        "areaM2": 43,
+        "categoria": "HMP",
         "precoMin": 571992,
-        "observacoes": [
-          "É a planta do 2 dormitórios com um dos quartos removido para ampliar a sala.",
-          "Nas unidades de mercado livre não há 1 dormitório disponível no momento."
-        ]
+        "observacoes": ["É a planta do 2 dormitórios com um dos quartos removido para ampliar a sala."]
       },
       {
-        "codigo": "dois_dormitorios",
+        "codigo": "dois_dormitorios_43_hmp",
         "nome": "2 dormitórios",
-        "areaMinM2": 43,
-        "areaMaxM2": 45,
         "dormitorios": 2,
+        "areaM2": 43,
+        "categoria": "HMP",
         "precoMin": 571992,
+        "observacoes": ["A versão com um dos quartos removido e a sala ampliada é o 1 dormitório."]
+      },
+      {
+        "codigo": "dois_dormitorios_45_hmp",
+        "nome": "2 dormitórios",
+        "dormitorios": 2,
+        "areaM2": 45,
+        "categoria": "HMP",
+        "observacoes": ["A versão com um dos quartos removido e a sala ampliada é o 1 dormitório."]
+      },
+      {
+        "codigo": "dois_dormitorios_43_r2v",
+        "nome": "2 dormitórios",
+        "dormitorios": 2,
+        "areaM2": 43,
+        "categoria": "R2V",
+        "precoMin": 793029,
+        "vagas": 1,
         "observacoes": ["A versão com um dos quartos removido e a sala ampliada é o 1 dormitório."]
       }
     ],
@@ -82,24 +111,21 @@
         "codigoInterno": "R2V",
         "rotuloCliente": "unidades de mercado livre, sem limite de renda",
         "tetoRendaSalariosMinimos": null,
-        "usosPermitidos": ["moradia", "locacao_tradicional", "locacao_temporada"],
-        "precoMin": 400852
+        "usosPermitidos": ["moradia", "locacao_tradicional", "locacao_temporada"]
       },
       {
         "codigoInterno": "HMP",
         "rotuloCliente": "unidades para renda familiar de até 10 salários mínimos",
         "tetoRendaSalariosMinimos": 10,
         "usosPermitidos": ["moradia", "locacao_tradicional"],
-        "observacao": "O playbook apresenta esta faixa ao lead como 'de 6 a 10 salários mínimos'. Decreto municipal 63.130/2024, alterado pelo 64.244/2025: comprador com renda familiar comprovada na faixa (certidão); por 10 anos, locação só para família enquadrada, com certidão e cláusula no contrato, aluguel até 30% da renda máxima da faixa; aluguel de curta duração (Airbnb) fora do regime e proibido segundo a Prefeitura.",
-        "precoMin": 458321
+        "observacao": "O playbook apresenta esta faixa ao lead como 'de 6 a 10 salários mínimos'. Decreto municipal 63.130/2024, alterado pelo 64.244/2025: comprador com renda familiar comprovada na faixa (certidão); por 10 anos, locação só para família enquadrada, com certidão e cláusula no contrato, aluguel até 30% da renda máxima da faixa; aluguel de curta duração (Airbnb) fora do regime e proibido segundo a Prefeitura."
       },
       {
         "codigoInterno": "HIS-2",
         "rotuloCliente": "unidades para renda familiar de até 6 salários mínimos",
         "tetoRendaSalariosMinimos": 6,
         "usosPermitidos": ["moradia", "locacao_tradicional"],
-        "observacao": "Decreto municipal 63.130/2024, alterado pelo 64.244/2025: comprador com renda familiar comprovada na faixa (certidão); por 10 anos, locação só para família enquadrada, com certidão e cláusula no contrato, aluguel até 30% da renda máxima da faixa; aluguel de curta duração (Airbnb) fora do regime e proibido segundo a Prefeitura.",
-        "precoMin": 321929
+        "observacao": "Decreto municipal 63.130/2024, alterado pelo 64.244/2025: comprador com renda familiar comprovada na faixa (certidão); por 10 anos, locação só para família enquadrada, com certidão e cláusula no contrato, aluguel até 30% da renda máxima da faixa; aluguel de curta duração (Airbnb) fora do regime e proibido segundo a Prefeitura."
       }
     ],
     "faixasRenda": [
@@ -154,8 +180,7 @@
       "vagas": {
         "disponibilidade": "algumas_unidades",
         "exposicao": "reativo",
-        "textoCliente": "Há unidades com e sem vaga. Consulte a disponibilidade.",
-        "observacao": "Têm 1 vaga as unidades de 1 e 2 dormitórios de mercado livre. O 1 dormitório de mercado livre está sem unidade disponível no momento."
+        "textoCliente": "Há unidades com e sem vaga. Consulte a disponibilidade."
       },
       "usosPermitidos": {
         "valores": ["moradia", "locacao_tradicional", "locacao_temporada"],
@@ -348,7 +373,7 @@
         "Se usa carro, registrar; não oferecer vaga."
       ],
       "ganchoPadrao": "morar a poucos minutos dos órgãos públicos do Centro",
-      "tipologiasFoco": ["studio", "dois_dormitorios"],
+      "tipologiasFoco": ["Studio", "2 dormitórios"],
       "categoriasElegiveis": ["R2V", "HMP", "HIS-2"],
       "formatosAtendimento": ["visita_presencial"],
       "argumentosLocais": [
@@ -399,7 +424,7 @@
         "Se o lead perguntar preço ou quiser visitar, priorizar a conversão sobre o lifestyle."
       ],
       "ganchoPadrao": "viver a gastronomia e a cultura do Centro",
-      "tipologiasFoco": ["dois_dormitorios", "studio"],
+      "tipologiasFoco": ["2 dormitórios", "Studio"],
       "categoriasElegiveis": ["R2V", "HMP", "HIS-2"],
       "formatosAtendimento": ["visita_presencial"],
       "argumentosLocais": [
@@ -451,7 +476,7 @@
         "Não explicar o básico a quem já opera imóveis; adaptar ao nível do lead."
       ],
       "ganchoPadrao": "investir em studios prontos no Centro",
-      "tipologiasFoco": ["studio", "dois_dormitorios"],
+      "tipologiasFoco": ["Studio", "2 dormitórios"],
       "categoriasElegiveis": ["R2V"],
       "formatosAtendimento": ["reuniao_online", "visita_presencial"],
       "argumentosLocais": [
@@ -499,7 +524,7 @@
         "Cidade de origem e região dos compromissos ficam para depois do agendamento."
       ],
       "ganchoPadrao": "ter uma base própria pronta em São Paulo sem depender de hotel",
-      "tipologiasFoco": ["studio", "dois_dormitorios"],
+      "tipologiasFoco": ["Studio", "2 dormitórios"],
       "categoriasElegiveis": ["R2V", "HMP", "HIS-2"],
       "formatosAtendimento": ["reuniao_online", "visita_presencial"],
       "argumentosLocais": [

@@ -43,22 +43,25 @@ export async function importarProduto(
       });
       const produtoId = produto.id;
 
-      const tipologiaIds = new Map<string, string>();
-      for (const t of carga.tipologias) {
-        const r = await tx.tipologias.upsert({
-          where: { produtoId_codigo: { produtoId, codigo: t.codigo } },
-          create: { ...t, produtoId, ...datas },
-          update: { ...t, updatedAt: agora },
-        });
-        tipologiaIds.set(t.codigo, r.id);
-      }
-
+      const categoriaIds = new Map<string, string>();
       for (const c of carga.categorias) {
-        await tx.categoriasUnidade.upsert({
+        const r = await tx.categoriasUnidade.upsert({
           where: { produtoId_codigo: { produtoId, codigo: c.codigo } },
           create: { ...c, produtoId, ...datas },
           update: { ...c, updatedAt: agora },
         });
+        categoriaIds.set(c.codigo, r.id);
+      }
+
+      const tipologiaIds = new Map<string, string>();
+      for (const { categoria, ...t } of carga.tipologias) {
+        const dados = { ...t, categoriaId: categoria ? categoriaIds.get(categoria)! : null };
+        const r = await tx.tipologias.upsert({
+          where: { produtoId_codigo: { produtoId, codigo: t.codigo } },
+          create: { ...dados, produtoId, ...datas },
+          update: { ...dados, updatedAt: agora },
+        });
+        tipologiaIds.set(t.codigo, r.id);
       }
 
       for (const p of carga.politicas) {
@@ -71,6 +74,10 @@ export async function importarProduto(
       }
 
       await tx.notasProduto.deleteMany({ where: { produtoId } });
+      // Tipologia que saiu do arquivo sai do produto, depois das notas, que podem apontar para ela.
+      await tx.tipologias.deleteMany({
+        where: { produtoId, codigo: { notIn: carga.tipologias.map((t) => t.codigo) } },
+      });
       await tx.notasProduto.createMany({
         data: carga.notas.map(({ tipologia, ...n }) => ({
           ...n,
