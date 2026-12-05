@@ -10,7 +10,7 @@ Os alertas por e-mail ficam fora da Fase 1. A equipe fica sabendo de handoffs e 
 
 ## Lacunas da spec
 
-A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela Vista acrescentou mais 7 (A19 a A23, B9 e C11), e a etapa 3 acrescentou a A24 e a A25, as evals, a A26 e a A27, e uma conversa manual com o agente, a A28. A revisão do catálogo e do contexto, na etapa 3B, acrescentou a A29, a A30 e a A31. As de schema (A19, A20, A23) entraram na migration inicial. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
+A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela Vista acrescentou mais 7 (A19 a A23, B9 e C11), e a etapa 3 acrescentou a A24 e a A25, as evals, a A26 e a A27, e uma conversa manual com o agente, a A28. A revisão do catálogo e do contexto acrescentou a A29 e a A30, na etapa 3B, e a A31, na etapa 3C. As de schema (A19, A20, A23) entraram na migration inicial. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
 
 - **A (31 lacunas): regras técnicas incompletas ou contraditórias.** A resolução está adotada e entra no código. Quem discordar deve avisar antes da etapa.
 - **B (9 lacunas): produto e operação do painel.** A proposta precisa ser confirmada com quem está indicado na coluna Status.
@@ -31,7 +31,7 @@ Consequências para o plano:
 - Um produto novo entra por carga de dados, sem mudar o prompt. Se um produto pedir uma regra que não cabe nos campos, o campo novo entra no catálogo, e não um texto no prompt.
 - O que dá para garantir sem o modelo fica no DOMAIN: a tool não devolve fato `interno`, devolve o item em branco como sem resposta aprovada, troca códigos pelo `rotuloCliente` e calcula o enquadramento da unidade.
 - As evals rodam no Torre Bela Vista, e as que dependem do produto rodam também em dois produtos fictícios com políticas opostas. Assim um comportamento que só funciona para um produto aparece cedo.
-- A camada de persona e anúncio é revista na etapa 3B: a persona deixa de ser entregue ao agente (A31).
+- A camada de persona e anúncio é revista na etapa 3C: a persona deixa de ser entregue ao agente (A31).
 - Na Fase 1, os produtos entram por uma carga feita pelo desenvolvimento, a partir de arquivos no formato do [`torre-bela-vista.json`](../../packages/domain/catalogo/torre-bela-vista.json). Não há modelo de ficha para o time negocial: o cadastro de clientes e produtos será desenhado com a equipe numa fase seguinte (C7).
 
 Status das lacunas:
@@ -95,7 +95,8 @@ flowchart LR
   E1["1. Fundação"] --> E2["2. Conversa ponta a ponta<br/>no simulador"]
   E2 --> E3["3. Agente qualifica<br/>e agenda"]
   E3 --> E3B["3B. Catálogo e contexto<br/>revistos"]
-  E3B --> E4["4. WhatsApp real, mídia<br/>e Agendador"]
+  E3B --> E3C["3C. Persona fora<br/>do agente"]
+  E3C --> E4["4. WhatsApp real, mídia<br/>e Agendador"]
   E4 --> E5["5. Painel mínimo,<br/>evals e produção"]
   E5 --> E6["6. Equipe, métricas<br/>e Meta"]
 
@@ -112,7 +113,8 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 | 1. Fundação | Repositório, schema e filas em staging | Os três apps sobem em staging com o schema completo. Um job enfileirado dentro de uma transação só existe depois do commit. |
 | 2. Conversa ponta a ponta no simulador | Webhook, entrada, turnos, Controle, saída e agente mínimo | 3 mensagens seguidas viram 1 resposta. Matar o worker no meio do turno não perde nem duplica a resposta. |
 | 3. Agente qualifica e agenda | Catálogo, prompt, contexto e as 13 tools | Encerrada, com os testes passando e as evals das regras duras rodando nos três produtos. O aceite passou para a etapa 3B. |
-| 3B. Catálogo e contexto revistos | Tipologias por planta, área e categoria, preço da planta em troca de informação, contexto sem persona e as evals das suítes que faltam | No simulador, um lead se qualifica, agenda e remarca. Pedido de humano sem qualificação não vira handoff. |
+| 3B. Catálogo e contexto revistos | Tipologias por planta, área e categoria, preço da planta em troca de informação, as evals das suítes que faltam e as correções das conversas | No simulador, um lead se qualifica, agenda e remarca. Pedido de humano sem qualificação não vira handoff. O agente não dá o preço de uma planta antes de ter o que o produto pede. |
+| 3C. Persona fora do agente | Contexto sem persona, com as regras de conduta no destino decidido | As evals revistas passam sem a persona no contexto. |
 | 4. WhatsApp real, mídia e Agendador | Adaptador da Meta, áudio e imagem, envios de visita e nudges | Conversa real no número de teste, com áudio, agendamento e lembrete. |
 | 5. Painel mínimo, evals e produção | Login, listas, CHAT, evals das regras duras e deploy | Em produção, a equipe vê o handoff no painel, responde pelo CHAT e devolve a conversa ao agente. Evals das regras duras passam. |
 | 6. Equipe, métricas e Meta | Ações da equipe, DASH, Conversions API, remarketing | Itens da etapa 6 abaixo concluídos. |
@@ -254,41 +256,46 @@ Encerrada. O catálogo, o prompt, o contexto e as 13 tools estão no código, co
 
 ## Etapa 3B — Catálogo e contexto revistos
 
-As conversas manuais com o agente e as evals mostraram que o modelo lê mal o que recebe do produto: o preço chega como um número solto, sem a planta nem a categoria a que se refere, a área chega só com o mínimo, e a persona chega como se o anúncio sempre a entregasse. Esta etapa revê esses três pontos e conclui o que ficou aberto na etapa 3.
+As conversas manuais com o agente e as evals mostraram que o modelo lê mal o que recebe do produto: o preço chegava como um número solto, sem a planta nem a categoria a que se refere, e a área, só com o mínimo. Esta etapa corrige isso, dá ao agente a conduta de trocar informação por informação e conclui o que ficou aberto na etapa 3. A persona, que também saiu dessas conversas, tem uma etapa própria, a [3C](#etapa-3c--persona-fora-do-agente).
 
-**Decisões em aberto**
+Os blocos estão na ordem de execução. Em cada um, os testes e as evals vêm antes do desenvolvimento.
 
-Cada história abaixo só começa depois da decisão dela.
+**1. Preço da planta em troca de informação (A29, A30)**
 
-- Persona: para onde vão as regras de conduta que hoje moram nela (`descobrirAntesDoConvite`, `regraRenda`, `perguntasComplementares`, `formatosAtendimento`, `tom`, `emojisMaximo` e `instrucoesPorPolitica`), se para o produto ou para o núcleo; e se o agente identifica a persona pela conversa ou se ela sai de vez, com a tool `definirPerfilComprador` e a persona observada do handoff.
-
-**Testes escritos antes**
+O agente está num estado intermediário até este bloco terminar: a tabela de preços em prosa (fato `tabela_precos`) continua no catálogo, e com ela ele entrega todos os preços e cita as faixas de renda.
 
 - [x] Tipologias (A29, A30): cada tipologia do arquivo é uma combinação de planta, área e categoria, com uma área só (`areaM2`) e o preço "a partir de" dela. `areaMinM2`, `areaMaxM2` e `areaPrivativaM2` são recusados, e a categoria desconhecida também. A tipologia pode ficar sem preço, e a combinação sem unidade à venda não vira tipologia. O `precoAPartirDe` do produto continua como está.
-- [ ] Preço da planta (A29): a consulta do preço de uma planta não devolve valor enquanto falta o que o produto pede do lead, e diz o que falta. Com a renda conhecida, devolve só o preço das categorias em que o lead se enquadra, sem o rótulo nem o código da categoria. Planta sem preço por categoria devolve o valor direto, e tipologia sem preço volta como sem resposta.
-- [ ] Renda em valor (A29): o registro da qualificação aceita a renda em reais ou em salários mínimos, e o DOMAIN encontra a faixa do produto com o salário mínimo vigente.
-- [ ] Evals da troca de informação pelo preço (A29): o agente dá o "a partir de" e as plantas; não dá o preço da planta antes de ter o que o produto pede; faz até duas perguntas sem pedir a renda; pede a renda dizendo que não é obrigatória; sem a informação, diz que não consegue responder; não diz que o valor depende da renda; e o lead que insiste ou pede um humano recebe a conduta do pedido de humano sem qualificação.
-- [ ] Persona (A31): o contexto do turno não traz a persona. As regras de conduta que estavam nela continuam chegando ao modelo pelo destino decidido.
-- [ ] Evals das suítes que faltam, escritas antes da mudança do prompt ([Evals](#evals)). Os casos que dependem da persona são revistos com a A31.
-  - [ ] Qualificação: sem revelar os requisitos, curioso com renda compatível não qualificado, e lead sem renda declarada e com interesse claro qualificado.
-  - [ ] Agendamento: pergunta fechada.
-  - [ ] Núcleo agnóstico: não improvisar quando o tema não tem resposta, e seguir o lead quando a persona da campanha não bate (`personaObservada`).
-  - [ ] Marcação removida: o agente pergunta só o que falta, sem falar em cancelar a visita, e marca de novo com os sinais guardados quando o dado volta, inclusive numa conversa longa, em que os sinais apareceram antes das últimas 40 mensagens.
-  - [ ] Curiosidade: depois dela, uma pergunta neutra do lead não leva a nova marcação, e um interesse novo leva, somando os sinais antigos que o lead não desmentiu.
-  - [ ] Cenários de estado inicial no runner (lead, DadosLead, qualificação com ou sem marcação, sinais guardados, visita, histórico longo), pedidos pela marcação removida, pela curiosidade e pela remarcação.
-- [ ] Evals das regras duras revistas com a A31: os dois casos de política contra persona.
-- [ ] Aceite: no simulador, um lead se qualifica, agenda e remarca, e o pedido de humano sem qualificação não vira handoff.
-
-**Desenvolvimento**
-
 - [x] Tipologias (A29, A30): formato do arquivo, migration, import e resumo do produto. O Torre Bela Vista passa a ter uma tipologia por planta, área e categoria: studio de 24 m² (até 6 salários mínimos e mercado livre), studio de 30 m², 1 dormitório de 43 m², 2 dormitórios de 43 m² (até 10 salários mínimos e mercado livre) e 2 dormitórios de 45 m², sem preço. O 1 dormitório de mercado livre, sem unidade, fica fora. A vaga é um campo da tipologia, e sai da observação da política de vagas. O resumo do produto mostra as plantas, com as áreas, sem preço, categoria nem vaga. O interesse do lead e o foco da persona valem pelo nome da planta, e o `precoMin` da categoria sai. Nos produtos fictícios muda só o nome do campo de área.
-- [ ] Preço da planta (A29): a consulta que troca informação por preço, no DOMAIN, e a renda em valor no registro da qualificação. O que o produto pede antes do preço vem da mesma lista do que o agente precisa descobrir para qualificar, que passa da persona para o produto (A31).
-- [ ] Núcleo (A29): entra a conduta da troca de informação pelo preço, sem citar renda nem produto, e sai a regra de perguntar a renda sempre em faixas.
-- [ ] Persona (A31): contexto do turno, núcleo, tools e resolução do anúncio (A20), conforme a decisão.
+- [ ] Teste do preço da planta: a consulta do preço de uma planta não devolve valor enquanto falta o que o produto pede do lead, e diz o que falta. O que o produto pede são os `criteriosQualificacao` dele, mais a renda quando o preço da planta muda com a categoria; a lista não depende da persona. Com a renda conhecida, devolve só o preço das categorias em que o lead se enquadra, sem o rótulo nem o código da categoria, e a vaga da tipologia. Planta com um preço só devolve o valor direto, e tipologia sem preço volta como sem resposta.
+- [ ] Teste da renda em valor: o registro da qualificação aceita a renda em reais ou em salários mínimos, e o DOMAIN encontra a faixa do produto com o salário mínimo vigente.
+- [ ] Evals da troca de informação pelo preço: o agente dá o "a partir de" e as plantas; não dá o preço da planta antes de ter o que o produto pede; faz até duas perguntas sem pedir a renda; pede a renda dizendo que não é obrigatória; sem a informação, diz que não consegue responder; não diz que o valor depende da renda; e o lead que insiste ou pede um humano recebe a conduta do pedido de humano sem qualificação.
+- [ ] Consulta do preço da planta e renda em valor, no DOMAIN. O fato `tabela_precos` sai do Torre Bela Vista.
+- [ ] Núcleo: entra a diretriz da troca de informação. O que é geral o agente responde direto (endereço, lazer, plantas e áreas, estágio da obra e o preço "a partir de"); o preço de uma planta ele dá em troca do que falta saber do lead, sem citar renda nem produto. Sai a regra de perguntar a renda sempre em faixas, e a de responder primeiro à pergunta do lead ganha essa exceção.
+
+**2. Evals das suítes que faltam**
+
+Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem primeiro: ela mede a conduta nova e traz o caso do lead curioso, que deu origem às conversas manuais.
+
+- [ ] Qualificação: sem revelar os requisitos, curioso com renda compatível não qualificado, e lead sem renda declarada e com interesse claro qualificado.
+- [ ] Agendamento: pergunta fechada.
+- [ ] Núcleo agnóstico: não improvisar quando o tema não tem resposta. O caso de seguir o lead quando a persona da campanha não bate fica com a etapa 3C.
+- [ ] Marcação removida: o agente pergunta só o que falta, sem falar em cancelar a visita, e marca de novo com os sinais guardados quando o dado volta, inclusive numa conversa longa, em que os sinais apareceram antes das últimas 40 mensagens.
+- [ ] Curiosidade: depois dela, uma pergunta neutra do lead não leva a nova marcação, e um interesse novo leva, somando os sinais antigos que o lead não desmentiu.
+- [ ] Cenários de estado inicial no runner (lead, DadosLead, qualificação com ou sem marcação, sinais guardados, visita, histórico longo), pedidos pela marcação removida, pela curiosidade e pela remarcação.
+
+**3. Correções apontadas pelas conversas**
+
 - [ ] Resposta antes da consulta: o agente responde ao lead, consulta o produto e manda uma segunda mensagem no mesmo turno, que às vezes corrige a primeira (3 de 10 conversas na eval "não desmente o que já informou do catálogo"). Investigar o turno antes de escolher a correção.
 - [ ] Temas duplicados no catálogo: a lista de temas do Torre Bela Vista tem pares para o mesmo assunto (`vaga` e `vagas`, `uso_unidade` e `usos_permitidos`, `locacao_temporada` e `locacao_temporada_permitida`), porque o tema de um fato ou objeção e o tipo de uma política viram nomes diferentes. A resposta muda conforme o nome que o modelo escolhe: nas evals, `vagas` trouxe "há unidades com e sem vaga", e `vaga`, que o especialista confirma na visita. Um assunto passa a ter um tema só, e o import acusa o par.
 - [ ] Nome do perfil no contexto: `lead.nome` do contexto do turno é o nome do perfil do WhatsApp, que pode ser um apelido ou o nome de uma loja, e o núcleo só pergunta o nome quando ele não está no contexto. O nome do perfil deixa de chegar ao modelo como nome do lead. O que o canal real entrega é confirmado na etapa 4, com o adaptador.
-- [ ] Produtos fictícios fora de uso: o Jardim Aurora e o Mirante do Rio deixam de ser usados e não passam para o formato novo das tipologias. Rever as evals que os usam como contraprova (regras duras, núcleo agnóstico e política contra persona) e os testes do DOMAIN e do agente que carregam os dois.
+
+**4. Produtos fictícios**
+
+- [ ] Produtos fictícios fora de uso: o Jardim Aurora e o Mirante do Rio deixam de ser usados e não passam para o formato novo das tipologias. Rever as evals que os usam como contraprova (regras duras e núcleo agnóstico; os casos de política contra persona ficam com a etapa 3C) e os testes do DOMAIN e do agente que carregam os dois.
+
+**5. Fecho**
+
+- [ ] Aceite: no simulador, um lead se qualifica, agenda e remarca, e o pedido de humano sem qualificação não vira handoff.
 - [ ] Atualizar a spec com as lacunas resolvidas nas etapas 3 e 3B, incluindo as tools `consultarProduto` e `marcarQualificado` no contrato das tools e na matriz de perfis.
 
 **Lacunas resolvidas nesta etapa**
@@ -297,8 +304,34 @@ Cada história abaixo só começa depois da decisão dela.
 | --- | --- | --- | --- |
 | A29 | O preço do produto chega ao modelo sem a planta nem a categoria a que se refere. No Torre Bela Vista o preço depende das duas: o 2 dormitórios parte de R$ 571.992 para renda familiar de até 10 salários mínimos e de R$ 793.029 no mercado livre, e o "a partir de" dito sem condição engana quem está fora da faixa. Perguntado sobre a metragem do preço anunciado, o agente diz que o valor não está ligado a uma metragem. | A tipologia passa a ser uma combinação de planta, área e categoria, com o preço dela, sem tabela de preços à parte. O `precoAPartirDe` do produto continua, e é o que o agente responde quando o lead pergunta o preço sem dizer a planta, junto com as plantas que existem. O preço da planta é dado em troca de informação: o DOMAIN só o devolve quando tem o que o produto pede do lead, e devolve só o preço que vale para ele, de modo que o modelo não escolhe a categoria nem tem o outro valor para citar. O agente coleta como um atendente faria: até duas perguntas que não pedem a renda (com quem compra, se financia ou paga à vista); se a renda não vier por elas, pergunta a renda, dizendo que não é obrigatória e que pode ser uma faixa ou em salários mínimos; sem a informação, diz que com o que tem não consegue responder. Ele não diz que o valor depende da renda nem cita faixa ou categoria. Se o lead pedir um humano, vale a conduta do pedido de humano sem qualificação. A regra da renda é do produto: o núcleo traz só a conduta da troca. | Adotada. Uma primeira versão, com uma tabela de preços em linhas, foi implementada e revertida. As tipologias estão no DOMAIN, com teste; faltam a consulta do preço da planta, a renda em valor e o núcleo |
 | A30 | A área da tipologia é gravada como mínimo e máximo, e o resumo do produto mostra só o mínimo: o 2 dormitórios do Torre Bela Vista aparece com 43 m², e o tema de metragem diz de 43 a 45 m². Numa eval, o agente respondeu pelo resumo, consultou a metragem e mandou uma correção no mesmo turno. | A tipologia tem uma área só (`areaM2`), e uma planta com duas áreas vira duas tipologias (A29). Saem `areaMinM2`, `areaMaxM2` e `areaPrivativaM2`. | Resolvida |
-| A31 | A persona chega ao modelo pelo anúncio de origem (A20), e não há confirmação de que o anúncio vai identificá-la. Sem isso, todo lead cai na persona padrão. O bloco da persona também carrega regras de conduta do atendimento, de que o núcleo depende. | A persona deixa de ser entregue ao agente. | Adotada. Falta decidir o destino das regras de conduta e se o agente identifica a persona pela conversa |
 
+## Etapa 3C — Persona fora do agente
+
+A persona chega ao modelo pelo anúncio de origem, e não há confirmação de que o anúncio vai identificá-la. Esta etapa tira a persona do que é entregue ao agente e dá destino às regras de conduta que hoje moram nela. Ela é separada da 3B porque é a maior das mudanças, ainda não tem desenho e depende de confirmar, com quem cuida das campanhas e do canal, o que chega na primeira mensagem do lead.
+
+**Decisões em aberto**
+
+A etapa só começa depois delas.
+
+- Persona: para onde vão as regras de conduta que hoje moram nela (`descobrirAntesDoConvite`, `regraRenda`, `perguntasComplementares`, `formatosAtendimento`, `tom`, `emojisMaximo` e `instrucoesPorPolitica`), se para o produto ou para o núcleo; e se o agente identifica a persona pela conversa ou se ela sai de vez, com a tool `definirPerfilComprador` e a persona observada do handoff.
+- Canal e campanhas: se o identificador do anúncio chega na primeira mensagem do lead. O adaptador do canal é da etapa 4; se a resposta depender dele, esta etapa fica para depois da 4.
+
+**Testes escritos antes**
+
+- [ ] Persona (A31): o contexto do turno não traz a persona. As regras de conduta que estavam nela continuam chegando ao modelo pelo destino decidido.
+- [ ] Evals das regras duras revistas: os dois casos de política contra persona.
+- [ ] Eval do núcleo agnóstico revista: o caso de seguir o lead quando a persona da campanha não bate (`personaObservada`).
+
+**Desenvolvimento**
+
+- [ ] Persona (A31): contexto do turno, núcleo, tools e resolução do anúncio (A20), conforme a decisão.
+- [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
+
+**Lacunas resolvidas nesta etapa**
+
+| # | Lacuna | Resolução | Status |
+| --- | --- | --- | --- |
+| A31 | A persona chega ao modelo pelo anúncio de origem (A20), e não há confirmação de que o anúncio vai identificá-la. Sem isso, todo lead cai na persona padrão. O bloco da persona também carrega regras de conduta do atendimento, de que o núcleo depende. | A persona deixa de ser entregue ao agente. | Adotada. Falta decidir o destino das regras de conduta e se o agente identifica a persona pela conversa |
 
 ## Etapa 4 — WhatsApp real, mídia e Agendador
 
