@@ -8,7 +8,7 @@
       "Agentes 01 a 04 (docx, 26/nov/2026)"
     ],
     "enums": {
-      "exposicao": ["proativo", "reativo", "interno"],
+      "exposicao": ["proativo", "reativo", "interno", "com_renda"],
       "formatoAtendimento": ["visita_presencial", "reuniao_online"],
       "regraRenda": ["sempre", "se_financiado"],
       "statusPersona": ["ativa", "bloqueada", "pausada", "sem_trilha"],
@@ -168,7 +168,7 @@
       "locacaoTemporada": {
         "permitida": true,
         "categorias": ["R2V"],
-        "exposicao": "proativo",
+        "exposicao": "com_renda",
         "textoCliente": "As unidades de mercado livre podem ser usadas para locação por temporada (Airbnb), conforme a convenção."
       },
       "composicaoRenda": {
@@ -290,7 +290,7 @@
         "id": "regras_faixas_renda",
         "tema": "uso_unidade",
         "texto": "Nas unidades das faixas de renda, quem compra precisa comprovar que a renda familiar está dentro da faixa. Durante 10 anos, elas só podem ser alugadas para famílias também dentro da faixa, com valor de aluguel limitado, e não podem ser usadas para temporada (Airbnb). É regra da Prefeitura de São Paulo para esse tipo de unidade.",
-        "exposicao": "reativo",
+        "exposicao": "com_renda",
         "fonte": "Decreto municipal 63.130/2024, arts. 5º a 7º-A, com as alterações do Decreto 64.244/2025; critérios de renda e certidão na Portaria SEHAB 61/2024",
         "observacao": "O texto não diz de quando contam os 10 anos de propósito. O decreto conta da expedição do certificado de conclusão (o Habite-se); a Lei 16.050/2014, art. 47, §8º (Lei 17.975/2023), conta da venda à família enquadrada. A lei prevalece sobre o decreto, mas o agente não precisa citar o marco."
       }
@@ -328,6 +328,7 @@
       },
       {
         "tema": "locacao_temporada_permitida",
+        "exposicao": "com_renda",
         "respostaAprovada": "Sim. As unidades de mercado livre podem ser usadas para locação por temporada, como Airbnb, conforme a convenção do condomínio. Nas unidades das faixas de renda a regra da Prefeitura não permite temporada, e o aluguel tradicional só é possível para famílias dentro da faixa, com valor limitado. O especialista mostra na tabela quais unidades se encaixam no que você procura."
       },
       {

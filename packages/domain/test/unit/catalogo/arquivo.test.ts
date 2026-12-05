@@ -70,7 +70,7 @@ test('políticas viram linhas por tipo, com o valor sem os campos de controle', 
   ]);
   const temporada = politicas.find((p) => p.tipo === 'locacao_temporada')!;
   assert.deepEqual(temporada.valor, { permitida: true, categorias: ['R2V'] });
-  assert.equal(temporada.exposicao, 'proativo');
+  assert.equal(temporada.exposicao, 'com_renda', 'fala das categorias: só depois da renda');
   assert.ok(!('status' in temporada), 'o catálogo não tem status: item preenchido vale');
   const composicao = politicas.find((p) => p.tipo === 'composicao_renda')!;
   assert.deepEqual(composicao.valor, { aceita: true, maximoPessoas: 3 });

@@ -148,10 +148,13 @@ enum TipoNota {
 }
 
 // A19, A22: proativo pode ser oferecido, reativo só se o lead perguntar, interno nunca vai ao lead.
+// com_renda é reativo e só sai depois que o lead informou a renda: é o item que fala das categorias
+// de unidade.
 enum Exposicao {
   proativo
   reativo
   interno
+  com_renda
 }
 
 enum TipoPolitica {

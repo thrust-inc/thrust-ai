@@ -211,7 +211,11 @@ const tools: Tool[] = [
       if (planta) {
         return consultarPrecoPlanta(ctx.db.cliente(CTX_AGENTE), { produtoId, leadId: ctx.leadId, planta }, ctx.relogio);
       }
-      return consultarProduto(ctx.db.cliente(CTX_AGENTE), { produtoId, tema: texto(a, 'tema', true)! });
+      return consultarProduto(ctx.db.cliente(CTX_AGENTE), {
+        produtoId,
+        tema: texto(a, 'tema', true)!,
+        leadId: ctx.leadId,
+      });
     },
   },
   {

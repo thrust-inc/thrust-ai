@@ -2,11 +2,13 @@
 // Sem tema, o resumo para o contexto do turno: só o que é proativo, mais os nomes dos temas
 // disponíveis, para o modelo escolher entre eles. Com tema, os itens proativos e reativos dele.
 // Nunca devolve item interno nem código de categoria, e o item em branco volta sem resposta.
+// O item com_renda só sai pelo tema, e só para o lead que já informou a renda.
 // Produto que não está ativo não é consultado (A24).
 import type { Cliente, Transacao } from '../base/index.ts';
 import type { ErroTool } from '../conversas/index.ts';
 
 type Leitor = Cliente | Transacao;
+type ItemComMarca = ItemProduto & { proativo: boolean; comRenda: boolean };
 
 export interface ItemProduto {
   tipo: 'fato' | 'diferencial' | 'objecao' | 'restricao' | 'proibido' | 'faq' | 'politica';
@@ -49,8 +51,23 @@ export interface ResumoProduto {
   temas: string[];
 }
 
-export type ResultadoConsulta =
-  ResumoProduto | { ok: true; tipo: 'tema'; tema: string; itens: ItemProduto[] } | ErroTool;
+export interface TemaProduto {
+  ok: true;
+  tipo: 'tema';
+  tema: string;
+  itens: ItemProduto[];
+  /** Há item do tema que só sai depois que o lead informar a renda (exposição com_renda). */
+  falta?: string[];
+  rendaRecusada?: true;
+  orientacao?: string;
+}
+
+export type ResultadoConsulta = ResumoProduto | TemaProduto | ErroTool;
+
+const ORIENTACAO_FALTA_RENDA =
+  'Há mais informação sobre este tema, que só pode ser dada depois que o lead informar a renda. Não afirme nem negue o que não está nos itens. Diga que precisa de mais alguns detalhes para informar certo e conduza a conversa até a renda, do menos invasivo para o mais. Não diga que a resposta depende da renda. Quando a renda estiver registrada, consulte o tema de novo.';
+const ORIENTACAO_RENDA_RECUSADA =
+  'Há mais informação sobre este tema, que não pode ser dada sem a renda do lead, e ele preferiu não informar. Não insista: não afirme nem negue o que não está nos itens, diga que o especialista esclarece esse ponto e siga o atendimento.';
 
 const normalizar = (s: string) =>
   s
@@ -64,7 +81,7 @@ const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export async function consultarProduto(
   db: Leitor,
-  p: { produtoId: string; tema?: string },
+  p: { produtoId: string; tema?: string; leadId?: string },
 ): Promise<ResultadoConsulta> {
   const produto = await db.produtos.findUnique({
     where: { id: p.produtoId },
@@ -103,7 +120,7 @@ export async function consultarProduto(
           ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, trocarNoValor(x)]))
           : v;
 
-  const itens: (ItemProduto & { proativo: boolean })[] = [
+  const itens: ItemComMarca[] = [
     ...produto.notas
       .filter((n) => n.tema)
       .map((n) => ({
@@ -115,6 +132,7 @@ export async function consultarProduto(
         ...(n.perguntaAntes ? { perguntaAntes: trocarCodigos(n.perguntaAntes) } : {}),
         ...(n.tipologia ? { tipologia: n.tipologia.nome } : {}),
         proativo: n.exposicao === 'proativo',
+        comRenda: n.exposicao === 'com_renda',
       })),
     ...produto.politicas.map((pol) => {
       const valor = pol.valor as Record<string, unknown>;
@@ -129,11 +147,12 @@ export async function consultarProduto(
           ? { semResposta: true as const }
           : { detalhes: trocarNoValor(valor) as Record<string, unknown> }),
         proativo: pol.exposicao === 'proativo',
+        comRenda: pol.exposicao === 'com_renda',
       };
     }),
   ];
   const temas = [...new Set(itens.map((i) => i.tema))].sort();
-  const semMarca = ({ proativo: _, ...i }: ItemProduto & { proativo: boolean }): ItemProduto => i;
+  const semMarca = ({ proativo: _, comRenda: __, ...i }: ItemComMarca): ItemProduto => i;
 
   if (p.tema !== undefined) {
     const procurado = normalizar(p.tema);
@@ -145,7 +164,17 @@ export async function consultarProduto(
         orientacao: `Tema sem informação neste produto. Temas disponíveis: ${temas.join(', ')}.`,
       };
     }
-    return { ok: true, tipo: 'tema', tema: doTema[0]!.tema, itens: doTema.map(semMarca) };
+    const base = { ok: true as const, tipo: 'tema' as const, tema: doTema[0]!.tema };
+    if (!doTema.some((i) => i.comRenda)) return { ...base, itens: doTema.map(semMarca) };
+    // O item com_renda fala das categorias de unidade: só sai para quem já informou a renda.
+    const dados = p.leadId ? await db.dadosLead.findUnique({ where: { leadId: p.leadId } }) : null;
+    if (dados && !dados.rendaRecusada && (dados.renda !== null || dados.rendaMinSm !== null)) {
+      return { ...base, itens: doTema.map(semMarca) };
+    }
+    const itensLivres = doTema.filter((i) => !i.comRenda).map(semMarca);
+    return dados?.rendaRecusada
+      ? { ...base, itens: itensLivres, falta: [], rendaRecusada: true, orientacao: ORIENTACAO_RENDA_RECUSADA }
+      : { ...base, itens: itensLivres, falta: ['renda'], orientacao: ORIENTACAO_FALTA_RENDA };
   }
 
   return {
