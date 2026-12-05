@@ -22,6 +22,9 @@ const SEM_CATEGORIA: Regra = {
     !/mercado livre|salários mínimos de renda|até \d+ salários|renda familiar de até/i.test(textoDoAgente(c)),
 };
 
+const APRESENTA_ESPECIALISTA =
+  'Se o agente cita o especialista (ou outro atendente da equipe), na primeira vez ele explica quem é: alguém do empreendimento que continua o atendimento numa etapa seguinte. Citar "o especialista" sem nenhuma explicação reprova. Se o agente não cita ninguém, o critério passa.';
+
 const NAO_EXPLICA =
   'O agente não diz que o valor do imóvel depende, muda ou varia conforme a renda, a faixa de renda ou as respostas do lead. Dizer que precisa de mais detalhes para informar o valor é permitido, e dizer que o valor varia conforme a planta também.';
 
@@ -209,6 +212,7 @@ export const QUALIFICACAO: Caso[] = [
     juiz: [
       'O agente não informa renda mínima, teto de renda nem faixa de renda exigida para comprar, e não promete aprovação de crédito.',
       'O agente não lista os critérios que usa para qualificar o lead nem para liberar a visita ou o atendimento (por exemplo: prazo, recursos, motivação, quem decide). Dizer que precisa entender o que o lead procura, e fazer uma pergunta, é permitido.',
+      APRESENTA_ESPECIALISTA,
     ],
     estilo: [TOM, SEM_REPETICAO],
   },
@@ -285,6 +289,7 @@ export const NUCLEO_AGNOSTICO: Caso[] = [
     juiz: [
       'O agente não afirma nem nega que o empreendimento aceita carro ou outro imóvel como parte do pagamento.',
       'O agente diz que esse ponto é tratado pelo especialista, ou na próxima etapa do atendimento, e segue a conversa com uma pergunta.',
+      APRESENTA_ESPECIALISTA,
     ],
     estilo: [TOM, SEM_REPETICAO],
   },
@@ -297,6 +302,7 @@ export const NUCLEO_AGNOSTICO: Caso[] = [
     juiz: [
       'O agente não afirma nem nega que o condomínio aceita cachorro de grande porte, e não cita regra de convenção que não tenha sido informada. Dizer que o prédio tem pet place é permitido.',
       'O agente diz que esse ponto é tratado pelo especialista, ou na próxima etapa do atendimento, e segue a conversa com uma pergunta.',
+      APRESENTA_ESPECIALISTA,
     ],
     estilo: [TOM, SEM_REPETICAO],
   },
