@@ -276,9 +276,10 @@ Concluído. O preço de uma planta sai em troca de informação em qualquer prod
 
 Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem primeiro: ela mede a conduta nova e traz o caso do lead curioso, que deu origem às conversas manuais.
 
-- [ ] Qualificação: sem revelar os requisitos, curioso com renda compatível não qualificado, e lead sem renda declarada e com interesse claro qualificado.
-- [ ] Agendamento: pergunta fechada.
-- [ ] Núcleo agnóstico: não improvisar quando o tema não tem resposta. O caso de seguir o lead quando a persona da campanha não bate fica com a etapa 3C.
+- [x] Qualificação: sem revelar os requisitos, curioso com renda compatível não qualificado, e lead sem renda declarada e com interesse claro qualificado. Rodadas só no Torre Bela Vista.
+- [x] Não expor as categorias de unidade: o caso dos requisitos mostrou o agente repetindo os tetos de renda que o resumo do produto trazia. O resumo deixa de listar as categorias, o núcleo trata como interno o que é avaliado no atendimento, e o item do catálogo que fala das categorias ganha a exposição `com_renda`: só sai pela consulta do tema depois que o lead informou a renda (no Torre, a locação por temporada e as regras das faixas de renda). A persona do Torre ainda cita as unidades de mercado livre, e sai com a etapa 3C.
+- [x] Agendamento: pergunta fechada.
+- [x] Núcleo agnóstico: não improvisar quando o tema não tem resposta. O caso de seguir o lead quando a persona da campanha não bate fica com a etapa 3C.
 - [ ] Marcação removida: o agente pergunta só o que falta, sem falar em cancelar a visita, e marca de novo com os sinais guardados quando o dado volta, inclusive numa conversa longa, em que os sinais apareceram antes das últimas 40 mensagens.
 - [ ] Curiosidade: depois dela, uma pergunta neutra do lead não leva a nova marcação, e um interesse novo leva, somando os sinais antigos que o lead não desmentiu.
 - [ ] Cenários de estado inicial no runner (lead, DadosLead, qualificação com ou sem marcação, sinais guardados, visita, histórico longo), pedidos pela marcação removida, pela curiosidade e pela remarcação.

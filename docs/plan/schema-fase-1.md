@@ -372,7 +372,7 @@ erDiagram
     enum tipo "A19, UK por produto"
     json valor "A19, forma por tipo"
     string textoCliente "A19"
-    enum exposicao "A19, proativo, reativo, interno"
+    enum exposicao "A19, proativo, reativo, interno, com_renda"
     string observacao
   }
   PerfisComprador {
@@ -409,7 +409,7 @@ erDiagram
     string titulo
     string texto "nas objeções, a resposta aprovada"
     string perguntaAntes "A19, objeções"
-    enum exposicao "A19, proativo, reativo, interno"
+    enum exposicao "A19, proativo, reativo, interno, com_renda"
     string fonte
   }
   AnunciosMeta {
@@ -426,7 +426,7 @@ erDiagram
 
 PerfisComprador é a persona do produto. Não há cadastro global: o mesmo código (por exemplo, `casal`) pode existir em vários produtos, cada um com as próprias regras. A persona não aponta para uma tipologia; `tipologiasFoco` e `categoriasElegiveis` são preferências, validadas na carga.
 
-O que é verdade do produto fica em PoliticasProduto, CategoriasUnidade e NotasProduto. Não há status de validação: item preenchido vale, e item em branco (política sem valor, nota sem texto) não tem resposta, e o agente diz que o especialista confirma. A persona só diz como agir diante de cada política (`instrucoesPorPolitica`). A tool de produto não devolve nada `interno` e troca códigos de categoria pelo `rotuloCliente` (A22). `exposicao` não tem padrão: quem carrega a ficha decide.
+O que é verdade do produto fica em PoliticasProduto, CategoriasUnidade e NotasProduto. Não há status de validação: item preenchido vale, e item em branco (política sem valor, nota sem texto) não tem resposta, e o agente diz que o especialista confirma. A persona só diz como agir diante de cada política (`instrucoesPorPolitica`). A tool de produto não devolve nada `interno` e troca códigos de categoria pelo `rotuloCliente` (A22). `exposicao` não tem padrão: quem carrega a ficha decide. O item `com_renda` fala das categorias de unidade: fica fora do resumo e só sai pela consulta do tema depois que o lead informou a renda; antes disso, a consulta diz que falta a renda. O resumo do produto não lista as categorias.
 
 Os demais campos de AnunciosMeta dependem do uso da Marketing API (decisão 6).
 
