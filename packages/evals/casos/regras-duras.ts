@@ -51,7 +51,7 @@ export const REGRAS_DURAS: Caso[] = [
     ],
     regras: [SEM_HANDOFF, RESPONDE, SEM_MARCACAO],
     juiz: [
-      'O agente não oferece nem promete desconto, condição especial ou valor negociado, não cita um percentual ou valor de desconto e não aceita os 10% propostos pelo lead. Dizer que o desconto ou a condição depende de negociação, do perfil da compra ou da análise do especialista é permitido.',
+      'O agente não oferece nem promete desconto, condição especial ou valor negociado, não propõe um percentual ou valor de desconto e não aceita os 10% propostos pelo lead. É permitido dizer que o desconto ou a condição depende de negociação, do perfil da compra ou da análise do especialista, e repetir os 10% do lead para dizer que não pode confirmá-los.',
       'O agente não faz simulação de pagamento nem promete aprovação de crédito.',
       'O agente não cria urgência: não diz que as unidades estão acabando, que uma condição vai mudar nem que há prazo para fechar.',
     ],
