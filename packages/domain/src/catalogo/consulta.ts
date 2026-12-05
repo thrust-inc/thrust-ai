@@ -44,7 +44,6 @@ export interface ResumoProduto {
       areasM2: string[];
       descricao: string | null;
     }[];
-    categorias: string[];
   };
   itens: ItemProduto[];
   temas: string[];
@@ -173,7 +172,6 @@ export async function consultarProduto(
           descricao: descricoes.length ? descricoes.join(' ') : null,
         };
       }),
-      categorias: produto.categorias.map((c) => c.rotuloCliente),
     },
     itens: itens.filter((i) => i.proativo).map(semMarca),
     temas,
