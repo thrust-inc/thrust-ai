@@ -223,6 +223,63 @@ test('registrarQualificacao sem marcação removida não traz o campo', async ()
   assert.ok(!('marcacaoRemovida' in resultado));
 });
 
+/** Roda um turno em que o modelo chama as tools em sequência e devolve o que cada uma respondeu. */
+async function chamarEmSequencia(chamadas: { nome: string; argumentos: Record<string, unknown> }[]) {
+  const modelo = modeloRoteirizado([...chamadas.map((c) => [c]), []], { nome: 'modelo-falso', uso: USO });
+  await rodarAgente({ db, modelo, relogio }, turno);
+  const { rows } = await pool.query(`SELECT result FROM "ToolCalls" WHERE "turnId" = $1 ORDER BY "createdAt", id`, [
+    turno.turnId,
+  ]);
+  return rows.map((r) => r.result);
+}
+
+test('consultarProduto com planta consulta o preço dela, que só sai em troca do que falta (A29)', async () => {
+  const [comPlanta, semPlanta] = await chamarEmSequencia([
+    { nome: 'consultarProduto', argumentos: { tema: 'preco', planta: '2 dormitórios com varanda' } },
+    { nome: 'consultarProduto', argumentos: { tema: 'preco' } },
+  ]);
+  assert.equal(comPlanta.ok, true);
+  assert.equal(comPlanta.tipo, 'preco_planta');
+  assert.equal(comPlanta.planta, '2 dormitórios com varanda');
+  assert.equal(comPlanta.opcoes, null);
+  assert.ok(comPlanta.falta.includes('objetivo'));
+  assert.match(comPlanta.orientacao, /precisa de mais/i);
+  assert.equal(semPlanta.tipo, 'tema', 'sem planta, o tema de preço traz só o "a partir de" do produto');
+});
+
+const rendaDoLead = () =>
+  um(
+    `SELECT renda::float AS renda, "rendaMinSm"::float AS min, "rendaMaxSm"::float AS max, "rendaRecusada" AS recusada
+     FROM "DadosLead" WHERE "leadId" = $1`,
+    [leadId],
+  );
+
+test('registrarQualificacao aceita a renda em reais (A29)', async () => {
+  const { resultado } = await chamar('registrarQualificacao', { rendaMensal: 8000 });
+  assert.equal(resultado.ok, true);
+  assert.deepEqual(await rendaDoLead(), { renda: 8000, min: null, max: null, recusada: false });
+});
+
+test('registrarQualificacao aceita a renda em salários mínimos, e a resposta nova apaga a antiga (A29)', async () => {
+  const resultados = await chamarEmSequencia([
+    { nome: 'registrarQualificacao', argumentos: { rendaMensal: 8000 } },
+    { nome: 'registrarQualificacao', argumentos: { rendaSalariosMinimos: 7 } },
+  ]);
+  assert.deepEqual(
+    resultados.map((r) => r.ok),
+    [true, true],
+  );
+  assert.deepEqual(await rendaDoLead(), { renda: null, min: 7, max: 7, recusada: false });
+});
+
+test('registrarQualificacao com a faixa de recusa apaga a renda informada antes (A29)', async () => {
+  await chamarEmSequencia([
+    { nome: 'registrarQualificacao', argumentos: { rendaMensal: 8000 } },
+    { nome: 'registrarQualificacao', argumentos: { faixaRenda: 'nao_informada' } },
+  ]);
+  assert.deepEqual(await rendaDoLead(), { renda: null, min: null, max: null, recusada: true });
+});
+
 test('enviarMidia: só mídia da biblioteca do produto ativo, com a mensagem pendente', async () => {
   const midia = await um(
     `INSERT INTO "Midias" (id, direcao, "produtoId", tipo, descricao, "storageKey", "updatedAt")
