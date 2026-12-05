@@ -15,13 +15,15 @@ test('o arquivo do Torre Bela Vista vira a carga do produto', () => {
   assert.equal(c.produto.endereco, 'Rua Maria Paula, 184');
   assert.deepEqual(c.produto.regioesAtendidas, ['Centro']);
   assert.deepEqual(
-    c.tipologias.map((t) => [t.codigo, t.dormitorios, t.areaMinM2, t.areaMaxM2, t.precoMin]),
+    c.tipologias.map((t) => [t.codigo, t.dormitorios, t.precoMin]),
     [
-      ['studio', 0, 24, 30, 321929],
-      ['um_dormitorio', 1, 43, 43, 571992],
-      ['dois_dormitorios', 2, 43, 45, 571992],
+      ['studio', 0, 321929],
+      ['um_dormitorio', 1, 571992],
+      ['dois_dormitorios', 2, 571992],
     ],
   );
+  // A área não fica mais na tipologia (A30): ela está nas linhas da tabela de preços.
+  assert.ok(c.tipologias.every((t) => !('areaMinM2' in t) && !('areaMaxM2' in t)));
   assert.deepEqual(
     c.categorias.map((x) => [x.codigo, x.tetoRendaSm, x.precoMin]),
     [
@@ -48,6 +50,7 @@ test('tabela de preços vira linhas, com planta, categoria, área e preço a par
       ['studio', 'HMP', 30, 458321, null],
       ['um_dormitorio', 'HMP', 43, 571992, null],
       ['dois_dormitorios', 'HMP', 43, 571992, null],
+      ['dois_dormitorios', 'HMP', 45, null, null],
       ['studio', 'R2V', 24, 400852, null],
       ['dois_dormitorios', 'R2V', 43, 793029, 1],
     ],
@@ -59,19 +62,38 @@ test('tabela de preços vira linhas, com planta, categoria, área e preço a par
   assert.ok(c.notas.some((n) => n.titulo === 'preco_a_partir_de'));
 });
 
+test('linha sem preço é aceita: a unidade existe, e o preço o especialista confirma (A30)', () => {
+  const a = copia();
+  a.produto.tabelaPrecos = [{ tipologia: 'studio', categoria: 'HMP', areaM2: 30 }];
+  assert.deepEqual(lerArquivoProduto(a).precos, [
+    { tipologia: 'studio', categoria: 'HMP', areaM2: 30, precoMin: null, vagas: null },
+  ]);
+});
+
+test('a área saiu da tipologia: areaMinM2, areaMaxM2 e areaPrivativaM2 são recusados (A30)', () => {
+  for (const campo of ['areaMinM2', 'areaMaxM2', 'areaPrivativaM2']) {
+    const a = copia();
+    a.produto.tipologias[0][campo] = 24;
+    assert.throws(
+      () => lerArquivoProduto(a),
+      (e: unknown) => e instanceof ErroArquivoProduto && e.problemas.some((p) => p.includes(`tipologias[0].${campo}`)),
+      campo,
+    );
+  }
+});
+
 test('produto sem tabela de preços é aceito, sem linhas', () => {
   const a = copia();
   delete a.produto.tabelaPrecos;
   assert.deepEqual(lerArquivoProduto(a).precos, []);
 });
 
-test('linha de preço com planta ou categoria desconhecida, sem área, sem preço ou repetida é recusada', () => {
+test('linha de preço com planta ou categoria desconhecida, sem área ou repetida é recusada', () => {
   const a = copia();
   a.produto.tabelaPrecos = [
     { tipologia: 'cobertura', categoria: 'HMP', areaM2: 90, precoMin: 1 },
     { tipologia: 'studio', categoria: 'HIS-9', areaM2: 24, precoMin: 1 },
     { tipologia: 'studio', categoria: 'HMP', precoMin: 1 },
-    { tipologia: 'studio', categoria: 'HMP', areaM2: 30 },
     { tipologia: 'studio', categoria: 'R2V', areaM2: 24, precoMin: 400852 },
     { tipologia: 'studio', categoria: 'R2V', areaM2: 24, precoMin: 410000 },
   ];
@@ -84,8 +106,7 @@ test('linha de preço com planta ou categoria desconhecida, sem área, sem preç
         'tabelaPrecos[0].tipologia',
         'tabelaPrecos[1].categoria',
         'tabelaPrecos[2].areaM2',
-        'tabelaPrecos[3].precoMin',
-        'tabelaPrecos[5]: linha repetida',
+        'tabelaPrecos[4]: linha repetida',
       ]) {
         assert.ok(texto.includes(trecho), `${trecho} em:\n${texto}`);
       }

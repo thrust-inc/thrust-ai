@@ -151,6 +151,13 @@ test('tema de preço: traz o "a partir de" e a tabela em linhas, com o rótulo d
         precoAPartirDe: 'R$\u00a0793.029,00',
         vagas: 1,
       },
+      // Linha sem preço (A30): a unidade existe, e o preço fica para o atendente do produto.
+      {
+        planta: '2 dormitórios',
+        categoria: 'unidades para renda familiar de até 10 salários mínimos',
+        areaM2: '45',
+        precoAPartirDe: 'a confirmar com o especialista do empreendimento',
+      },
     ],
   });
   assert.doesNotMatch(JSON.stringify(r), /R2V|HMP|HIS-2/, 'código de categoria nunca');
@@ -162,6 +169,24 @@ test('a tabela de preços fica fora do resumo: só o preço "a partir de" vai em
   assert.ok(r.itens.some((i) => i.titulo === 'preco_a_partir_de'));
   assert.ok(!r.itens.some((i) => i.titulo === 'tabela_precos'));
   assert.doesNotMatch(JSON.stringify(r), /793\.029/);
+});
+
+test('no resumo, a área de cada planta vem das linhas da tabela de preços (A30)', async () => {
+  const r = await consultar(tbv);
+  assert.ok(r.ok && r.tipo === 'resumo');
+  assert.deepEqual(
+    r.produto.tipologias.map((t) => [t.nome, t.areasM2]),
+    [
+      ['2 dormitórios', ['43', '45']],
+      ['Studio', ['24', '30']],
+      ['1 dormitório', ['43']],
+    ],
+  );
+  assert.ok(r.produto.tipologias.every((t) => !('areaM2' in t)));
+  // Produto sem tabela de preços: a planta vai sem área.
+  const semTabela = await consultar(mirante);
+  assert.ok(semTabela.ok && semTabela.tipo === 'resumo');
+  assert.ok(semTabela.produto.tipologias.every((t) => t.areasM2.length === 0));
 });
 
 test('produto sem tabela de preços devolve só o "a partir de" no tema de preço', async () => {

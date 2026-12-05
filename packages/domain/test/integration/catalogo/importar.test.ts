@@ -51,7 +51,7 @@ test('importa o produto com tudo o que o arquivo traz', async () => {
     CategoriasUnidade: 3,
     PoliticasProduto: 4,
     NotasProduto: 12 + 10 + 3 + 1 + 1 + 1, // fatos, objeções, metrôs, lazer, preço, visita
-    PrecosUnidade: 6,
+    PrecosUnidade: 7,
     JanelasVisita: 7,
     PerfisComprador: 5,
     AnunciosMeta: 2,
@@ -86,7 +86,7 @@ test('importa o produto com tudo o que o arquivo traz', async () => {
      FROM "PrecosUnidade" l
      JOIN "Tipologias" t ON t.id = l."tipologiaId" AND t."produtoId" = l."produtoId"
      JOIN "CategoriasUnidade" c ON c.id = l."categoriaId" AND c."produtoId" = l."produtoId"
-     ORDER BY l."precoMin", t.codigo`,
+     ORDER BY l."precoMin" NULLS LAST, t.codigo`,
   );
   assert.deepEqual(
     precos.map((l) => [l.planta, l.categoria, l.area, l.preco, l.vagas]),
@@ -97,6 +97,7 @@ test('importa o produto com tudo o que o arquivo traz', async () => {
       ['dois_dormitorios', 'HMP', 43, 571992, null],
       ['um_dormitorio', 'HMP', 43, 571992, null],
       ['dois_dormitorios', 'R2V', 43, 793029, 1],
+      ['dois_dormitorios', 'HMP', 45, null, null],
     ],
   );
 });

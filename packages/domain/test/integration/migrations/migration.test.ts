@@ -35,6 +35,18 @@ test('a migration aplica do zero num banco vazio', async () => {
     const tipo = await pool.query(`SELECT 1 FROM pg_type WHERE typname = 'StatusValidacao'`);
     assert.equal(tipo.rowCount, 0);
 
+    // A área saiu da tipologia (A30): fica na linha da tabela de preços, que pode vir sem preço.
+    const area = await pool.query(
+      `SELECT column_name FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'Tipologias' AND column_name LIKE 'area%'`,
+    );
+    assert.deepEqual(area.rows, []);
+    const preco = await pool.query(
+      `SELECT is_nullable FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'PrecosUnidade' AND column_name = 'precoMin'`,
+    );
+    assert.deepEqual(preco.rows, [{ is_nullable: 'YES' }]);
+
     // Permuta não é política do catálogo.
     const politicas = await pool.query(`SELECT unnest(enum_range(NULL::"TipoPolitica"))::text AS v`);
     assert.deepEqual(
