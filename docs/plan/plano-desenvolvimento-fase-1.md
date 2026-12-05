@@ -285,6 +285,8 @@ Cada história abaixo só começa depois da decisão dela.
 - [ ] Área (A30): formato do arquivo, migration e resumo do produto.
 - [ ] Persona (A31): contexto do turno, núcleo, tools e resolução do anúncio (A20), conforme a decisão.
 - [ ] Resposta antes da consulta: o agente responde ao lead, consulta o produto e manda uma segunda mensagem no mesmo turno, que às vezes corrige a primeira (3 de 10 conversas na eval "não desmente o que já informou do catálogo"). Investigar o turno antes de escolher a correção.
+- [ ] Temas duplicados no catálogo: a lista de temas do Torre Bela Vista tem pares para o mesmo assunto (`vaga` e `vagas`, `uso_unidade` e `usos_permitidos`, `locacao_temporada` e `locacao_temporada_permitida`), porque o tema de um fato ou objeção e o tipo de uma política viram nomes diferentes. A resposta muda conforme o nome que o modelo escolhe: nas evals, `vagas` trouxe "há unidades com e sem vaga", e `vaga`, que o especialista confirma na visita. Um assunto passa a ter um tema só, e o import acusa o par.
+- [ ] Nome do perfil no contexto: `lead.nome` do contexto do turno é o nome do perfil do WhatsApp, que pode ser um apelido ou o nome de uma loja, e o núcleo só pergunta o nome quando ele não está no contexto. O nome do perfil deixa de chegar ao modelo como nome do lead. O que o canal real entrega é confirmado na etapa 4, com o adaptador.
 - [ ] Atualizar a spec com as lacunas resolvidas nas etapas 3 e 3B, incluindo as tools `consultarProduto` e `marcarQualificado` no contrato das tools e na matriz de perfis.
 
 **Lacunas resolvidas nesta etapa**
