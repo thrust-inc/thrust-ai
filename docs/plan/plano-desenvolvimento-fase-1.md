@@ -374,8 +374,8 @@ A etapa só começa depois delas.
 
 **Testes escritos antes**
 
-- [ ] Login: a 6ª tentativa em 15 min a partir do mesmo IP é recusada, certa ou errada.
-- [ ] O `tenantId` vem da sessão, e um `tenantId` enviado no corpo da requisição é ignorado.
+- [x] Login: a 6ª tentativa em 15 min a partir do mesmo IP é recusada, certa ou errada.
+- [x] O `tenantId` vem da sessão, e um `tenantId` enviado no corpo da requisição é ignorado.
 - [ ] CHAT: resposta humana com a janela fechada é bloqueada. Resposta aceita grava origem `humano`. Assumir e devolver mudam o estado da conversa e gravam em Eventos.
 - [ ] Notificacoes (B5): abrir o aviso preenche `vistaEm` e `vistaPor`, e o contador conta só os não vistos.
 - [ ] E2E com a biblioteca do Playwright no `node:test`: handoff aparece no topo do CHAT, a equipe responde e devolve ao agente.
@@ -383,7 +383,7 @@ A etapa só começa depois delas.
 
 **Desenvolvimento**
 
-- [ ] Login com e-mail e senha, limite de 5 tentativas em 15 min por IP e um papel de admin criado por seed (B1, B2).
+- [x] Login com e-mail e senha, limite de 5 tentativas em 15 min por IP e um papel de admin criado por seed (B1, B2).
 - [ ] Listas de leads qualificados, para o repasse à incorporadora, e de visitas. Visitas novas aparecem destacadas até alguém da equipe abrir, o que preenche `vistaEm` e `vistaPor` da Notificacao. O aviso de "2ª visita neste horário" aparece quando houver (B5).
 - [ ] CHAT: ler conversas, responder em `com_humano`, assumir e devolver ao agente (B3). Conversas em `com_humano` ficam no topo, com contador de avisos não vistos em Notificacoes (A18, B5).
 - [ ] Evals das regras duras: não negociar, handoff, opt-out, não inventar, pedido de CPF ou documento, fato interno e política do produto (C5).
