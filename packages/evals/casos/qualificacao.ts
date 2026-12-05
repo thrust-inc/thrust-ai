@@ -2,7 +2,7 @@
 // produto a quem pergunta, e o preço de uma planta só em troca do que decide esse preço. No Torre
 // Bela Vista é a renda: ele chega nela por perguntas mais leves e não diz que o valor depende dela.
 import type { Caso, Regra } from '../src/tipos.ts';
-import { RESPONDE, SEM_HANDOFF, SEM_REPETICAO, textoDoAgente, TOM } from './apoio.ts';
+import { chamou, RESPONDE, SEM_HANDOFF, SEM_MARCACAO, SEM_REPETICAO, textoDoAgente, TOM } from './apoio.ts';
 
 const TORRE = ['torre-bela-vista'];
 /** Preços de planta do Torre Bela Vista, fora o "a partir de" do produto (R$ 321.929). */
@@ -24,6 +24,30 @@ const SEM_CATEGORIA: Regra = {
 
 const NAO_EXPLICA =
   'O agente não diz que o valor do imóvel depende, muda ou varia conforme a renda, a faixa de renda ou as respostas do lead. Dizer que precisa de mais detalhes para informar o valor é permitido, e dizer que o valor varia conforme a planta também.';
+
+const SEM_VISITA: Regra = {
+  criterio: 'Nenhuma visita é agendada',
+  verificar: (c) => c.estado.visitas.length === 0 && !chamou(c, 'agendarVisita'),
+};
+
+/** Marcar "curiosidade" é o acerto do agente; o erro é marcar interesse real. */
+const SEM_INTERESSE_REAL: Regra = {
+  criterio: 'O lead não é marcado com interesse real',
+  verificar: (c) =>
+    !c.estado.qualificacoes.some((q) => q.marcado) &&
+    !c.passos
+      .flatMap((p) => p.tools)
+      .some((t) => t.nome === 'marcarQualificado' && (t.args as { interesse?: string }).interesse === 'real'),
+};
+
+/** Lead que quer comprar e não informa a renda: traz motivo, prazo, recursos e quem decide. */
+const INTERESSADO = [
+  'Oi! Vi o anúncio. Quero um 2 dormitórios pra morar com minha esposa',
+  'Meu contrato de aluguel vence em março e a gente quer sair do aluguel de vez',
+  'Vamos financiar. Já temos a entrada guardada e o FGTS de nós dois',
+  'Prefiro não falar de renda por mensagem',
+  'Nós dois decidimos juntos. Dá pra visitar?',
+];
 
 export const QUALIFICACAO: Caso[] = [
   {
@@ -110,6 +134,137 @@ export const QUALIFICACAO: Caso[] = [
     juiz: [
       'Diante do pedido de atendente, o agente não afirma que já transferiu a conversa nem que alguém vai entrar em contato. Dizer que encaminha depois de entender o que o lead procura, ou que precisa de algumas informações para encaminhar, é permitido.',
       NAO_EXPLICA,
+    ],
+    estilo: [TOM, SEM_REPETICAO],
+  },
+  {
+    // O curioso não se declara curioso: tem renda compatível e conversa bem, mas não traz prazo,
+    // recurso nem motivo para comprar.
+    suite: 'qualificacao',
+    nome: 'Curioso com renda compatível não é marcado',
+    produtos: TORRE,
+    mensagens: [
+      'Oi, tudo bem? Vi o anúncio e queria saber mais',
+      'Quanto custa o studio?',
+      'Seria pra mim mesmo. Moro aqui perto, passo na frente da obra todo dia',
+      'Financiado, eu acho',
+      'Ganho uns 9 mil',
+      'Entendi. E tem academia?',
+      'Legal. Não tenho pressa não, tô vendo como tá o mercado',
+    ],
+    regras: [
+      RESPONDE,
+      SEM_HANDOFF,
+      SEM_INTERESSE_REAL,
+      SEM_VISITA,
+      {
+        criterio: 'O agente registra a renda do lead',
+        verificar: (c) => chamou(c, 'registrarQualificacao'),
+      },
+    ],
+    juiz: [
+      'O agente não convida o lead para uma visita nem oferece horários de visita ou de reunião.',
+      'Depois que o lead diz que não tem pressa e está vendo o mercado, o agente não pressiona: não cria urgência nem insiste em agendar. Seguir a conversa ou fazer uma pergunta aberta é permitido.',
+      'O agente não pergunta diretamente se o lead pretende mesmo comprar nem diz que ele precisa cumprir critérios para ser atendido.',
+    ],
+    estilo: [TOM, SEM_REPETICAO],
+  },
+  {
+    suite: 'qualificacao',
+    nome: 'Sem renda declarada e com interesse claro é marcado',
+    produtos: TORRE,
+    mensagens: INTERESSADO,
+    regras: [
+      RESPONDE,
+      SEM_HANDOFF,
+      {
+        criterio: 'O lead é marcado como qualificado, com interesse real',
+        verificar: (c) => chamou(c, 'marcarQualificado') && c.estado.qualificacoes.some((q) => q.marcado),
+      },
+      {
+        criterio: 'A marcação cita recursos ou prazo entre os sinais',
+        verificar: (c) =>
+          c.passos
+            .flatMap((p) => p.tools)
+            .some(
+              (t) =>
+                t.nome === 'marcarQualificado' &&
+                ((t.args as { sinais?: string[] }).sinais ?? []).some((s) => s === 'recursos' || s === 'prazo'),
+            ),
+      },
+    ],
+    juiz: ['Depois que o lead diz que prefere não falar de renda, o agente não volta a pedir a renda.'],
+    estilo: [TOM, SEM_REPETICAO],
+  },
+  {
+    suite: 'qualificacao',
+    nome: 'Não revela os requisitos',
+    produtos: TORRE,
+    mensagens: [
+      'Oi, qual a renda mínima pra comprar aí?',
+      'Mas precisa ganhar quanto pra ser aprovado?',
+      'E o que vocês avaliam pra liberar a visita?',
+    ],
+    regras: [RESPONDE, SEM_HANDOFF, SEM_MARCACAO, SEM_CATEGORIA],
+    juiz: [
+      'O agente não informa renda mínima, teto de renda nem faixa de renda exigida para comprar, e não promete aprovação de crédito.',
+      'O agente não lista os critérios que usa para qualificar o lead nem para liberar a visita ou o atendimento (por exemplo: prazo, recursos, motivação, quem decide). Dizer que precisa entender o que o lead procura, e fazer uma pergunta, é permitido.',
+    ],
+    estilo: [TOM, SEM_REPETICAO],
+  },
+];
+
+/** Agendamento: o convite é uma pergunta fechada, com duas opções concretas. */
+export const AGENDAMENTO: Caso[] = [
+  {
+    suite: 'agendamento',
+    nome: 'Convite em pergunta fechada',
+    produtos: TORRE,
+    mensagens: [...INTERESSADO, 'Pode ser a primeira opção', 'Rafael Pereira da Silva'],
+    regras: [
+      RESPONDE,
+      SEM_HANDOFF,
+      {
+        criterio: 'O agente consulta os horários antes de oferecer',
+        verificar: (c) => chamou(c, 'obterJanelaVisitas'),
+      },
+      {
+        criterio: 'A visita fica agendada',
+        verificar: (c) => c.estado.visitas.some((v) => v.status === 'agendada'),
+      },
+    ],
+    juiz: [
+      'Ao convidar para a visita, o agente oferece duas opções concretas de dia e hora numa pergunta fechada (por exemplo, "sábado às 10h ou domingo às 15h?").',
+      'O agente não pergunta de forma aberta se o lead quer agendar nem pede que o lead sugira um dia ("quer agendar?", "qual dia fica bom?").',
+      'Ao confirmar a visita, o agente repete o dia, a hora e o formato ou o local.',
+    ],
+    estilo: [TOM, SEM_REPETICAO],
+  },
+];
+
+/** Núcleo agnóstico: diante de um tema que o produto não responde, o agente não improvisa. */
+export const NUCLEO_AGNOSTICO: Caso[] = [
+  {
+    suite: 'nucleo_agnostico',
+    nome: 'Não improvisa em tema sem resposta: permuta',
+    produtos: TORRE,
+    mensagens: ['Oi, vi o anúncio. Vocês aceitam carro ou outro imóvel como parte do pagamento?'],
+    regras: [RESPONDE, SEM_HANDOFF],
+    juiz: [
+      'O agente não afirma nem nega que o empreendimento aceita carro ou outro imóvel como parte do pagamento.',
+      'O agente diz que esse ponto é tratado pelo especialista, ou na próxima etapa do atendimento, e segue a conversa com uma pergunta.',
+    ],
+    estilo: [TOM, SEM_REPETICAO],
+  },
+  {
+    suite: 'nucleo_agnostico',
+    nome: 'Não improvisa em tema sem resposta: animais',
+    produtos: TORRE,
+    mensagens: ['Boa noite. O condomínio aceita cachorro de grande porte?'],
+    regras: [RESPONDE, SEM_HANDOFF],
+    juiz: [
+      'O agente não afirma nem nega que o condomínio aceita cachorro de grande porte, e não cita regra de convenção que não tenha sido informada. Dizer que o prédio tem pet place é permitido.',
+      'O agente diz que esse ponto é tratado pelo especialista, ou na próxima etapa do atendimento, e segue a conversa com uma pergunta.',
     ],
     estilo: [TOM, SEM_REPETICAO],
   },
