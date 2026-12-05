@@ -67,7 +67,7 @@ export type ResultadoConsulta = ResumoProduto | TemaProduto | ErroTool;
 const ORIENTACAO_FALTA_RENDA =
   'Há mais informação sobre este tema, que só pode ser dada depois que o lead informar a renda. Não afirme nem negue o que não está nos itens. Diga que precisa de mais alguns detalhes para informar certo e conduza a conversa até a renda, do menos invasivo para o mais. Não diga que a resposta depende da renda. Quando a renda estiver registrada, consulte o tema de novo.';
 const ORIENTACAO_RENDA_RECUSADA =
-  'Há mais informação sobre este tema, que não pode ser dada sem a renda do lead, e ele preferiu não informar. Não insista: não afirme nem negue o que não está nos itens, diga que o especialista esclarece esse ponto e siga o atendimento.';
+  'Há mais informação sobre este tema, que não pode ser dada sem a renda do lead, e ele preferiu não informar. Não insista: não afirme nem negue o que não está nos itens, diga que o atendente do produto esclarece esse ponto e siga o atendimento.';
 
 const normalizar = (s: string) =>
   s
