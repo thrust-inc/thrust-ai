@@ -62,6 +62,8 @@ export interface CargaProduto {
     regioesAtendidas: string[];
     prazoMaximoMeses: number | null;
     siteUrl: string | null;
+    /** O que o lead precisa informar antes do preço de uma planta (A29). Vazio = regra geral. */
+    precoPlantaExige: CampoQualificacao[];
   };
   tipologias: {
     codigo: string;
@@ -236,6 +238,11 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
           : [],
     prazoMaximoMeses: numero(p, 'prazoMaximoMeses', 'produto'),
     siteUrl: texto(p, 'siteUrl', 'produto'),
+    precoPlantaExige: textos(p.precoPlantaExige, 'produto.precoPlantaExige').flatMap((x, i) => {
+      if ((CAMPOS_QUALIFICACAO as readonly string[]).includes(x)) return [x as CampoQualificacao];
+      problemas.push(`produto.precoPlantaExige[${i}]: campo desconhecido ${JSON.stringify(x)}`);
+      return [];
+    }),
   };
   if (!produto.faixasRenda.length) problemas.push('produto.faixasRenda: obrigatório');
 

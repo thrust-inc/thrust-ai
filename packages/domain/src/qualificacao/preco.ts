@@ -1,9 +1,13 @@
-// Preço da planta (A29): o agente dá o preço de uma planta em troca do que decide esse preço, que é
-// a renda quando a planta tem unidade em categoria com teto de renda. O DOMAIN só devolve o valor
-// quando tem essa informação, e devolve só o que vale para o lead: o modelo não escolhe a categoria
-// da unidade nem recebe o preço das outras. As outras perguntas da qualificação não travam o preço:
-// são o caminho do agente até a renda, e isso é conduta do núcleo.
+// Preço da planta (A29): o agente dá o preço de uma planta em troca de informação do lead, e o
+// DOMAIN só devolve o valor quando a troca aconteceu. O que o lead precisa informar:
+// - a renda, sempre que a planta tem unidade em categoria com teto de renda, porque é ela que decide
+//   o preço;
+// - o que o produto declara em precoPlantaExige;
+// - sem uma coisa nem outra, a regra geral: pelo menos uma informação sobre a compra, qualquer uma.
+// O valor devolvido é só o que vale para o lead: o modelo não escolhe a categoria da unidade nem
+// recebe o preço das outras. As perguntas mais leves que levam à renda são conduta do núcleo.
 import type { Cliente, Relogio, Transacao } from '../base/index.ts';
+import type { CampoQualificacao } from '../catalogo/index.ts';
 import type { ErroTool } from '../conversas/index.ts';
 import { avaliarCompatibilidade, salarioMinimoEm } from './compatibilidade.ts';
 import { paraCompatibilidade, produtoParaCompatibilidade } from './qualificacao.ts';
@@ -22,7 +26,7 @@ export interface PrecoPlanta {
   planta: string;
   /** null = o preço ainda não é informado: falta o que está em `falta`, ou o lead recusou a renda. */
   opcoes: OpcaoPreco[] | null;
-  /** O que falta saber do lead para o preço: só o que decide o valor. */
+  /** O que falta saber do lead antes do preço, com a renda por último. */
   falta: string[];
   rendaRecusada?: true;
   orientacao: string;
@@ -36,6 +40,29 @@ const normalizar = (s: string) =>
     .toLowerCase();
 
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+/** Regra geral: o que falta quando o lead ainda não deu nenhuma informação em troca. */
+const UMA_INFORMACAO = 'uma informação sobre a compra';
+
+/** A recusa da renda não é informação dada. */
+function deuAlgumaInformacao(d: Awaited<ReturnType<Cliente['dadosLead']['findUnique']>>): boolean {
+  if (!d) return false;
+  return Boolean(
+    d.finalidade ||
+    d.usoPretendido ||
+    d.paraQuem ||
+    d.motivacao ||
+    d.situacaoMoradia ||
+    d.formaPagamento ||
+    d.fgtsOuEntrada ||
+    d.quemDecideJunto ||
+    d.financiamento ||
+    d.regioes.length ||
+    d.prazoMeses !== null ||
+    d.renda !== null ||
+    d.rendaMinSm !== null,
+  );
+}
 
 const ORIENTACAO_FALTA =
   'Ainda não informe o preço desta planta: falta o que está em falta. Diga que precisa de mais alguns detalhes para informar certo e conduza a conversa até lá, do menos invasivo para o mais. Não diga que o valor depende das respostas.';
@@ -75,16 +102,34 @@ export async function consultarPrecoPlanta(
   const base = { ok: true as const, tipo: 'preco_planta' as const, planta: daPlanta[0]!.nome };
 
   const sm = salarioMinimoEm(relogio.agora());
-  const dados = paraCompatibilidade(await db.dadosLead.findUnique({ where: { leadId: p.leadId } }), sm);
+  const linha = await db.dadosLead.findUnique({ where: { leadId: p.leadId } });
+  const dados = paraCompatibilidade(linha, sm);
   const c = avaliarCompatibilidade(dados, await produtoParaCompatibilidade(db, p.produtoId), sm);
 
   // A renda decide o preço quando alguma unidade da planta está numa categoria com teto de renda.
   const comTeto = new Set(produto.categorias.filter((x) => x.tetoRendaSm !== null).map((x) => x.id));
   const precisaRenda = daPlanta.some((t) => t.categoriaId !== null && comTeto.has(t.categoriaId));
-  if (precisaRenda && dados.renda === null) {
-    return { ...base, opcoes: null, falta: ['renda'], orientacao: ORIENTACAO_FALTA };
+  const informado: Record<CampoQualificacao, boolean> = {
+    objetivo: dados.finalidade !== null,
+    formaPagamento: dados.formaPagamento !== null,
+    faixaRenda: dados.renda !== null,
+    regiao: dados.regioes.length > 0,
+    prazo: dados.prazoMeses !== null,
+    financiamento: dados.financiamento !== null,
+  };
+  const exigidos = new Set(produto.precoPlantaExige as CampoQualificacao[]);
+  if (precisaRenda) exigidos.add('faixaRenda');
+  if (exigidos.size) {
+    const falta = [...exigidos].filter((x) => !informado[x]);
+    if (falta.length) {
+      // A renda é a pergunta mais invasiva: fica por último.
+      const ordem = [...falta.filter((x) => x !== 'faixaRenda'), ...(falta.includes('faixaRenda') ? ['renda'] : [])];
+      return { ...base, opcoes: null, falta: ordem, orientacao: ORIENTACAO_FALTA };
+    }
+  } else if (!deuAlgumaInformacao(linha)) {
+    return { ...base, opcoes: null, falta: [UMA_INFORMACAO], orientacao: ORIENTACAO_FALTA };
   }
-  if (precisaRenda && dados.renda === 'recusada') {
+  if (exigidos.has('faixaRenda') && dados.renda === 'recusada') {
     return { ...base, opcoes: null, falta: [], rendaRecusada: true, orientacao: ORIENTACAO_RECUSA };
   }
 

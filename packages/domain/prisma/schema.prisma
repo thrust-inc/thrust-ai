@@ -625,6 +625,7 @@ model Produtos {
   regioesAtendidas      String[]
   prazoMaximoMeses      Int?
   siteUrl               String?
+  precoPlantaExige      String[] // A29: o que o lead informa antes do preço de uma planta; vazio = regra geral
   rotuloAtendente       String? // A19, ex.: "especialista do empreendimento"
   formatosAtendimento   FormatoAtendimento[]
   criteriosQualificacao Json? // A19: campos obrigatórios e condicionais da qualificação
