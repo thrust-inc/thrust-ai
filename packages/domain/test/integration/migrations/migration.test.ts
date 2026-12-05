@@ -9,7 +9,7 @@ test('a migration aplica do zero num banco vazio', async () => {
     const tabelas = await pool.query(
       `SELECT count(*)::int AS n FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`,
     );
-    assert.equal(tabelas.rows[0].n, 34);
+    assert.equal(tabelas.rows[0].n, 38);
 
     const parciais = await pool.query(
       `SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexdef LIKE '%WHERE%' ORDER BY indexname`,
@@ -67,6 +67,26 @@ test('a migration aplica do zero num banco vazio', async () => {
     );
     assert.equal(unico.rowCount, 1);
     assert.match(unico.rows[0].indexdef, /\("execucaoId", suite, caso, produto, repeticao\)/);
+
+    // Acesso (B2): a senha fica em Contas, e a sessão e o limite de tentativas ficam no banco.
+    const users = await colunas('Users');
+    assert.ok(!users.includes('senhaHash'));
+    for (const c of ['emailVerificado', 'imagem']) assert.ok(users.includes(c), c);
+    for (const c of ['token', 'userId', 'expiraEm', 'ip', 'userAgent']) {
+      assert.ok((await colunas('Sessoes')).includes(c), c);
+    }
+    for (const c of ['userId', 'contaId', 'provedorId', 'senha']) assert.ok((await colunas('Contas')).includes(c), c);
+    for (const c of ['identificador', 'valor', 'expiraEm']) assert.ok((await colunas('Verificacoes')).includes(c), c);
+    for (const c of ['chave', 'contagem', 'ultimaRequisicao']) assert.ok((await colunas('LimitesTaxa')).includes(c), c);
+    // Apagar o usuário apaga as sessões e as contas dele.
+    const cascata = await pool.query(
+      `SELECT conrelid::regclass::text AS tabela FROM pg_constraint
+       WHERE contype = 'f' AND confdeltype = 'c' AND confrelid = '"Users"'::regclass ORDER BY 1`,
+    );
+    assert.deepEqual(
+      cascata.rows.map((r) => r.tabela),
+      ['"Contas"', '"Sessoes"'],
+    );
 
     const graphile = await pool.query(`SELECT 1 FROM pg_namespace WHERE nspname = 'graphile_worker'`);
     assert.equal(graphile.rowCount, 1);
