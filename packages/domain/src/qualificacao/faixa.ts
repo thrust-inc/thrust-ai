@@ -13,3 +13,23 @@ export async function faixaDeRenda(
   if (faixa.recusa) return { rendaMinSm: null, rendaMaxSm: null, rendaRecusada: true };
   return { rendaMinSm: faixa.deSm, rendaMaxSm: faixa.ateSm, rendaRecusada: false };
 }
+
+/**
+ * A renda como o lead a disse (A29): um valor em reais, em salários mínimos, uma faixa do produto
+ * ou a recusa. Os campos que não valem para a forma escolhida são apagados, para uma resposta nova
+ * não conviver com a antiga.
+ */
+export function rendaInformada(
+  r:
+    | { reais: number }
+    | { salariosMinimos: number }
+    | { faixa: { deSm: number; ateSm: number | null } }
+    | { recusada: true },
+): { renda: number | null; rendaMinSm: number | null; rendaMaxSm: number | null; rendaRecusada: boolean } {
+  if ('reais' in r) return { renda: r.reais, rendaMinSm: null, rendaMaxSm: null, rendaRecusada: false };
+  if ('salariosMinimos' in r) {
+    return { renda: null, rendaMinSm: r.salariosMinimos, rendaMaxSm: r.salariosMinimos, rendaRecusada: false };
+  }
+  if ('faixa' in r) return { renda: null, rendaMinSm: r.faixa.deSm, rendaMaxSm: r.faixa.ateSm, rendaRecusada: false };
+  return { renda: null, rendaMinSm: null, rendaMaxSm: null, rendaRecusada: true };
+}
