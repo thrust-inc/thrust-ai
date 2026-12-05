@@ -95,6 +95,48 @@ test('a entrada vem na ordem do cache: instruções fixas, histórico e contexto
   );
 });
 
+test('no turno seguinte, o modelo recebe as consultas ao produto dos turnos anteriores (A28)', async () => {
+  const primeiro = modeloRoteirizado(
+    [
+      [{ nome: 'consultarProduto', argumentos: { tema: 'condominio' } }],
+      [{ nome: 'responder', argumentos: { texto: 'O condomínio fica em cerca de R$ 320.' } }],
+      [],
+    ],
+    { uso: USO },
+  );
+  await rodarAgente({ db, modelo: primeiro, relogio }, turno);
+  const { rows: gravadas } = await pool.query(
+    `SELECT "callId", result FROM "ToolCalls" WHERE "turnId" = $1 AND tool = 'consultarProduto'`,
+    [turno.turnId],
+  );
+  assert.equal(gravadas.length, 1);
+
+  relogio.avancar(60_000);
+  await receberTexto(db, relogio, 'e tem vaga?');
+  relogio.avancar(5000);
+  const pego = await pegarTurnPendente(db, { conversaId, workerId: 'A', relogio });
+  assert.ok(pego);
+  const segundo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Tem.' } }], []], { uso: USO });
+  await rodarAgente({ db, modelo: segundo, relogio }, { turnId: pego.id, workerId: 'A' });
+
+  const entrada = segundo.pedidos[0]!.entrada;
+  assert.deepEqual(
+    entrada.map((i) => (i.tipo === 'mensagem' ? i.papel : i.tipo)),
+    ['user', 'chamada', 'resultado', 'assistant', 'user', 'developer'],
+    'a consulta fica entre a pergunta do lead e a resposta, e o contexto continua fechando a entrada',
+  );
+  const chamada = entrada[1]!;
+  const resultado = entrada[2]!;
+  assert.ok(chamada.tipo === 'chamada' && resultado.tipo === 'resultado');
+  assert.equal(chamada.nome, 'consultarProduto');
+  assert.equal(chamada.callId, gravadas[0].callId);
+  assert.deepEqual(JSON.parse(chamada.argumentos), { tema: 'condominio' });
+  assert.equal(resultado.callId, gravadas[0].callId);
+  assert.deepEqual(JSON.parse(resultado.saida), gravadas[0].result);
+  // responder não volta: o que ele fez já é a mensagem do agente no histórico.
+  assert.equal(entrada.filter((i) => i.tipo === 'chamada').length, 1);
+});
+
 test('grava ToolCalls, e tokens, modelo e versão do prompt em Turns', async () => {
   const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi!' } }], []], {
     nome: 'modelo-falso',
