@@ -56,7 +56,7 @@ export async function executarConversa(
     if (i > 0) relogio.avancar(INTERVALO_MS);
     const payload = payloadSimulador({
       telefone: TELEFONE_LEAD,
-      nome: 'Lead',
+      nome: null,
       texto,
       data: relogio.agora(),
       ...(i === 0 ? { referral: { sourceId: SOURCE_ID } } : {}),
