@@ -367,6 +367,14 @@ const tools: Tool[] = [
           camposFaltando: q.compatibilidade.camposFaltando,
           requisitoNaoAtendido: q.compatibilidade.requisitoNaoAtendido,
           ...(removidas.length ? { marcacaoRemovida: removidas } : {}),
+          // A renda é o que o preço de uma planta espera (A29): sem o aviso, o modelo registra e segue
+          // perguntando, e o lead que deu a informação fica sem o valor.
+          ...(rendaMensal !== undefined || rendaSm !== undefined || codigoFaixa
+            ? {
+                orientacao:
+                  'Renda registrada. Se o lead perguntou o preço de uma planta e ainda não recebeu, consulte agora com consultarProduto, informando a planta, e responda.',
+              }
+            : {}),
         };
       });
     },

@@ -257,6 +257,11 @@ const rendaDoLead = () =>
 test('registrarQualificacao aceita a renda em reais (A29)', async () => {
   const { resultado } = await chamar('registrarQualificacao', { rendaMensal: 8000 });
   assert.equal(resultado.ok, true);
+  assert.match(
+    resultado.orientacao,
+    /consultarProduto/,
+    'com a renda, o preço que o lead esperava pode ser consultado',
+  );
   assert.deepEqual(await rendaDoLead(), { renda: 8000, min: null, max: null, recusada: false });
 });
 
