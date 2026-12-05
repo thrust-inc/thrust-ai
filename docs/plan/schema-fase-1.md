@@ -513,7 +513,7 @@ erDiagram
     string perfilCompradorId FK "persona observada (A23)"
     string[] categoriasElegiveis "A21, calculadas pelo DOMAIN"
     boolean enquadramentoAConfirmar "A21"
-    string tipologiaInteresse "A23, código"
+    string tipologiaInteresse "A23, nome da planta (A29)"
     enum nivelIntencao "A23, alto, medio, baixo"
     json objecoes
     string valoriza "A23"
