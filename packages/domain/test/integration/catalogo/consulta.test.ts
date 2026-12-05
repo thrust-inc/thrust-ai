@@ -40,10 +40,8 @@ test('sem tema: o resumo traz só o que é proativo, e a lista de temas', async 
   assert.doesNotMatch(texto, /escola estadual/, 'fato reativo só pelo tema');
   assert.doesNotMatch(texto, /comissão/i, 'fato interno nunca');
   assert.doesNotMatch(texto, /HIS-1|MERC/, 'código de categoria nunca');
-  assert.deepEqual(r.produto.categorias, [
-    'unidades para renda familiar de até 3 salários mínimos',
-    'unidades sem limite de renda',
-  ]);
+  assert.ok(!('categorias' in r.produto), 'o resumo não lista as categorias de unidade');
+  assert.doesNotMatch(JSON.stringify(r.produto), /salários mínimos|limite de renda/, 'nem os tetos de renda');
   assert.ok(!r.temas.includes('permuta'));
   assert.ok(r.temas.includes('localizacao') && r.temas.includes('custos') && r.temas.includes('composicao_renda'));
   assert.ok(!r.temas.includes('comercial'), 'tema só de fato interno não aparece');
