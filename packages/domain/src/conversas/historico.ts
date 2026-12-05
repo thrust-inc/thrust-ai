@@ -45,3 +45,39 @@ export async function obterHistoricoConversa(
     .sort((a, b) => a.data.getTime() - b.data.getTime() || a.criadaEm.getTime() - b.criadaEm.getTime())
     .map(({ criadaEm: _, ...m }) => m);
 }
+
+export type ConsultaHistorico = {
+  callId: string;
+  tool: string;
+  args: unknown;
+  result: unknown;
+  /** Quando a chamada foi registrada: depois da mensagem do lead e antes da resposta do turno. */
+  data: Date;
+};
+
+/**
+ * Chamadas de tool de leitura dos turnos anteriores, com o resultado, na ordem em que aconteceram
+ * (A28). O histórico de mensagens guarda o que o agente disse, e não de onde veio: sem a consulta à
+ * vista, o modelo toma por improviso um fato que ele mesmo leu do catálogo e o desmente.
+ * Quem chama escolhe as tools; `desde` acompanha o corte do histórico, e `excetoTurnId` tira o
+ * turno em curso, que o runtime já leva na entrada.
+ */
+export async function obterConsultasConversa(
+  db: Db,
+  conversaId: string,
+  filtro: { tools: readonly string[]; desde?: Date; excetoTurnId?: string },
+): Promise<ConsultaHistorico[]> {
+  const linhas = await db.cliente(CTX_SISTEMA).toolCalls.findMany({
+    where: {
+      turn: { conversaId },
+      tool: { in: [...filtro.tools] },
+      ...(filtro.excetoTurnId ? { turnId: { not: filtro.excetoTurnId } } : {}),
+      ...(filtro.desde ? { createdAt: { gte: filtro.desde } } : {}),
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: { callId: true, tool: true, args: true, result: true, createdAt: true },
+  });
+  return linhas
+    .filter((c) => c.result !== null)
+    .map((c) => ({ callId: c.callId, tool: c.tool, args: c.args, result: c.result, data: c.createdAt }));
+}

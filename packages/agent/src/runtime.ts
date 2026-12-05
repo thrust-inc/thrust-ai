@@ -7,16 +7,17 @@ import {
   ErroTurnoPerdido,
   ErroTurnoSubstituido,
   finalizarTurno,
+  obterConsultasConversa,
   obterHistoricoConversa,
   registrarTextoForaDeTool,
   registrarToolCall,
   somarUsoTurno,
   CTX_AGENTE,
   type Db,
-  type MensagemHistorico,
   type Relogio,
   type TurnoEmCurso,
 } from '@thrust/domain';
+import { entradaDoHistorico, TOOLS_NO_HISTORICO } from './historico.ts';
 import type { ItemEntrada, Modelo, Uso } from './modelo.ts';
 import { definicoesDasTools, ErroArgumento, TOOLS, type ContextoTool } from './tools.ts';
 import { INSTRUCOES, itemContexto, PROMPT_VERSION } from './prompt.ts';
@@ -65,10 +66,13 @@ export async function rodarAgente(
     );
     const tools = definicoesDasTools(perfil.tools);
     const ctx: ContextoTool = { db, relogio, turno, conversaId: turn.conversaId, leadId, produtoAtivoId };
-    const entrada: ItemEntrada[] = [
-      ...(await obterHistoricoConversa(db, turn.conversaId)).map(paraEntrada),
-      itemContexto(contexto),
-    ];
+    const mensagens = await obterHistoricoConversa(db, turn.conversaId);
+    const consultas = await obterConsultasConversa(db, turn.conversaId, {
+      tools: TOOLS_NO_HISTORICO,
+      excetoTurnId: turn.id,
+      ...(mensagens[0] ? { desde: mensagens[0].data } : {}),
+    });
+    const entrada: ItemEntrada[] = [...entradaDoHistorico(mensagens, consultas), itemContexto(contexto)];
 
     let respondeu = false;
     let insistiu = false;
@@ -138,14 +142,4 @@ function lerArgumentos(json: string): Record<string, unknown> | null {
   } catch {
     return null;
   }
-}
-
-function paraEntrada(m: MensagemHistorico): ItemEntrada {
-  if (m.direcao === 'entrada') return { tipo: 'mensagem', papel: 'user', texto: m.texto ?? '' };
-  const marcas = [
-    m.origem === 'sistema' || m.origem === 'fallback' ? '[aviso automático]' : '',
-    m.origem === 'humano' ? '[equipe Thrust]' : '',
-    m.possivelmenteNaoEntregue ? '[possivelmente não entregue]' : '',
-  ].filter(Boolean);
-  return { tipo: 'mensagem', papel: 'assistant', texto: [...marcas, m.texto ?? ''].join(' ') };
 }
