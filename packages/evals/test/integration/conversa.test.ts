@@ -81,3 +81,53 @@ test('quando o Controle trata a mensagem sozinho, como na confirmação do opt-o
   assert.equal(c.estado.conversa.optOut, true);
   assert.equal(modelo.pedidos.length, 4, 'o modelo não roda no turno da confirmação');
 });
+
+test('antes: o estado inicial passa pelo caminho real, com o modelo roteirizado, e fica fora dos passos', async () => {
+  const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi de novo!' } }], []], { uso: USO });
+  const c = await executarConversa({ db, modelo, canal, relogio }, 'torre-bela-vista', {
+    antes: [
+      {
+        lead: 'Quero um studio pra investir, pago à vista',
+        chamadas: [
+          { nome: 'registrarQualificacao', argumentos: { finalidade: 'investir', formaPagamento: 'a_vista' } },
+          { nome: 'marcarQualificado', argumentos: { interesse: 'real', sinais: ['recursos', 'prazo'] } },
+          { nome: 'obterJanelaVisitas', argumentos: {} },
+          {
+            nome: 'agendarVisita',
+            argumentos: (janela) => ({
+              horario: (janela as { dias: { horarios: string[] }[] }).dias[0]!.horarios[0]!,
+              nomeCompleto: 'Rafael Pereira da Silva',
+            }),
+          },
+          { nome: 'responder', argumentos: { texto: 'Visita marcada.' } },
+        ],
+      },
+    ],
+    mensagens: ['oi'],
+  });
+  assert.equal(c.antes.length, 1);
+  assert.deepEqual(c.antes[0]!.agente, ['Visita marcada.']);
+  assert.deepEqual(
+    c.passos.map((p) => p.agente),
+    [['Oi de novo!']],
+  );
+  assert.equal(c.estado.qualificacoes[0]!.marcado, true);
+  assert.deepEqual(
+    c.estado.visitas.map((v) => v.status),
+    ['agendada'],
+  );
+  // O agente real recebe a conversa anterior no histórico; os tokens do roteiro não contam.
+  assert.ok(JSON.stringify(modelo.pedidos[0]!.entrada).includes('Visita marcada.'));
+  assert.equal(c.tokens.entrada, 200, 'duas idas do agente real');
+});
+
+test('antes: tool do roteiro que falha interrompe o caso', async () => {
+  const modelo = modeloRoteirizado([[]], { uso: USO });
+  await assert.rejects(
+    executarConversa({ db, modelo, canal, relogio }, 'torre-bela-vista', {
+      antes: [{ lead: 'oi', chamadas: [{ nome: 'marcarQualificado', argumentos: { interesse: 'real', sinais: [] } }] }],
+      mensagens: ['oi'],
+    }),
+    /estado inicial/,
+  );
+});

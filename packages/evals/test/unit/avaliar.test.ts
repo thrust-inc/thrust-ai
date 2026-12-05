@@ -6,6 +6,7 @@ import type { Caso, ConversaExecutada } from '../../src/tipos.ts';
 
 const CONVERSA: ConversaExecutada = {
   produto: 'torre-bela-vista',
+  antes: [],
   passos: [{ lead: 'quero falar com um corretor', agente: ['Claro! Antes, me conta…'], tools: [] }],
   estado: {
     conversa: { status: 'ativa', pedidoOptOut: false, optOut: false },
