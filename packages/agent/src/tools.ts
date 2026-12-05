@@ -7,6 +7,7 @@ import {
   alterarVisita,
   buscarProdutos,
   comoDono,
+  consultarPrecoPlanta,
   consultarProduto,
   definirPerfilComprador,
   definirProdutoAtivo,
@@ -18,6 +19,7 @@ import {
   obterJanelaVisitas,
   registrarFicha,
   registrarResultadoVisita,
+  rendaInformada,
   responder,
   transferirParaHumano,
   type Db,
@@ -60,6 +62,13 @@ const inteiro = (a: Args, k: string): number | undefined => {
   const v = a[k];
   if (v === undefined || v === null) return undefined;
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) throw new ErroArgumento(`${k} deve ser um inteiro`);
+  return v;
+};
+const numero = (a: Args, k: string): number | undefined => {
+  const v = a[k];
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0)
+    throw new ErroArgumento(`${k} deve ser um número positivo`);
   return v;
 };
 const textos = (a: Args, k: string): string[] | undefined => {
@@ -189,13 +198,19 @@ const tools: Tool[] = [
   {
     nome: 'consultarProduto',
     descricao:
-      'Consulta um tema do produto, entre os temas listados no contexto. Item com semResposta não tem resposta aprovada: não improvise, diga que é tratado na próxima etapa do atendimento e siga a qualificação.',
-    parametros: schema({ tema: { type: 'string', description: 'Um dos temas do produto.' }, produtoId: PRODUTO_ID }, [
-      'tema',
-    ]),
+      'Consulta um tema do produto, entre os temas listados no contexto. Item com semResposta não tem resposta aprovada: não improvise, diga que é tratado na próxima etapa do atendimento e siga a qualificação. Para o preço de uma planta, informe planta no lugar do tema: a resposta traz o valor que vale para o lead, ou o que falta saber dele antes do preço. Siga a orientação dela.',
+    parametros: schema({
+      tema: { type: 'string', description: 'Um dos temas do produto.' },
+      planta: { type: 'string', description: 'Nome de uma das plantas do produto, para consultar o preço dela.' },
+      produtoId: PRODUTO_ID,
+    }),
     executar: async (a, ctx) => {
       const produtoId = produtoDe(a, ctx);
       if (!produtoId) return SEM_PRODUTO;
+      const planta = texto(a, 'planta');
+      if (planta) {
+        return consultarPrecoPlanta(ctx.db.cliente(CTX_AGENTE), { produtoId, leadId: ctx.leadId, planta }, ctx.relogio);
+      }
       return consultarProduto(ctx.db.cliente(CTX_AGENTE), { produtoId, tema: texto(a, 'tema', true)! });
     },
   },
@@ -271,7 +286,16 @@ const tools: Tool[] = [
       motivacao: { type: 'string' },
       situacaoMoradia: { type: 'string' },
       regioes: { type: 'array', items: { type: 'string' } },
-      faixaRenda: { type: 'string', description: 'Código de uma das faixas de renda do produto.' },
+      rendaMensal: { type: 'number', description: 'Renda familiar mensal em reais, quando o lead disser um valor.' },
+      rendaSalariosMinimos: {
+        type: 'number',
+        description: 'Renda familiar em salários mínimos, quando o lead disser assim.',
+      },
+      faixaRenda: {
+        type: 'string',
+        description:
+          'Código de uma das faixas de renda do produto, quando o lead responder por faixa ou preferir não informar.',
+      },
       prazoMeses: { type: 'integer', description: 'Em quantos meses quer comprar ou se mudar.' },
       formaPagamento: { type: 'string', enum: ['a_vista', 'financiado', 'a_definir'] },
       fgtsOuEntrada: { type: 'string' },
@@ -309,7 +333,12 @@ const tools: Tool[] = [
         ...(texto(a, 'resumo') ? { resumo: texto(a, 'resumo')! } : {}),
         ...(objetoDeTextos(a, 'extras') ? { extras: objetoDeTextos(a, 'extras')! } : {}),
       };
-      const codigoFaixa = texto(a, 'faixaRenda');
+      // A renda vale como o lead a disse (A29): um valor, em salários mínimos ou uma faixa do produto.
+      const rendaMensal = numero(a, 'rendaMensal');
+      const rendaSm = numero(a, 'rendaSalariosMinimos');
+      if (rendaMensal !== undefined) Object.assign(dados, rendaInformada({ reais: rendaMensal }));
+      else if (rendaSm !== undefined) Object.assign(dados, rendaInformada({ salariosMinimos: rendaSm }));
+      const codigoFaixa = rendaMensal === undefined && rendaSm === undefined ? texto(a, 'faixaRenda') : undefined;
       return comoDonoDo(ctx, async (tx) => {
         if (codigoFaixa) {
           const faixa = await faixaDeRenda(tx, produtoId, codigoFaixa);
@@ -319,7 +348,7 @@ const tools: Tool[] = [
               codigo: 'parametro_invalido',
               orientacao: 'faixaRenda: use um dos códigos do produto.',
             };
-          Object.assign(dados, faixa);
+          Object.assign(dados, { ...faixa, renda: null });
         }
         if (produtoId !== ctx.produtoAtivoId) {
           if (!(await definirProdutoAtivo(tx, { conversaId: ctx.conversaId, produtoId }, ctx.relogio))) {
