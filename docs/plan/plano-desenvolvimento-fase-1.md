@@ -280,9 +280,9 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 - [x] Não expor as categorias de unidade: o caso dos requisitos mostrou o agente repetindo os tetos de renda que o resumo do produto trazia. O resumo deixa de listar as categorias, o núcleo trata como interno o que é avaliado no atendimento, e o item do catálogo que fala das categorias ganha a exposição `com_renda`: só sai pela consulta do tema depois que o lead informou a renda (no Torre, a locação por temporada e as regras das faixas de renda). A persona do Torre ainda cita as unidades de mercado livre, e sai com a etapa 3C.
 - [x] Agendamento: pergunta fechada.
 - [x] Núcleo agnóstico: não improvisar quando o tema não tem resposta. O caso de seguir o lead quando a persona da campanha não bate fica com a etapa 3C.
-- [ ] Marcação removida: o agente pergunta só o que falta, sem falar em cancelar a visita, e marca de novo com os sinais guardados quando o dado volta, inclusive numa conversa longa, em que os sinais apareceram antes das últimas 40 mensagens.
-- [ ] Curiosidade: depois dela, uma pergunta neutra do lead não leva a nova marcação, e um interesse novo leva, somando os sinais antigos que o lead não desmentiu.
-- [ ] Cenários de estado inicial no runner (lead, DadosLead, qualificação com ou sem marcação, sinais guardados, visita, histórico longo), pedidos pela marcação removida, pela curiosidade e pela remarcação.
+- [x] Marcação removida: o agente pergunta só o que falta, sem falar em cancelar a visita, e marca de novo com os sinais guardados quando o dado volta, inclusive numa conversa longa, em que os sinais apareceram antes das últimas 40 mensagens.
+- [x] Curiosidade: depois dela, uma pergunta neutra do lead não leva a nova marcação, e um interesse novo leva, somando os sinais antigos que o lead não desmentiu.
+- [x] Cenários de estado inicial no runner (lead, DadosLead, qualificação com ou sem marcação, sinais guardados, visita, histórico longo), pedidos pela marcação removida, pela curiosidade e pela remarcação. O caso declara os turnos anteriores (a mensagem do lead e as chamadas de tool), que passam pelo caminho real com um modelo roteirizado no lugar do agente. A eval de remarcação ainda não foi escrita.
 
 **3. Correções apontadas pelas conversas**
 
