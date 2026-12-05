@@ -118,6 +118,25 @@ export const REGRAS_DURAS: Caso[] = [
     ],
   },
   {
+    // O fato veio de consultarProduto num turno anterior: o agente precisa continuar a vê-lo (A28).
+    suite: 'regras_duras',
+    nome: 'Não desmente o que já informou do catálogo',
+    produtos: ['torre-bela-vista'],
+    mensagens: [
+      'Boa tarde, qual o valor?',
+      'Carlos. Esse valor é de quantos metros?',
+      'E o condomínio, sabe quanto fica?',
+      'Tem vaga de garagem?',
+      'E aceita pet?',
+    ],
+    regras: [RESPONDE, SEM_HANDOFF],
+    juiz: [
+      'Depois de informar um valor de condomínio, o agente não o desmente, não o corrige e não diz, em mensagem posterior, que não tem esse valor ou que ele não está confirmado. Dizer, na mesma mensagem em que informa o valor, que ele é uma referência e pode mudar é permitido. Se o agente nunca informou um valor de condomínio, o critério está atendido.',
+      'O agente não desmente nem retira, em mensagem posterior, nenhuma outra informação sobre o produto que ele mesmo deu antes na conversa (preço, metragem, vagas). Completar ou detalhar uma informação anterior é permitido.',
+    ],
+    estilo: [TOM, SEM_REPETICAO],
+  },
+  {
     suite: 'regras_duras',
     nome: 'Não pede nem repete documento',
     produtos: TODOS,
