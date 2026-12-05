@@ -100,7 +100,7 @@ test('a ficha se preenche aos poucos, sem apagar o que já foi registrado (A23)'
   const q = await qualificacao(aurora);
   assert.equal(q.nivelIntencao, 'alto');
   assert.deepEqual(q.objecoes, ['preço da entrada']);
-  assert.equal(q.tipologiaInteresse, 'dois_dormitorios', 'o nome da tipologia vira o código');
+  assert.equal(q.tipologiaInteresse, '2 dormitórios com varanda', 'o interesse fica pelo nome da planta');
   assert.equal(q.valoriza, 'lazer para o filho');
   assert.deepEqual(q.pontosVerificar, ['unidade de canto']);
   assert.equal(q.abordagemSugerida, 'mostrar a varanda');

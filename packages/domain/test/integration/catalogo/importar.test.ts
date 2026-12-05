@@ -46,7 +46,7 @@ test('importa o produto com tudo o que o arquivo traz', async () => {
   assert.deepEqual(await contagens(), {
     Tenants: 1,
     Produtos: 1,
-    Tipologias: 3,
+    Tipologias: 7,
     CategoriasUnidade: 3,
     PoliticasProduto: 4,
     NotasProduto: 13 + 10 + 3 + 1 + 1 + 1, // fatos, objeções, metrôs, lazer, preço, visita
@@ -77,6 +77,27 @@ test('importa o produto com tudo o que o arquivo traz', async () => {
   );
   const { rows: padrao } = await pool.query(`SELECT codigo FROM "PerfisComprador" WHERE padrao`);
   assert.deepEqual(padrao, [{ codigo: 'padrao' }]);
+
+  // Cada tipologia é uma planta numa área e numa categoria do mesmo produto (A29, A30).
+  const { rows: tipologias } = await pool.query(
+    `SELECT t.codigo, t."areaM2"::float AS area, c.codigo AS categoria, t."precoMin"::float AS preco, t.vagas
+     FROM "Tipologias" t LEFT JOIN "CategoriasUnidade" c ON c.id = t."categoriaId" AND c."produtoId" = t."produtoId"
+     ORDER BY t.dormitorios, t."areaM2", c.codigo`,
+  );
+  assert.deepEqual(
+    tipologias.map((t) => [t.codigo, t.area, t.categoria, t.preco, t.vagas]),
+    [
+      ['studio_24_his2', 24, 'HIS-2', 321929, null],
+      ['studio_24_r2v', 24, 'R2V', 400852, null],
+      ['studio_30_hmp', 30, 'HMP', 458321, null],
+      ['um_dormitorio_43_hmp', 43, 'HMP', 571992, null],
+      ['dois_dormitorios_43_hmp', 43, 'HMP', 571992, null],
+      ['dois_dormitorios_43_r2v', 43, 'R2V', 793029, 1],
+      ['dois_dormitorios_45_hmp', 45, 'HMP', null, null],
+    ],
+  );
+  const { rows: foco } = await pool.query(`SELECT "tipologiasFoco" FROM "PerfisComprador" WHERE codigo = 'servidor'`);
+  assert.deepEqual(foco[0].tipologiasFoco, ['Studio', '2 dormitórios']);
 });
 
 test('rodar de novo não duplica nada e mantém os ids', async () => {

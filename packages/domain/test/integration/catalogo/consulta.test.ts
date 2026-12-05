@@ -105,6 +105,25 @@ test('código de categoria vira o rótulo do cliente, na política e no texto', 
   assert.ok(uso.itens.some((i) => i.resposta?.includes('As unidades todas as unidades de frente')));
 });
 
+test('o resumo mostra as plantas, com as áreas, sem preço, categoria nem vaga (A29, A30)', async () => {
+  const r = await consultar(tbv);
+  assert.ok(r.ok && r.tipo === 'resumo');
+  assert.deepEqual(
+    r.produto.tipologias.map((t) => [t.nome, t.dormitorios, t.areasM2]),
+    [
+      ['Studio', 0, ['24', '30']],
+      ['1 dormitório', 1, ['43']],
+      ['2 dormitórios', 2, ['43', '45']],
+    ],
+  );
+  const plantas = JSON.stringify(r.produto.tipologias);
+  assert.doesNotMatch(plantas, /571|793|400\.852|458/, 'o preço da planta não vai no resumo');
+  assert.doesNotMatch(plantas, /vaga|salários|mercado livre|studio_24|R2V|HMP|HIS-2/i);
+  // A descrição é da planta, uma vez só, mesmo repetida nas tipologias dela.
+  const dois = r.produto.tipologias.find((t) => t.nome === '2 dormitórios')!;
+  assert.equal(dois.descricao, 'A versão com um dos quartos removido e a sala ampliada é o 1 dormitório.');
+});
+
 test('produto que não está ativo não é consultado (A24)', async () => {
   await pool.query(`UPDATE "Produtos" SET status = 'rascunho' WHERE id = $1`, [tbv]);
   const r = await consultar(tbv);

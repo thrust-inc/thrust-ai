@@ -14,22 +14,36 @@ test('o arquivo do Torre Bela Vista vira a carga do produto', () => {
   assert.equal(c.produto.estagioObra, 'pronto');
   assert.equal(c.produto.endereco, 'Rua Maria Paula, 184');
   assert.deepEqual(c.produto.regioesAtendidas, ['Centro']);
+  // Uma tipologia por planta, área e categoria (A29, A30). O 1 dormitório de mercado livre, sem
+  // unidade à venda, não é tipologia, e o 2 dormitórios de 45 m² ainda não tem preço.
   assert.deepEqual(
-    c.tipologias.map((t) => [t.codigo, t.dormitorios, t.areaMinM2, t.areaMaxM2, t.precoMin]),
+    c.tipologias.map((t) => [t.codigo, t.nome, t.dormitorios, t.areaM2, t.categoria, t.precoMin, t.vagas]),
     [
-      ['studio', 0, 24, 30, 321929],
-      ['um_dormitorio', 1, 43, 43, 571992],
-      ['dois_dormitorios', 2, 43, 45, 571992],
+      ['studio_24_his2', 'Studio', 0, 24, 'HIS-2', 321929, null],
+      ['studio_24_r2v', 'Studio', 0, 24, 'R2V', 400852, null],
+      ['studio_30_hmp', 'Studio', 0, 30, 'HMP', 458321, null],
+      ['um_dormitorio_43_hmp', '1 dormitório', 1, 43, 'HMP', 571992, null],
+      ['dois_dormitorios_43_hmp', '2 dormitórios', 2, 43, 'HMP', 571992, null],
+      ['dois_dormitorios_45_hmp', '2 dormitórios', 2, 45, 'HMP', null, null],
+      ['dois_dormitorios_43_r2v', '2 dormitórios', 2, 43, 'R2V', 793029, 1],
     ],
   );
   assert.deepEqual(
-    c.categorias.map((x) => [x.codigo, x.tetoRendaSm, x.precoMin]),
+    c.categorias.map((x) => [x.codigo, x.tetoRendaSm]),
     [
-      ['R2V', null, 400852],
-      ['HMP', 10, 458321],
-      ['HIS-2', 6, 321929],
+      ['R2V', null],
+      ['HMP', 10],
+      ['HIS-2', 6],
     ],
   );
+  assert.ok(
+    c.categorias.every((x) => !('precoMin' in x)),
+    'o preço fica na tipologia',
+  );
+  // A descrição é da planta: não cita categoria nem vaga, que são de cada tipologia.
+  assert.doesNotMatch(c.tipologias.map((t) => t.descricao ?? '').join(' '), /salários|mercado livre|vaga/i);
+  // O preço "a partir de" do produto continua como está.
+  assert.ok(c.notas.some((n) => n.titulo === 'preco_a_partir_de'));
   assert.deepEqual(c.produto.faixasRenda.at(-1), {
     codigo: 'nao_informada',
     rotuloCliente: 'prefiro não informar',
@@ -93,7 +107,7 @@ test('personas: as 4 com trilha e a padrão, com as instruções por política i
   );
   const servidor = personas[0]!;
   assert.equal(servidor.emojisMaximo, 1);
-  assert.deepEqual(servidor.tipologiasFoco, ['studio', 'dois_dormitorios']);
+  assert.deepEqual(servidor.tipologiasFoco, ['Studio', '2 dormitórios'], 'o foco é pela planta, pelo nome');
   assert.match(servidor.instrucoesPorPolitica.vagas!, /^nunca ofereça/);
   const investidor = personas[2]!;
   assert.match(investidor.instrucoesPorPolitica.locacao_temporada!, /argumento principal/);
@@ -171,6 +185,40 @@ test('objeção com tema e resposta em branco é gravada sem resposta, para o ag
   a.produto.objecoes.push({ tema: 'acessibilidade', perguntaAntes: null, respostaAprovada: null });
   const n = lerArquivoProduto(a).notas.find((x) => x.tipo === 'objecao' && x.tema === 'acessibilidade')!;
   assert.equal(n.texto, '');
+});
+
+test('a tipologia tem uma área só e uma categoria do produto (A29, A30)', () => {
+  for (const campo of ['areaMinM2', 'areaMaxM2', 'areaPrivativaM2']) {
+    const a = copia();
+    a.produto.tipologias[0][campo] = 24;
+    assert.throws(
+      () => lerArquivoProduto(a),
+      (e: unknown) => e instanceof ErroArquivoProduto && e.problemas.some((p) => p.includes(`tipologias[0].${campo}`)),
+      campo,
+    );
+  }
+  const a = copia();
+  a.produto.tipologias[0].categoria = 'HIS-9';
+  a.produto.categoriasUnidade[0].precoMin = 400852;
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) => {
+      assert.ok(e instanceof ErroArquivoProduto);
+      const texto = e.problemas.join('\n');
+      for (const trecho of ['tipologias[0].categoria', 'HIS-9', 'categoriasUnidade[0].precoMin']) {
+        assert.ok(texto.includes(trecho), `${trecho} em:\n${texto}`);
+      }
+      return true;
+    },
+  );
+});
+
+test('tipologia sem categoria, sem área e sem preço é aceita', () => {
+  const a = copia();
+  a.produto.tipologias = [{ codigo: 'loft', nome: 'Loft', dormitorios: 1 }];
+  for (const p of a.personas) p.tipologiasFoco = [];
+  const [t] = lerArquivoProduto(a).tipologias;
+  assert.deepEqual([t!.areaM2, t!.categoria, t!.precoMin, t!.vagas], [null, null, null, null]);
 });
 
 test('o formato não tem mais status, pendências nem fatosUsados', () => {
