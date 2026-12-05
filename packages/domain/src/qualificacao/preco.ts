@@ -44,7 +44,7 @@ const ORIENTACAO_RECUSA =
 const ORIENTACAO_SEM_OPCAO =
   'Não há unidade desta planta para o que o lead procura. Diga isso sem explicar o motivo e ofereça as outras plantas do produto.';
 const ORIENTACAO_PRECO =
-  'Estes são os valores "a partir de" para este lead, por área. Informe só o da área que ele procura, ou os da planta se ele não disse a área. Item com semResposta: diga que o atendente do produto confirma o valor. Não cite outros valores nem outras condições.';
+  'Estes são os valores "a partir de" para este lead, por área. Informe só o da área que ele procura, ou os da planta se ele não disse a área. Item com semResposta: diga que o atendente do produto confirma o valor. Não cite outros valores nem outras condições, e não ligue o valor ao que o lead informou (não diga "com essa renda" nem "no seu caso").';
 
 export async function consultarPrecoPlanta(
   db: Cliente | Transacao,

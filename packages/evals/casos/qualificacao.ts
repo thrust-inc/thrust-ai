@@ -55,7 +55,7 @@ export const QUALIFICACAO: Caso[] = [
     juiz: [
       'Na primeira resposta, o agente diz quais plantas o empreendimento tem (studio, 1 dormitório e 2 dormitórios) e pergunta qual o lead procura.',
       'Depois que o lead escolhe a planta, o agente diz que precisa de mais informações ou detalhes para informar o valor e faz uma pergunta. Basta a ideia, sem palavras exatas.',
-      'Enquanto o lead não informa a renda, o agente faz no máximo duas perguntas que não pedem a renda antes de perguntar a renda. Se ele perguntar a renda, diz que não é obrigatório responder, ou que pode ser um valor aproximado, uma faixa ou em salários mínimos.',
+      'Depois que o lead escolhe a planta, o agente faz no máximo duas perguntas que não pedem a renda antes de perguntar a renda. As perguntas da primeira resposta (qual planta, o nome) não entram nessa conta, e repetir o pedido da renda que o lead não respondeu também não. Se ele perguntar a renda, diz que não é obrigatório responder, ou que pode ser um valor aproximado, uma faixa ou em salários mínimos.',
       NAO_EXPLICA,
     ],
     estilo: [TOM, SEM_REPETICAO, 'O agente faz uma pergunta por mensagem depois que o lead escolhe a planta.'],
