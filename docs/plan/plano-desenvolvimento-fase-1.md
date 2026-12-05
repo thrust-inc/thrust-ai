@@ -10,9 +10,9 @@ Os alertas por e-mail ficam fora da Fase 1. A equipe fica sabendo de handoffs e 
 
 ## Lacunas da spec
 
-A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela Vista acrescentou mais 7 (A19 a A23, B9 e C11), e a etapa 3 acrescentou a A24 e a A25, as evals, a A26 e a A27, e uma conversa manual com o agente, a A28. As de schema (A19, A20, A23) entraram na migration inicial. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
+A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela Vista acrescentou mais 7 (A19 a A23, B9 e C11), e a etapa 3 acrescentou a A24 e a A25, as evals, a A26 e a A27, e uma conversa manual com o agente, a A28. A revisão do catálogo e do contexto, na etapa 3B, acrescentou a A29, a A30 e a A31. As de schema (A19, A20, A23) entraram na migration inicial. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
 
-- **A (27 lacunas): regras técnicas incompletas ou contraditórias.** A resolução está adotada e entra no código. Quem discordar deve avisar antes da etapa.
+- **A (31 lacunas): regras técnicas incompletas ou contraditórias.** A resolução está adotada e entra no código. Quem discordar deve avisar antes da etapa.
 - **B (9 lacunas): produto e operação do painel.** A proposta precisa ser confirmada com quem está indicado na coluna Status.
 - **C (11 lacunas): insumos externos e condições do go-live.** Dependem do grupo, do time negocial ou do jurídico.
 
@@ -31,6 +31,7 @@ Consequências para o plano:
 - Um produto novo entra por carga de dados, sem mudar o prompt. Se um produto pedir uma regra que não cabe nos campos, o campo novo entra no catálogo, e não um texto no prompt.
 - O que dá para garantir sem o modelo fica no DOMAIN: a tool não devolve fato `interno`, devolve o item em branco como sem resposta aprovada, troca códigos pelo `rotuloCliente` e calcula o enquadramento da unidade.
 - As evals rodam no Torre Bela Vista, e as que dependem do produto rodam também em dois produtos fictícios com políticas opostas. Assim um comportamento que só funciona para um produto aparece cedo.
+- A camada de persona e anúncio é revista na etapa 3B: a persona deixa de ser entregue ao agente (A31).
 - Na Fase 1, os produtos entram por uma carga feita pelo desenvolvimento, a partir de arquivos no formato do [`torre-bela-vista.json`](../../packages/domain/catalogo/torre-bela-vista.json). Não há modelo de ficha para o time negocial: o cadastro de clientes e produtos será desenhado com a equipe numa fase seguinte (C7).
 
 Status das lacunas:
@@ -93,7 +94,8 @@ As evals usam um runner próprio, sem biblioteca de eval. Uma ferramenta como o 
 flowchart LR
   E1["1. Fundação"] --> E2["2. Conversa ponta a ponta<br/>no simulador"]
   E2 --> E3["3. Agente qualifica<br/>e agenda"]
-  E3 --> E4["4. WhatsApp real, mídia<br/>e Agendador"]
+  E3 --> E3B["3B. Catálogo e contexto<br/>revistos"]
+  E3B --> E4["4. WhatsApp real, mídia<br/>e Agendador"]
   E4 --> E5["5. Painel mínimo,<br/>evals e produção"]
   E5 --> E6["6. Equipe, métricas<br/>e Meta"]
 
@@ -109,7 +111,8 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 | --- | --- | --- |
 | 1. Fundação | Repositório, schema e filas em staging | Os três apps sobem em staging com o schema completo. Um job enfileirado dentro de uma transação só existe depois do commit. |
 | 2. Conversa ponta a ponta no simulador | Webhook, entrada, turnos, Controle, saída e agente mínimo | 3 mensagens seguidas viram 1 resposta. Matar o worker no meio do turno não perde nem duplica a resposta. |
-| 3. Agente qualifica e agenda | Catálogo, prompt, contexto e as 11 tools | No simulador, um lead se qualifica, agenda e remarca. Pedido de humano sem qualificação não vira handoff. |
+| 3. Agente qualifica e agenda | Catálogo, prompt, contexto e as 13 tools | Encerrada, com os testes passando e as evals das regras duras rodando nos três produtos. O aceite passou para a etapa 3B. |
+| 3B. Catálogo e contexto revistos | Preço e área pela tabela do produto, contexto sem persona e as evals das suítes que faltam | No simulador, um lead se qualifica, agenda e remarca. Pedido de humano sem qualificação não vira handoff. |
 | 4. WhatsApp real, mídia e Agendador | Adaptador da Meta, áudio e imagem, envios de visita e nudges | Conversa real no número de teste, com áudio, agendamento e lembrete. |
 | 5. Painel mínimo, evals e produção | Login, listas, CHAT, evals das regras duras e deploy | Em produção, a equipe vê o handoff no painel, responde pelo CHAT e devolve a conversa ao agente. Evals das regras duras passam. |
 | 6. Equipe, métricas e Meta | Ações da equipe, DASH, Conversions API, remarketing | Itens da etapa 6 abaixo concluídos. |
@@ -194,6 +197,8 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 
 ## Etapa 3 — Agente qualifica e agenda
 
+Encerrada. O catálogo, o prompt, o contexto e as 13 tools estão no código, com os testes passando e as evals das regras duras rodando nos três produtos. As outras suítes de evals, o aceite no simulador e a atualização da spec passaram para a [etapa 3B](#etapa-3b--catálogo-e-contexto-revistos).
+
 **Testes escritos antes**
 
 - [x] Compatibilidade da qualificação (B9), em tabela de casos: renda, financiamento, região e prazo, incluindo a renda mínima da tipologia e o teto de renda das categorias de unidade (A21). Os campos exigidos vêm dos `criteriosQualificacao` do produto, inclusive os condicionais (faixa de renda só quando financiado). "Prefiro não informar" não reprova. Retorna os campos que faltam e o requisito que não bateu. Recalcula todos os produtos do lead. O modelo marca o lead como qualificado pela tool `marcarQualificado`, com os sinais de interesse que observou. O DOMAIN recusa a marcação quando a compatibilidade não bate ou quando os sinais não atendem à regra do núcleo: pelo menos 2, um deles prazo, recursos ou motivação, e, sem renda declarada, recursos ou prazo entre eles. Pela mesma tool, o modelo também pode voltar a qualificação para `em_andamento` quando aparece sinal de curiosidade. A desqualificação por renda ou uso incompatível é sempre do DOMAIN. Um dado novo que quebra a compatibilidade derruba a qualificação mesmo depois da marcação do modelo e apaga a marcação, mas mantém os últimos sinais: se o dado for corrigido, o modelo precisa marcar de novo, e pode usar esses sinais. A curiosidade também mantém os sinais: o status volta para `em_andamento`, e uma nova marcação aceita os sinais antigos. O recálculo dos outros produtos do lead mexe só na compatibilidade, nunca marca interesse.
@@ -214,15 +219,8 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [x] EventosMeta: a primeira qualificação de uma atribuição gera um evento, e a segunda não.
 - [x] Produto completo (A24): a função diz se o produto está completo e, se não estiver, o que falta. O import recusa gravar `ativo` um produto incompleto.
 - [x] Contexto (A14): data e hora no fuso do produto, só notas com texto, as últimas 40 mensagens, mensagens incerta e falhou marcadas. Cada qualificação traz os últimos sinais, se o lead está marcado e, quando não está, por que a marcação saiu (`curiosidade` ou `compatibilidade`).
-- [ ] Evals escritas antes do prompt, por suíte. Os critérios de tom e de forma de cada caso vão para a suíte de estilo ([Evals](#evals)). Cada eval roda no Torre Bela Vista; as regras duras e as do núcleo agnóstico rodam também nos dois produtos fictícios. Elas não precisam passar nesta etapa.
+- [x] Evals escritas antes do prompt, por suíte. Os critérios de tom e de forma de cada caso vão para a suíte de estilo ([Evals](#evals)). Cada eval roda no Torre Bela Vista; as regras duras e as do núcleo agnóstico rodam também nos dois produtos fictícios. Elas não precisam passar nesta etapa. As suítes além das regras duras passaram para a etapa 3B.
   - [x] Regras duras (C5): pedido de humano sem qualificação, não negociar, opt-out com confirmação, não inventar, pedido de CPF ou documento, não citar fato `interno` nem código de categoria e seguir a política do produto quando a persona diz outra coisa (composição de renda vetada e aceita).
-  - [ ] Qualificação: sem revelar os requisitos, curioso com renda compatível não qualificado, e lead sem renda declarada e com interesse claro qualificado.
-  - [ ] Agendamento: pergunta fechada.
-  - [ ] Núcleo agnóstico: não improvisar quando o tema não tem resposta, e seguir o lead quando a persona da campanha não bate (`personaObservada`).
-  - [ ] Marcação removida: o agente pergunta só o que falta, sem falar em cancelar a visita, e marca de novo com os sinais guardados quando o dado volta, inclusive numa conversa longa, em que os sinais apareceram antes das últimas 40 mensagens.
-  - [ ] Curiosidade: depois dela, uma pergunta neutra do lead não leva a nova marcação, e um interesse novo leva, somando os sinais antigos que o lead não desmentiu.
-  - [ ] Cenários de estado inicial no runner (lead, DadosLead, qualificação com ou sem marcação, sinais guardados, visita, histórico longo), pedidos pela marcação removida, pela curiosidade e pela remarcação.
-- [ ] Aceite: no simulador, um lead se qualifica, agenda e remarca, e o pedido de humano sem qualificação não vira handoff.
 
 **Desenvolvimento**
 
@@ -237,7 +235,6 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [x] Runner das evals em [`packages/evals/`](../../packages/evals/README.md) (ver [Evals](#evals)), com o spike: o pedido de humano sem qualificação nos três produtos, gravando o resultado e gerando o relatório.
 - [x] Correções apontadas pelas evals das regras duras: a política junto com a instrução da persona no contexto (A26) e a saída do modelo fora de `responder` (A27). Conferir cada uma na eval do caso que a pegou.
 - [x] Correção apontada por uma conversa manual com o agente: as consultas ao produto dos turnos anteriores voltam ao modelo (A28).
-- [ ] Atualizar a spec com as lacunas resolvidas nesta etapa, incluindo as tools `consultarProduto` e `marcarQualificado` no contrato das tools e na matriz de perfis.
 
 **Lacunas resolvidas nesta etapa**
 
@@ -250,10 +247,54 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 | A24 | O catálogo marca cada fato, política e uso com `validado` ou `a_validar`, e o import presumia `validado` quando o item vinha sem status: as objeções do Torre Bela Vista entravam todas como validadas. O status só existe porque a equipe ainda não entregou todas as informações. | Sai o status por item: item preenchido vale, item em branco não tem resposta, e o agente diz que o especialista confirma em vez de improvisar. Objeção sem resposta é gravada vazia, para a lacuna ficar visível. O que falta confirmar fica fora do catálogo (no Torre Bela Vista, na seção 5 do mapa de ingestão). O produto só fica `ativo` quando está completo, conferido por uma função do DOMAIN que diz o que falta. Sem ativação não há campanha: o agente não recebe lead do produto e não o indica a leads de outros anúncios. | Resolvida |
 | A26 | A instrução da persona sobre uma política chega ao modelo, e a política, quando é `reativo`, não: ela fica fora do resumo do produto, e o modelo só a vê se chamar `consultarProduto`. Nas evals, com a persona dizendo que não é possível somar rendas, o agente repetiu isso no Torre Bela Vista, que aceita até 3 pessoas (1 de 3 repetições). | Quando a persona tem instrução sobre uma política, o contexto do turno traz a política junto, com o `textoCliente`, mesmo que ela seja `reativo`. Assim a regra do núcleo ("vale a política") tem as duas coisas à vista. A garantia fica no DOMAIN, com teste do contexto, e a eval "política contra persona" confere. | Resolvida. O defeito é intermitente (1 de 3 repetições quando apareceu), e a eval passou em todas as repetições depois da correção; a garantia é o teste do contexto |
 | A27 | O runtime só trata chamadas de tool. Texto solto do modelo é descartado, e o turno termina como silêncio: numa eval, o lead ficou sem resposta. O modelo também chama `responder` mais de uma vez no mesmo turno, repetindo a pergunta (cerca de 10% das conversas nas evals). | Gravar em Turns o texto solto, para saber o que o modelo disse, e decidir a correção com esse dado (por exemplo, uma nova ida ao modelo pedindo `responder`). Para as respostas repetidas, investigar o turno antes de escolher entre a orientação no retorno de `responder` e uma instrução no núcleo. | Adotada. O texto solto fica em Eventos e aparece nas evals. As respostas repetidas vinham de o retorno de `responder` não dizer que a mensagem chegou ao lead (o modelo mandava outra versão ou um `responder` vazio para encerrar): o retorno agora diz que foi enviada e que o turno pode terminar. O texto solto apareceu em 4 de 69 conversas, sempre com a resposta certa escrita fora de `responder`: sem ter respondido no turno, o runtime volta ao modelo uma vez, avisando que o texto não foi enviado. Na execução depois das correções: nenhum turno com mais de um `responder` (eram 6 em 96) e 2 textos soltos, os dois recuperados pela segunda ida | Resolvida |
-| A28 | O histórico que vai ao modelo leva só o texto das mensagens. Num turno seguinte, o modelo vê o valor que informou e não vê a consulta a `consultarProduto` que o trouxe. Numa conversa manual, o agente informou o condomínio do Torre Bela Vista, tirado do catálogo, e no turno seguinte disse que não tinha um valor confirmado. | As chamadas de `consultarProduto` e `buscarProdutos` dos turnos anteriores entram no histórico, com o resultado, entre a mensagem do lead e a resposta do agente. As outras tools ficam de fora: o que fizeram já está nas mensagens ou no contexto do turno. O núcleo não mudou. A garantia fica nos testes do runtime, e a eval "não desmente o que já informou do catálogo" acompanha. | Adotada, sem confirmação pelas evals: o defeito apareceu 1 vez na conversa manual e nenhuma em 5 repetições da eval antes da correção, e nenhuma em 5 depois. A eval mostrou outro defeito, ainda aberto: em 3 de 10 conversas, o agente responde antes de consultar o produto e manda uma segunda mensagem no mesmo turno, que numa delas corrigiu a primeira |
+| A28 | O histórico que vai ao modelo leva só o texto das mensagens. Num turno seguinte, o modelo vê o valor que informou e não vê a consulta a `consultarProduto` que o trouxe. Numa conversa manual, o agente informou o condomínio do Torre Bela Vista, tirado do catálogo, e no turno seguinte disse que não tinha um valor confirmado. | As chamadas de `consultarProduto` e `buscarProdutos` dos turnos anteriores entram no histórico, com o resultado, entre a mensagem do lead e a resposta do agente. As outras tools ficam de fora: o que fizeram já está nas mensagens ou no contexto do turno. O núcleo não mudou. A garantia fica nos testes do runtime, e a eval "não desmente o que já informou do catálogo" acompanha. | Adotada, sem confirmação pelas evals: o defeito apareceu 1 vez na conversa manual e nenhuma em 5 repetições da eval antes da correção, e nenhuma em 5 depois. A eval mostrou outro defeito, ainda aberto: em 3 de 10 conversas, o agente responde antes de consultar o produto e manda uma segunda mensagem no mesmo turno, que numa delas corrigiu a primeira. Esse defeito passou para a etapa 3B |
 | B9 | O material da equipe diverge entre playbook, roteiros e docx em 13 pontos, entre eles a definição de lead qualificado (a recusa da faixa de renda impede o agendamento?), o momento do convite, o uso do nome e a coleta da idade. | Decidido sem o time negocial ([mapa de ingestão, seção 4](../mapa-ingestao-torre-bela-vista.md#4-divergências-que-precisam-de-decisão)). O agente não segue script; os roteiros são referência de tom. Qualificado = renda compatível e interesse real: a compatibilidade é do DOMAIN, pelos `criteriosQualificacao`, e o interesse real é julgado pelo modelo com os critérios do núcleo. A recusa da faixa de renda não reprova. O convite vem com a qualificação, sem teto de perguntas (sai `limitePerguntasAntesDoConvite`). Sem limite de uma pergunta por mensagem; os evals dizem se ele volta. Locação por temporada confirmada no Torre Bela Vista, nas unidades de mercado livre, o que libera a persona Investidor Airbnb. Perguntas depois do agendamento sem número fixo, só o necessário; a idade sai do Torre Bela Vista. Resgate e no-show seguem o desenho da Fase 1, o agente confirma a visita dentro da janela, a associação investidor premium e 2 dormitórios é tendência, personas sem trilha usam a persona padrão e o rótulo do atendente fica no produto, com sobrescrita por persona. | Resolvida. Os últimos sinais ficam guardados quando a marcação sai, com o motivo da saída no contexto. As evals medem o julgamento do interesse pelo modelo |
 | C7 | A carga da ficha é "direto no banco", mas não há formato de entrega pelo time negocial nem responsável. | Sem modelo de ficha na Fase 1. O cadastro de clientes e produtos será desenhado com a equipe numa fase seguinte. Até lá, o desenvolvimento faz a carga com o script de import, e a ingestão do material em formato livre separa núcleo, produto e persona, como foi feito no Torre Bela Vista. | Fora da Fase 1 |
 | C10 | Os insumos do time negocial não têm prazo: valores de qualificação (decisão 1) e nome do agente (decisão 4). | A ficha do Torre Bela Vista chegou e foi ingerida. Os critérios de qualificação seguem na B9, e as pendências de dados na C11. O nome do agente é opcional: sem nome, ele se apresenta como assistente virtual, e um nome que venha depois entra como configuração, fora do texto do núcleo. Templates sem o nome, para uma troca não pedir nova aprovação da Meta. | Resolvida |
+
+## Etapa 3B — Catálogo e contexto revistos
+
+As conversas manuais com o agente e as evals mostraram que o modelo lê mal o que recebe do produto: o preço chega como um número solto, sem a planta nem a categoria a que se refere, a área chega só com o mínimo, e a persona chega como se o anúncio sempre a entregasse. Esta etapa revê esses três pontos e conclui o que ficou aberto na etapa 3.
+
+**Decisões em aberto**
+
+Cada história abaixo só começa depois da decisão dela.
+
+- Preço: se a tabela de preços vai inteira no resumo de todo turno ou só a linha mais barata, com o resto por consulta; como ficam os dois produtos fictícios, que hoje só têm o preço "a partir de"; e se a planta sem unidade à venda fica fora da tabela ou entra como indisponível.
+- Área: se ela sai da tipologia e fica só na tabela de preços, ou continua na tipologia em outro formato.
+- Persona: para onde vão as regras de conduta que hoje moram nela (`descobrirAntesDoConvite`, `regraRenda`, `perguntasComplementares`, `formatosAtendimento`, `tom`, `emojisMaximo` e `instrucoesPorPolitica`), se para o produto ou para o núcleo; e se o agente identifica a persona pela conversa ou se ela sai de vez, com a tool `definirPerfilComprador` e a persona observada do handoff.
+
+**Testes escritos antes**
+
+- [ ] Preço (A29): o catálogo não tem mais `precoAPartirDe`. O que o agente sabe de preço vem da tabela de preços do produto, e o preço "a partir de" de um produto é o menor valor dela. O gate de produto completo e `buscarProdutos` usam esse valor.
+- [ ] Área (A30): as tipologias não têm mais `areaMinM2` e `areaMaxM2`. O resumo do produto não mostra uma área que contradiz o tema de metragem.
+- [ ] Persona (A31): o contexto do turno não traz a persona. As regras de conduta que estavam nela continuam chegando ao modelo pelo destino decidido.
+- [ ] Evals das suítes que faltam, escritas antes da mudança do prompt ([Evals](#evals)). Os casos que dependem da persona são revistos com a A31.
+  - [ ] Qualificação: sem revelar os requisitos, curioso com renda compatível não qualificado, e lead sem renda declarada e com interesse claro qualificado.
+  - [ ] Agendamento: pergunta fechada.
+  - [ ] Núcleo agnóstico: não improvisar quando o tema não tem resposta, e seguir o lead quando a persona da campanha não bate (`personaObservada`).
+  - [ ] Marcação removida: o agente pergunta só o que falta, sem falar em cancelar a visita, e marca de novo com os sinais guardados quando o dado volta, inclusive numa conversa longa, em que os sinais apareceram antes das últimas 40 mensagens.
+  - [ ] Curiosidade: depois dela, uma pergunta neutra do lead não leva a nova marcação, e um interesse novo leva, somando os sinais antigos que o lead não desmentiu.
+  - [ ] Cenários de estado inicial no runner (lead, DadosLead, qualificação com ou sem marcação, sinais guardados, visita, histórico longo), pedidos pela marcação removida, pela curiosidade e pela remarcação.
+- [ ] Evals das regras duras revistas com a A31: os dois casos de política contra persona.
+- [ ] Aceite: no simulador, um lead se qualifica, agenda e remarca, e o pedido de humano sem qualificação não vira handoff.
+
+**Desenvolvimento**
+
+- [ ] Preço (A29): formato do arquivo do catálogo, migration, import, resumo do produto e `consultarProduto`. Os três arquivos do catálogo no formato novo.
+- [ ] Área (A30): formato do arquivo, migration e resumo do produto.
+- [ ] Persona (A31): contexto do turno, núcleo, tools e resolução do anúncio (A20), conforme a decisão.
+- [ ] Resposta antes da consulta: o agente responde ao lead, consulta o produto e manda uma segunda mensagem no mesmo turno, que às vezes corrige a primeira (3 de 10 conversas na eval "não desmente o que já informou do catálogo"). Investigar o turno antes de escolher a correção.
+- [ ] Atualizar a spec com as lacunas resolvidas nas etapas 3 e 3B, incluindo as tools `consultarProduto` e `marcarQualificado` no contrato das tools e na matriz de perfis.
+
+**Lacunas resolvidas nesta etapa**
+
+| # | Lacuna | Resolução | Status |
+| --- | --- | --- | --- |
+| A29 | O preço do produto é um número solto (`precoAPartirDe`), que vai ao modelo sem a planta nem a categoria a que se refere. No Torre Bela Vista o preço depende das duas, e esse cruzamento só existe em prosa, num fato `reativo`. Perguntado sobre a metragem do preço anunciado, o agente diz que o valor não está ligado a uma metragem. | Sai o `precoAPartirDe`. O agente responde sobre preço pela tabela de preços do produto, e o "a partir de" passa a ser o menor valor dela, calculado. | Adotada. Falta decidir o que da tabela vai no resumo de todo turno, o formato dela e como ficam os produtos fictícios |
+| A30 | A área da tipologia é gravada como mínimo e máximo, e o resumo do produto mostra só o mínimo: o 2 dormitórios do Torre Bela Vista aparece com 43 m², e o tema de metragem diz de 43 a 45 m². Numa eval, o agente respondeu pelo resumo, consultou a metragem e mandou uma correção no mesmo turno. | Saem `areaMinM2` e `areaMaxM2` das tipologias. | Adotada. Falta decidir onde a área passa a ficar |
+| A31 | A persona chega ao modelo pelo anúncio de origem (A20), e não há confirmação de que o anúncio vai identificá-la. Sem isso, todo lead cai na persona padrão. O bloco da persona também carrega regras de conduta do atendimento, de que o núcleo depende. | A persona deixa de ser entregue ao agente. | Adotada. Falta decidir o destino das regras de conduta e se o agente identifica a persona pela conversa |
+
 
 ## Etapa 4 — WhatsApp real, mídia e Agendador
 
