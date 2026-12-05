@@ -1,6 +1,8 @@
-// Preço da planta (A29): o agente dá o preço de uma planta em troca do que o produto pede do lead.
-// O DOMAIN só devolve o valor quando tem essa informação, e devolve só o que vale para o lead: o
-// modelo não escolhe a categoria da unidade nem recebe o preço das outras.
+// Preço da planta (A29): o agente dá o preço de uma planta em troca do que decide esse preço, que é
+// a renda quando a planta tem unidade em categoria com teto de renda. O DOMAIN só devolve o valor
+// quando tem essa informação, e devolve só o que vale para o lead: o modelo não escolhe a categoria
+// da unidade nem recebe o preço das outras. As outras perguntas da qualificação não travam o preço:
+// são o caminho do agente até a renda, e isso é conduta do núcleo.
 import type { Cliente, Relogio, Transacao } from '../base/index.ts';
 import type { ErroTool } from '../conversas/index.ts';
 import { avaliarCompatibilidade, salarioMinimoEm } from './compatibilidade.ts';
@@ -20,7 +22,7 @@ export interface PrecoPlanta {
   planta: string;
   /** null = o preço ainda não é informado: falta o que está em `falta`, ou o lead recusou a renda. */
   opcoes: OpcaoPreco[] | null;
-  /** O que perguntar ao lead antes do preço, na ordem, com a renda por último. */
+  /** O que falta saber do lead para o preço: só o que decide o valor. */
   falta: string[];
   rendaRecusada?: true;
   orientacao: string;
@@ -36,7 +38,7 @@ const normalizar = (s: string) =>
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 const ORIENTACAO_FALTA =
-  'Ainda não informe o preço desta planta. Diga que precisa de mais alguns detalhes para informar certo e pergunte uma coisa só do que falta, na ordem da lista: a renda fica por último. Não diga que o valor depende das respostas.';
+  'Ainda não informe o preço desta planta: falta o que está em falta. Diga que precisa de mais alguns detalhes para informar certo e conduza a conversa até lá, do menos invasivo para o mais. Não diga que o valor depende das respostas.';
 const ORIENTACAO_RECUSA =
   'O lead preferiu não dizer o que faltava. Não insista: diga que, com as informações que tem, não consegue informar o valor desta planta, e siga o atendimento.';
 const ORIENTACAO_SEM_OPCAO =
@@ -79,9 +81,9 @@ export async function consultarPrecoPlanta(
   // A renda decide o preço quando alguma unidade da planta está numa categoria com teto de renda.
   const comTeto = new Set(produto.categorias.filter((x) => x.tetoRendaSm !== null).map((x) => x.id));
   const precisaRenda = daPlanta.some((t) => t.categoriaId !== null && comTeto.has(t.categoriaId));
-  const faltaRenda = c.camposFaltando.includes('faixaRenda') || (precisaRenda && dados.renda === null);
-  const falta = [...c.camposFaltando.filter((x) => x !== 'faixaRenda'), ...(faltaRenda ? ['renda'] : [])];
-  if (falta.length) return { ...base, opcoes: null, falta, orientacao: ORIENTACAO_FALTA };
+  if (precisaRenda && dados.renda === null) {
+    return { ...base, opcoes: null, falta: ['renda'], orientacao: ORIENTACAO_FALTA };
+  }
   if (precisaRenda && dados.renda === 'recusada') {
     return { ...base, opcoes: null, falta: [], rendaRecusada: true, orientacao: ORIENTACAO_RECUSA };
   }

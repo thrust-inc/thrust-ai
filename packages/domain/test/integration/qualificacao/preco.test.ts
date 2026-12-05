@@ -14,8 +14,9 @@ import {
   type DadosLeadInformados,
 } from '../../../src/index.ts';
 
-// O preço de uma planta é dado em troca do que o produto pede do lead (A29). O DOMAIN só o devolve
-// quando tem essa informação, e devolve só o preço que vale para o lead.
+// O preço de uma planta é dado em troca do que decide esse preço (A29): no Torre Bela Vista, a renda.
+// O DOMAIN só o devolve quando tem essa informação, e devolve só o preço que vale para o lead. As
+// outras perguntas da qualificação são o caminho do agente até a renda, e não condição do preço.
 const db = criarDb(novoPool());
 const pool = novoPool();
 // Em dezembro de 2026 o salário mínimo é R$ 1.621: R$ 8.000 são 4,9 e R$ 20.000 são 12,3.
@@ -49,23 +50,31 @@ const preco = (planta: string, produtoId = tbv) =>
 const PERFIL: DadosLeadInformados = { finalidade: 'morar', formaPagamento: 'financiado' };
 const NENHUM_VALOR = /321|400\.852|458|571|793/;
 
-test('sem saber nada do lead, não devolve o preço e diz o que falta, com a renda por último', async () => {
+test('sem a renda do lead, não devolve o preço e diz que falta a renda', async () => {
   const r = await preco('2 dormitórios');
   assert.ok(r.ok);
   assert.equal(r.planta, '2 dormitórios');
   assert.equal(r.opcoes, null);
-  assert.deepEqual(r.falta, ['objetivo', 'formaPagamento', 'renda']);
+  assert.deepEqual(r.falta, ['renda'], 'só o que decide o preço; objetivo e forma de pagamento não travam');
   assert.match(r.orientacao, /precisa de mais/i);
   assert.doesNotMatch(JSON.stringify(r), NENHUM_VALOR, 'nenhum preço de planta sai antes da troca');
   assert.doesNotMatch(JSON.stringify(r), /R2V|HMP|HIS-2|salários mínimos|mercado livre/, 'nem categoria');
 });
 
-test('com o que o produto pede menos a renda, ainda falta a renda', async () => {
+test('objetivo e forma de pagamento não liberam o preço: sem a renda, ele continua guardado', async () => {
   await lead({ finalidade: 'morar', formaPagamento: 'a_vista' });
   const r = await preco('2 dormitórios');
   assert.ok(r.ok);
   assert.equal(r.opcoes, null);
   assert.deepEqual(r.falta, ['renda']);
+});
+
+test('quem informa só a renda, logo de cara, recebe o preço', async () => {
+  await lead(rendaInformada({ reais: 8000 }));
+  const r = await preco('2 dormitórios');
+  assert.ok(r.ok);
+  assert.deepEqual(r.falta, []);
+  assert.equal(r.opcoes?.[0]?.precoAPartirDe, 'R$\u00a0571.992,00');
 });
 
 test('com a renda em reais, devolve por área o menor preço que vale para o lead', async () => {
@@ -182,8 +191,9 @@ test('planta desconhecida devolve as plantas do produto', async () => {
   assert.match(r.orientacao, /Studio, 1 dormitório, 2 dormitórios/);
 });
 
-test('produto sem teto de renda nas categorias não pede a renda pelo preço', async () => {
+test('produto sem teto de renda nas categorias não pede nada pelo preço da planta', async () => {
   const r = await preco('Studio', mirante);
   assert.ok(r.ok);
-  assert.ok(!r.falta.includes('renda'));
+  assert.deepEqual(r.falta, []);
+  assert.ok(Array.isArray(r.opcoes), 'a consulta responde direto');
 });

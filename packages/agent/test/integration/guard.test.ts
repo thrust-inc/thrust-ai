@@ -233,7 +233,7 @@ async function chamarEmSequencia(chamadas: { nome: string; argumentos: Record<st
   return rows.map((r) => r.result);
 }
 
-test('consultarProduto com planta consulta o preço dela, que só sai em troca do que falta (A29)', async () => {
+test('consultarProduto com planta consulta o preço dela, no lugar do tema (A29)', async () => {
   const [comPlanta, semPlanta] = await chamarEmSequencia([
     { nome: 'consultarProduto', argumentos: { tema: 'preco', planta: '2 dormitórios com varanda' } },
     { nome: 'consultarProduto', argumentos: { tema: 'preco' } },
@@ -241,9 +241,9 @@ test('consultarProduto com planta consulta o preço dela, que só sai em troca d
   assert.equal(comPlanta.ok, true);
   assert.equal(comPlanta.tipo, 'preco_planta');
   assert.equal(comPlanta.planta, '2 dormitórios com varanda');
-  assert.equal(comPlanta.opcoes, null);
-  assert.ok(comPlanta.falta.includes('objetivo'));
-  assert.match(comPlanta.orientacao, /precisa de mais/i);
+  // O Jardim Aurora não tem categoria com teto de renda: a consulta responde direto.
+  assert.deepEqual(comPlanta.falta, []);
+  assert.ok(Array.isArray(comPlanta.opcoes));
   assert.equal(semPlanta.tipo, 'tema', 'sem planta, o tema de preço traz só o "a partir de" do produto');
 });
 
