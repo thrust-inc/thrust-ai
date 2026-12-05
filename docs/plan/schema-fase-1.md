@@ -306,6 +306,7 @@ erDiagram
   Produtos ||--o{ PerfisComprador : ""
   Produtos ||--o{ NotasProduto : ""
   Tipologias |o--o{ NotasProduto : "FK composta com produtoId"
+  CategoriasUnidade |o--o{ Tipologias : "FK composta com produtoId"
   Produtos |o--o{ AnunciosMeta : ""
   PerfisComprador |o--o{ AnunciosMeta : "FK composta com produtoId"
 
@@ -340,13 +341,14 @@ erDiagram
     string id PK "UK com produtoId"
     string produtoId FK
     string codigo "A19, UK por produto"
-    string nome
-    string descricao "A19"
+    string nome "a planta; repete-se entre as tipologias dela (A29)"
+    string descricao "A19, da planta"
     int dormitorios
     int suites "opcional"
-    decimal areaMinM2
-    decimal areaMaxM2
-    decimal precoMin "a partir de"
+    decimal areaM2 "A30, uma área só; planta com duas áreas são duas tipologias"
+    string categoriaId FK "A29, opcional, composta com produtoId"
+    int vagas "A29, opcional"
+    decimal precoMin "a partir de; vazio = o atendente confirma (A29)"
     decimal precoMax
     decimal parcelaMin
     decimal rendaMinima "opcional, sobrepõe a do produto"
@@ -361,7 +363,6 @@ erDiagram
     string rotuloCliente "A19"
     decimal tetoRendaSm "A19, vazio = sem teto"
     enum[] usosPermitidos "A19, moradia, locacao_tradicional, locacao_temporada"
-    decimal precoMin "A19, a partir de"
     string observacao
   }
   PoliticasProduto {
@@ -392,7 +393,7 @@ erDiagram
     string[] armadilhas "A19"
     string[] argumentosLocais "A19"
     string[] exemplosFala "A19"
-    string[] tipologiasFoco "A19, códigos de Tipologias"
+    string[] tipologiasFoco "A19, nomes das plantas do produto (A29)"
     string[] categoriasElegiveis "A19, códigos de CategoriasUnidade"
     enum[] formatosAtendimento "A19"
     json instrucoesPorPolitica "A19, por tipo de política"
@@ -591,8 +592,9 @@ Os índices únicos parciais ficam no `schema.prisma`, com `@@unique(..., where:
 | PerfisComprador | Único em (`produtoId`, `id`) | FK composta de AnunciosMeta e Qualificacoes: a persona é sempre do mesmo produto (A20, A23) |
 | PerfisComprador | Único parcial em `produtoId` onde `padrao` = true (A19) | Uma persona padrão por produto |
 | Tipologias | Único em (`produtoId`, `id`) | FK composta de NotasProduto |
-| Tipologias | Único em (`produtoId`, `codigo`) | Referência de `tipologiasFoco` (A19) |
+| Tipologias | Único em (`produtoId`, `codigo`) | Chave do import: uma tipologia por planta, área e categoria (A29) |
 | CategoriasUnidade | Único em (`produtoId`, `codigo`) | Referência de `categoriasElegiveis` (A19) |
+| CategoriasUnidade | Único em (`produtoId`, `id`) | FK composta de Tipologias: a categoria é sempre do mesmo produto (A29) |
 | PoliticasProduto | Único em (`produtoId`, `tipo`) | Uma política de cada tipo por produto (A19) |
 | AcessosLead | Índice em (`tenantId`, `leadId`) | Escopo de dados por tenant |
 | DadosLead | Único em `leadId` | Uma linha por lead |
