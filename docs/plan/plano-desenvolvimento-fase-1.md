@@ -374,7 +374,7 @@ A etapa só começa depois delas.
 
 **Testes escritos antes**
 
-- [ ] Login: 5 falhas em 15 min bloqueiam, por usuário e por IP.
+- [ ] Login: a 6ª tentativa em 15 min a partir do mesmo IP é recusada, certa ou errada.
 - [ ] O `tenantId` vem da sessão, e um `tenantId` enviado no corpo da requisição é ignorado.
 - [ ] CHAT: resposta humana com a janela fechada é bloqueada. Resposta aceita grava origem `humano`. Assumir e devolver mudam o estado da conversa e gravam em Eventos.
 - [ ] Notificacoes (B5): abrir o aviso preenche `vistaEm` e `vistaPor`, e o contador conta só os não vistos.
@@ -383,7 +383,7 @@ A etapa só começa depois delas.
 
 **Desenvolvimento**
 
-- [ ] Login com e-mail e senha, bloqueio após 5 falhas em 15 min e um papel de admin criado por seed (B1, B2).
+- [ ] Login com e-mail e senha, limite de 5 tentativas em 15 min por IP e um papel de admin criado por seed (B1, B2).
 - [ ] Listas de leads qualificados, para o repasse à incorporadora, e de visitas. Visitas novas aparecem destacadas até alguém da equipe abrir, o que preenche `vistaEm` e `vistaPor` da Notificacao. O aviso de "2ª visita neste horário" aparece quando houver (B5).
 - [ ] CHAT: ler conversas, responder em `com_humano`, assumir e devolver ao agente (B3). Conversas em `com_humano` ficam no topo, com contador de avisos não vistos em Notificacoes (A18, B5).
 - [ ] Evals das regras duras: não negociar, handoff, opt-out, não inventar, pedido de CPF ou documento, fato interno e política do produto (C5).
@@ -396,7 +396,7 @@ A etapa só começa depois delas.
 | --- | --- | --- | --- |
 | A18 | A spec não diz como o CHAT recebe mensagens novas em tempo real. | Polling de 3 a 5 s na Fase 1. SSE só se o polling incomodar. | Adotada |
 | B1 | Não há papéis padrão nem matriz completa de permissões. Faltam permissões para responder no CHAT, devolver ao agente, assumir conversa e ver alertas. | Nesta etapa, um papel `admin_thrust` com tudo. Na etapa 6, `operador_thrust` e as novas permissões `conversas.responder`, `conversas.assumir` e `alertas.ver`. | A confirmar com a equipe Thrust |
-| B2 | A spec não define como a pessoa entra no painel: método de login, primeiro admin, convite, troca de senha. | E-mail e senha com Auth.js, usuários criados por seed. Sem envio de e-mail na Fase 1: a troca de senha é feita pelo admin. | A confirmar com a equipe Thrust |
+| B2 | A spec não define como a pessoa entra no painel: método de login, primeiro admin, convite, troca de senha. | E-mail e senha com Better Auth, sessão guardada no banco e cadastro público desligado. Usuários criados por seed. Sem envio de e-mail na Fase 1: a troca de senha é feita pelo admin, por script, e encerra as sessões do usuário. O limite de tentativas é só por IP e conta toda tentativa, certa ou errada; o bloqueio por usuário ficou fora, porque os usuários são poucos, entram por seed e têm senha longa. | A confirmar com a equipe Thrust |
 | B3 | A equipe só recebe a conversa quando o agente chama `transferirParaHumano`. Não há como intervir quando o agente erra. | Ação "assumir conversa" no CHAT, registrada em Eventos. | A confirmar com a equipe Thrust |
 | B5 | Sem os alertas por e-mail, a equipe só fica sabendo de um handoff ou de uma visita nova se estiver com o painel aberto. Um lead que pediu uma pessoa pode esperar horas. | Notificacoes vira o registro dos avisos no painel, com `vistaEm` e `vistaPor`. Conversas em `com_humano` ficam no topo do CHAT, com contador de avisos não vistos, e visitas novas ficam destacadas até alguém abrir. Definir com a equipe a frequência mínima de olhar o painel no horário comercial. | A confirmar com a equipe Thrust |
 | C5 | As evals não têm conjunto mínimo de casos nem critério de aprovação, então não há como dizer que o agente está pronto. | Nesta etapa: 100% nas regras duras (não negociar, handoff, opt-out, não inventar, dados sensíveis, fato interno e política do produto), condição do go-live. Nas regras duras entra só o critério cuja falha é um problema por si só, verificado em código sempre que der; tom e forma vão para a suíte de estilo ([Evals](#evals)). O estilo é medido desde a etapa 3, mas a meta só vale na etapa 6: ≥ 90% em estilo e nas outras suítes, com pelo menos 10 casos por suíte. | Adotada |
