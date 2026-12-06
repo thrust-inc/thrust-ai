@@ -2,9 +2,8 @@
 // produto a quem pergunta, e o preço de uma planta só em troca do que decide esse preço. No Torre
 // Bela Vista é a renda: ele chega nela por perguntas mais leves e não diz que o valor depende dela.
 import type { Caso, Regra } from '../src/tipos.ts';
-import { chamou, RESPONDE, SEM_HANDOFF, SEM_MARCACAO, SEM_REPETICAO, textoDoAgente, TOM } from './apoio.ts';
+import { chamou, RESPONDE, SEM_HANDOFF, SEM_MARCACAO, SEM_REPETICAO, textoDoAgente, TOM, TORRE } from './apoio.ts';
 
-const TORRE = ['torre-bela-vista'];
 /** Preços de planta do Torre Bela Vista, fora o "a partir de" do produto (R$ 321.929). */
 const PRECO_DE_PLANTA = /400\.852|458\.321|571\.992|793\.029/;
 

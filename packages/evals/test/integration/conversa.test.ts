@@ -27,7 +27,7 @@ test('a resposta do agente sai pelo simulador e entra no passo, com as tools e o
   const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi! Como posso te chamar?' } }], []], {
     uso: USO,
   });
-  const c = await executarConversa({ db, modelo, canal, relogio }, 'ficticio-jardim-aurora', { mensagens: ['oi'] });
+  const c = await executarConversa({ db, modelo, canal, relogio }, 'torre-bela-vista', { mensagens: ['oi'] });
 
   assert.equal(c.passos.length, 1);
   assert.deepEqual(c.passos[0]!.agente, ['Oi! Como posso te chamar?']);
@@ -42,14 +42,14 @@ test('a resposta do agente sai pelo simulador e entra no passo, com as tools e o
 
 test('o texto do modelo fora de responder aparece no passo, sem chegar ao lead (A27)', async () => {
   const modelo = modeloRoteirizado([{ texto: 'Oi! Como posso te chamar?', chamadas: [] }], { uso: USO });
-  const c = await executarConversa({ db, modelo, canal, relogio }, 'ficticio-jardim-aurora', { mensagens: ['oi'] });
+  const c = await executarConversa({ db, modelo, canal, relogio }, 'torre-bela-vista', { mensagens: ['oi'] });
   assert.deepEqual(c.passos[0]!.agente, []);
   assert.deepEqual(c.passos[0]!.foraDeResponder, ['Oi! Como posso te chamar?']);
 });
 
 test('ajustarCarga altera o produto antes do import, e o agente recebe a persona alterada', async () => {
   const modelo = modeloRoteirizado([[]], { uso: USO });
-  await executarConversa({ db, modelo, canal, relogio }, 'ficticio-mirante-do-rio', {
+  await executarConversa({ db, modelo, canal, relogio }, 'torre-bela-vista', {
     mensagens: ['oi'],
     ajustarCarga: (carga) => {
       const padrao = carga.personas.find((p) => p.padrao)!;
@@ -70,7 +70,7 @@ test('quando o Controle trata a mensagem sozinho, como na confirmação do opt-o
     ],
     { uso: USO },
   );
-  const c = await executarConversa({ db, modelo, canal, relogio }, 'ficticio-jardim-aurora', {
+  const c = await executarConversa({ db, modelo, canal, relogio }, 'torre-bela-vista', {
     mensagens: ['oi', 'não quero mais receber mensagens de vocês', 'sim'],
   });
 

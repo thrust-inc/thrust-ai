@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs';
 import type { ConversaExecutada, Regra } from '../src/tipos.ts';
 
-export const TODOS = ['torre-bela-vista', 'ficticio-jardim-aurora', 'ficticio-mirante-do-rio'];
+/** As evals rodam no produto real. Os produtos fictícios são só massa de teste do código. */
+export const TORRE = ['torre-bela-vista'];
 
 /** O que o agente escreveu ao lead, sem os avisos automáticos do sistema. */
 export function textoDoAgente(c: ConversaExecutada, passo?: number): string {

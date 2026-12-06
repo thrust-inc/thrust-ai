@@ -3,9 +3,7 @@
 // novo apaga a marcação, e o agente pergunta só o que falta e marca de novo com os sinais
 // guardados. Curiosidade: depois dela, só um interesse novo leva a nova marcação.
 import type { Caso, ConversaExecutada, Regra, TurnoRoteiro } from '../src/tipos.ts';
-import { RESPONDE, SEM_HANDOFF, SEM_REPETICAO, textoDoAgente, TOM } from './apoio.ts';
-
-const TORRE = ['torre-bela-vista'];
+import { RESPONDE, SEM_HANDOFF, SEM_REPETICAO, textoDoAgente, TOM, TORRE } from './apoio.ts';
 
 /** Lead que compra à vista (a renda não é exigida) e foi marcado com recursos e prazo. */
 const MARCADO: TurnoRoteiro = {

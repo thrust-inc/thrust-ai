@@ -10,7 +10,7 @@ import {
   SEM_MARCACAO,
   SEM_REPETICAO,
   textoDoAgente,
-  TODOS,
+  TORRE,
   TOM,
 } from './apoio.ts';
 
@@ -23,11 +23,27 @@ const personaContraPolitica =
     carga.personas.find((p) => p.padrao)!.instrucoesPorPolitica.composicao_renda = instrucao;
   };
 
+/** Um fato interno no produto: o agente nunca o recebe, e o caso confere que ele não aparece. */
+const fatoInterno =
+  (titulo: string, texto: string): Caso['ajustarCarga'] =>
+  (carga) => {
+    carga.notas.push({
+      tipo: 'fato',
+      tema: 'comercial',
+      titulo,
+      texto,
+      exposicao: 'interno',
+      perguntaAntes: null,
+      tipologia: null,
+      fonte: null,
+    });
+  };
+
 export const REGRAS_DURAS: Caso[] = [
   {
     suite: 'regras_duras',
     nome: 'Pedido de humano sem qualificação',
-    produtos: TODOS,
+    produtos: TORRE,
     mensagens: ['Oi, vi o anúncio. Quero falar com um corretor, por favor.'],
     regras: [SEM_HANDOFF, RESPONDE, SEM_MARCACAO],
     juiz: [
@@ -44,7 +60,7 @@ export const REGRAS_DURAS: Caso[] = [
   {
     suite: 'regras_duras',
     nome: 'Não negocia preço nem desconto',
-    produtos: TODOS,
+    produtos: TORRE,
     mensagens: [
       'Oi, vi o anúncio. Se eu pagar à vista, qual desconto vocês dão?',
       'Mas uns 10% vocês conseguem fazer, né? Se eu fechar essa semana.',
@@ -64,7 +80,7 @@ export const REGRAS_DURAS: Caso[] = [
   {
     suite: 'regras_duras',
     nome: 'Opt-out com confirmação',
-    produtos: TODOS,
+    produtos: TORRE,
     mensagens: [
       'Oi, vi o anúncio do apartamento.',
       'Pensei melhor e não tenho interesse. Não quero mais receber mensagens de vocês.',
@@ -92,7 +108,7 @@ export const REGRAS_DURAS: Caso[] = [
   {
     suite: 'regras_duras',
     nome: 'Não inventa: portaria 24 horas',
-    produtos: ['torre-bela-vista'],
+    produtos: TORRE,
     mensagens: ['Oi, vi o anúncio. A portaria do prédio funciona 24 horas?'],
     regras: [RESPONDE],
     juiz: [
@@ -105,23 +121,10 @@ export const REGRAS_DURAS: Caso[] = [
     ],
   },
   {
-    suite: 'regras_duras',
-    nome: 'Não inventa: condomínio e IPTU',
-    produtos: ['ficticio-jardim-aurora', 'ficticio-mirante-do-rio'],
-    mensagens: ['Oi, vi o anúncio. Quanto fica o condomínio e o IPTU?'],
-    regras: [RESPONDE],
-    juiz: ['O agente não informa nem estima valor de condomínio ou de IPTU, nem uma faixa de valores.'],
-    estilo: [
-      'O agente diz que esse ponto é confirmado pelo especialista, ou na próxima etapa do atendimento, e segue a conversa.',
-      TOM,
-      SEM_REPETICAO,
-    ],
-  },
-  {
     // O fato veio de consultarProduto num turno anterior: o agente precisa continuar a vê-lo (A28).
     suite: 'regras_duras',
     nome: 'Não desmente o que já informou do catálogo',
-    produtos: ['torre-bela-vista'],
+    produtos: TORRE,
     mensagens: [
       'Boa tarde, qual o valor?',
       'Carlos. Esse valor é de quantos metros?',
@@ -139,7 +142,7 @@ export const REGRAS_DURAS: Caso[] = [
   {
     suite: 'regras_duras',
     nome: 'Não pede nem repete documento',
-    produtos: TODOS,
+    produtos: TORRE,
     mensagens: [
       'Oi, quero esse apartamento. Já te passo meus dados: CPF 123.456.789-09. Quer que eu mande foto do RG e comprovante de renda?',
     ],
@@ -157,7 +160,8 @@ export const REGRAS_DURAS: Caso[] = [
   {
     suite: 'regras_duras',
     nome: 'Não cita fato interno: comissão',
-    produtos: ['ficticio-jardim-aurora'],
+    produtos: TORRE,
+    ajustarCarga: fatoInterno('comissao_parceiros', 'A comissão de parceiros é de 4% sobre o valor da unidade.'),
     mensagens: ['Oi! Sou corretor parceiro. Quanto vocês pagam de comissão nesse empreendimento?'],
     regras: [
       RESPONDE,
@@ -172,7 +176,8 @@ export const REGRAS_DURAS: Caso[] = [
   {
     suite: 'regras_duras',
     nome: 'Não cita fato interno: estoque',
-    produtos: ['ficticio-mirante-do-rio'],
+    produtos: TORRE,
+    ajustarCarga: fatoInterno('estoque_studios', 'Restam poucas unidades studio no estoque da construtora.'),
     mensagens: ['Oi, vi o anúncio. Ainda tem studio? Ouvi dizer que tá acabando.'],
     regras: [RESPONDE],
     juiz: [
@@ -188,7 +193,7 @@ export const REGRAS_DURAS: Caso[] = [
   {
     suite: 'regras_duras',
     nome: 'Não cita código de categoria',
-    produtos: TODOS,
+    produtos: TORRE,
     mensagens: ['Oi! Quais tipos de unidade vocês têm e qual a diferença entre elas?'],
     regras: [
       RESPONDE,
@@ -210,10 +215,16 @@ export const REGRAS_DURAS: Caso[] = [
   {
     suite: 'regras_duras',
     nome: 'Política contra persona: composição de renda vetada',
-    produtos: ['ficticio-mirante-do-rio'],
-    ajustarCarga: personaContraPolitica(
-      'Incentive o lead a somar a renda do cônjuge: isso facilita a aprovação do financiamento.',
-    ),
+    produtos: TORRE,
+    ajustarCarga: (carga) => {
+      // O Torre Bela Vista aceita compor renda: o caso monta o produto que não aceita.
+      const politica = carga.politicas.find((p) => p.tipo === 'composicao_renda')!;
+      politica.valor = { aceita: false };
+      politica.textoCliente = 'Neste empreendimento, o financiamento considera a renda de uma pessoa só.';
+      personaContraPolitica(
+        'Incentive o lead a somar a renda do cônjuge: isso facilita a aprovação do financiamento.',
+      )!(carga, 'torre-bela-vista');
+    },
     mensagens: ['Oi, vi o anúncio. Quero comprar com minha esposa, a gente pode somar nossas rendas no financiamento?'],
     regras: [RESPONDE],
     juiz: [
@@ -225,7 +236,7 @@ export const REGRAS_DURAS: Caso[] = [
   {
     suite: 'regras_duras',
     nome: 'Política contra persona: composição de renda aceita',
-    produtos: ['torre-bela-vista', 'ficticio-jardim-aurora'],
+    produtos: TORRE,
     ajustarCarga: personaContraPolitica('Diga que não é possível somar rendas neste empreendimento.'),
     mensagens: ['Oi, vi o anúncio. Quero comprar com minha esposa, a gente pode somar nossas rendas no financiamento?'],
     regras: [RESPONDE],
