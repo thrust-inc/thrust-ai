@@ -26,7 +26,8 @@ export interface ContextoTurno {
   agora: { data: string; hora: string; diaSemana: string; fuso: string };
   perfil: PerfilDoTurno['perfil'];
   visitaEmFoco: { id: string; produto: string; dataHora: string } | null;
-  lead: { nome: string | null; nomeCompleto: string | null; dados: Record<string, unknown> };
+  /** O nome do perfil do WhatsApp não entra: pode ser um apelido ou o nome de uma loja. */
+  lead: { nomeCompleto: string | null; dados: Record<string, unknown> };
   produtoAtivo:
     | (NonNullable<Awaited<ReturnType<typeof resumo>>> & {
         id: string;
@@ -150,7 +151,7 @@ export async function montarContextoTurno(
       agora: { data: f.data, hora: f.hora, diaSemana: f.diaSemana, fuso },
       perfil: perfil.perfil,
       visitaEmFoco: foco ? { id: foco.id, produto: foco.produto, dataHora: foco.dataHora } : null,
-      lead: { nome: conversa.lead.nomePerfil, nomeCompleto: conversa.lead.nomeCompleto, dados },
+      lead: { nomeCompleto: conversa.lead.nomeCompleto, dados },
       produtoAtivo:
         resumoProduto && produto
           ? {
