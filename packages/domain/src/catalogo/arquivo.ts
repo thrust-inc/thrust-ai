@@ -581,6 +581,22 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     }
   }
 
+  // Um assunto tem um tema só: o tema de um fato ou objeção que é o assunto de uma política usa o
+  // nome dela. Com dois nomes, a resposta mudava conforme o que o modelo escolhia consultar.
+  const radical = (tema: string) =>
+    tema
+      .toLowerCase()
+      .split('_')
+      .filter((x) => !['de', 'da', 'do', 'permitida', 'permitido', 'permitidas', 'permitidos'].includes(x))
+      .map((x) => x.replace(/s$/, ''))
+      .sort()
+      .join('_');
+  const tiposDePolitica = politicas.map((x) => x.tipo as string);
+  for (const tema of new Set(notas.flatMap((n) => (n.tema ? [n.tema] : [])))) {
+    const politica = tiposDePolitica.find((t) => t !== tema && radical(t) === radical(tema));
+    if (politica) problemas.push(`produto: tema ${tema} é o mesmo assunto da política ${politica}: use ${politica}`);
+  }
+
   const tenant = { nome: texto(p, 'incorporadora', 'produto', true) ?? '' };
   if (problemas.length) throw new ErroArquivoProduto(problemas);
   return { tenant, produto, tipologias, categorias, politicas, notas, janelas, personas, anuncios };
