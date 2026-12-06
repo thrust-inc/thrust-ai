@@ -298,3 +298,59 @@ test('os tokens de cada ida ao modelo ficam gravados mesmo se o turno não chega
     [1000, 200, 800, 150],
   );
 });
+
+test('depois de responder, consultar o produto é recusado: a consulta vem antes da resposta', async () => {
+  const modelo = modeloRoteirizado(
+    [
+      [{ nome: 'responder', argumentos: { texto: 'O studio tem 24 m².' } }],
+      [{ nome: 'consultarProduto', argumentos: { tema: 'tipologias' } }],
+      [{ nome: 'buscarProdutos', argumentos: {} }],
+      [],
+    ],
+    { nome: 'modelo-falso', uso: USO },
+  );
+  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  assert.equal(r.status, 'ok');
+  const { rows } = await pool.query(
+    `SELECT tool, result FROM "ToolCalls" WHERE "turnId" = $1 ORDER BY "createdAt", id`,
+    [turno.turnId],
+  );
+  assert.deepEqual(
+    rows.map((x) => [x.tool, x.result.ok]),
+    [
+      ['responder', true],
+      ['consultarProduto', false],
+      ['buscarProdutos', false],
+    ],
+  );
+  assert.equal(rows[1].result.codigo, 'fora_de_ordem');
+  assert.match(rows[1].result.orientacao, /antes de responder/);
+  assert.match(rows[1].result.orientacao, /não envie outra mensagem/i);
+});
+
+test('consulta e resposta na mesma ida ao modelo: a consulta roda e a resposta é recusada, para ser escrita depois', async () => {
+  const modelo = modeloRoteirizado(
+    [
+      [
+        { nome: 'responder', argumentos: { texto: 'O studio tem 24 m².' } },
+        { nome: 'consultarProduto', argumentos: { tema: 'tipologias' } },
+      ],
+      [{ nome: 'responder', argumentos: { texto: 'O studio tem 24 ou 30 m².' } }],
+      [],
+    ],
+    { nome: 'modelo-falso', uso: USO },
+  );
+  await rodarAgente({ db, modelo, relogio }, turno);
+  const saida = await mensagensDa(pool, conversaId, 'saida');
+  assert.deepEqual(
+    saida.map((m) => m.texto),
+    ['O studio tem 24 ou 30 m².'],
+    'só a resposta escrita depois da consulta chega ao lead',
+  );
+  const { rows } = await pool.query(
+    `SELECT tool, result FROM "ToolCalls" WHERE "turnId" = $1 ORDER BY "createdAt", id`,
+    [turno.turnId],
+  );
+  const recusada = rows.find((x) => x.tool === 'responder' && x.result.ok === false);
+  assert.equal(recusada.result.codigo, 'fora_de_ordem');
+});

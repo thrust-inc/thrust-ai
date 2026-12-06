@@ -61,7 +61,9 @@ test('sem produto ativo: data e hora no fuso padrão, sem produto nem persona', 
   assert.equal(c.contexto.produtoAtivo, null);
   assert.equal(c.contexto.persona, null);
   assert.equal(c.perfil.perfil, 'qualificar_agendar');
-  assert.equal(c.contexto.lead.nome, 'Ana');
+  // O nome do perfil do WhatsApp pode ser um apelido ou uma loja: não chega ao modelo como nome do lead.
+  assert.ok(!('nome' in c.contexto.lead));
+  assert.doesNotMatch(JSON.stringify(c.contexto), /Ana/);
 });
 
 test('com produto ativo: data e hora no fuso do produto, resumo, faixas e temas (A14)', async () => {

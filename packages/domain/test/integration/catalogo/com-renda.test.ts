@@ -94,16 +94,16 @@ test('renda recusada: o item não sai, e a orientação é não insistir', async
 test('tema com item comum e item com_renda: o comum sai, o outro espera a renda', async () => {
   await pool.query(
     `INSERT INTO "NotasProduto" (id, "produtoId", tipo, tema, titulo, texto, exposicao, "updatedAt")
-     VALUES (gen_random_uuid(), $1, 'fato', 'uso_unidade', 'uso', 'O prédio é residencial.', 'reativo', now())`,
+     VALUES (gen_random_uuid(), $1, 'fato', 'usos_permitidos', 'uso', 'O prédio é residencial.', 'reativo', now())`,
     [tbv],
   );
-  const antes = await tema('uso_unidade');
+  const antes = await tema('usos_permitidos');
   assert.ok(antes.ok && antes.tipo === 'tema');
   assert.ok(antes.itens.length > 0);
   assert.doesNotMatch(JSON.stringify(antes.itens), CATEGORIAS);
   assert.deepEqual(antes.falta, ['renda']);
   await lead(rendaInformada({ salariosMinimos: 5 }));
-  const depois = await tema('uso_unidade');
+  const depois = await tema('usos_permitidos');
   assert.ok(depois.ok && depois.tipo === 'tema');
   assert.ok(depois.itens.length > antes.itens.length);
 });

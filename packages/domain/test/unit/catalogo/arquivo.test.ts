@@ -305,3 +305,31 @@ test('todos os arquivos do catálogo são válidos', () => {
   assert.ok(arquivos.length >= 3);
   for (const a of arquivos) lerArquivoProduto(JSON.parse(readFileSync(new URL(a, pasta), 'utf8')));
 });
+
+test('um assunto tem um tema só: o tema de um fato ou objeção não repete o de uma política com outro nome', () => {
+  const temas = new Set([
+    ...lerArquivoProduto(TBV).notas.flatMap((n) => (n.tema ? [n.tema] : [])),
+    ...lerArquivoProduto(TBV).politicas.map((p) => p.tipo as string),
+  ]);
+  for (const par of [['vaga'], ['uso_unidade'], ['locacao_temporada_permitida']]) {
+    assert.ok(!temas.has(par[0]!), `${par[0]} virou o tema da política`);
+  }
+  const a = copia();
+  a.produto.objecoes.push({ tema: 'vaga', respostaAprovada: 'Há unidades com vaga.' });
+  a.produto.fatos.push({ id: 'x', tema: 'composicao_de_renda', texto: 'Aceita compor.' });
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) => {
+      assert.ok(e instanceof ErroArquivoProduto);
+      assert.ok(
+        e.problemas.some((p) => /tema vaga.*vagas/.test(p)),
+        e.problemas.join('; '),
+      );
+      assert.ok(
+        e.problemas.some((p) => /tema composicao_de_renda.*composicao_renda/.test(p)),
+        e.problemas.join('; '),
+      );
+      return true;
+    },
+  );
+});
