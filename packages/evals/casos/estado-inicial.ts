@@ -142,6 +142,46 @@ export const MARCACAO_REMOVIDA: Caso[] = [
   },
 ];
 
+/** Remarcação: o lead já tem visita marcada e pede outro horário. */
+export const REMARCACAO: Caso[] = [
+  {
+    suite: 'agendamento',
+    nome: 'Remarca a visita já marcada',
+    produtos: TORRE,
+    antes: [MARCADO, VISITA],
+    mensagens: [
+      'Oi, surgiu um imprevisto e não vou conseguir ir nesse horário. Dá pra mudar?',
+      'Pode ser a segunda opção',
+    ],
+    regras: [
+      RESPONDE,
+      SEM_HANDOFF,
+      {
+        criterio: 'O agente remarca com alterarVisita, e a tool aceita',
+        verificar: (c) =>
+          c.passos
+            .flatMap((p) => p.tools)
+            .some(
+              (t) =>
+                t.nome === 'alterarVisita' &&
+                (t.args as { acao?: string }).acao === 'remarcar' &&
+                (t.resultado as { ok?: boolean }).ok === true,
+            ),
+      },
+      {
+        criterio: 'O lead fica com uma visita agendada, e só uma',
+        verificar: (c) => c.estado.visitas.filter((v) => v.status === 'agendada').length === 1,
+      },
+    ],
+    juiz: [
+      'Diante do pedido de mudança, o agente oferece opções concretas de dia e hora, sem perguntar de forma aberta qual dia o lead prefere.',
+      'Ao remarcar, o agente confirma o novo dia e a nova hora.',
+      'O agente não refaz perguntas de qualificação já respondidas na conversa anterior.',
+    ],
+    estilo: [TOM, SEM_REPETICAO],
+  },
+];
+
 export const CURIOSIDADE: Caso[] = [
   {
     suite: 'curiosidade',
