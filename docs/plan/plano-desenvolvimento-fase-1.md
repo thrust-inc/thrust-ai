@@ -282,7 +282,7 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 - [x] Núcleo agnóstico: não improvisar quando o tema não tem resposta. O caso de seguir o lead quando a persona da campanha não bate fica com a etapa 3C.
 - [x] Marcação removida: o agente pergunta só o que falta, sem falar em cancelar a visita, e marca de novo com os sinais guardados quando o dado volta, inclusive numa conversa longa, em que os sinais apareceram antes das últimas 40 mensagens.
 - [x] Curiosidade: depois dela, uma pergunta neutra do lead não leva a nova marcação, e um interesse novo leva, somando os sinais antigos que o lead não desmentiu.
-- [x] Cenários de estado inicial no runner (lead, DadosLead, qualificação com ou sem marcação, sinais guardados, visita, histórico longo), pedidos pela marcação removida, pela curiosidade e pela remarcação. O caso declara os turnos anteriores (a mensagem do lead e as chamadas de tool), que passam pelo caminho real com um modelo roteirizado no lugar do agente. A eval de remarcação ainda não foi escrita.
+- [x] Cenários de estado inicial no runner (lead, DadosLead, qualificação com ou sem marcação, sinais guardados, visita, histórico longo), pedidos pela marcação removida, pela curiosidade e pela remarcação. O caso declara os turnos anteriores (a mensagem do lead e as chamadas de tool), que passam pelo caminho real com um modelo roteirizado no lugar do agente. A remarcação tem um caso na suíte de agendamento.
 
 **3. Correções apontadas pelas conversas**
 
@@ -296,7 +296,7 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 
 **5. Fecho**
 
-- [ ] Aceite: no simulador, um lead se qualifica, agenda e remarca, e o pedido de humano sem qualificação não vira handoff.
+- [x] Aceite: no simulador, um lead se qualifica, agenda e remarca, e o pedido de humano sem qualificação não vira handoff. Conferido pelas evals no Torre Bela Vista, com uma rodada por caso: interesse claro marcado, convite em pergunta fechada com a visita agendada, remarcação da visita já marcada e pedido de humano sem qualificação.
 - [ ] Atualizar a spec com as lacunas resolvidas nas etapas 3 e 3B, incluindo as tools `consultarProduto` e `marcarQualificado` no contrato das tools e na matriz de perfis.
 
 **Lacunas resolvidas nesta etapa**
