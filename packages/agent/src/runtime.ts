@@ -36,6 +36,20 @@ export type DependenciasAgente = { db: Db; modelo: Modelo; relogio: Relogio };
 
 export type FimAgente = { status: 'ok' | 'falhou' | 'perdido' | 'substituido' };
 
+const TOOLS_DE_CONSULTA = ['consultarProduto', 'buscarProdutos'];
+const CONSULTA_DEPOIS_DA_RESPOSTA = {
+  ok: false,
+  codigo: 'fora_de_ordem',
+  orientacao:
+    'Você já respondeu ao lead neste turno, e a consulta precisa vir antes de responder. Não envie outra mensagem para completar ou corrigir a que já foi: encerre o turno. No próximo, consulte primeiro.',
+};
+const RESPOSTA_JUNTO_DA_CONSULTA = {
+  ok: false,
+  codigo: 'fora_de_ordem',
+  orientacao:
+    'Esta mensagem não foi enviada: ela foi escrita junto com uma consulta, antes de você ler o resultado. Leia o resultado da consulta e só então chame responder.',
+};
+
 export async function rodarAgente(
   deps: DependenciasAgente,
   turno: TurnoEmCurso,
@@ -88,10 +102,20 @@ export async function rodarAgente(
         continue;
       }
 
+      // A consulta vem antes da resposta. Resposta escrita na mesma ida da consulta não leu o
+      // resultado, e consulta feita depois de responder levava a uma segunda mensagem, que às vezes
+      // corrigia a primeira.
+      const consultaNaIda = resposta.chamadas.some((c) => TOOLS_DE_CONSULTA.includes(c.nome));
       for (const chamada of resposta.chamadas) {
         entrada.push({ tipo: 'chamada', ...chamada });
         const args = lerArgumentos(chamada.argumentos);
-        const resultado = await guard(chamada.nome, args, perfil.tools, ctx);
+        const consulta = TOOLS_DE_CONSULTA.includes(chamada.nome);
+        const resultado =
+          consulta && respondeu
+            ? CONSULTA_DEPOIS_DA_RESPOSTA
+            : chamada.nome === 'responder' && consultaNaIda
+              ? RESPOSTA_JUNTO_DA_CONSULTA
+              : await guard(chamada.nome, args, perfil.tools, ctx);
         await registrarToolCall(
           db,
           turno,
