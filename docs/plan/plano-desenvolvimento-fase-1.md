@@ -292,7 +292,7 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 
 **4. Produtos fictícios**
 
-- [ ] Produtos fictícios fora de uso: o Jardim Aurora e o Mirante do Rio deixam de ser usados e não passam para o formato novo das tipologias. Rever as evals que os usam como contraprova (regras duras e núcleo agnóstico; os casos de política contra persona ficam com a etapa 3C) e os testes do DOMAIN e do agente que carregam os dois.
+- [x] Produtos fictícios fora de uso: o Jardim Aurora e o Mirante do Rio saíram de `packages/domain/catalogo` e ficam em `packages/domain/test/catalogo`, só como massa de teste do DOMAIN e do agente; o script de import não os carrega mais. As evals rodam só no Torre Bela Vista: os casos de fato interno (comissão e estoque) e de composição de renda vetada montam o cenário no próprio Torre, e o de condomínio e IPTU saiu, coberto pelos casos de tema sem resposta. No staging, os dois produtos já importados continuam no banco e precisam ser desativados à mão.
 
 **5. Fecho**
 
