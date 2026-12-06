@@ -11,11 +11,12 @@ import {
   gravarDadosLead,
   buscarProdutos,
 } from '../../../src/index.ts';
+import { urlDoProduto } from '../../catalogo.ts';
 
 const db = criarDb(novoPool());
 const pool = novoPool();
 const relogio = relogioFixo(new Date('2026-12-01T12:00:00Z'));
-const ler = (nome: string) => JSON.parse(readFileSync(new URL(`../../../catalogo/${nome}`, import.meta.url), 'utf8'));
+const ler = (nome: string) => JSON.parse(readFileSync(urlDoProduto(nome), 'utf8'));
 let ids: Record<string, string>;
 let leadId: string;
 

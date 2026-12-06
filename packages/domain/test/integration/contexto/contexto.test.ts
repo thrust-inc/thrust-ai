@@ -12,14 +12,14 @@ import {
   marcarInteresse,
   montarContextoTurno,
 } from '../../../src/index.ts';
+import { urlDoProduto } from '../../catalogo.ts';
 
 const db = criarDb(novoPool());
 const pool = novoPool();
 // Terça-feira, 01/12/2026, 2h10 UTC: ainda segunda-feira em São Paulo e em Manaus.
 const AGORA = new Date('2026-12-01T02:10:00Z');
 const relogio = relogioFixo(AGORA);
-const arquivo = (nome: string) =>
-  lerArquivoProduto(JSON.parse(readFileSync(new URL(`../../../catalogo/${nome}`, import.meta.url), 'utf8')));
+const arquivo = (nome: string) => lerArquivoProduto(JSON.parse(readFileSync(urlDoProduto(nome), 'utf8')));
 let mirante: string;
 let leadId: string;
 let conversaId: string;

@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { lerArquivoProduto, avaliarProdutoCompleto } from '../../../src/index.ts';
+import { urlDoProduto } from '../../catalogo.ts';
 
-const arquivo = (nome: string) =>
-  JSON.parse(readFileSync(new URL(`../../../catalogo/${nome}`, import.meta.url), 'utf8'));
+const arquivo = (nome: string) => JSON.parse(readFileSync(urlDoProduto(nome), 'utf8'));
 const AURORA = arquivo('ficticio-jardim-aurora.json');
 
 test('os dois produtos fictícios estão completos', () => {

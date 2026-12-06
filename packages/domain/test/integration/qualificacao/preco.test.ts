@@ -13,6 +13,7 @@ import {
   rendaInformada,
   type DadosLeadInformados,
 } from '../../../src/index.ts';
+import { urlDoProduto } from '../../catalogo.ts';
 
 // O preço de uma planta é dado em troca do que decide esse preço (A29): no Torre Bela Vista, a renda.
 // O DOMAIN só o devolve quando tem essa informação, e devolve só o preço que vale para o lead. As
@@ -21,8 +22,7 @@ const db = criarDb(novoPool());
 const pool = novoPool();
 // Em dezembro de 2026 o salário mínimo é R$ 1.621: R$ 8.000 são 4,9 e R$ 20.000 são 12,3.
 const relogio = relogioFixo(new Date('2026-12-01T12:00:00Z'));
-const arquivo = (nome: string) =>
-  lerArquivoProduto(JSON.parse(readFileSync(new URL(`../../../catalogo/${nome}`, import.meta.url), 'utf8')));
+const arquivo = (nome: string) => lerArquivoProduto(JSON.parse(readFileSync(urlDoProduto(nome), 'utf8')));
 let tbv: string;
 let mirante: string;
 let leadId: string;

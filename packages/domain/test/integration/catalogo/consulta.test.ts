@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { recriarBanco, novoPool } from '../banco.ts';
 import { criarDb, relogioFixo, lerArquivoProduto, importarProduto, consultarProduto } from '../../../src/index.ts';
+import { urlDoProduto } from '../../catalogo.ts';
 
 const db = criarDb(novoPool());
 const pool = novoPool();
 const relogio = relogioFixo(new Date('2026-12-01T12:00:00Z'));
-const arquivo = (nome: string) =>
-  JSON.parse(readFileSync(new URL(`../../../catalogo/${nome}`, import.meta.url), 'utf8'));
+const arquivo = (nome: string) => JSON.parse(readFileSync(urlDoProduto(nome), 'utf8'));
 let aurora: string;
 let mirante: string;
 let tbv: string;

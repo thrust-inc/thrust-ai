@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { recriarBanco, novoPool } from '../banco.ts';
 import { criarDb, relogioFixo, lerArquivoProduto, importarProduto, obterJanelaVisitas } from '../../../src/index.ts';
+import { urlDoProduto } from '../../catalogo.ts';
 
 const db = criarDb(novoPool());
 const pool = novoPool();
 // Segunda-feira, 30/11/2026, 8h em Manaus.
 const relogio = relogioFixo(new Date('2026-11-30T12:00:00Z'));
-const arquivo = (nome: string) =>
-  lerArquivoProduto(JSON.parse(readFileSync(new URL(`../../../catalogo/${nome}`, import.meta.url), 'utf8')));
+const arquivo = (nome: string) => lerArquivoProduto(JSON.parse(readFileSync(urlDoProduto(nome), 'utf8')));
 let mirante: string;
 let tbv: string;
 

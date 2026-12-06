@@ -300,10 +300,12 @@ test('arquivo inconsistente é recusado com todos os problemas de uma vez', () =
 });
 
 test('todos os arquivos do catálogo são válidos', () => {
-  const pasta = new URL('../../../catalogo/', import.meta.url);
-  const arquivos = readdirSync(pasta).filter((a) => a.endsWith('.json'));
-  assert.ok(arquivos.length >= 3);
-  for (const a of arquivos) lerArquivoProduto(JSON.parse(readFileSync(new URL(a, pasta), 'utf8')));
+  // O catálogo real e os produtos fictícios dos testes.
+  for (const pasta of [new URL('../../../catalogo/', import.meta.url), new URL('../../catalogo/', import.meta.url)]) {
+    const arquivos = readdirSync(pasta).filter((a) => a.endsWith('.json'));
+    assert.ok(arquivos.length >= 1);
+    for (const a of arquivos) lerArquivoProduto(JSON.parse(readFileSync(new URL(a, pasta), 'utf8')));
+  }
 });
 
 test('um assunto tem um tema só: o tema de um fato ou objeção não repete o de uma política com outro nome', () => {

@@ -31,7 +31,7 @@ beforeEach(async () => {
   await criarCanal(pool);
   relogio = relogioFixo(T0);
   const arquivo = JSON.parse(
-    readFileSync(new URL('../../../domain/catalogo/ficticio-jardim-aurora.json', import.meta.url), 'utf8'),
+    readFileSync(new URL('../../../domain/test/catalogo/ficticio-jardim-aurora.json', import.meta.url), 'utf8'),
   );
   aurora = (await importarProduto(db, lerArquivoProduto(arquivo), relogio)).produtoId;
   await receberTexto(db, relogio, 'oi, quero visitar');
@@ -182,7 +182,7 @@ test('o caminho feliz: qualificar, marcar o interesse e agendar pelas tools', as
 
 test('registrarQualificacao num produto de outra busca troca o produto ativo da conversa', async () => {
   const arquivo = JSON.parse(
-    readFileSync(new URL('../../../domain/catalogo/ficticio-mirante-do-rio.json', import.meta.url), 'utf8'),
+    readFileSync(new URL('../../../domain/test/catalogo/ficticio-mirante-do-rio.json', import.meta.url), 'utf8'),
   );
   const mirante = (await importarProduto(db, lerArquivoProduto(arquivo), relogio)).produtoId;
   const { resultado } = await chamar('registrarQualificacao', { produtoId: mirante, prazoMeses: 6 });

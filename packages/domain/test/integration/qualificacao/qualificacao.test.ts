@@ -12,12 +12,12 @@ import {
   marcarInteresse,
   type DadosLeadInformados,
 } from '../../../src/index.ts';
+import { urlDoProduto } from '../../catalogo.ts';
 
 const db = criarDb(novoPool());
 const pool = novoPool();
 const relogio = relogioFixo(new Date('2026-12-01T12:00:00Z'));
-const carregar = (arquivo: string) =>
-  lerArquivoProduto(JSON.parse(readFileSync(new URL(`../../../catalogo/${arquivo}`, import.meta.url), 'utf8')));
+const carregar = (arquivo: string) => lerArquivoProduto(JSON.parse(readFileSync(urlDoProduto(arquivo), 'utf8')));
 
 let aurora: string; // objetivo, forma de pagamento, faixa de renda e região (Zona Sul); HIS-1 até 3 SM e MERC
 let mirante: string; // objetivo, forma de pagamento e prazo até 12 meses; faixa só se financiado

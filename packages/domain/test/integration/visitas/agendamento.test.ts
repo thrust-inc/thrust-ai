@@ -11,14 +11,14 @@ import {
   agendarVisita,
   alterarVisita,
 } from '../../../src/index.ts';
+import { urlDoProduto } from '../../catalogo.ts';
 
 const db = criarDb(novoPool());
 const pool = novoPool();
 // Segunda-feira, 30/11/2026, 12h em São Paulo. O Jardim Aurora recebe de segunda a sábado, das 9h às 18h.
 const T0 = new Date('2026-11-30T15:00:00Z');
 let relogio: ReturnType<typeof relogioFixo>;
-const arquivo = (nome: string) =>
-  lerArquivoProduto(JSON.parse(readFileSync(new URL(`../../../catalogo/${nome}`, import.meta.url), 'utf8')));
+const arquivo = (nome: string) => lerArquivoProduto(JSON.parse(readFileSync(urlDoProduto(nome), 'utf8')));
 let aurora: string;
 let mirante: string;
 let leadId: string;
