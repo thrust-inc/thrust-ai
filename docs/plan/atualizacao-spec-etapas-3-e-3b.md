@@ -97,6 +97,6 @@ O agente não diz que o valor muda com a renda nem cita faixas de renda. O siste
 
 As evals rodam no Torre Bela Vista, nas suítes de regras duras, qualificação, agendamento, núcleo agnóstico, marcação removida, curiosidade e estilo. Um caso pode partir de um estado inicial: a conversa anterior é roteirizada e passa pelo mesmo caminho dos turnos reais.
 
-## Em aberto
+## Persona
 
-A persona fora do agente (A31) fica para a etapa 3C: falta decidir o destino das regras de conduta que hoje estão na persona e se o agente identifica a persona pela conversa.
+A persona continua chegando ao agente pelo anúncio de origem. Sem anúncio identificado, vale a persona padrão do produto. O agente a trata como hipótese da campanha e registra a persona que a conversa mostra com `definirPerfilComprador`.
