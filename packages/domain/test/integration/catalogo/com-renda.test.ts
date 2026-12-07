@@ -87,7 +87,7 @@ test('com a renda informada, o item sai inteiro', async () => {
   const r = await tema('locacao_temporada');
   assert.ok(r.ok && r.tipo === 'tema');
   assert.match(r.itens[0]!.resposta ?? '', /temporada/i);
-  assert.doesNotMatch(JSON.stringify(r), CATEGORIAS, 'o texto ao lead não nomeia as categorias');
+  assert.doesNotMatch(JSON.stringify(r), CATEGORIAS, 'nem o texto nem o detalhe da política nomeiam as categorias');
   assert.equal(r.falta, undefined);
 });
 
@@ -103,7 +103,8 @@ test('renda recusada: o item não sai, e a orientação é não insistir', async
 test('tema com item comum e item com_renda: o comum sai, o outro espera a renda', async () => {
   await pool.query(
     `INSERT INTO "NotasProduto" (id, "produtoId", tipo, tema, titulo, texto, exposicao, "updatedAt")
-     VALUES (gen_random_uuid(), $1, 'fato', 'usos_permitidos', 'uso', 'O prédio é residencial.', 'reativo', now())`,
+     VALUES (gen_random_uuid(), $1, 'fato', 'usos_permitidos', 'uso', 'O prédio é residencial.', 'reativo', now()),
+            (gen_random_uuid(), $1, 'fato', 'usos_permitidos', 'temporada', 'Há unidades que aceitam temporada.', 'com_renda', now())`,
     [tbv],
   );
   const antes = await tema('usos_permitidos');

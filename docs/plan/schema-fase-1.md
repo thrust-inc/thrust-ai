@@ -333,6 +333,7 @@ erDiagram
     int prazoMaximoMeses
     string siteUrl
     string[] precoPlantaExige "A29, o que o lead informa antes do preço de uma planta; vazio = regra geral"
+    json assuntosReservados "o que o agente sabe e não diz ao lead: assunto, saber, dizer e termos vetados"
     string rotuloAtendente "A19"
     enum[] formatosAtendimento "A19, visita_presencial, reuniao_online"
     json criteriosQualificacao "A19, obrigatórios e condicionais"

@@ -629,6 +629,7 @@ model Produtos {
   prazoMaximoMeses      Int?
   siteUrl               String?
   precoPlantaExige      String[] // A29: o que o lead informa antes do preço de uma planta; vazio = regra geral
+  assuntosReservados    Json     @default("[]") // o que o agente sabe e não diz ao lead: assunto, saber, dizer, termos
   rotuloAtendente       String? // A19, ex.: "especialista do empreendimento"
   formatosAtendimento   FormatoAtendimento[]
   criteriosQualificacao Json? // A19: campos obrigatórios e condicionais da qualificação

@@ -6,6 +6,7 @@
 // Produto que não está ativo não é consultado (A24).
 import type { Cliente, Transacao } from '../base/index.ts';
 import type { ErroTool } from '../conversas/index.ts';
+import { acharTermoReservado, type AssuntoReservado } from './reservado.ts';
 
 type Leitor = Cliente | Transacao;
 type ItemComMarca = ItemProduto & { proativo: boolean; comRenda: boolean };
@@ -49,6 +50,8 @@ export interface ResumoProduto {
   };
   itens: ItemProduto[];
   temas: string[];
+  /** Assuntos reservados: o que o agente sabe e o que diz no lugar. Os termos vetados não vêm. */
+  reservado: Pick<AssuntoReservado, 'assunto' | 'saber' | 'dizer'>[];
 }
 
 export interface TemaProduto {
@@ -120,6 +123,21 @@ export async function consultarProduto(
           ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, trocarNoValor(x)]))
           : v;
 
+  // O detalhe da política não leva ao agente o rótulo que nomeia um assunto reservado (no Torre
+  // Bela Vista, o rótulo da categoria de unidade).
+  const reservados = produto.assuntosReservados as AssuntoReservado[];
+  const ehReservado = (v: unknown) => typeof v === 'string' && acharTermoReservado(reservados, v) !== null;
+  const semReservado = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.filter((x) => !ehReservado(x)).map(semReservado)
+      : typeof v === 'object' && v !== null
+        ? Object.fromEntries(
+            Object.entries(v)
+              .filter(([, x]) => !ehReservado(x))
+              .map(([k, x]) => [k, semReservado(x)]),
+          )
+        : v;
+
   const itens: ItemComMarca[] = [
     ...produto.notas
       .filter((n) => n.tema)
@@ -145,7 +163,7 @@ export async function consultarProduto(
         resposta: semResposta ? null : pol.textoCliente ? trocarCodigos(pol.textoCliente) : null,
         ...(semResposta
           ? { semResposta: true as const }
-          : { detalhes: trocarNoValor(valor) as Record<string, unknown> }),
+          : { detalhes: semReservado(trocarNoValor(valor)) as Record<string, unknown> }),
         proativo: pol.exposicao === 'proativo',
         comRenda: pol.exposicao === 'com_renda',
       };
@@ -204,5 +222,10 @@ export async function consultarProduto(
     },
     itens: itens.filter((i) => i.proativo).map(semMarca),
     temas,
+    reservado: reservados.map(({ assunto, saber, dizer }) => ({
+      assunto,
+      saber,
+      dizer,
+    })),
   };
 }

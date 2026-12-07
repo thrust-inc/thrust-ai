@@ -12,5 +12,7 @@ export type {
 } from './arquivo.ts';
 export { consultarProduto } from './consulta.ts';
 export type { ItemProduto, ResumoProduto, ResultadoConsulta } from './consulta.ts';
+export { acharTermoReservado, conferirAssuntosReservados } from './reservado.ts';
+export type { AssuntoReservado } from './reservado.ts';
 export { resolverAnuncio } from './anuncio.ts';
 export type { AnuncioResolvido, PersonaContexto } from './anuncio.ts';

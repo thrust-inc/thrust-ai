@@ -16,6 +16,7 @@ export type CodigoErroTool =
   | 'visita_nao_encontrada'
   | 'fora_do_horario'
   | 'fora_de_ordem'
+  | 'assunto_reservado'
   | 'parametro_invalido';
 
 export type ErroTool = { ok: false; codigo: CodigoErroTool; orientacao: string };

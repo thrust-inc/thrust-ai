@@ -2,6 +2,7 @@
 // grava. Função pura: confere o arquivo inteiro e recusa com todos os problemas.
 // O catálogo não tem status por item: item preenchido vale, e item em branco não tem resposta.
 // O que falta confirmar fica fora do catálogo (no Torre Bela Vista, no mapa de ingestão).
+import type { AssuntoReservado } from './reservado.ts';
 import {
   EstagioObra,
   Exposicao,
@@ -64,6 +65,8 @@ export interface CargaProduto {
     siteUrl: string | null;
     /** O que o lead precisa informar antes do preço de uma planta (A29). Vazio = regra geral. */
     precoPlantaExige: CampoQualificacao[];
+    /** O que o agente sabe e não diz ao lead. */
+    assuntosReservados: AssuntoReservado[];
   };
   tipologias: {
     codigo: string;
@@ -242,6 +245,15 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       if ((CAMPOS_QUALIFICACAO as readonly string[]).includes(x)) return [x as CampoQualificacao];
       problemas.push(`produto.precoPlantaExige[${i}]: campo desconhecido ${JSON.stringify(x)}`);
       return [];
+    }),
+    assuntosReservados: lista(p.assuntosReservados, 'produto.assuntosReservados').map((r, i) => {
+      const onde = `produto.assuntosReservados[${i}]`;
+      return {
+        assunto: texto(r, 'assunto', onde, true) ?? '',
+        saber: texto(r, 'saber', onde, true) ?? '',
+        dizer: texto(r, 'dizer', onde, true) ?? '',
+        termos: textos(r.termos, `${onde}.termos`),
+      };
     }),
   };
   if (!produto.faixasRenda.length) problemas.push('produto.faixasRenda: obrigatório');

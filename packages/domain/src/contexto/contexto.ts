@@ -62,7 +62,7 @@ async function resumo(db: Cliente | Transacao, produtoId: string, politicasDaPer
     const doTema = await consultarProduto(db, { produtoId, tema });
     if (doTema.ok && doTema.tipo === 'tema') itens.push(...doTema.itens.filter((i) => i.tipo === 'politica'));
   }
-  return { ...r.produto, itens, temas: r.temas };
+  return { ...r.produto, itens, temas: r.temas, reservado: r.reservado };
 }
 
 const CAMPOS_DADOS = [

@@ -95,7 +95,12 @@ test('assunto_reservado: a mensagem com termo vetado do produto não é enviada'
   await pool.query(`UPDATE "Produtos" SET "assuntosReservados" = $2::jsonb WHERE id = $1`, [
     aurora,
     JSON.stringify([
-      { assunto: 'lotes', saber: 'Há lotes com regra própria.', dizer: 'Diga que o consultor mostra.', termos: ['lote social'] },
+      {
+        assunto: 'lotes',
+        saber: 'Há lotes com regra própria.',
+        dizer: 'Diga que o consultor mostra.',
+        termos: ['lote social'],
+      },
     ]),
   ]);
   const { resultado } = await chamar('responder', { texto: 'Temos unidades de Lote Social também.' });

@@ -7,6 +7,7 @@ import {
   alterarVisita,
   buscarProdutos,
   comoDono,
+  conferirAssuntosReservados,
   consultarPrecoPlanta,
   consultarProduto,
   definirPerfilComprador,
@@ -25,6 +26,7 @@ import {
   type Db,
   type AcaoVisita,
   type DadosLeadInformados,
+  type ErroTool,
   type FichaProduto,
   type NomeTool,
   type QualificacaoCalculada,
@@ -155,8 +157,18 @@ const tools: Tool[] = [
       },
       ['texto'],
     ),
-    executar: (a, ctx) => {
+    executar: async (a, ctx) => {
       const categoria = texto(a, 'categoria');
+      const reservado = ctx.produtoAtivoId
+        ? await conferirAssuntosReservados(ctx.db.cliente(CTX_AGENTE), ctx.produtoAtivoId, texto(a, 'texto') ?? '')
+        : null;
+      if (reservado) {
+        return {
+          ok: false,
+          codigo: 'assunto_reservado',
+          orientacao: `A mensagem não foi enviada: "${reservado.termo}" é de um assunto reservado do produto (${reservado.assunto.assunto}), que não vai ao lead. Reescreva sem tocar nesse assunto. ${reservado.assunto.dizer}`,
+        } satisfies ErroTool;
+      }
       return responder(
         ctx.db,
         ctx.turno,
