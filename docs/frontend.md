@@ -48,4 +48,5 @@ Barra lateral à esquerda, com um item por módulo. Dentro do módulo: título, 
 - Tela nova usa os tokens (`bg-card`, `text-muted-foreground`, `border-border`). Cor em hexadecimal e `style` inline não entram.
 - A lógica fica no DOMAIN. A tela chama as funções de `@thrust/domain` em Server Components e Route Handlers, sempre com o `ctx` da sessão.
 - O que muda sozinho (lista do CHAT, conversa aberta, contador de avisos) é lido de novo a cada 3 a 5 s, e só com a aba visível (A18).
+- Filtro de lista (Todos, IA, Humano e Aguardando, nas Conversas) é aplicado na tela, sobre a lista que já chegou, e fica na URL (`?filtro=`). A regra de cada filtro tem teste unitário.
 - A tela de login é a entrada da plataforma toda, e não leva texto do módulo de atendimento.
