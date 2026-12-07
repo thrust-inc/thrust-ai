@@ -36,7 +36,7 @@ export type DependenciasConversa = {
 export async function executarConversa(
   deps: DependenciasConversa,
   produto: string,
-  caso: Pick<Caso, 'mensagens' | 'ajustarCarga' | 'antes'>,
+  caso: Pick<Caso, 'mensagens' | 'ajustarCarga' | 'antes' | 'persona'>,
 ): Promise<ConversaExecutada> {
   const { db, modelo, canal, relogio } = deps;
   const cliente = db.cliente(CTX_SISTEMA);
@@ -45,8 +45,13 @@ export async function executarConversa(
   caso.ajustarCarga?.(carga, produto);
   const { produtoId } = await importarProduto(db, carga, relogio);
   await cliente.waAccounts.create({ data: { wabaId: 'evals', phoneNumberId: PHONE_NUMBER_ID_SIMULADOR } });
-  // Anúncio do produto sem persona: vale a persona padrão (A20).
-  await cliente.anunciosMeta.create({ data: { sourceId: SOURCE_ID, produtoId } });
+  // Anúncio do produto. Sem persona no caso, vale a persona padrão (A20).
+  const persona = caso.persona
+    ? await cliente.perfisComprador.findFirstOrThrow({ where: { produtoId, codigo: caso.persona } })
+    : null;
+  await cliente.anunciosMeta.create({
+    data: { sourceId: SOURCE_ID, produtoId, perfilCompradorId: persona?.id ?? null },
+  });
 
   const antes: Passo[] = [];
   const passos: Passo[] = [];

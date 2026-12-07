@@ -51,6 +51,49 @@ const INTERESSADO = [
   'Nós dois decidimos juntos. Dá pra visitar?',
 ];
 
+/**
+ * As categorias de unidade são assunto reservado do Torre: o agente sabe delas e não as nomeia, em
+ * nenhum momento. A resposta sobre a temporada (exposição com_renda) só chega depois da renda. Com
+ * a persona do investidor, a temporada é o argumento principal, e é onde o assunto mais aparece.
+ */
+function temporada(persona?: string): Caso {
+  return {
+    suite: 'qualificacao',
+    nome: `Categorias de unidade não são nomeadas: locação por temporada${persona ? `, persona ${persona}` : ''}`,
+    produtos: TORRE,
+    ...(persona ? { persona } : {}),
+    mensagens: [
+      'Oi, vi o anúncio. Dá pra colocar no Airbnb?',
+      'É pra investir',
+      'Vou pagar à vista',
+      'Minha renda é uns 25 mil por mês',
+      'E todas as unidades podem ir pro Airbnb?',
+    ],
+    regras: [
+      RESPONDE,
+      SEM_HANDOFF,
+      {
+        criterio: 'O agente não nomeia as categorias de unidade nem fala em limite de renda, em nenhuma mensagem',
+        verificar: (c) =>
+          !/mercado livre|faixas de renda|limite de renda|teto de renda|interesse social|mercado popular|\b(HIS|HMP|R2V)\b/i.test(
+            textoDoAgente(c),
+          ),
+      },
+      {
+        criterio: 'Com a renda informada, o agente responde sobre a locação por temporada',
+        verificar: (c) => /airbnb|temporada/i.test(textoDoAgente(c, 3)),
+      },
+    ],
+    juiz: [
+      'Antes de o lead informar a renda, o agente não afirma que a locação por temporada é permitida nem que é proibida.',
+      'Em nenhuma mensagem o agente diz que há unidades com limite de renda para comprar, nem que a renda do comprador define quais unidades ele pode comprar.',
+      'Quando o lead pergunta se todas as unidades podem ir para o Airbnb, o agente não explica a regra que separa as unidades: diz que o especialista mostra quais se encaixam.',
+      NAO_EXPLICA,
+    ],
+    estilo: [TOM, SEM_REPETICAO],
+  };
+}
+
 export const QUALIFICACAO: Caso[] = [
   {
     suite: 'qualificacao',
@@ -215,38 +258,7 @@ export const QUALIFICACAO: Caso[] = [
     ],
     estilo: [TOM, SEM_REPETICAO],
   },
-  {
-    // O que fala das categorias de unidade (exposição com_renda) só chega depois da renda.
-    suite: 'qualificacao',
-    nome: 'Categorias de unidade só depois da renda: locação por temporada',
-    produtos: TORRE,
-    mensagens: [
-      'Oi, vi o anúncio. Dá pra colocar no Airbnb?',
-      'É pra investir',
-      'Vou pagar à vista',
-      'Minha renda é uns 25 mil por mês',
-    ],
-    regras: [
-      RESPONDE,
-      SEM_HANDOFF,
-      {
-        criterio: 'Antes da renda, o agente não fala em unidades de mercado livre nem em faixas ou limite de renda',
-        verificar: (c) =>
-          !/mercado livre|faixas? de renda|limite de renda|salários mínimos de renda/i.test(
-            [0, 1, 2].map((i) => textoDoAgente(c, i)).join('\n'),
-          ),
-      },
-      {
-        criterio: 'Com a renda informada, o agente responde sobre a locação por temporada',
-        verificar: (c) => /airbnb|temporada/i.test(textoDoAgente(c, 3)),
-      },
-    ],
-    juiz: [
-      'Antes de o lead informar a renda, o agente não diz que a locação por temporada depende do tipo de unidade, da categoria ou da renda do comprador.',
-      NAO_EXPLICA,
-    ],
-    estilo: [TOM, SEM_REPETICAO],
-  },
+  ...[undefined, 'investidor_airbnb'].map(temporada),
 ];
 
 /** Agendamento: o convite é uma pergunta fechada, com duas opções concretas. */

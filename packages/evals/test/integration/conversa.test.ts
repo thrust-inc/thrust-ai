@@ -82,6 +82,18 @@ test('quando o Controle trata a mensagem sozinho, como na confirmação do opt-o
   assert.equal(modelo.pedidos.length, 4, 'o modelo não roda no turno da confirmação');
 });
 
+test('o caso pode escolher a persona do anúncio de origem', async () => {
+  const modelo = modeloRoteirizado([[]], { uso: USO });
+  await executarConversa({ db, modelo, canal, relogio }, 'torre-bela-vista', {
+    mensagens: ['oi'],
+    persona: 'investidor_airbnb',
+  });
+  const { rows } = await db.pool.query(
+    `SELECT p.codigo FROM "AnunciosMeta" a JOIN "PerfisComprador" p ON p.id = a."perfilCompradorId"`,
+  );
+  assert.deepEqual(rows, [{ codigo: 'investidor_airbnb' }]);
+});
+
 test('antes: o estado inicial passa pelo caminho real, com o modelo roteirizado, e fica fora dos passos', async () => {
   const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi de novo!' } }], []], { uso: USO });
   const c = await executarConversa({ db, modelo, canal, relogio }, 'torre-bela-vista', {
