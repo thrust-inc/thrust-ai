@@ -6,3 +6,5 @@ export { listarVisitas, listarLeadsQualificados, LIMITE_LISTA_PAINEL } from './l
 export type { VisitaNaLista, LeadQualificado, LeadNaLista } from './listas.ts';
 export { listarConversas, obterConversa, assumirConversa, devolverAoAgente, responderComoHumano } from './chat.ts';
 export type { ConversaNaLista, ConversaAberta, MensagemDoChat, ErroChat } from './chat.ts';
+export { indicadoresDoAtendimento, inicioDoDia, FUSO_DA_EQUIPE, ESPERA_DESTACADA_MS } from './indicadores.ts';
+export type { IndicadoresDoAtendimento } from './indicadores.ts';
