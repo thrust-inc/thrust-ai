@@ -91,6 +91,32 @@ test('janela_fechada: responder com a janela de 24 h fechada', async () => {
   assert.equal(resultado.codigo, 'janela_fechada');
 });
 
+test('assunto_reservado: a mensagem com termo vetado do produto não é enviada', async () => {
+  await pool.query(`UPDATE "Produtos" SET "assuntosReservados" = $2::jsonb WHERE id = $1`, [
+    aurora,
+    JSON.stringify([
+      { assunto: 'lotes', saber: 'Há lotes com regra própria.', dizer: 'Diga que o consultor mostra.', termos: ['lote social'] },
+    ]),
+  ]);
+  const { resultado } = await chamar('responder', { texto: 'Temos unidades de Lote Social também.' });
+  assert.equal(resultado.codigo, 'assunto_reservado');
+  assert.match(resultado.orientacao, /não foi enviada/);
+  assert.match(resultado.orientacao, /Diga que o consultor mostra\./);
+  const { rows } = await pool.query(`SELECT 1 FROM "Mensagens" WHERE "conversaId" = $1 AND direcao = 'saida'`, [
+    conversaId,
+  ]);
+  assert.equal(rows.length, 0);
+});
+
+test('assunto_reservado: sem termo vetado, a mensagem sai', async () => {
+  await pool.query(`UPDATE "Produtos" SET "assuntosReservados" = $2::jsonb WHERE id = $1`, [
+    aurora,
+    JSON.stringify([{ assunto: 'lotes', saber: 'x', dizer: 'y', termos: ['lote social'] }]),
+  ]);
+  const { resultado } = await chamar('responder', { texto: 'Temos lotes de vários tamanhos.' });
+  assert.equal(resultado.ok, true);
+});
+
 test('opt_out: mensagem iniciada pela Thrust com opt-out', async () => {
   await pool.query(`UPDATE "Turns" SET trigger = 'nudge' WHERE id = $1`, [turno.turnId]);
   await pool.query(`UPDATE "Conversas" SET "dataOptOut" = $2 WHERE id = $1`, [conversaId, T0]);

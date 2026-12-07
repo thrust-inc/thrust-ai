@@ -55,6 +55,14 @@ test('o resumo não traz item com_renda nem fala das categorias, mas lista o tem
   assert.ok(r.temas.includes('locacao_temporada'));
 });
 
+test('o resumo traz os assuntos reservados para o agente saber, sem os termos vetados', async () => {
+  const r = await consultarProduto(cliente(), { produtoId: tbv });
+  assert.ok(r.ok && r.tipo === 'resumo');
+  assert.equal(r.reservado.length, 1);
+  assert.deepEqual(Object.keys(r.reservado[0]!).sort(), ['assunto', 'dizer', 'saber']);
+  assert.match(r.reservado[0]!.saber, /renda/i);
+});
+
 test('sem a renda do lead, o item com_renda não sai e a consulta diz que falta a renda', async () => {
   for (const comLead of [true, false]) {
     const r = await tema('locacao_temporada', comLead);
@@ -78,7 +86,8 @@ test('com a renda informada, o item sai inteiro', async () => {
   await lead(rendaInformada({ reais: 20000 }));
   const r = await tema('locacao_temporada');
   assert.ok(r.ok && r.tipo === 'tema');
-  assert.match(r.itens[0]!.resposta ?? '', /mercado livre/);
+  assert.match(r.itens[0]!.resposta ?? '', /temporada/i);
+  assert.doesNotMatch(JSON.stringify(r), CATEGORIAS, 'o texto ao lead não nomeia as categorias');
   assert.equal(r.falta, undefined);
 });
 

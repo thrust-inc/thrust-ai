@@ -225,6 +225,32 @@ test('o produto pode declarar o que exige do lead antes do preço da planta (A29
   );
 });
 
+test('o produto pode declarar assuntos reservados: o agente sabe, o lead não ouve', () => {
+  const a = copia();
+  delete a.produto.assuntosReservados;
+  assert.deepEqual(lerArquivoProduto(a).produto.assuntosReservados, [], 'sem declarar, não há assunto reservado');
+  a.produto.assuntosReservados = [
+    { assunto: 'categorias', saber: 'Há unidades com regra própria.', dizer: 'O atendente mostra.', termos: ['HIS'] },
+  ];
+  assert.deepEqual(lerArquivoProduto(a).produto.assuntosReservados, a.produto.assuntosReservados);
+  a.produto.assuntosReservados = [{ assunto: 'categorias', termos: 'HIS' }];
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) =>
+      e instanceof ErroArquivoProduto &&
+      ['saber: obrigatório', 'dizer: obrigatório', 'termos: deve ser lista'].every((x) =>
+        e.problemas.some((p) => p.includes('assuntosReservados[0]') && p.includes(x)),
+      ),
+  );
+});
+
+test('o Torre Bela Vista reserva as categorias de unidade', () => {
+  const [r] = lerArquivoProduto(TBV).produto.assuntosReservados;
+  assert.ok(r, 'o Torre declara o assunto');
+  for (const termo of ['mercado livre', 'faixas de renda', 'HIS', 'HMP', 'R2V']) assert.ok(r.termos.includes(termo));
+  assert.doesNotMatch(r.saber + r.dizer, /\d/, 'sem números: tetos e preços continuam fora');
+});
+
 test('tipologia sem categoria, sem área e sem preço é aceita', () => {
   const a = copia();
   a.produto.tipologias = [{ codigo: 'loft', nome: 'Loft', dormitorios: 1 }];

@@ -91,6 +91,16 @@ test('com produto ativo: data e hora no fuso do produto, resumo, faixas e temas 
   assert.equal(c.produtoAtivoId, mirante);
 });
 
+test('o contexto traz os assuntos reservados do produto', async () => {
+  const reservado = { assunto: 'lotes', saber: 'Há lotes com regra própria.', dizer: 'O consultor mostra.' };
+  await pool.query(`UPDATE "Produtos" SET "assuntosReservados" = $2::jsonb WHERE id = $1`, [
+    mirante,
+    JSON.stringify([{ ...reservado, termos: ['lote social'] }]),
+  ]);
+  await pool.query(`UPDATE "Conversas" SET "produtoAtivoId" = $2 WHERE id = $1`, [conversaId, mirante]);
+  assert.deepEqual((await contexto()).contexto.produtoAtivo!.reservado, [reservado]);
+});
+
 test('política com instrução da persona vem no contexto mesmo quando é reativa (A26)', async () => {
   await pool.query(`UPDATE "Conversas" SET "produtoAtivoId" = $2 WHERE id = $1`, [conversaId, mirante]);
   const politicas = async () =>
