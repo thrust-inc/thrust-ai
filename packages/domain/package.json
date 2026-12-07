@@ -9,6 +9,8 @@
   "scripts": {
     "generate": "prisma generate",
     "db:migrate": "node --env-file-if-exists=../../.env scripts/migrar.ts",
+    "db:studio": "node --env-file-if-exists=../../.env ../../node_modules/prisma/build/index.js studio",
+    "db:studio:staging": "NODE_EXTRA_CA_CERTS=../../ca-certificate.crt node --env-file=../../.env.staging ../../node_modules/prisma/build/index.js studio --port 5556",
     "catalogo:importar": "node --env-file-if-exists=../../.env scripts/importar-produtos.ts",
     "acesso:seed": "node --env-file-if-exists=../../.env scripts/semear-admin.ts",
     "acesso:senha": "node --env-file-if-exists=../../.env scripts/definir-senha.ts",

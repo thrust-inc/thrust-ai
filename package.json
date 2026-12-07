@@ -12,6 +12,8 @@
   "scripts": {
     "db:up": "docker compose up -d --wait",
     "db:migrate": "npm run db:migrate -w @thrust/domain",
+    "db:studio": "npm run db:studio -w @thrust/domain",
+    "db:studio:staging": "npm run db:studio:staging -w @thrust/domain",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test:unit": "npm run test:unit --workspaces --if-present",
