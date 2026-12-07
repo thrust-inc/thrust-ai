@@ -75,8 +75,9 @@ O agente não diz que o valor muda com a renda nem cita faixas de renda. O siste
 
 - **Tipologias (A29, A30):** uma tipologia por planta, área e categoria, com `areaM2`, `categoria`, `precoMin` e `vagas`. Saem `areaMinM2` e `areaMaxM2` da tipologia e `precoMin` da categoria.
 - **Sem status por item (A24):** item preenchido vale; item em branco não tem resposta. O produto só fica ativo quando está completo.
-- **Exposição:** além de proativo, reativo e interno, existe `com_renda`, para o item que fala das categorias de unidade.
-- **Resumo do produto:** vai no contexto de cada turno com as plantas e as áreas, sem preço de planta, categoria, vaga nem teto de renda.
+- **Exposição:** além de proativo, reativo e interno, existe `com_renda`, para o item que só vale para parte das unidades e por isso espera a renda do lead.
+- **Resumo do produto:** vai no contexto de cada turno com as plantas, as áreas e os assuntos reservados, sem preço de planta, categoria, vaga nem teto de renda.
+- **Assuntos reservados:** o produto declara o que o agente precisa saber e não diz ao lead (`assuntosReservados`): o que saber, o que dizer no lugar e os termos vetados. No Torre Bela Vista, são as categorias de unidade, que o agente não nomeia nem depois da renda.
 - **Um tema por assunto:** o tema de um fato ou de uma objeção que trata do assunto de uma política usa o nome da política.
 - **Produtos fictícios:** o Jardim Aurora e o Mirante do Rio são massa de teste e não entram no catálogo.
 
@@ -91,6 +92,7 @@ O agente não diz que o valor muda com a renda nem cita faixas de renda. O siste
 ## Runtime do agente
 
 - **Texto fora de `responder` (A27):** o lead não recebe. O runtime registra o texto e volta ao modelo uma vez, avisando que a mensagem não foi enviada.
+- **Assunto reservado na resposta:** a mensagem ao lead que traz um termo vetado do produto é recusada (`assunto_reservado`), com a orientação de reescrever.
 - **Consulta antes da resposta:** a consulta ao produto feita depois de responder é recusada, e a resposta escrita na mesma ida da consulta também, para o agente escrevê-la depois de ler o resultado.
 
 ## Evals
