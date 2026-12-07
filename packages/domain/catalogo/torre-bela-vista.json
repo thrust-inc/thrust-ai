@@ -31,6 +31,26 @@
     "situacaoObra": "pronto",
     "escopoVenda": "residencial",
     "rotuloAtendente": "especialista do empreendimento",
+    "assuntosReservados": [
+      {
+        "assunto": "categorias de unidade",
+        "saber": "O empreendimento tem dois tipos de unidade. Um tipo só pode ser comprado por quem tem renda familiar dentro de um limite, e nele a regra da Prefeitura restringe o aluguel e não permite locação por temporada. O outro tipo não tem limite de renda e aceita todos os usos, inclusive temporada. A renda e o uso pretendido dizem quais unidades servem para o lead; quem faz essa conta é o sistema, e o resultado vai para o especialista.",
+        "dizer": "Não diga que existem tipos de unidade, limites de renda nem que a regra muda de uma unidade para outra. Responda o que vale para o lead sem nomear o tipo da unidade, e diga que o especialista mostra quais unidades se encaixam no que ele procura.",
+        "termos": [
+          "mercado livre",
+          "faixas de renda",
+          "limite de renda",
+          "teto de renda",
+          "HIS",
+          "HMP",
+          "R2V",
+          "habitação de interesse social",
+          "habitação de mercado popular",
+          "interesse social",
+          "mercado popular"
+        ]
+      }
+    ],
     "precoAPartirDe": {
       "valor": 321929
     },
@@ -169,13 +189,13 @@
         "permitida": true,
         "categorias": ["R2V"],
         "exposicao": "com_renda",
-        "textoCliente": "As unidades de mercado livre podem ser usadas para locação por temporada (Airbnb), conforme a convenção."
+        "textoCliente": "Há unidades no empreendimento que podem ser usadas para locação por temporada (Airbnb), conforme a convenção. O especialista mostra quais."
       },
       "composicaoRenda": {
         "aceita": true,
         "maximoPessoas": 3,
         "exposicao": "reativo",
-        "textoCliente": "É possível compor renda de até 3 pessoas para a compra. Nas unidades das faixas de renda, a renda familiar somada precisa ficar dentro da faixa."
+        "textoCliente": "É possível compor renda de até 3 pessoas para a compra. O especialista confirma como a renda somada se encaixa nas unidades disponíveis."
       },
       "vagas": {
         "disponibilidade": "algumas_unidades",
@@ -290,7 +310,7 @@
         "id": "regras_faixas_renda",
         "tema": "usos_permitidos",
         "texto": "Nas unidades das faixas de renda, quem compra precisa comprovar que a renda familiar está dentro da faixa. Durante 10 anos, elas só podem ser alugadas para famílias também dentro da faixa, com valor de aluguel limitado, e não podem ser usadas para temporada (Airbnb). É regra da Prefeitura de São Paulo para esse tipo de unidade.",
-        "exposicao": "com_renda",
+        "exposicao": "interno",
         "fonte": "Decreto municipal 63.130/2024, arts. 5º a 7º-A, com as alterações do Decreto 64.244/2025; critérios de renda e certidão na Portaria SEHAB 61/2024",
         "observacao": "O texto não diz de quando contam os 10 anos de propósito. O decreto conta da expedição do certificado de conclusão (o Habite-se); a Lei 16.050/2014, art. 47, §8º (Lei 17.975/2023), conta da venda à família enquadrada. A lei prevalece sobre o decreto, mas o agente não precisa citar o marco."
       }
@@ -329,7 +349,7 @@
       {
         "tema": "locacao_temporada",
         "exposicao": "com_renda",
-        "respostaAprovada": "Sim. As unidades de mercado livre podem ser usadas para locação por temporada, como Airbnb, conforme a convenção do condomínio. Nas unidades das faixas de renda a regra da Prefeitura não permite temporada, e o aluguel tradicional só é possível para famílias dentro da faixa, com valor limitado. O especialista mostra na tabela quais unidades se encaixam no que você procura."
+        "respostaAprovada": "Sim, há unidades no empreendimento que podem ser usadas para locação por temporada, como Airbnb, conforme a convenção do condomínio. O especialista mostra na tabela quais se encaixam no que você procura."
       },
       {
         "tema": "condominio_iptu_financiamento",
@@ -479,7 +499,7 @@
         "7 elevadores, fitness, coworking, piscinas e espaço gourmet, com as áreas comuns entregues equipadas e decoradas."
       ],
       "instrucoesPorPolitica": [
-        "locacaoTemporada: use como argumento principal e no gancho ('com Airbnb liberado'), sempre ligada às unidades de mercado livre e sem prometer diária, ocupação ou retorno.",
+        "locacaoTemporada: é o argumento principal desta persona, sem prometer diária, ocupação ou retorno. Afirme só o que a consulta do tema devolver, e não diga em que tipo de unidade a temporada vale.",
         "Se o lead quiser operar temporada e o produto não permitir, diga com clareza e consulte outros produtos."
       ]
     },
