@@ -1,6 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatarData, formatarDataHora, formatarHora, formatarTelefone, inicial } from '../../lib/formato.ts';
+import {
+  formatarData,
+  formatarDataHora,
+  formatarDuracao,
+  formatarHora,
+  formatarPercentual,
+  formatarTelefone,
+  inicial,
+} from '../../lib/formato.ts';
 
 const SABADO_10H_SP = new Date('2026-12-05T13:00:00Z');
 
@@ -29,4 +37,17 @@ test('a inicial do avatar vem do nome, e sem nome é um ponto de interrogação'
   assert.equal(inicial(' marina souza'), 'M');
   assert.equal(inicial(null), '?');
   assert.equal(inicial('  '), '?');
+});
+
+test('a duração sai curta, em segundos, minutos ou horas, e sem valor é um travessão', () => {
+  assert.equal(formatarDuracao(45), '45s');
+  assert.equal(formatarDuracao(130), '2m10s');
+  assert.equal(formatarDuracao(3900), '1h05m');
+  assert.equal(formatarDuracao(null), '—');
+});
+
+test('o percentual é inteiro, e sem valor é um travessão', () => {
+  assert.equal(formatarPercentual(0.875), '88%');
+  assert.equal(formatarPercentual(0), '0%');
+  assert.equal(formatarPercentual(null), '—');
 });

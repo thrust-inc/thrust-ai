@@ -18,7 +18,7 @@ export default async function PaginaSemAcesso() {
         <p className="text-sm leading-relaxed text-muted-foreground">
           Seu usuário entrou, mas ainda não está ligado a uma empresa no painel. Fale com quem administra o painel.
         </p>
-        <BotaoSair />
+        <BotaoSair comTexto />
       </div>
     </main>
   );

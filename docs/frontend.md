@@ -34,9 +34,14 @@ Vêm das apresentações de features do site (agente de campanhas, atendimento, 
 | `Bolha` e `Digitando` | Conversa. `nosso` é o lado de quem está na tela (preto, à direita) e `deles`, o outro (cinza, à esquerda). No CHAT, o nosso lado é o agente e a equipe. No simulador, é o lead. |
 | `Ponto` | Indicador pulsante: algo acontece agora ou espera alguém. |
 | `FaixaMetricas` | Números lado a lado no topo de uma lista. |
-| `CabecalhoPagina` | Rótulo, título e linha de apoio de uma página. |
-| `Navegacao` | Navegação do topo, com o contador de avisos não vistos. |
+| `BarraLateral` | Marca, módulos da plataforma e, embaixo, quem está logado com o botão de sair. Em tela pequena vira uma faixa no topo. |
+| `Indicadores` | Cards de números do dia no topo de um módulo: rótulo, valor e legenda. A borda de atenção marca o que pede ação. |
+| `Abas` | Abas de um módulo, abaixo dos indicadores, com o contador de avisos não vistos. Cada aba é uma rota. |
 | `Marca` | A palavra "thrust" como no site. |
+
+## Estrutura de um módulo
+
+Barra lateral à esquerda, com um item por módulo. Dentro do módulo: título, cards de indicadores e abas, nessa ordem. O Atendimento (`/atendimento`) é o primeiro, com as abas Conversas, Visitas, Leads e, quando ligado, Simulador.
 
 ## Convenções
 

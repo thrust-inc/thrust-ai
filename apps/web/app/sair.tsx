@@ -1,8 +1,10 @@
 'use client';
 import { useState } from 'react';
+import { LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
-export function BotaoSair() {
+/** Sair do painel. Na barra lateral é só o ícone; na tela de sem acesso, o botão com texto. */
+export function BotaoSair({ comTexto = false }: { comTexto?: boolean }) {
   const [saindo, setSaindo] = useState(false);
 
   async function sair() {
@@ -15,9 +17,16 @@ export function BotaoSair() {
     window.location.assign('/login');
   }
 
+  if (comTexto) {
+    return (
+      <Button type="button" variant="outline" size="sm" onClick={sair} disabled={saindo}>
+        Sair
+      </Button>
+    );
+  }
   return (
-    <Button type="button" variant="outline" size="sm" onClick={sair} disabled={saindo}>
-      Sair
+    <Button type="button" variant="ghost" size="icon-sm" onClick={sair} disabled={saindo} aria-label="Sair">
+      <LogOut strokeWidth={1.5} />
     </Button>
   );
 }

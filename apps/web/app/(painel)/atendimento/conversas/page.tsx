@@ -1,6 +1,6 @@
 import { listarConversas, relogioDoSistema } from '@thrust/domain';
-import { db } from '../../../lib/db.ts';
-import { exigirSessao } from '../../../lib/sessao.ts';
+import { db } from '../../../../lib/db.ts';
+import { exigirSessao } from '../../../../lib/sessao.ts';
 import { Chat } from './chat.tsx';
 import { comoJson } from './tipos.ts';
 

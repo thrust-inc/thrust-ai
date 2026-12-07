@@ -77,8 +77,7 @@ export function Simulador() {
     <main className="grid gap-8 lg:grid-cols-[minmax(0,20rem)_minmax(0,28rem)] lg:items-start lg:justify-center">
       <section className="space-y-5">
         <div className="space-y-2">
-          <p className="label-mono text-muted-foreground">Simulador</p>
-          <h1 className="text-3xl leading-[1.05]">Converse como o lead.</h1>
+          <h2 className="font-display text-2xl leading-tight tracking-tight">Converse como o lead.</h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
             A mensagem entra pelo mesmo caminho do WhatsApp, sem passar pela Meta.
           </p>

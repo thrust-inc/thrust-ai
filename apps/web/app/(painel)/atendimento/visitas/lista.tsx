@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronDown } from 'lucide-react';
-import { EVENTO_AVISOS } from '@/components/painel/navegacao';
+import { EVENTO_AVISOS } from '@/components/painel/avisos';
 import { Ponto } from '@/components/painel/ponto';
 import { Badge } from '@/components/ui/badge';
 import { formatarDataHora, formatarTelefone } from '@/lib/formato';

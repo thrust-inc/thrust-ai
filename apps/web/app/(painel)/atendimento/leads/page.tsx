@@ -1,10 +1,9 @@
 import { listarLeadsQualificados } from '@thrust/domain';
-import { CabecalhoPagina } from '@/components/painel/cabecalho-pagina';
 import { FaixaMetricas } from '@/components/painel/faixa-metricas';
 import { Badge } from '@/components/ui/badge';
 import { formatarData, formatarDataHora, formatarTelefone } from '@/lib/formato';
-import { db } from '../../../lib/db.ts';
-import { exigirSessao } from '../../../lib/sessao.ts';
+import { db } from '../../../../lib/db.ts';
+import { exigirSessao } from '../../../../lib/sessao.ts';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Leads qualificados — Thrust' };
@@ -20,10 +19,7 @@ export default async function PaginaLeads() {
   const comVisita = leads.filter((l) => l.visitaEm).length;
 
   return (
-    <main className="space-y-8">
-      <CabecalhoPagina rotulo="Leads qualificados" titulo="Prontos para o repasse.">
-        Quem o agente qualificou, com o produto, a persona e o resumo da conversa.
-      </CabecalhoPagina>
+    <main>
       <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
         <FaixaMetricas
           className="border-b border-border"

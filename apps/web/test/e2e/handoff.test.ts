@@ -107,21 +107,21 @@ test('o handoff aparece no topo do CHAT, a equipe responde e devolve ao agente',
   await pagina.getByLabel('E-mail').fill(ADMIN.email);
   await pagina.getByLabel('Senha').fill(ADMIN.senha);
   await pagina.getByRole('button', { name: 'Entrar' }).click();
-  await pagina.waitForURL(`${BASE}/conversas`);
+  await pagina.waitForURL(`${BASE}/atendimento/conversas`);
 
   // No topo, a conversa que espera a equipe, com o aviso que ninguém abriu.
-  const itens = pagina.locator('aside li');
+  const itens = pagina.getByRole('complementary', { name: 'Lista de conversas' }).locator('li');
   await itens.first().getByText('Marina').waitFor();
   assert.equal(await itens.count(), 2);
   assert.match(await itens.nth(0).innerText(), /Marina[\s\S]*Com a equipe/i);
   assert.match(await itens.nth(1).innerText(), /Paulo[\s\S]*Com o agente/i);
   await itens.nth(0).getByLabel('1 aviso não visto').waitFor();
-  const naNavegacao = pagina.getByRole('navigation', { name: 'Principal' }).getByLabel('1 aviso não visto');
+  const naNavegacao = pagina.getByRole('navigation', { name: 'Atendimento' }).getByLabel('1 aviso não visto');
   await naNavegacao.waitFor();
 
   // Abrir a conversa marca o aviso como visto, por quem abriu.
   await itens.nth(0).getByRole('link').click();
-  await pagina.waitForURL(`${BASE}/conversas/${conversaId}`);
+  await pagina.waitForURL(`${BASE}/atendimento/conversas/${conversaId}`);
   const conversa = pagina.getByRole('region', { name: 'Conversa' });
   await conversa.getByText('quero falar com uma pessoa, isso está demorando demais').waitFor();
   await naNavegacao.waitFor({ state: 'detached' });

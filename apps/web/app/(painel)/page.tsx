@@ -3,8 +3,8 @@ import { exigirSessao } from '../../lib/sessao.ts';
 
 export const dynamic = 'force-dynamic';
 
-// O painel abre no CHAT: é onde aparece primeiro quem está esperando a equipe.
+// Hoje a plataforma tem um módulo só, e o painel abre nele.
 export default async function Inicio() {
   await exigirSessao();
-  redirect('/conversas');
+  redirect('/atendimento');
 }

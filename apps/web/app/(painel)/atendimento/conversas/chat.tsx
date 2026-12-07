@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { Bolha, Digitando } from '@/components/painel/bolha';
 import { CabecalhoPainel } from '@/components/painel/cabecalho-painel';
-import { EVENTO_AVISOS } from '@/components/painel/navegacao';
+import { EVENTO_AVISOS } from '@/components/painel/avisos';
 import { Ponto } from '@/components/painel/ponto';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -111,10 +111,13 @@ export function Chat({
   const esperando = lista.filter((c) => c.status === 'com_humano').length;
 
   return (
-    <main className="grid h-[calc(100dvh-8.5rem)] grid-cols-[minmax(0,1fr)] min-h-[30rem] overflow-hidden rounded-2xl border border-border bg-card shadow-soft md:h-[calc(100dvh-9.5rem)] md:grid-cols-[22rem_minmax(0,1fr)]">
-      <aside className={cn('flex min-h-0 min-w-0 flex-col border-border md:border-r', conversa && 'max-md:hidden')}>
+    <div className="grid h-[min(42rem,calc(100dvh-7rem))] min-h-[30rem] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-border bg-card shadow-soft md:grid-cols-[20rem_minmax(0,1fr)]">
+      <aside
+        aria-label="Lista de conversas"
+        className={cn('flex min-h-0 min-w-0 flex-col border-border md:border-r', conversa && 'max-md:hidden')}
+      >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <h1 className="text-xl leading-tight">Conversas</h1>
+          <h2 className="text-xl leading-tight">Conversas</h2>
           {esperando > 0 && (
             <span className="label-mono flex items-center gap-1.5">
               <Ponto tom="atencao" />
@@ -142,7 +145,7 @@ export function Chat({
           </p>
         </div>
       )}
-    </main>
+    </div>
   );
 }
 
@@ -151,7 +154,7 @@ function ItemDaLista({ conversa: c, aberta }: { conversa: ConversaDaLista; abert
   return (
     <li>
       <Link
-        href={`/conversas/${c.id}`}
+        href={`/atendimento/conversas/${c.id}`}
         aria-current={aberta ? 'page' : undefined}
         className={cn(
           'flex items-start gap-3 px-5 py-3.5 transition-colors hover:bg-surface/60',
@@ -201,14 +204,16 @@ function Conversa({
 }) {
   const [texto, setTexto] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const fim = useRef<HTMLDivElement>(null);
+  const rolagem = useRef<HTMLDivElement>(null);
   const comEquipe = conversa.status === 'com_humano';
   const podeAssumir = permissoes.includes('conversas.assumir');
   const podeResponder = permissoes.includes('conversas.responder');
 
   const total = conversa.mensagens.length;
   useEffect(() => {
-    fim.current?.scrollIntoView({ block: 'end' });
+    // Rola só a área das mensagens: scrollIntoView rolaria a página inteira.
+    const area = rolagem.current;
+    if (area) area.scrollTop = area.scrollHeight;
   }, [total, conversa.id]);
 
   async function acao(caminho: string, corpo?: unknown): Promise<boolean> {
@@ -277,7 +282,7 @@ function Conversa({
         className="max-md:px-3"
       >
         <Button asChild variant="ghost" size="icon-sm" className="order-first md:hidden">
-          <Link href="/conversas" aria-label="Voltar para a lista">
+          <Link href="/atendimento/conversas" aria-label="Voltar para a lista">
             <ArrowLeft strokeWidth={1.5} />
           </Link>
         </Button>
@@ -293,13 +298,12 @@ function Conversa({
         )}
       </CabecalhoPainel>
 
-      <div aria-live="polite" className="min-h-0 flex-1 overflow-y-auto bg-surface/60 p-4 md:px-6">
+      <div ref={rolagem} aria-live="polite" className="min-h-0 flex-1 overflow-y-auto bg-surface/60 p-4 md:px-6">
         <div className="flex min-h-full flex-col justify-end gap-2">
           {conversa.mensagens.map((m) => (
             <Mensagem key={m.id} mensagem={m} />
           ))}
           {conversa.digitando && <Digitando lado="nosso" />}
-          <div ref={fim} />
         </div>
       </div>
 

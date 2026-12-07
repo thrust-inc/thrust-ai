@@ -1,8 +1,7 @@
 import { listarVisitas } from '@thrust/domain';
-import { CabecalhoPagina } from '@/components/painel/cabecalho-pagina';
 import { FaixaMetricas } from '@/components/painel/faixa-metricas';
-import { db } from '../../../lib/db.ts';
-import { exigirSessao } from '../../../lib/sessao.ts';
+import { db } from '../../../../lib/db.ts';
+import { exigirSessao } from '../../../../lib/sessao.ts';
 import { ListaDeVisitas, type VisitaDaTela } from './lista.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -26,10 +25,7 @@ export default async function PaginaVisitas() {
   const agendadas = visitas.filter((v) => v.status === 'agendada').length;
 
   return (
-    <main className="space-y-8">
-      <CabecalhoPagina rotulo="Visitas" titulo="Quem vem ao plantão.">
-        As visitas novas ficam destacadas até alguém da equipe abrir.
-      </CabecalhoPagina>
+    <main>
       <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
         <FaixaMetricas
           className="border-b border-border"

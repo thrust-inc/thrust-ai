@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation';
 import { listarConversas, obterConversa, relogioDoSistema } from '@thrust/domain';
-import { ehUuid } from '../../../../lib/api.ts';
-import { db } from '../../../../lib/db.ts';
-import { exigirSessao } from '../../../../lib/sessao.ts';
+import { ehUuid } from '../../../../../lib/api.ts';
+import { db } from '../../../../../lib/db.ts';
+import { exigirSessao } from '../../../../../lib/sessao.ts';
 import { Chat } from '../chat.tsx';
 import { comoJson } from '../tipos.ts';
 
