@@ -187,9 +187,10 @@ const tools: Tool[] = [
   },
   {
     nome: 'definirPerfilComprador',
-    descricao: 'Registra a persona que a conversa mostra (personaObservada), pelo código de uma persona do produto.',
+    descricao:
+      'Define a persona do lead (personaDoLead), pelo código de uma das personas do contexto, a partir do que ele contou. Chame de novo se a conversa mostrar outra.',
     parametros: schema(
-      { perfil: { type: 'string', description: 'Código da persona do produto.' }, produtoId: PRODUTO_ID },
+      { perfil: { type: 'string', description: 'Código de uma persona do produto ativo.' }, produtoId: PRODUTO_ID },
       ['perfil'],
     ),
     executar: async (a, ctx) => {
