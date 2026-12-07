@@ -1,0 +1,205 @@
+import { before, beforeEach, after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
+import { apagarJobs, criarCanal, conversaDoLead, jobsDa, mensagensDa, receberTexto } from '../conversa.ts';
+import { ctxAdmin, inserirAviso, inserirLeadComConversa } from './apoio.ts';
+import {
+  criarDb,
+  relogioFixo,
+  assumirConversa,
+  devolverAoAgente,
+  responderComoHumano,
+  listarConversas,
+  obterConversa,
+  ErroSemPermissao,
+  JANELA_MS,
+  LIMITE_TEXTO_RESPOSTA,
+  type CtxUsuario,
+} from '../../../src/index.ts';
+
+const db = criarDb(novoPool());
+const pool = novoPool();
+const T0 = new Date('2026-12-01T12:00:00Z');
+let relogio: ReturnType<typeof relogioFixo>;
+let canal: Awaited<ReturnType<typeof criarCanal>>;
+let ctx: CtxUsuario;
+let conversaId: string;
+
+before(recriarBanco);
+beforeEach(async () => {
+  await limparTabelas(pool);
+  canal = await criarCanal(pool);
+  relogio = relogioFixo(T0);
+  ctx = await ctxAdmin(db, relogio);
+  await receberTexto(db, relogio, 'quero falar com uma pessoa');
+  conversaId = (await conversaDoLead(pool)).id;
+  await apagarJobs(pool);
+});
+after(async () => {
+  await Promise.all([db.fechar(), pool.end()]);
+});
+
+const status = async () => (await conversaDoLead(pool)).status as string;
+const comHumano = () => pool.query(`UPDATE "Conversas" SET status = 'com_humano' WHERE id = $1`, [conversaId]);
+async function eventos(tipo: string) {
+  return (await pool.query(`SELECT ator, "userId", "entidadeId" FROM "Eventos" WHERE tipo = $1`, [tipo])).rows;
+}
+
+test('assumir leva a conversa ativa para com_humano e grava em Eventos quem assumiu', async () => {
+  const r = await assumirConversa(db, ctx, conversaId, relogio);
+  assert.deepEqual(r, { ok: true });
+  assert.equal(await status(), 'com_humano');
+  assert.deepEqual(await eventos('conversa_assumida'), [
+    { ator: 'usuario', userId: ctx.userId, entidadeId: conversaId },
+  ]);
+});
+
+test('assumir uma conversa que já está com a equipe é recusado e não grava outro Evento', async () => {
+  await comHumano();
+  const r = await assumirConversa(db, ctx, conversaId, relogio);
+  assert.deepEqual(r, { ok: false, codigo: 'estado_invalido' });
+  assert.deepEqual(await eventos('conversa_assumida'), []);
+});
+
+test('devolver leva a conversa de com_humano para ativa e grava em Eventos quem devolveu', async () => {
+  await comHumano();
+  const r = await devolverAoAgente(db, ctx, conversaId, relogio);
+  assert.deepEqual(r, { ok: true });
+  assert.equal(await status(), 'ativa');
+  assert.deepEqual(await eventos('conversa_devolvida'), [
+    { ator: 'usuario', userId: ctx.userId, entidadeId: conversaId },
+  ]);
+});
+
+test('devolver uma conversa que está com o agente é recusado', async () => {
+  const r = await devolverAoAgente(db, ctx, conversaId, relogio);
+  assert.deepEqual(r, { ok: false, codigo: 'estado_invalido' });
+  assert.equal(await status(), 'ativa');
+});
+
+test('resposta humana aceita grava a mensagem com origem humano, pendente, e enfileira o envio', async () => {
+  await comHumano();
+  const r = await responderComoHumano(db, ctx, conversaId, '  Oi, Marina! Aqui é da equipe.  ', relogio);
+  assert.ok(r.ok);
+  const saida = await mensagensDa(pool, conversaId, 'saida');
+  assert.deepEqual(
+    saida.map((m) => [m.id, m.origem, m.texto, m.status, m.turnId]),
+    [[r.mensagemId, 'humano', 'Oi, Marina! Aqui é da equipe.', 'pendente', null]],
+  );
+  assert.deepEqual(
+    (await jobsDa(pool, 'enviarMensagem')).map((j) => j.payload),
+    [{ mensagemId: r.mensagemId }],
+  );
+  assert.deepEqual(await eventos('resposta_humana'), [{ ator: 'usuario', userId: ctx.userId, entidadeId: conversaId }]);
+});
+
+test('resposta humana com a janela de 24 h fechada é bloqueada e nada é gravado', async () => {
+  await comHumano();
+  relogio.avancar(JANELA_MS);
+  const r = await responderComoHumano(db, ctx, conversaId, 'Oi!', relogio);
+  assert.deepEqual(r, { ok: false, codigo: 'janela_fechada' });
+  assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0);
+  assert.equal((await jobsDa(pool, 'enviarMensagem')).length, 0);
+});
+
+test('um minuto antes de a janela fechar, a resposta humana ainda sai', async () => {
+  await comHumano();
+  relogio.avancar(JANELA_MS - 60_000);
+  assert.ok((await responderComoHumano(db, ctx, conversaId, 'Oi!', relogio)).ok);
+});
+
+test('a equipe só responde na conversa que está com ela', async () => {
+  const r = await responderComoHumano(db, ctx, conversaId, 'Oi!', relogio);
+  assert.deepEqual(r, { ok: false, codigo: 'estado_invalido' });
+  assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0);
+});
+
+test('texto vazio ou maior que o limite do WhatsApp é recusado', async () => {
+  await comHumano();
+  assert.deepEqual(await responderComoHumano(db, ctx, conversaId, '   ', relogio), {
+    ok: false,
+    codigo: 'parametro_invalido',
+  });
+  assert.deepEqual(await responderComoHumano(db, ctx, conversaId, 'a'.repeat(LIMITE_TEXTO_RESPOSTA + 1), relogio), {
+    ok: false,
+    codigo: 'parametro_invalido',
+  });
+});
+
+test('sem a permissão, assumir, devolver e responder são recusados', async () => {
+  await comHumano();
+  const soVe: CtxUsuario = { ...ctx, permissoes: ['alertas.ver'] };
+  await assert.rejects(responderComoHumano(db, soVe, conversaId, 'Oi!', relogio), ErroSemPermissao);
+  await assert.rejects(devolverAoAgente(db, soVe, conversaId, relogio), ErroSemPermissao);
+  await pool.query(`UPDATE "Conversas" SET status = 'ativa'`);
+  await assert.rejects(assumirConversa(db, soVe, conversaId, relogio), ErroSemPermissao);
+});
+
+test('o tenant vem do ctx: conversa de lead a que o tenant não tem acesso não é lida nem alterada', async () => {
+  await comHumano();
+  const daIncorporadora: CtxUsuario = { ...ctx, tenantId: canal.tenantId };
+  assert.deepEqual(await listarConversas(db, daIncorporadora, relogio), []);
+  assert.equal(await obterConversa(db, daIncorporadora, conversaId, relogio), null);
+  assert.deepEqual(await responderComoHumano(db, daIncorporadora, conversaId, 'Oi!', relogio), {
+    ok: false,
+    codigo: 'nao_encontrada',
+  });
+  assert.deepEqual(await devolverAoAgente(db, daIncorporadora, conversaId, relogio), {
+    ok: false,
+    codigo: 'nao_encontrada',
+  });
+  assert.equal(await status(), 'com_humano');
+
+  // Com o acesso concedido ao tenant, a conversa aparece.
+  const leadId = (await conversaDoLead(pool)).leadId;
+  await pool.query(
+    `INSERT INTO "AcessosLead" (id, "leadId", "tenantId", motivo, "produtoId", "updatedAt") VALUES (gen_random_uuid(), $1, $2, 'agendou', $3, now())`,
+    [leadId, canal.tenantId, canal.produtoId],
+  );
+  assert.equal((await listarConversas(db, daIncorporadora, relogio)).length, 1);
+});
+
+test('a lista traz as conversas com a equipe no topo, com o contador de avisos de handoff não vistos', async () => {
+  const outra = await inserirLeadComConversa(pool, canal.waAccountId, '5511999990001', 'Paulo');
+  await pool.query(`UPDATE "Conversas" SET "dataUltimaEntrada" = $2 WHERE id = $1`, [
+    outra.conversaId,
+    new Date(T0.getTime() + 3600_000),
+  ]);
+  await comHumano();
+  await inserirAviso(pool, { tenantId: ctx.tenantId, conversaId, tipo: 'handoff' });
+  await inserirAviso(pool, { tenantId: ctx.tenantId, conversaId, tipo: 'handoff' });
+
+  const lista = await listarConversas(db, ctx, relogio);
+  assert.deepEqual(
+    lista.map((c) => [c.id, c.status, c.avisosNaoVistos]),
+    [
+      [conversaId, 'com_humano', 2],
+      [outra.conversaId, 'ativa', 0],
+    ],
+  );
+  assert.equal(lista[0]?.lead.nome, 'Marina');
+  assert.equal(lista[0]?.ultimaMensagem?.texto, 'quero falar com uma pessoa');
+  assert.equal(lista[0]?.janelaAberta, true);
+});
+
+test('a conversa aberta traz as mensagens na ordem, a hora em que a janela fecha e se dá para responder', async () => {
+  await comHumano();
+  const r = await responderComoHumano(db, ctx, conversaId, 'Oi, Marina!', relogio);
+  assert.ok(r.ok);
+
+  let c = await obterConversa(db, ctx, conversaId, relogio);
+  assert.equal(c?.status, 'com_humano');
+  assert.deepEqual(
+    c?.mensagens.map((m) => [m.direcao, m.origem, m.texto]),
+    [
+      ['entrada', 'lead', 'quero falar com uma pessoa'],
+      ['saida', 'humano', 'Oi, Marina!'],
+    ],
+  );
+  assert.deepEqual(c?.janelaFechaEm, new Date(T0.getTime() + JANELA_MS));
+  assert.equal(c?.janelaAberta, true);
+
+  relogio.avancar(JANELA_MS);
+  c = await obterConversa(db, ctx, conversaId, relogio);
+  assert.equal(c?.janelaAberta, false);
+});
