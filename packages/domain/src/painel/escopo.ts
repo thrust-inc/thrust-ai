@@ -24,3 +24,15 @@ export async function filtroDeProduto(db: Db, ctx: CtxUsuario): Promise<{ produt
   const tenant = await db.cliente().tenants.findUnique({ where: { id: ctx.tenantId }, select: { tipo: true } });
   return tenant?.tipo === 'plataforma' ? {} : { produto: { tenantId: ctx.tenantId } };
 }
+
+/**
+ * Filtro das conversas. A equipe da Thrust vê todas. Os outros tenants veem só as conversas
+ * dos leads a que têm acesso (AcessosLead).
+ */
+export async function filtroDeConversa(
+  db: Db,
+  ctx: CtxUsuario,
+): Promise<{ lead?: { acessos: { some: { tenantId: string } } } }> {
+  const tenant = await db.cliente().tenants.findUnique({ where: { id: ctx.tenantId }, select: { tipo: true } });
+  return tenant?.tipo === 'plataforma' ? {} : { lead: { acessos: { some: { tenantId: ctx.tenantId } } } };
+}

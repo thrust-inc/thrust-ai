@@ -4,3 +4,5 @@ export { contarAvisosNaoVistos, marcarAvisosVistos } from './avisos.ts';
 export type { AvisosNaoVistos, AlvoDoAviso } from './avisos.ts';
 export { listarVisitas, listarLeadsQualificados, LIMITE_LISTA_PAINEL } from './listas.ts';
 export type { VisitaNaLista, LeadQualificado, LeadNaLista } from './listas.ts';
+export { listarConversas, obterConversa, assumirConversa, devolverAoAgente, responderComoHumano } from './chat.ts';
+export type { ConversaNaLista, ConversaAberta, MensagemDoChat, ErroChat } from './chat.ts';
