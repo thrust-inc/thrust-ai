@@ -450,7 +450,7 @@ erDiagram
     string sourceId UK "plano, id do anúncio no referral"
     string nome "A20, ex.: servidor_c03"
     string produtoId FK "A20, vazio = anúncio desconhecido"
-    string perfilCompradorId FK "A20, vazio = persona padrão"
+    string perfilCompradorId FK "A20, persona que o anúncio mirava; vazio = sem persona"
     string gancho "A20"
     string textoAnuncio "A20"
     string cta "A20"
@@ -475,7 +475,7 @@ erDiagram
   Leads ||--o| DadosLead : ""
   Leads ||--o{ Qualificacoes : ""
   Produtos ||--o{ Qualificacoes : ""
-  PerfisComprador |o--o{ Qualificacoes : "persona observada, FK composta com produtoId"
+  PerfisComprador |o--o{ Qualificacoes : "persona do lead, definida pelo agente, FK composta com produtoId"
   Users |o--o{ Visitas : "agendadaPor"
   Users |o--o{ ResultadosVisita : "relatadoPor"
   Users |o--o{ Qualificacoes : "qualificadoPor"
@@ -544,7 +544,7 @@ erDiagram
     string produtoId FK
     enum status "em_andamento, qualificado, desqualificado"
     string motivoDesqualificacao
-    string perfilCompradorId FK "persona observada (A23)"
+    string perfilCompradorId FK "persona do lead, definida pelo agente (A23, A31)"
     string[] categoriasElegiveis "A21, calculadas pelo DOMAIN"
     boolean enquadramentoAConfirmar "A21"
     string tipologiaInteresse "A23, nome da planta (A29)"
