@@ -859,7 +859,7 @@ model AnunciosMeta {
   sourceId          String   @unique
   nome              String? // ex.: servidor_c03
   produtoId         String?  @db.Uuid
-  perfilCompradorId String?  @db.Uuid // vazio = persona padrão do produto
+  perfilCompradorId String?  @db.Uuid // persona que o anúncio mirava (A31); vazio = sem persona
   gancho            String?
   textoAnuncio      String?
   cta               String?
@@ -982,7 +982,7 @@ model Qualificacoes {
   produtoId               String             @db.Uuid
   status                  StatusQualificacao @default(em_andamento)
   motivoDesqualificacao   String?
-  perfilCompradorId       String?            @db.Uuid // persona observada (A23)
+  perfilCompradorId       String?            @db.Uuid // persona do lead, definida pelo agente (A23, A31)
   categoriasElegiveis     String[] // A21, calculadas pelo DOMAIN
   enquadramentoAConfirmar Boolean            @default(false) // A21, faixa de renda recusada
   sinaisInteresse         SinalInteresse[] // B9, últimos sinais marcados pelo modelo; ficam quando a marcação sai

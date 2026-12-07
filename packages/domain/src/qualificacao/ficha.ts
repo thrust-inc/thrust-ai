@@ -16,7 +16,7 @@ async function garantirQualificacao(tx: Transacao, leadId: string, produtoId: st
   });
 }
 
-/** Persona observada na conversa (A23), entre as personas do produto. */
+/** Persona do lead (A23, A31): o agente define, entre as personas ativas do produto, e pode redefinir. */
 export async function definirPerfilComprador(
   tx: Transacao,
   p: { leadId: string; produtoId: string; perfil: string },
@@ -24,8 +24,9 @@ export async function definirPerfilComprador(
 ): Promise<{ ok: true; perfil: string } | ErroTool> {
   const agora = relogio.agora();
   const personas = await tx.perfisComprador.findMany({
-    where: { produtoId: p.produtoId },
+    where: { produtoId: p.produtoId, status: 'ativa' },
     select: { id: true, codigo: true },
+    orderBy: { codigo: 'asc' },
   });
   const persona = personas.find((x) => x.codigo === p.perfil);
   if (!persona) return erro(`O perfil precisa ser um destes: ${personas.map((x) => x.codigo).join(', ')}.`);

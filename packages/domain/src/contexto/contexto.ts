@@ -1,8 +1,9 @@
 // Contexto do turno (A14): o bloco estruturado que o agente recebe a cada turno, junto com as
 // últimas mensagens. Data e hora no fuso do produto ativo, perfil, produto (só o que é proativo e
-// tem texto, mais os temas), persona e gancho do anúncio, dados e qualificações do lead e visitas.
+// tem texto, mais os temas), as personas do produto, a persona e o gancho do anúncio, a persona que
+// o agente definiu para o lead (A31), dados e qualificações do lead e visitas.
 // O enquadramento (A21) não entra: ele é da ficha do especialista.
-// Quando a persona tem instrução sobre uma política, a política vem junto, mesmo reativa ou sem
+// Quando uma persona tem instrução sobre uma política, a política vem junto, mesmo reativa ou sem
 // resposta (A26): o núcleo manda seguir a política, e o modelo precisa ver as duas.
 import type { Cliente, Transacao } from '../base/index.ts';
 import {
@@ -34,8 +35,12 @@ export interface ContextoTurno {
         faixasRenda: { codigo: string; rotulo: string }[];
       })
     | null;
-  persona: AnuncioResolvido['persona'];
-  personaDaCampanha: boolean;
+  /** As personas ativas do produto ativo, com a padrão. */
+  personas: AnuncioResolvido['personas'];
+  /** Quem a campanha mirava: um dado sobre a origem do lead. */
+  personaDoAnuncio: string | null;
+  /** A persona que o agente definiu para o lead no produto ativo. Vazia enquanto ele não define. */
+  personaDoLead: string | null;
   gancho: string | null;
   anuncio: AnuncioResolvido['anuncio'];
   qualificacoes: {
@@ -52,12 +57,12 @@ export interface ContextoTurno {
   visitas: { id: string; produto: string; dataHora: string; status: string }[];
 }
 
-async function resumo(db: Cliente | Transacao, produtoId: string, politicasDaPersona: string[]) {
+async function resumo(db: Cliente | Transacao, produtoId: string, politicasDasPersonas: string[]) {
   const r = await consultarProduto(db, { produtoId });
   if (!r.ok || r.tipo !== 'resumo') return null;
   const comTexto = (i: ItemProduto) => i.resposta !== null || i.detalhes !== undefined;
   const itens = r.itens.filter(comTexto);
-  for (const tema of politicasDaPersona) {
+  for (const tema of politicasDasPersonas) {
     if (itens.some((i) => i.tipo === 'politica' && i.tema === tema)) continue;
     const doTema = await consultarProduto(db, { produtoId, tema });
     if (doTema.ok && doTema.tipo === 'tema') itens.push(...doTema.itens.filter((i) => i.tipo === 'politica'));
@@ -110,7 +115,7 @@ export async function montarContextoTurno(
 
   const qualificacoes = await db.qualificacoes.findMany({
     where: { leadId: conversa.leadId },
-    include: { produto: { select: { nome: true } } },
+    include: { produto: { select: { nome: true } }, perfilComprador: { select: { codigo: true, status: true } } },
     orderBy: { createdAt: 'asc' },
   });
   const dadosCompat = paraCompatibilidade(d, sm);
@@ -143,8 +148,11 @@ export async function montarContextoTurno(
   }));
   const foco = perfil.visitaEmFoco ? visitasCtx.find((v) => v.id === perfil.visitaEmFoco!.id) : undefined;
 
-  const politicasDaPersona = Object.keys(anuncio.persona?.instrucoesPorPolitica ?? {}).filter((t) => t !== 'geral');
-  const resumoProduto = produtoAtivoId ? await resumo(db, produtoAtivoId, politicasDaPersona) : null;
+  const politicasDasPersonas = [
+    ...new Set(anuncio.personas.flatMap((p) => Object.keys(p.instrucoesPorPolitica)).filter((t) => t !== 'geral')),
+  ];
+  const resumoProduto = produtoAtivoId ? await resumo(db, produtoAtivoId, politicasDasPersonas) : null;
+  const definida = qualificacoes.find((q) => q.produtoId === produtoAtivoId)?.perfilComprador;
   const f = formatarNoFuso(agora, fuso);
   return {
     contexto: {
@@ -163,8 +171,9 @@ export async function montarContextoTurno(
               })),
             }
           : null,
-      persona: anuncio.persona,
-      personaDaCampanha: anuncio.personaDaCampanha,
+      personas: anuncio.personas,
+      personaDoAnuncio: anuncio.personaDoAnuncio,
+      personaDoLead: definida?.status === 'ativa' ? definida.codigo : null,
       gancho: anuncio.gancho,
       anuncio: anuncio.anuncio,
       qualificacoes: qualifs,
