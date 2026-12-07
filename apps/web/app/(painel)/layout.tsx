@@ -14,6 +14,7 @@ export const dynamic = 'force-dynamic';
 export default async function LayoutPainel({ children }: { children: ReactNode }) {
   const sessao = await exigirSessao();
   const itens: ItemDeNavegacao[] = [
+    { href: '/conversas', rotulo: 'Conversas', aviso: 'handoffs' },
     { href: '/visitas', rotulo: 'Visitas', aviso: 'visitas' },
     { href: '/leads', rotulo: 'Leads' },
   ];
@@ -23,7 +24,7 @@ export default async function LayoutPainel({ children }: { children: ReactNode }
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto grid h-16 w-full max-w-[82rem] grid-cols-[auto_1fr_auto] items-center gap-6 px-5 md:gap-10 md:px-10">
-          <Link href="/" aria-label="Thrust — início do painel" className="transition-opacity hover:opacity-80">
+          <Link href="/conversas" aria-label="Thrust — conversas" className="transition-opacity hover:opacity-80">
             <Marca />
           </Link>
           <Navegacao itens={itens} />

@@ -1,0 +1,349 @@
+'use client';
+// CHAT da equipe: a lista à esquerda, com as conversas que esperam a equipe no topo, e a
+// conversa aberta à direita. As duas são lidas de novo a cada poucos segundos (A18).
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import Link from 'next/link';
+import { ArrowLeft, ArrowUp } from 'lucide-react';
+import { toast } from 'sonner';
+import { Bolha, Digitando } from '@/components/painel/bolha';
+import { CabecalhoPainel } from '@/components/painel/cabecalho-painel';
+import { EVENTO_AVISOS } from '@/components/painel/navegacao';
+import { Ponto } from '@/components/painel/ponto';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { formatarDataHora, formatarHora, formatarTelefone, inicial } from '@/lib/formato';
+import { cn } from '@/lib/utils';
+import type { ConversaDaLista, ConversaDaTela, MensagemDaTela } from './tipos.ts';
+
+const INTERVALO_LISTA_MS = 5000;
+const INTERVALO_CONVERSA_MS = 3000;
+
+const ROTULO_STATUS: Record<ConversaDaLista['status'], string> = {
+  ativa: 'Com o agente',
+  com_humano: 'Com a equipe',
+  encerrada: 'Encerrada',
+};
+
+const ROTULO_ORIGEM: Record<string, string> = {
+  agente: 'agente',
+  humano: 'equipe',
+  sistema: 'aviso automático',
+  fallback: 'fallback',
+  template: 'template',
+};
+
+const ROTULO_ENVIO: Record<string, string> = {
+  pendente: 'na fila',
+  enviando: 'enviando',
+  enviada: 'enviada',
+  falhou: 'falhou',
+  incerta: 'sem confirmação',
+};
+
+const MENSAGEM_DO_ERRO: Record<string, string> = {
+  janela_fechada: 'A janela de 24 horas fechou. A equipe volta a poder responder quando o lead escrever.',
+  opt_out: 'O lead pediu para não receber mais mensagens.',
+  estado_invalido: 'A conversa mudou de estado. A tela foi atualizada.',
+  nao_encontrada: 'Conversa não encontrada.',
+  parametro_invalido: 'A mensagem está vazia ou passa do limite do WhatsApp.',
+  'sem permissão': 'Seu usuário não tem permissão para isso.',
+};
+
+/** Lê de novo a cada intervalo, enquanto a aba está visível. Devolve como ler na hora. */
+function usePolling<T>(url: string | null, intervaloMs: number, inicialValor: T, extrair: (corpo: unknown) => T) {
+  const [valor, setValor] = useState(inicialValor);
+  const extrairRef = useRef(extrair);
+  extrairRef.current = extrair;
+  const ler = useCallback(async () => {
+    if (!url || document.hidden) return;
+    const r = await fetch(url).catch(() => null);
+    if (r?.ok) setValor(extrairRef.current(await r.json()));
+  }, [url]);
+  useEffect(() => {
+    setValor(inicialValor);
+    const intervalo = setInterval(ler, intervaloMs);
+    document.addEventListener('visibilitychange', ler);
+    return () => {
+      clearInterval(intervalo);
+      document.removeEventListener('visibilitychange', ler);
+    };
+    // O valor inicial vem do servidor a cada navegação: troca junto com a URL.
+  }, [url, intervaloMs, ler]);
+  return [valor, ler] as const;
+}
+
+export function Chat({
+  listaInicial,
+  conversaInicial,
+  permissoes,
+}: {
+  listaInicial: ConversaDaLista[];
+  conversaInicial: ConversaDaTela | null;
+  permissoes: string[];
+}) {
+  const id = conversaInicial?.id ?? null;
+  const [lista, lerLista] = usePolling(
+    '/api/conversas',
+    INTERVALO_LISTA_MS,
+    listaInicial,
+    (c) => (c as { conversas: ConversaDaLista[] }).conversas,
+  );
+  const [conversa, lerConversa] = usePolling(
+    id ? `/api/conversas/${id}` : null,
+    INTERVALO_CONVERSA_MS,
+    conversaInicial,
+    (c) => (c as { conversa: ConversaDaTela }).conversa,
+  );
+  const atualizar = useCallback(() => Promise.all([lerLista(), lerConversa()]), [lerLista, lerConversa]);
+
+  // Abrir a conversa marca os avisos de handoff dela como vistos, inclusive os que chegarem
+  // com ela aberta.
+  const naoVistos = conversa?.avisosNaoVistos ?? 0;
+  useEffect(() => {
+    if (!id || naoVistos === 0) return;
+    void fetch(`/api/conversas/${id}/vista`, { method: 'POST' }).then(() => {
+      window.dispatchEvent(new Event(EVENTO_AVISOS));
+      void lerLista();
+    });
+  }, [id, naoVistos, lerLista]);
+
+  const esperando = lista.filter((c) => c.status === 'com_humano').length;
+
+  return (
+    <main className="grid h-[calc(100dvh-8.5rem)] grid-cols-[minmax(0,1fr)] min-h-[30rem] overflow-hidden rounded-2xl border border-border bg-card shadow-soft md:h-[calc(100dvh-9.5rem)] md:grid-cols-[22rem_minmax(0,1fr)]">
+      <aside className={cn('flex min-h-0 min-w-0 flex-col border-border md:border-r', conversa && 'max-md:hidden')}>
+        <div className="flex items-center justify-between border-b border-border px-5 py-4">
+          <h1 className="text-xl leading-tight">Conversas</h1>
+          {esperando > 0 && (
+            <span className="label-mono flex items-center gap-1.5">
+              <Ponto tom="atencao" />
+              {esperando} com a equipe
+            </span>
+          )}
+        </div>
+        <ul className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
+          {lista.length === 0 && (
+            <li className="px-5 py-14 text-center text-sm text-muted-foreground">Nenhuma conversa ainda.</li>
+          )}
+          {lista.map((c) => (
+            <ItemDaLista key={c.id} conversa={c} aberta={c.id === id} />
+          ))}
+        </ul>
+      </aside>
+
+      {conversa ? (
+        <Conversa conversa={conversa} permissoes={permissoes} aoMudar={atualizar} />
+      ) : (
+        <div className="hidden flex-col items-center justify-center gap-2 bg-surface/60 px-8 text-center md:flex">
+          <p className="font-display text-2xl">Escolha uma conversa.</p>
+          <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+            As que estão com a equipe ficam no topo da lista, com o número de avisos que ninguém abriu.
+          </p>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function ItemDaLista({ conversa: c, aberta }: { conversa: ConversaDaLista; aberta: boolean }) {
+  const comEquipe = c.status === 'com_humano';
+  return (
+    <li>
+      <Link
+        href={`/conversas/${c.id}`}
+        aria-current={aberta ? 'page' : undefined}
+        className={cn(
+          'flex items-start gap-3 px-5 py-3.5 transition-colors hover:bg-surface/60',
+          aberta && 'bg-surface',
+          comEquipe && !aberta && 'bg-warning-surface/40',
+        )}
+      >
+        <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-primary font-display text-sm text-primary-foreground">
+          {inicial(c.lead.nome)}
+        </span>
+        <span className="min-w-0 flex-1 space-y-1">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="truncate text-sm font-medium">{c.lead.nome ?? formatarTelefone(c.lead.telefone)}</span>
+            <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+              {formatarHora(c.ultimaAtividade)}
+            </span>
+          </span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {c.ultimaMensagem?.direcao === 'saida' && 'Nós: '}
+            {c.ultimaMensagem?.texto ?? 'Sem mensagens'}
+          </span>
+          <span className="flex items-center gap-1.5 pt-0.5">
+            <Badge variant={comEquipe ? 'warning' : 'secondary'}>{ROTULO_STATUS[c.status]}</Badge>
+            {c.avisosNaoVistos > 0 && (
+              <span
+                className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-medium text-primary-foreground tabular-nums"
+                aria-label={`${c.avisosNaoVistos} ${c.avisosNaoVistos === 1 ? 'aviso não visto' : 'avisos não vistos'}`}
+              >
+                {c.avisosNaoVistos}
+              </span>
+            )}
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+function Conversa({
+  conversa,
+  permissoes,
+  aoMudar,
+}: {
+  conversa: ConversaDaTela;
+  permissoes: string[];
+  aoMudar: () => Promise<unknown>;
+}) {
+  const [texto, setTexto] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const fim = useRef<HTMLDivElement>(null);
+  const comEquipe = conversa.status === 'com_humano';
+  const podeAssumir = permissoes.includes('conversas.assumir');
+  const podeResponder = permissoes.includes('conversas.responder');
+
+  const total = conversa.mensagens.length;
+  useEffect(() => {
+    fim.current?.scrollIntoView({ block: 'end' });
+  }, [total, conversa.id]);
+
+  async function acao(caminho: string, corpo?: unknown): Promise<boolean> {
+    setOcupado(true);
+    const r = await fetch(`/api/conversas/${conversa.id}/${caminho}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(corpo ?? {}),
+    }).catch(() => null);
+    if (!r?.ok) {
+      const codigo = r ? ((await r.json().catch(() => ({}))) as { erro?: string }).erro : undefined;
+      toast.error((codigo && MENSAGEM_DO_ERRO[codigo]) ?? 'Não deu certo. Tente de novo.');
+    }
+    await aoMudar();
+    setOcupado(false);
+    return !!r?.ok;
+  }
+
+  async function enviar(e?: FormEvent) {
+    e?.preventDefault();
+    if (!texto.trim() || ocupado) return;
+    if (await acao('mensagens', { texto })) setTexto('');
+  }
+
+  function aoTeclar(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      void enviar();
+    }
+  }
+
+  const bloqueio = !comEquipe
+    ? conversa.status === 'ativa'
+      ? 'O agente está respondendo esta conversa. Assuma para responder.'
+      : 'Conversa encerrada. Ela reabre quando o lead escrever.'
+    : !conversa.janelaAberta
+      ? 'A janela de 24 horas fechou. A equipe volta a poder responder quando o lead escrever.'
+      : !podeResponder
+        ? 'Seu usuário não tem permissão para responder.'
+        : null;
+
+  const estado = [
+    ROTULO_STATUS[conversa.status],
+    conversa.produto,
+    conversa.janelaFechaEm &&
+      (conversa.janelaAberta
+        ? `janela até ${formatarDataHora(conversa.janelaFechaEm)}`
+        : `janela fechou ${formatarDataHora(conversa.janelaFechaEm)}`),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <section className="flex min-h-0 min-w-0 flex-col" aria-label="Conversa">
+      <CabecalhoPainel
+        avatar={inicial(conversa.lead.nome)}
+        titulo={
+          <>
+            {conversa.lead.nome ?? 'Lead sem nome'}{' '}
+            <span className="font-mono text-xs font-normal text-muted-foreground">
+              {formatarTelefone(conversa.lead.telefone)}
+            </span>
+          </>
+        }
+        estado={estado}
+        className="max-md:px-3"
+      >
+        <Button asChild variant="ghost" size="icon-sm" className="order-first md:hidden">
+          <Link href="/conversas" aria-label="Voltar para a lista">
+            <ArrowLeft strokeWidth={1.5} />
+          </Link>
+        </Button>
+        {podeAssumir && conversa.status === 'ativa' && (
+          <Button size="sm" disabled={ocupado} onClick={() => acao('assumir')}>
+            Assumir
+          </Button>
+        )}
+        {podeAssumir && comEquipe && (
+          <Button size="sm" variant="outline" disabled={ocupado} onClick={() => acao('devolver')}>
+            Devolver<span className="max-sm:hidden"> ao agente</span>
+          </Button>
+        )}
+      </CabecalhoPainel>
+
+      <div aria-live="polite" className="min-h-0 flex-1 overflow-y-auto bg-surface/60 p-4 md:px-6">
+        <div className="flex min-h-full flex-col justify-end gap-2">
+          {conversa.mensagens.map((m) => (
+            <Mensagem key={m.id} mensagem={m} />
+          ))}
+          {conversa.digitando && <Digitando lado="nosso" />}
+          <div ref={fim} />
+        </div>
+      </div>
+
+      {bloqueio ? (
+        <p className="border-t border-border px-5 py-4 text-sm text-muted-foreground" role="status">
+          {bloqueio}
+        </p>
+      ) : (
+        <form onSubmit={enviar} className="flex items-end gap-2 border-t border-border p-3">
+          <Textarea
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            onKeyDown={aoTeclar}
+            rows={1}
+            placeholder="Responder ao lead"
+            aria-label="Resposta ao lead"
+            className="max-h-40 min-h-10 resize-none rounded-2xl"
+          />
+          <Button type="submit" size="icon" aria-label="Enviar" disabled={!texto.trim() || ocupado}>
+            <ArrowUp strokeWidth={1.5} />
+          </Button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+function Mensagem({ mensagem: m }: { mensagem: MensagemDaTela }) {
+  if (m.interna) {
+    return (
+      <p className="label-mono self-center rounded-md bg-surface-strong/70 px-2 py-1 text-[10px] text-muted-foreground">
+        {m.texto}
+      </p>
+    );
+  }
+  const nossa = m.direcao === 'saida';
+  const rodape = nossa
+    ? [ROTULO_ORIGEM[m.origem] ?? m.origem, formatarHora(m.data), m.status && (ROTULO_ENVIO[m.status] ?? m.status)]
+        .filter(Boolean)
+        .join(' · ')
+    : formatarHora(m.data);
+  return (
+    <Bolha lado={nossa ? 'nosso' : 'deles'} rodape={rodape}>
+      {m.texto ?? '[mensagem sem texto]'}
+    </Bolha>
+  );
+}
