@@ -354,16 +354,17 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 
 - [x] Login: a 6ª tentativa em 15 min a partir do mesmo IP é recusada, certa ou errada.
 - [x] O `tenantId` vem da sessão, e um `tenantId` enviado no corpo da requisição é ignorado.
-- [ ] CHAT: resposta humana com a janela fechada é bloqueada. Resposta aceita grava origem `humano`. Assumir e devolver mudam o estado da conversa e gravam em Eventos.
-- [ ] Notificacoes (B5): abrir o aviso preenche `vistaEm` e `vistaPor`, e o contador conta só os não vistos.
-- [ ] E2E com a biblioteca do Playwright no `node:test`: handoff aparece no topo do CHAT, a equipe responde e devolve ao agente.
+- [x] CHAT: resposta humana com a janela fechada é bloqueada. Resposta aceita grava origem `humano`. Assumir e devolver mudam o estado da conversa e gravam em Eventos.
+- [x] Notificacoes (B5): abrir o aviso preenche `vistaEm` e `vistaPor`, e o contador conta só os não vistos.
+- [x] E2E com a biblioteca do Playwright no `node:test`: handoff aparece no topo do CHAT, a equipe responde e devolve ao agente.
 - [ ] As evals das regras duras, escritas na etapa 3, passam em 100% (C5).
 
 **Desenvolvimento**
 
 - [x] Login com e-mail e senha, limite de 5 tentativas em 15 min por IP e um papel de admin criado por seed (B1, B2).
-- [ ] Listas de leads qualificados, para o repasse à incorporadora, e de visitas. Visitas novas aparecem destacadas até alguém da equipe abrir, o que preenche `vistaEm` e `vistaPor` da Notificacao. O aviso de "2ª visita neste horário" aparece quando houver (B5).
-- [ ] CHAT: ler conversas, responder em `com_humano`, assumir e devolver ao agente (B3). Conversas em `com_humano` ficam no topo, com contador de avisos não vistos em Notificacoes (A18, B5).
+- [x] Listas de leads qualificados, para o repasse à incorporadora, e de visitas. Visitas novas aparecem destacadas até alguém da equipe abrir, o que preenche `vistaEm` e `vistaPor` da Notificacao. O aviso de "2ª visita neste horário" aparece quando houver (B5).
+- [x] CHAT: ler conversas, responder em `com_humano`, assumir e devolver ao agente (B3). Conversas em `com_humano` ficam no topo, com contador de avisos não vistos em Notificacoes (A18, B5).
+- [x] Base de frontend: Tailwind v4 com shadcn/ui, na linha visual do site da Thrust ([frontend.md](../frontend.md)).
 - [ ] Evals das regras duras: não negociar, handoff, opt-out, não inventar, pedido de CPF ou documento, fato interno e política do produto (C5).
 - [ ] Produção: deploy e Sentry nos três componentes, com erros, logs e alertas por e-mail, inclusive de job que esgotou as tentativas e de envio que ficou falhou ou incerta. Uptime check do webhook e monitor de cron no job `manutencao`, como heartbeat do worker. Remover dados pessoais antes do envio e testar cada alerta (C8).
 - [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.

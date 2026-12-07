@@ -1,0 +1,203 @@
+/*
+ * Linha visual do painel: os mesmos tokens do site gothrust.com.br (Tailwind v4, nomes do
+ * shadcn/ui). Monocromático, sem cor de marca. As duas cores de estado, atenção e sucesso,
+ * são do painel e aparecem só em etiqueta e ponto indicador.
+ */
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.75rem;
+  --background: oklch(98.4% 0.002 106);
+  --surface: oklch(94% 0.004 106);
+  --surface-strong: oklch(90% 0.005 106);
+  --foreground: oklch(14.5% 0.002 286);
+  --card: oklch(99.5% 0.001 106);
+  --card-foreground: oklch(14.5% 0.002 286);
+  --popover: oklch(99.5% 0.001 106);
+  --popover-foreground: oklch(14.5% 0.002 286);
+  --primary: oklch(14.5% 0.002 286);
+  --primary-foreground: oklch(98.4% 0.002 106);
+  --primary-muted: oklch(72% 0.004 106);
+  --secondary: oklch(94% 0.004 106);
+  --secondary-foreground: oklch(14.5% 0.002 286);
+  --muted: oklch(94% 0.004 106);
+  --muted-foreground: oklch(47% 0.004 286);
+  --accent: oklch(94% 0.004 106);
+  --accent-foreground: oklch(14.5% 0.002 286);
+  --destructive: oklch(57.7% 0.245 27.325);
+  --destructive-foreground: oklch(98.4% 0.002 106);
+  --warning: oklch(62% 0.13 70);
+  --warning-surface: oklch(95% 0.035 85);
+  --success: oklch(52% 0.11 155);
+  --success-surface: oklch(95% 0.03 155);
+  --border: oklch(89.5% 0.004 106);
+  --border-strong: oklch(80% 0.004 106);
+  --input: oklch(89.5% 0.004 106);
+  --ring: oklch(14.5% 0.002 286);
+  --chart-1: oklch(14.5% 0.002 286);
+  --chart-2: oklch(45% 0.004 286);
+  --chart-3: oklch(65% 0.004 286);
+  --chart-4: oklch(80% 0.004 106);
+  --chart-5: oklch(90% 0.005 106);
+  --sidebar: oklch(98.4% 0.002 106);
+  --sidebar-foreground: oklch(14.5% 0.002 286);
+  --sidebar-primary: oklch(14.5% 0.002 286);
+  --sidebar-primary-foreground: oklch(98.4% 0.002 106);
+  --sidebar-accent: oklch(94% 0.004 106);
+  --sidebar-accent-foreground: oklch(14.5% 0.002 286);
+  --sidebar-border: oklch(89.5% 0.004 106);
+  --sidebar-ring: oklch(14.5% 0.002 286);
+  --sombra-suave:
+    0 1px 2px color-mix(in oklab, var(--foreground) 6%, transparent),
+    0 12px 40px -16px color-mix(in oklab, var(--foreground) 18%, transparent);
+}
+
+/* O tema escuro do site fica pronto, mas o painel abre no claro e ainda não tem botão de troca. */
+.dark {
+  --background: oklch(14.5% 0.002 286);
+  --surface: oklch(19% 0.003 286);
+  --surface-strong: oklch(24% 0.003 286);
+  --foreground: oklch(98.4% 0.002 106);
+  --card: oklch(17% 0.003 286);
+  --card-foreground: oklch(98.4% 0.002 106);
+  --popover: oklch(17% 0.003 286);
+  --popover-foreground: oklch(98.4% 0.002 106);
+  --primary: oklch(98.4% 0.002 106);
+  --primary-foreground: oklch(14.5% 0.002 286);
+  --primary-muted: oklch(45% 0.004 286);
+  --secondary: oklch(22% 0.003 286);
+  --secondary-foreground: oklch(98.4% 0.002 106);
+  --muted: oklch(22% 0.003 286);
+  --muted-foreground: oklch(70% 0.004 106);
+  --accent: oklch(22% 0.003 286);
+  --accent-foreground: oklch(98.4% 0.002 106);
+  --destructive: oklch(70.4% 0.191 22.216);
+  --destructive-foreground: oklch(98.4% 0.002 106);
+  --warning: oklch(80% 0.13 80);
+  --warning-surface: oklch(30% 0.05 80);
+  --success: oklch(76% 0.13 155);
+  --success-surface: oklch(28% 0.04 155);
+  --border: oklch(100% 0 0 / 0.1);
+  --border-strong: oklch(100% 0 0 / 0.2);
+  --input: oklch(100% 0 0 / 0.15);
+  --ring: oklch(98.4% 0.002 106);
+  --sidebar: oklch(14.5% 0.002 286);
+  --sidebar-foreground: oklch(98.4% 0.002 106);
+  --sidebar-primary: oklch(98.4% 0.002 106);
+  --sidebar-primary-foreground: oklch(14.5% 0.002 286);
+  --sidebar-accent: oklch(22% 0.003 286);
+  --sidebar-accent-foreground: oklch(98.4% 0.002 106);
+  --sidebar-border: oklch(100% 0 0 / 0.1);
+  --sidebar-ring: oklch(98.4% 0.002 106);
+}
+
+@theme inline {
+  --font-sans: var(--font-funnel-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-funnel-display), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-strong: var(--surface-strong);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-muted: var(--primary-muted);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --shadow-soft: var(--sombra-suave);
+
+  --animate-pulse-dot: pulse-dot 2s ease-in-out infinite;
+  --animate-feed-in: feed-in 0.3s ease-out both;
+
+  @keyframes pulse-dot {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.3;
+    }
+  }
+  @keyframes feed-in {
+    from {
+      opacity: 0;
+      translate: 0 6px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-normal tracking-tight;
+  }
+}
+
+/* Rótulo pequeno em maiúsculas, o mesmo do site. */
+@utility label-mono {
+  font-family: var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse-dot,
+  .animate-feed-in {
+    animation: none;
+  }
+}

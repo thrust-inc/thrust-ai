@@ -1,0 +1,256 @@
+// CHAT do painel (B3): a equipe lê as conversas, assume a que quiser, responde na que está com
+// ela e devolve ao agente. Toda mudança de estado é gravada em Eventos com quem fez.
+import type { CtxUsuario, Db, Relogio, Transacao } from '../base/index.ts';
+import { registrarEvento } from '../auditoria/index.ts';
+import { LIMITE_TEXTO_RESPOSTA } from '../conversas/index.ts';
+import { travarConversa } from '../fila/index.ts';
+import { enfileirarEnvio, JANELA_MS, validarEnvio } from '../saida/index.ts';
+import type { DirecaoMensagem, OrigemMensagem, StatusConversa, StatusMensagem } from '../generated/prisma/enums.ts';
+import { exigirPermissao, filtroDeConversa } from './escopo.ts';
+import { LIMITE_LISTA_PAINEL, type LeadNaLista } from './listas.ts';
+
+export type MensagemDoChat = {
+  id: string;
+  direcao: DirecaoMensagem;
+  origem: OrigemMensagem;
+  texto: string | null;
+  status: StatusMensagem | null;
+  /** Marcador interno: aparece no CHAT e não foi enviado ao lead. */
+  interna: boolean;
+  data: Date;
+};
+
+export type ConversaNaLista = {
+  id: string;
+  status: StatusConversa;
+  lead: LeadNaLista;
+  produto: string | null;
+  ultimaMensagem: Pick<MensagemDoChat, 'direcao' | 'origem' | 'texto' | 'data'> | null;
+  /** Avisos de handoff desta conversa que ninguém abriu. */
+  avisosNaoVistos: number;
+  /** A janela de 24 h do WhatsApp está aberta: dá para mandar texto livre. */
+  janelaAberta: boolean;
+  /** Está com a equipe e a última mensagem é do lead. A mesma conta do indicador "Aguardando". */
+  aguardandoResposta: boolean;
+  ultimaAtividade: Date;
+};
+
+export type ConversaAberta = Omit<ConversaNaLista, 'ultimaMensagem' | 'ultimaAtividade' | 'aguardandoResposta'> & {
+  /** Quando a janela de 24 h fecha (ou fechou). Sem mensagem do lead, não há janela. */
+  janelaFechaEm: Date | null;
+  /** Há um turno do agente rodando. */
+  digitando: boolean;
+  mensagens: MensagemDoChat[];
+};
+
+const LEAD = { select: { id: true, nomeCompleto: true, nomePerfil: true, telefone: true } } as const;
+const nomeDe = (l: { nomeCompleto: string | null; nomePerfil: string | null }) => l.nomeCompleto ?? l.nomePerfil;
+
+function janela(dataUltimaEntrada: Date | null, agora: Date) {
+  const fechaEm = dataUltimaEntrada ? new Date(dataUltimaEntrada.getTime() + JANELA_MS) : null;
+  return { janelaFechaEm: fechaEm, janelaAberta: !!fechaEm && agora < fechaEm };
+}
+
+/** Conversas com a equipe no topo; dentro de cada grupo, a de atividade mais recente primeiro. */
+export async function listarConversas(db: Db, ctx: CtxUsuario, relogio: Relogio): Promise<ConversaNaLista[]> {
+  const agora = relogio.agora();
+  const conversas = await db.cliente(ctx).conversas.findMany({
+    where: await filtroDeConversa(db, ctx),
+    orderBy: [{ dataUltimaEntrada: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],
+    take: LIMITE_LISTA_PAINEL,
+    select: {
+      id: true,
+      status: true,
+      dataUltimaEntrada: true,
+      createdAt: true,
+      lead: LEAD,
+      produtoAtivo: { select: { nome: true } },
+      mensagens: {
+        where: { interna: false },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 1,
+        select: { direcao: true, origem: true, texto: true, createdAt: true, dataWhatsapp: true },
+      },
+      notificacoes: { where: { tenantId: ctx.tenantId, tipo: 'handoff', vistaEm: null }, select: { id: true } },
+    },
+  });
+  const lista = conversas.map((c) => {
+    const ultima = c.mensagens[0];
+    const dataUltima = ultima ? (ultima.dataWhatsapp ?? ultima.createdAt) : null;
+    return {
+      id: c.id,
+      status: c.status,
+      lead: { id: c.lead.id, nome: nomeDe(c.lead), telefone: c.lead.telefone },
+      produto: c.produtoAtivo?.nome ?? null,
+      ultimaMensagem: ultima
+        ? { direcao: ultima.direcao, origem: ultima.origem, texto: ultima.texto, data: dataUltima as Date }
+        : null,
+      avisosNaoVistos: c.notificacoes.length,
+      janelaAberta: janela(c.dataUltimaEntrada, agora).janelaAberta,
+      aguardandoResposta: c.status === 'com_humano' && ultima?.direcao === 'entrada',
+      ultimaAtividade: dataUltima ?? c.dataUltimaEntrada ?? c.createdAt,
+    };
+  });
+  const peso = (c: ConversaNaLista) => (c.status === 'com_humano' ? 0 : 1);
+  return lista.sort((a, b) => peso(a) - peso(b) || b.ultimaAtividade.getTime() - a.ultimaAtividade.getTime());
+}
+
+/** A conversa com todas as mensagens. Fora do que o tenant enxerga, devolve null. */
+export async function obterConversa(
+  db: Db,
+  ctx: CtxUsuario,
+  conversaId: string,
+  relogio: Relogio,
+): Promise<ConversaAberta | null> {
+  const c = await db.cliente(ctx).conversas.findFirst({
+    where: { id: conversaId, ...(await filtroDeConversa(db, ctx)) },
+    select: {
+      id: true,
+      status: true,
+      dataUltimaEntrada: true,
+      lead: LEAD,
+      produtoAtivo: { select: { nome: true } },
+      mensagens: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+      turns: { where: { status: 'rodando' }, select: { id: true } },
+      notificacoes: { where: { tenantId: ctx.tenantId, tipo: 'handoff', vistaEm: null }, select: { id: true } },
+    },
+  });
+  if (!c) return null;
+  return {
+    id: c.id,
+    status: c.status,
+    lead: { id: c.lead.id, nome: nomeDe(c.lead), telefone: c.lead.telefone },
+    produto: c.produtoAtivo?.nome ?? null,
+    avisosNaoVistos: c.notificacoes.length,
+    ...janela(c.dataUltimaEntrada, relogio.agora()),
+    digitando: c.turns.length > 0,
+    mensagens: c.mensagens.map((m) => ({
+      id: m.id,
+      direcao: m.direcao,
+      origem: m.origem,
+      texto: m.texto,
+      status: m.status,
+      interna: m.interna,
+      data: m.dataWhatsapp ?? m.createdAt,
+    })),
+  };
+}
+
+export type ErroChat = {
+  ok: false;
+  /** estado_invalido: a conversa não está no estado que a ação exige. */
+  codigo: 'nao_encontrada' | 'estado_invalido' | 'janela_fechada' | 'opt_out' | 'parametro_invalido';
+};
+
+const erro = (codigo: ErroChat['codigo']): ErroChat => ({ ok: false, codigo });
+
+/** Trava a conversa e a devolve, se o tenant a enxerga. */
+async function comConversa<T>(
+  db: Db,
+  ctx: CtxUsuario,
+  conversaId: string,
+  fn: (
+    tx: Transacao,
+    conversa: {
+      id: string;
+      status: StatusConversa;
+      dataUltimaEntrada: Date | null;
+      dataOptOut: Date | null;
+      dataPedidoOptOut: Date | null;
+    },
+  ) => Promise<T>,
+): Promise<T | ErroChat> {
+  const filtro = await filtroDeConversa(db, ctx);
+  return db.cliente(ctx).$transaction(async (tx) => {
+    await travarConversa(tx, conversaId);
+    const conversa = await tx.conversas.findFirst({
+      where: { id: conversaId, ...filtro },
+      select: { id: true, status: true, dataUltimaEntrada: true, dataOptOut: true, dataPedidoOptOut: true },
+    });
+    if (!conversa) return erro('nao_encontrada');
+    return fn(tx, conversa);
+  });
+}
+
+async function mudarEstado(
+  db: Db,
+  ctx: CtxUsuario,
+  conversaId: string,
+  p: { de: StatusConversa; para: StatusConversa; evento: string },
+  relogio: Relogio,
+): Promise<{ ok: true } | ErroChat> {
+  exigirPermissao(ctx, 'conversas.assumir');
+  return comConversa(db, ctx, conversaId, async (tx, conversa) => {
+    if (conversa.status !== p.de) return erro('estado_invalido');
+    const agora = relogio.agora();
+    await tx.conversas.update({ where: { id: conversa.id }, data: { status: p.para, updatedAt: agora } });
+    await registrarEvento(
+      tx,
+      { tipo: p.evento, entidade: 'Conversas', entidadeId: conversa.id, ator: 'usuario', userId: ctx.userId },
+      relogio,
+    );
+    return { ok: true as const };
+  });
+}
+
+/**
+ * A equipe intervém numa conversa que está com o agente (B3). O agente para de ser chamado: o
+ * Controle pula os turnos de uma conversa com_humano.
+ */
+export function assumirConversa(db: Db, ctx: CtxUsuario, conversaId: string, relogio: Relogio) {
+  return mudarEstado(db, ctx, conversaId, { de: 'ativa', para: 'com_humano', evento: 'conversa_assumida' }, relogio);
+}
+
+/** A conversa volta para o agente, que responde a partir da próxima mensagem do lead. */
+export function devolverAoAgente(db: Db, ctx: CtxUsuario, conversaId: string, relogio: Relogio) {
+  return mudarEstado(db, ctx, conversaId, { de: 'com_humano', para: 'ativa', evento: 'conversa_devolvida' }, relogio);
+}
+
+/**
+ * Resposta da equipe ao lead, numa conversa com_humano. Vale a mesma regra de envio do agente:
+ * com a janela de 24 h fechada, o texto livre é bloqueado aqui, antes de gravar. A mensagem
+ * sai pela SAÍDA, na fila da conversa.
+ */
+export async function responderComoHumano(
+  db: Db,
+  ctx: CtxUsuario,
+  conversaId: string,
+  texto: string,
+  relogio: Relogio,
+): Promise<{ ok: true; mensagemId: string } | ErroChat> {
+  exigirPermissao(ctx, 'conversas.responder');
+  const limpo = typeof texto === 'string' ? texto.trim() : '';
+  if (!limpo || limpo.length > LIMITE_TEXTO_RESPOSTA) return erro('parametro_invalido');
+  return comConversa(db, ctx, conversaId, async (tx, conversa) => {
+    if (conversa.status !== 'com_humano') return erro('estado_invalido');
+    const agora = relogio.agora();
+    const validacao = validarEnvio(conversa, 'lead', agora);
+    if (!validacao.ok) return erro(validacao.codigo);
+    const mensagem = await tx.mensagens.create({
+      data: {
+        conversaId: conversa.id,
+        direcao: 'saida',
+        origem: 'humano',
+        texto: limpo,
+        status: 'pendente',
+        createdAt: agora,
+        updatedAt: agora,
+      },
+      select: { id: true },
+    });
+    await enfileirarEnvio(tx, mensagem.id);
+    await registrarEvento(
+      tx,
+      {
+        tipo: 'resposta_humana',
+        entidade: 'Conversas',
+        entidadeId: conversa.id,
+        ator: 'usuario',
+        userId: ctx.userId,
+        dados: { mensagemId: mensagem.id },
+      },
+      relogio,
+    );
+    return { ok: true as const, mensagemId: mensagem.id };
+  });
+}

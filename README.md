@@ -56,5 +56,6 @@ npm run dev -w @thrust/web       # http://localhost:3000/api/health
 npm run test:unit
 npm run test:integration   # precisa do Postgres no ar
 npm test                   # os dois
+npm run test:e2e           # painel no navegador; precisa do Postgres e de `npx playwright install chromium`
 npm run lint && npm run typecheck
 ```

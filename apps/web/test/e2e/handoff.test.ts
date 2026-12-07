@@ -1,0 +1,158 @@
+// E2E do handoff, o caminho feliz da etapa 5: o lead pede uma pessoa, a conversa sobe para o
+// topo do CHAT, a equipe responde e devolve ao agente. Sobe o web de verdade, contra o banco
+// de teste, e usa um navegador pela biblioteca do Playwright.
+//
+// O agente não roda aqui: o handoff é feito pela mesma função do DOMAIN que a tool do agente
+// chama. O envio ao WhatsApp também não: a resposta da equipe fica na fila da SAÍDA.
+//
+// Navegador: `npx playwright install chromium`, ou E2E_CANAL=chrome para usar o Chrome instalado.
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { chromium, type Browser, type Page } from 'playwright';
+import {
+  criarDb,
+  criarPool,
+  pegarTurnPendente,
+  relogioDoSistema,
+  semearAdmin,
+  transferirParaHumano,
+  type Db,
+  type Relogio,
+} from '@thrust/domain';
+import { recriarBanco, URL_TESTE } from '../../../../packages/domain/test/integration/banco.ts';
+import { criarCanal, conversaDoLead, receberTexto } from '../../../../packages/domain/test/integration/conversa.ts';
+
+const PORTA = Number(process.env.E2E_PORTA ?? 3111);
+const BASE = `http://localhost:${PORTA}`;
+const ADMIN = { email: 'equipe@thrust.test', nome: 'Júlia da Equipe', senha: 'senha-longa-da-equipe-e2e' };
+const TELEFONE_OUTRO = '5511977776666';
+const RESPOSTA = 'Oi, Marina! Aqui é a Júlia, da equipe. Vamos resolver isso agora.';
+const raizWeb = fileURLToPath(new URL('../..', import.meta.url));
+
+let db: Db;
+let servidor: ChildProcess;
+let navegador: Browser;
+let pagina: Page;
+let adminId: string;
+let conversaId: string;
+
+/** O debounce da ENTRADA segura o turno por alguns segundos: para pegá-lo, o relógio anda à frente. */
+const daquiAPouco: Relogio = { agora: () => new Date(Date.now() + 10_000) };
+
+/** O runner do node:test marca o processo com NODE_TEST_CONTEXT; o Next não pode herdar a marca. */
+function ambienteSemRunner(): NodeJS.ProcessEnv {
+  const { NODE_TEST_CONTEXT: _runner, ...resto } = process.env;
+  return resto;
+}
+
+async function esperarServidor(): Promise<void> {
+  const limite = Date.now() + 120_000;
+  while (Date.now() < limite) {
+    const r = await fetch(`${BASE}/api/health`).catch(() => null);
+    if (r?.ok) return;
+    await new Promise((ok) => setTimeout(ok, 500));
+  }
+  throw new Error(`o web não respondeu em ${BASE}/api/health`);
+}
+
+before(async () => {
+  await recriarBanco();
+  db = criarDb(criarPool(URL_TESTE, 5));
+  await criarCanal(db.pool);
+  adminId = (await semearAdmin(db, ADMIN, relogioDoSistema)).userId;
+
+  // Uma conversa comum, com o agente, e depois a que vai para a equipe: a segunda é mais
+  // antiga na lista por atividade, e mesmo assim tem de aparecer no topo.
+  await receberTexto(db, relogioDoSistema, 'quero falar com uma pessoa, isso está demorando demais');
+  conversaId = (await conversaDoLead(db.pool)).id;
+  await receberTexto(db, relogioDoSistema, 'qual o valor do condomínio?', { telefone: TELEFONE_OUTRO, nome: 'Paulo' });
+
+  const pego = await pegarTurnPendente(db, { conversaId, workerId: 'e2e', relogio: daquiAPouco });
+  assert.ok(pego, 'o turno da mensagem do lead deveria estar pendente');
+  const r = await transferirParaHumano(db, { turnId: pego.id, workerId: 'e2e' }, { motivo: 'reclamacao' }, daquiAPouco);
+  assert.ok(r.ok);
+  await db.pool.query(`UPDATE "Turns" SET status = 'ok', "lockedUntil" = NULL WHERE id = $1`, [pego.id]);
+
+  servidor = spawn('npx', ['next', 'dev', '--port', String(PORTA)], {
+    cwd: raizWeb,
+    detached: true,
+    stdio: 'ignore',
+    env: {
+      ...ambienteSemRunner(),
+      DATABASE_URL: URL_TESTE,
+      BETTER_AUTH_URL: BASE,
+      BETTER_AUTH_SECRET: 'segredo-do-e2e-com-mais-de-32-caracteres',
+      SIMULADOR_ATIVO: 'false',
+    },
+  });
+  await esperarServidor();
+
+  navegador = await chromium.launch(process.env.E2E_CANAL ? { channel: process.env.E2E_CANAL } : {});
+  pagina = await navegador.newPage({ viewport: { width: 1280, height: 800 } });
+  pagina.setDefaultTimeout(30_000);
+});
+
+after(async () => {
+  await navegador?.close();
+  // O next dev abre processos filhos: o sinal vai para o grupo todo.
+  if (servidor?.pid) process.kill(-servidor.pid, 'SIGTERM');
+  await db?.fechar();
+});
+
+test('o handoff aparece no topo do CHAT, a equipe responde e devolve ao agente', async () => {
+  // No modo dev a página compila no primeiro acesso: espera a rede parar antes de preencher.
+  await pagina.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
+  await pagina.getByLabel('E-mail').fill(ADMIN.email);
+  await pagina.getByLabel('Senha').fill(ADMIN.senha);
+  await pagina.getByRole('button', { name: 'Entrar' }).click();
+  await pagina.waitForURL(`${BASE}/atendimento/conversas`);
+
+  // No topo, a conversa que espera a equipe, com o aviso que ninguém abriu.
+  const itens = pagina.getByRole('complementary', { name: 'Lista de conversas' }).locator('li');
+  await itens.first().getByText('Marina').waitFor();
+  assert.equal(await itens.count(), 2);
+  assert.match(await itens.nth(0).innerText(), /Marina[\s\S]*Com a equipe/i);
+  assert.match(await itens.nth(1).innerText(), /Paulo[\s\S]*Com o agente/i);
+  await itens.nth(0).getByLabel('1 aviso não visto').waitFor();
+  const naNavegacao = pagina.getByRole('navigation', { name: 'Atendimento' }).getByLabel('1 aviso não visto');
+  await naNavegacao.waitFor();
+
+  // Abrir a conversa marca o aviso como visto, por quem abriu.
+  await itens.nth(0).getByRole('link').click();
+  await pagina.waitForURL(`${BASE}/atendimento/conversas/${conversaId}`);
+  const conversa = pagina.getByRole('region', { name: 'Conversa' });
+  await conversa.getByText('quero falar com uma pessoa, isso está demorando demais').waitFor();
+  await naNavegacao.waitFor({ state: 'detached' });
+  const aviso = (await db.pool.query(`SELECT "vistaEm", "vistaPor" FROM "Notificacoes"`)).rows[0];
+  assert.ok(aviso.vistaEm);
+  assert.equal(aviso.vistaPor, adminId);
+
+  // A equipe responde.
+  await conversa.getByLabel('Resposta ao lead').fill(RESPOSTA);
+  await conversa.getByRole('button', { name: 'Enviar' }).click();
+  // A bolha, e não o campo de texto, que guarda o mesmo texto até o envio terminar.
+  await conversa.locator('p', { hasText: RESPOSTA }).waitFor();
+  const saida = (
+    await db.pool.query(`SELECT origem, texto, status FROM "Mensagens" WHERE "conversaId" = $1 AND direcao = 'saida'`, [
+      conversaId,
+    ])
+  ).rows;
+  assert.deepEqual(saida, [{ origem: 'humano', texto: RESPOSTA, status: 'pendente' }]);
+
+  // E devolve ao agente: o campo de resposta sai, e a conversa deixa o topo.
+  await conversa.getByRole('button', { name: /Devolver/ }).click();
+  await conversa.getByRole('button', { name: 'Assumir' }).waitFor();
+  await conversa.getByText('O agente está respondendo esta conversa').waitFor();
+  assert.equal((await conversaDoLead(db.pool)).status, 'ativa');
+  const eventos = (
+    await db.pool.query(
+      `SELECT tipo, "userId" FROM "Eventos" WHERE entidade = 'Conversas' AND ator = 'usuario' ORDER BY "createdAt", id`,
+    )
+  ).rows;
+  assert.deepEqual(eventos, [
+    { tipo: 'resposta_humana', userId: adminId },
+    { tipo: 'conversa_devolvida', userId: adminId },
+  ]);
+});

@@ -1,0 +1,52 @@
+# Frontend do painel
+
+O painel (`apps/web`) usa **Tailwind v4 com shadcn/ui**, na linha visual do site [gothrust.com.br](https://gothrust.com.br/). O site é feito na mesma base, com os tokens no padrão do shadcn, então cores, raio, sombra e fontes foram copiados do CSS dele.
+
+## Onde fica cada coisa
+
+| O quê | Onde |
+| --- | --- |
+| Tokens (cores, raio, sombra, fontes, animações) | `apps/web/app/globals.css` |
+| Fontes, carregadas pelo `next/font` e servidas pelo próprio painel | `apps/web/app/layout.tsx` |
+| Primitivos do shadcn (botão, campo, card, etiqueta, tabela, aviso) | `apps/web/components/ui/` |
+| Padrões de produto | `apps/web/components/painel/` |
+| Configuração do shadcn, para `npx shadcn add <componente>` | `apps/web/components.json` |
+
+Os componentes do shadcn são arquivos do repositório, não uma dependência fechada: ajustar um deles é editar o arquivo.
+
+## Linha visual
+
+- **Monocromático.** Fundo quase branco, texto e botão principal quase pretos, cinzas para superfície e borda. O site não tem cor de marca.
+- **Duas cores de estado, só do painel:** atenção (`warning`) para o que espera a equipe, e sucesso (`success`). Aparecem em etiqueta, ponto indicador e fundo leve de linha, nunca em botão.
+- **Tema claro.** Os tokens do tema escuro do site estão no CSS (classe `.dark`), sem botão de troca.
+- **Fontes:** Funnel Display nos títulos, com peso normal e tracking negativo. Funnel Sans no texto. Geist Mono em telefone e identificador.
+- **Rótulo:** a classe `label-mono` (maiúsculas pequenas, espaçadas) para cabeçalho de coluna, estado e legenda.
+- **Forma:** botões em pílula, cards com `rounded-2xl`, borda de 1 px e `shadow-soft`.
+- **Ícones:** `lucide-react`, com traço de 1,5.
+
+## Padrões de produto
+
+Vêm das apresentações de features do site (agente de campanhas, atendimento, acompanhamento de venda e relatório).
+
+| Componente | Uso |
+| --- | --- |
+| `CabecalhoPainel` | Topo de um painel: avatar redondo, título, linha de estado em rótulo e ações à direita. |
+| `Bolha` e `Digitando` | Conversa. `nosso` é o lado de quem está na tela (preto, à direita) e `deles`, o outro (cinza, à esquerda). No CHAT, o nosso lado é o agente e a equipe. No simulador, é o lead. |
+| `Ponto` | Indicador pulsante: algo acontece agora ou espera alguém. |
+| `FaixaMetricas` | Números lado a lado no topo de uma lista. |
+| `BarraLateral` | Marca, módulos da plataforma e, embaixo, quem está logado com o botão de sair. Em tela pequena vira uma faixa no topo. |
+| `Indicadores` | Cards de números do dia no topo de um módulo: rótulo, valor e legenda. A borda de atenção marca o que pede ação. |
+| `Abas` | Abas de um módulo, abaixo dos indicadores, com o contador de avisos não vistos. Cada aba é uma rota. |
+| `Marca` | A palavra "thrust" como no site. |
+
+## Estrutura de um módulo
+
+Barra lateral à esquerda, com um item por módulo. Dentro do módulo: título, cards de indicadores e abas, nessa ordem. O Atendimento (`/atendimento`) é o primeiro, com as abas Conversas, Visitas, Leads e, quando ligado, Simulador.
+
+## Convenções
+
+- Tela nova usa os tokens (`bg-card`, `text-muted-foreground`, `border-border`). Cor em hexadecimal e `style` inline não entram.
+- A lógica fica no DOMAIN. A tela chama as funções de `@thrust/domain` em Server Components e Route Handlers, sempre com o `ctx` da sessão.
+- O que muda sozinho (lista do CHAT, conversa aberta, contador de avisos) é lido de novo a cada 3 a 5 s, e só com a aba visível (A18).
+- Filtro de lista (Todos, IA, Humano e Aguardando, nas Conversas) é aplicado na tela, sobre a lista que já chegou, e fica na URL (`?filtro=`). A regra de cada filtro tem teste unitário.
+- A tela de login é a entrada da plataforma toda, e não leva texto do módulo de atendimento.

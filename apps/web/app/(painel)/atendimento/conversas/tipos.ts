@@ -1,0 +1,20 @@
+// O que a tela do CHAT recebe: os tipos do DOMAIN com as datas em texto ISO, que é como
+// elas chegam pelo JSON da API e pelas props do servidor.
+import type { ConversaAberta, ConversaNaLista } from '@thrust/domain';
+
+type ComoJson<T> = T extends Date
+  ? string
+  : T extends (infer U)[]
+    ? ComoJson<U>[]
+    : T extends object
+      ? { [K in keyof T]: ComoJson<T[K]> }
+      : T;
+
+export type ConversaDaLista = ComoJson<ConversaNaLista>;
+export type ConversaDaTela = ComoJson<ConversaAberta>;
+export type MensagemDaTela = ConversaDaTela['mensagens'][number];
+
+/** Do servidor para o componente de cliente: as datas viram texto, como na API. */
+export function comoJson<T>(valor: T): ComoJson<T> {
+  return JSON.parse(JSON.stringify(valor)) as ComoJson<T>;
+}

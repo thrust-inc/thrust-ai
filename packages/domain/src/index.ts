@@ -17,3 +17,4 @@ export * from './efeitos/index.ts';
 export * from './contexto/index.ts';
 export * from './evals/index.ts';
 export * from './acesso/index.ts';
+export * from './painel/index.ts';

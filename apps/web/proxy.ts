@@ -13,7 +13,7 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // Fica de fora o que funciona sem sessão: o login, as rotas do login, o health check e os
-  // arquivos do próprio Next.
-  matcher: ['/((?!login|sem-acesso|api/auth|api/health|_next/static|_next/image|favicon.ico).*)'],
+  // Fica de fora o que funciona sem sessão: o login, as rotas do login, o health check, o ícone
+  // da aba e os arquivos do próprio Next.
+  matcher: ['/((?!login|sem-acesso|api/auth|api/health|_next/static|_next/image|favicon.ico|icon.svg).*)'],
 };

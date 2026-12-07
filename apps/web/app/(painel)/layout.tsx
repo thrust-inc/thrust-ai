@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
+import { BarraLateral } from '@/components/painel/barra-lateral';
+import { Toaster } from '@/components/ui/sonner';
 import { exigirSessao } from '../../lib/sessao.ts';
-import { BotaoSair } from '../sair.tsx';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,11 +10,12 @@ export const dynamic = 'force-dynamic';
 export default async function LayoutPainel({ children }: { children: ReactNode }) {
   const sessao = await exigirSessao();
   return (
-    <>
-      <header>
-        <span>{sessao.nome}</span> <BotaoSair />
-      </header>
-      {children}
-    </>
+    <div className="flex min-h-dvh flex-col md:flex-row">
+      <BarraLateral nome={sessao.nome} email={sessao.email} />
+      <div className="min-w-0 flex-1">
+        <div className="mx-auto w-full max-w-[76rem] px-4 py-6 md:px-10 md:py-9">{children}</div>
+      </div>
+      <Toaster />
+    </div>
   );
 }
