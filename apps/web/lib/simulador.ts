@@ -1,4 +1,4 @@
-// O simulador fica desligado por padrão: o painel ainda não tem login (etapa 5), e cada mensagem
+// O simulador fica atrás do login do painel e, mesmo assim, desligado por padrão: cada mensagem
 // pode virar uma chamada paga à OpenAI. Ligue com SIMULADOR_ATIVO=true no dev e, se quiser, no staging.
 export const simuladorAtivo = () => process.env.SIMULADOR_ATIVO === 'true';
 

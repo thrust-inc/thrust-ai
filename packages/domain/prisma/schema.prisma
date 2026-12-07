@@ -268,14 +268,19 @@ model Tenants {
   notificacoes Notificacoes[]
 }
 
+/// O login é do Better Auth (plano, B2), que lê e grava Users, Sessoes, Contas, Verificacoes e
+/// LimitesTaxa. Os nomes em português são ligados aos da biblioteca em src/acesso.
 model Users {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  nome      String
-  email     String   @unique
-  senhaHash String
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  id              String   @id @default(uuid(7)) @db.Uuid
+  nome            String
+  email           String   @unique
+  emailVerificado Boolean  @default(false)
+  imagem          String?
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
 
+  sessoes             Sessoes[]
+  contas              Contas[]
   tenantUsers         TenantUsers[]
   eventos             Eventos[]
   acessosConcedidos   AcessosLead[]
@@ -322,6 +327,66 @@ model Permissions {
   role Roles @relation(fields: [roleId], references: [id], onDelete: Cascade)
 
   @@unique([roleId, chave])
+}
+
+/// Sessão do painel. Apagar a linha encerra a sessão na requisição seguinte.
+model Sessoes {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  token     String   @unique
+  userId    String   @db.Uuid
+  expiraEm  DateTime @db.Timestamptz(3)
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  user Users @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Forma de entrar de um usuário. Na Fase 1 só existe a de e-mail e senha (provedorId
+/// `credential`), com o hash em `senha`. As colunas de OAuth são exigidas pela biblioteca e ficam vazias.
+model Contas {
+  id                    String    @id @default(uuid(7)) @db.Uuid
+  userId                String    @db.Uuid
+  contaId               String
+  provedorId            String
+  senha                 String?
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime? @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @db.Timestamptz(3)
+  scope                 String?
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
+
+  user Users @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provedorId, contaId])
+  @@index([userId])
+}
+
+/// Valores de uso único da biblioteca de login. Sem uso na Fase 1, que não envia e-mail.
+model Verificacoes {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  identificador String
+  valor         String
+  expiraEm      DateTime @db.Timestamptz(3)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([identificador])
+}
+
+/// Contador do limite de tentativas de login, por IP e rota. Fica no banco para valer
+/// com mais de uma instância do web.
+model LimitesTaxa {
+  id               String @id @default(uuid(7)) @db.Uuid
+  chave            String @unique
+  contagem         Int
+  ultimaRequisicao BigInt
 }
 
 /// Log de auditoria. Só recebe inserções (trigger na migration).

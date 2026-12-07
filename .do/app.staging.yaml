@@ -28,6 +28,10 @@ services:
       - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' } # CA do banco gerenciado (TLS verificado)
       - { key: DB_POOL_MAX, scope: RUN_TIME, value: '3' }
       - { key: SIMULADOR_ATIVO, scope: RUN_TIME, value: 'false' } # 'true' liga a tela /simulador
+      # Login do painel: o segredo assina o cookie da sessão, e a URL pública define a origem aceita
+      # no login e o Secure do cookie. Sem as duas, nenhuma página do painel abre.
+      - { key: BETTER_AUTH_SECRET, scope: RUN_TIME, type: SECRET } # openssl rand -base64 32
+      - { key: BETTER_AUTH_URL, scope: RUN_TIME, value: '${APP_URL}' }
 
   - name: webhook
     github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: true }

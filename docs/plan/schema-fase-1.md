@@ -87,6 +87,8 @@ erDiagram
   Tenants |o--o{ Roles : ""
   Roles ||--o{ Permissions : ""
   Users |o--o{ Eventos : "ator usuario"
+  Users ||--o{ Sessoes : ""
+  Users ||--o{ Contas : ""
 
   Tenants {
     string id PK
@@ -97,7 +99,35 @@ erDiagram
     string id PK
     string nome "plano"
     string email UK "plano, B2"
-    string senhaHash "plano, B2"
+    boolean emailVerificado "B2, exigido pela biblioteca"
+    string imagem "B2, exigido pela biblioteca, vazio"
+  }
+  Sessoes {
+    string id PK
+    string token UK "B2, vai no cookie"
+    string userId FK "apaga junto com o usuário"
+    datetime expiraEm
+    string ip
+    string userAgent
+  }
+  Contas {
+    string id PK
+    string userId FK "apaga junto com o usuário"
+    string contaId "UK com provedorId"
+    string provedorId "credential = e-mail e senha"
+    string senha "B2, hash scrypt"
+  }
+  Verificacoes {
+    string id PK
+    string identificador
+    string valor
+    datetime expiraEm
+  }
+  LimitesTaxa {
+    string id PK
+    string chave UK "B2, IP e rota"
+    int contagem
+    bigint ultimaRequisicao "em milissegundos"
   }
   TenantUsers {
     string id PK
@@ -126,6 +156,8 @@ erDiagram
     datetime createdAt "só inserção"
   }
 ```
+
+O login é do Better Auth (plano, B2), que lê e grava Users, Sessoes, Contas, Verificacoes e LimitesTaxa. A senha fica em Contas, e não em Users. Contas tem ainda as colunas de OAuth que a biblioteca exige (`accessToken`, `refreshToken`, `idToken`, `accessTokenExpiresAt`, `refreshTokenExpiresAt` e `scope`), vazias na Fase 1. Verificacoes guarda valores de uso único e não tem uso enquanto o painel não envia e-mail. Apagar a linha de Sessoes encerra a sessão na requisição seguinte.
 
 ## Canal e conversa
 
@@ -590,6 +622,9 @@ Os índices únicos parciais ficam no `schema.prisma`, com `@@unique(..., where:
 | EventosMeta | Único em `eventId` | Um evento por atribuição e tipo |
 | Conversas | Único em (`leadId`, `waAccountId`) | Uma conversa por lead e número |
 | TenantUsers | Único em (`userId`, `tenantId`) | Um papel por usuário em cada tenant |
+| Sessoes | Único em `token`, índice em `userId` | Achar a sessão pelo cookie e encerrar as de um usuário |
+| Contas | Único em (`provedorId`, `contaId`), índice em `userId` | Uma conta de e-mail e senha por usuário |
+| LimitesTaxa | Único em `chave` | Um contador por IP e rota |
 | PerfisComprador | Único em (`produtoId`, `codigo`) | O código é o valor do enum de `definirPerfilComprador`, e se repete entre produtos (A19) |
 | PerfisComprador | Único em (`produtoId`, `id`) | FK composta de AnunciosMeta e Qualificacoes: a persona é sempre do mesmo produto (A20, A23) |
 | PerfisComprador | Único parcial em `produtoId` onde `padrao` = true (A19) | Uma persona padrão por produto |

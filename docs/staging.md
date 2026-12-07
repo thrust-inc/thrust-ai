@@ -43,6 +43,7 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
    - `DATABASE_URL` do web: `connection.uri` do pool `web`.
    - `DATABASE_URL` do webhook: `connection.uri` do pool `webhook`.
    - `SPACES_KEY` e `SPACES_SECRET` do worker: a chave do passo 4.
+   - `BETTER_AUTH_SECRET` do web: o segredo que assina o cookie da sessão do painel, gerado com `openssl rand -base64 32`. Trocar esse valor encerra todas as sessões.
 
    O App Platform criptografa os secrets na criação. Depois, eles só aparecem cifrados no spec do app.
 6. **Criar o app.** Validar e criar a partir da cópia local:
@@ -80,6 +81,26 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
     ```
 
     A connection string do `evals` vai no `.env` local de quem roda as evals, em `EVALS_RESULTADOS_URL` ([README das evals](../packages/evals/README.md)), nunca no App Platform.
+
+12. **Login do painel.** O web precisa de `BETTER_AUTH_SECRET` (passo 5) e de `BETTER_AUTH_URL`, que o spec preenche com `${APP_URL}`, a URL pública do app. Sem as duas, nenhuma página do painel abre, e o `/api/health` continua respondendo. Conferir no console do componente `web` que `BETTER_AUTH_URL` começa com `https://` e é o endereço que as pessoas usam: é ela que define a origem aceita no login e o `Secure` do cookie. Com um domínio próprio, trocar `${APP_URL}` pelo endereço novo.
+
+    Os usuários entram por seed (B2). Depois do deploy, no console do componente `worker`, com a senha digitada ali e nunca gravada no spec:
+
+    ```sh
+    cd /app && ADMIN_EMAIL=... ADMIN_NOME='...' ADMIN_SENHA='...' npm run acesso:seed -w @thrust/domain
+    ```
+
+    O script cria o tenant `Thrust`, o papel `admin_thrust` e o admin. A senha precisa de pelo menos 12 caracteres. Rodar de novo não troca a senha de quem já existe. Para trocar a senha de alguém, o que também encerra as sessões dessa pessoa:
+
+    ```sh
+    cd /app && USUARIO_EMAIL=... NOVA_SENHA='...' npm run acesso:senha -w @thrust/domain
+    ```
+
+    Conferir depois do primeiro login:
+    - No navegador, o cookie `__Secure-thrust.session_token` aparece com HttpOnly, Secure e SameSite=Lax.
+    - `SELECT ip FROM "Sessoes" ORDER BY "createdAt" DESC LIMIT 1` mostra o IP público de quem entrou. O limite de 5 tentativas de login em 15 min é por IP, lido do header `do-connecting-ip`. Se a coluna vier vazia, todos dividem um contador só, e 5 tentativas de qualquer pessoa travam o login de todos.
+    - Os logs do web não trazem o aviso `Rate limiting could not determine a client IP`.
+    - Para destravar um IP antes dos 15 min: `DELETE FROM "LimitesTaxa" WHERE chave LIKE '<ip>|%'`.
 
 ## Conexões do banco (A17)
 

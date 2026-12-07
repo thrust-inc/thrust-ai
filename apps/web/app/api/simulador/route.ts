@@ -3,6 +3,7 @@
 import { CTX_SISTEMA, obterConversaDoLead, registrarEventoEntrada, relogioDoSistema } from '@thrust/domain';
 import { payloadSimulador, PHONE_NUMBER_ID_SIMULADOR } from '@thrust/channel';
 import { db } from '../../../lib/db.ts';
+import { sessaoOuRecusa } from '../../../lib/sessao.ts';
 import { simuladorAtivo, telefoneValido } from '../../../lib/simulador.ts';
 
 export const dynamic = 'force-dynamic';
@@ -10,6 +11,8 @@ export const dynamic = 'force-dynamic';
 const naoEncontrado = () => new Response(null, { status: 404 });
 
 export async function GET(req: Request) {
+  const { recusa } = await sessaoOuRecusa();
+  if (recusa) return recusa;
   if (!simuladorAtivo()) return naoEncontrado();
   const telefone = new URL(req.url).searchParams.get('telefone');
   if (!telefoneValido(telefone)) return Response.json({ erro: 'telefone inválido' }, { status: 400 });
@@ -18,6 +21,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const { recusa } = await sessaoOuRecusa();
+  if (recusa) return recusa;
   if (!simuladorAtivo()) return naoEncontrado();
   const corpo = (await req.json().catch(() => null)) as {
     telefone?: unknown;
