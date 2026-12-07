@@ -297,7 +297,7 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 **5. Fecho**
 
 - [x] Aceite: no simulador, um lead se qualifica, agenda e remarca, e o pedido de humano sem qualificação não vira handoff. Conferido pelas evals no Torre Bela Vista, com uma rodada por caso: interesse claro marcado, convite em pergunta fechada com a visita agendada, remarcação da visita já marcada e pedido de humano sem qualificação.
-- [ ] Atualizar a spec com as lacunas resolvidas nas etapas 3 e 3B, incluindo as tools `consultarProduto` e `marcarQualificado` no contrato das tools e na matriz de perfis.
+- [ ] Atualizar a spec com as lacunas resolvidas nas etapas 3 e 3B, incluindo as tools `consultarProduto` e `marcarQualificado` no contrato das tools e na matriz de perfis. O texto da atualização está em [atualizacao-spec-etapas-3-e-3b.md](atualizacao-spec-etapas-3-e-3b.md); falta levá-lo ao documento da spec, que não é editável pelo ambiente de desenvolvimento.
 
 **Lacunas resolvidas nesta etapa**
 
