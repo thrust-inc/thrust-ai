@@ -13,7 +13,10 @@ export const dynamic = 'force-dynamic';
 // exigirSessao(), porque o layout não roda de novo a cada navegação.
 export default async function LayoutPainel({ children }: { children: ReactNode }) {
   const sessao = await exigirSessao();
-  const itens: ItemDeNavegacao[] = [{ href: '/', rotulo: 'Início' }];
+  const itens: ItemDeNavegacao[] = [
+    { href: '/visitas', rotulo: 'Visitas', aviso: 'visitas' },
+    { href: '/leads', rotulo: 'Leads' },
+  ];
   if (simuladorAtivo()) itens.push({ href: '/simulador', rotulo: 'Simulador' });
 
   return (
