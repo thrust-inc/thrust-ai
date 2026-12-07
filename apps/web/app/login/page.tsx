@@ -20,9 +20,8 @@ export default async function PaginaLogin({
     <main className="flex min-h-screen flex-col items-center justify-center gap-10 px-5 py-12">
       <Marca className="text-[2.25rem]" />
       <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
-        <div className="space-y-1.5 border-b border-border px-6 py-5">
-          <p className="label-mono text-muted-foreground">Módulo de atendimento</p>
-          <h1 className="text-2xl leading-tight">Entrar no painel</h1>
+        <div className="border-b border-border px-6 py-5">
+          <h1 className="text-2xl leading-tight">Entrar</h1>
         </div>
         <Formulario destino={destino} />
       </div>
