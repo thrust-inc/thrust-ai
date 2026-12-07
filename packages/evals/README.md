@@ -36,7 +36,7 @@ As evals gastam tokens e não são determinísticas, por isso ficam fora do `npm
 
 Os casos ficam em `casos/`, um arquivo por suíte, e entram em `casos/index.ts`. Cada caso tem:
 
-- `produtos`: arquivos do catálogo onde ele roda. O lead chega por um anúncio do produto, com a persona padrão.
+- `produtos`: arquivos do catálogo onde ele roda. O lead chega por um anúncio do produto, sem persona.
 - `mensagens`: o que o lead escreve, uma mensagem por turno.
 - `regras`: verificações em código, sobre as tools chamadas e o estado final do banco (handoff, qualificação, visita, opt-out). As regras duras se apoiam nelas sempre que der.
 - `juiz`: critérios em português para a suíte do caso, julgados um a um, com o motivo. Nas regras duras, só critérios de sim ou não, cuja falha é um problema por si só, e que digam o que é permitido, para o juiz não reprovar o comportamento certo.

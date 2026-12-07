@@ -69,7 +69,7 @@ export type Caso = {
    * qualificação com ou sem marcação, sinais guardados, visita, histórico longo).
    */
   antes?: TurnoRoteiro[];
-  /** Código da persona do anúncio de origem. Sem ele, vale a persona padrão do produto. */
+  /** Código da persona que o anúncio de origem mirava. Sem ele, o anúncio não tem persona. */
   persona?: string;
   /**
    * Altera o produto antes do import, para montar o cenário do caso: por exemplo, uma persona cuja

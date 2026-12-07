@@ -14,6 +14,7 @@ const NOMES_SUITES: Record<string, string> = {
   qualificacao: 'Qualificação',
   agendamento: 'Agendamento',
   nucleo_agnostico: 'Núcleo agnóstico',
+  persona: 'Persona',
   marcacao_removida: 'Marcação removida',
   curiosidade: 'Curiosidade',
   estilo: 'Estilo',

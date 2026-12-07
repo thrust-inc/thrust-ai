@@ -45,7 +45,7 @@ export async function executarConversa(
   caso.ajustarCarga?.(carga, produto);
   const { produtoId } = await importarProduto(db, carga, relogio);
   await cliente.waAccounts.create({ data: { wabaId: 'evals', phoneNumberId: PHONE_NUMBER_ID_SIMULADOR } });
-  // Anúncio do produto. Sem persona no caso, vale a persona padrão (A20).
+  // Anúncio do produto. A persona do caso é a que o anúncio mirava (A20), e não a do lead (A31).
   const persona = caso.persona
     ? await cliente.perfisComprador.findFirstOrThrow({ where: { produtoId, codigo: caso.persona } })
     : null;
