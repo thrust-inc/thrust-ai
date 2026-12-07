@@ -8,6 +8,7 @@ import {
   CTX_AGENTE,
   lerArquivoProduto,
   importarProduto,
+  definirPerfilComprador,
   gravarDadosLead,
   marcarInteresse,
   montarContextoTurno,
@@ -59,7 +60,9 @@ test('sem produto ativo: data e hora no fuso padrão, sem produto nem persona', 
     fuso: 'America/Sao_Paulo',
   });
   assert.equal(c.contexto.produtoAtivo, null);
-  assert.equal(c.contexto.persona, null);
+  assert.deepEqual(c.contexto.personas, []);
+  assert.equal(c.contexto.personaDoAnuncio, null);
+  assert.equal(c.contexto.personaDoLead, null);
   assert.equal(c.perfil.perfil, 'qualificar_agendar');
   // O nome do perfil do WhatsApp pode ser um apelido ou uma loja: não chega ao modelo como nome do lead.
   assert.ok(!('nome' in c.contexto.lead));
@@ -87,7 +90,11 @@ test('com produto ativo: data e hora no fuso do produto, resumo, faixas e temas 
     p.itens.every((i) => i.resposta !== null || i.detalhes),
     'só itens com texto',
   );
-  assert.equal(c.contexto.persona?.codigo, 'padrao');
+  assert.deepEqual(
+    c.contexto.personas.map((x) => x.codigo),
+    ['padrao', 'executivo_transferido', 'investidor_temporada'],
+  );
+  assert.equal(c.contexto.personaDoLead, null);
   assert.equal(c.produtoAtivoId, mirante);
 });
 
@@ -106,7 +113,8 @@ test('política com instrução da persona vem no contexto mesmo quando é reati
   const politicas = async () =>
     (await contexto()).contexto.produtoAtivo!.itens.filter((i) => i.tipo === 'politica').map((i) => i.tema);
 
-  // Sem instrução da persona, a composição de renda (reativa) fica fora do resumo.
+  // Sem instrução de nenhuma persona, a composição de renda (reativa) fica fora do resumo.
+  await pool.query(`UPDATE "PerfisComprador" SET "instrucoesPorPolitica" = NULL WHERE "produtoId" = $1`, [mirante]);
   assert.ok(!(await politicas()).includes('composicao_renda'));
 
   await pool.query(`UPDATE "PerfisComprador" SET "instrucoesPorPolitica" = $2 WHERE "produtoId" = $1 AND padrao`, [
@@ -120,6 +128,31 @@ test('política com instrução da persona vem no contexto mesmo quando é reati
   const vagas = itens.find((i) => i.tema === 'vagas');
   assert.equal(vagas?.semResposta, true);
   assert.equal(itens.filter((i) => i.tema === 'locacao_temporada').length, 1, 'a proativa não se repete');
+});
+
+test('a persona do lead é a que o agente definiu no produto ativo; o anúncio não a define (A31)', async () => {
+  const anuncio = await um(`SELECT id, "sourceId" FROM "AnunciosMeta" WHERE "sourceId" = 'ficticio-mirante-01'`);
+  const atribuicao = await um(
+    `INSERT INTO "AtribuicoesAnuncio" (id, "conversaId", "anuncioId", "sourceId", "dataReferral", "updatedAt")
+     VALUES (gen_random_uuid(), $1, $2, $3, now(), now()) RETURNING id`,
+    [conversaId, anuncio.id, anuncio.sourceId],
+  );
+  await pool.query(`UPDATE "Conversas" SET "atribuicaoAtivaId" = $2 WHERE id = $1`, [conversaId, atribuicao.id]);
+  let c = (await contexto()).contexto;
+  assert.equal(c.personaDoAnuncio, 'investidor_temporada');
+  assert.equal(c.personaDoLead, null, 'vir pelo anúncio não define a persona do lead');
+
+  const definir = (perfil: string) =>
+    db
+      .cliente(CTX_AGENTE)
+      .$transaction((t) => definirPerfilComprador(t, { leadId, produtoId: mirante, perfil }, relogio));
+  assert.ok((await definir('executivo_transferido')).ok);
+  c = (await contexto()).contexto;
+  assert.equal(c.personaDoLead, 'executivo_transferido');
+  assert.equal(c.personaDoAnuncio, 'investidor_temporada', 'o dado do anúncio continua');
+
+  await pool.query(`UPDATE "PerfisComprador" SET status = 'pausada' WHERE codigo = 'executivo_transferido'`);
+  assert.equal((await contexto()).contexto.personaDoLead, null, 'persona que saiu do ar deixa de valer');
 });
 
 test('qualificações com o que falta, sem o enquadramento (A21), e visitas no fuso do produto', async () => {

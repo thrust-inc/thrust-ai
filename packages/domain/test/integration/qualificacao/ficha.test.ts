@@ -47,7 +47,7 @@ const qualificacao = async (produtoId: string) =>
     )
   ).rows[0];
 
-test('definirPerfilComprador grava a persona observada, que precisa ser do produto', async () => {
+test('definirPerfilComprador grava a persona do lead, que precisa ser uma persona ativa do produto', async () => {
   const r = await tx((t) =>
     definirPerfilComprador(t, { leadId, produtoId: aurora, perfil: 'familia_crescendo' }, relogio),
   );
@@ -61,6 +61,18 @@ test('definirPerfilComprador grava a persona observada, que precisa ser do produ
   assert.equal(errado.codigo, 'parametro_invalido');
   assert.match(errado.orientacao, /primeiro_imovel/, 'a orientação traz os perfis do produto');
   assert.equal((await qualificacao(aurora)).persona, 'familia_crescendo');
+
+  // O agente pode redefinir, e persona pausada não é opção.
+  assert.ok(
+    (await tx((t) => definirPerfilComprador(t, { leadId, produtoId: aurora, perfil: 'primeiro_imovel' }, relogio))).ok,
+  );
+  assert.equal((await qualificacao(aurora)).persona, 'primeiro_imovel');
+  await pool.query(`UPDATE "PerfisComprador" SET status = 'pausada' WHERE codigo = 'familia_crescendo'`);
+  const pausada = await tx((t) =>
+    definirPerfilComprador(t, { leadId, produtoId: aurora, perfil: 'familia_crescendo' }, relogio),
+  );
+  assert.ok(!pausada.ok);
+  assert.doesNotMatch(pausada.orientacao, /familia_crescendo/);
 });
 
 test('a ficha se preenche aos poucos, sem apagar o que já foi registrado (A23)', async () => {
