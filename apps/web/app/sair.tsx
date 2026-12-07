@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { Button } from '@/components/ui/button';
 
 export function BotaoSair() {
   const [saindo, setSaindo] = useState(false);
@@ -15,8 +16,8 @@ export function BotaoSair() {
   }
 
   return (
-    <button type="button" onClick={sair} disabled={saindo}>
+    <Button type="button" variant="outline" size="sm" onClick={sair} disabled={saindo}>
       Sair
-    </button>
+    </Button>
   );
 }

@@ -2,6 +2,9 @@
 // O login vai por HTTP para /api/auth, e não por Server Action: é nessa rota que valem o
 // limite de tentativas por IP e a conferência da origem da requisição.
 import { useState, type FormEvent } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 function mensagemDeBloqueio(esperaSeg: number): string {
   if (!esperaSeg) return 'Muitas tentativas. Tente de novo mais tarde.';
@@ -38,37 +41,39 @@ export function Formulario({ destino }: { destino: string }) {
   }
 
   return (
-    <form onSubmit={entrar}>
-      <p>
-        <label>
-          E-mail{' '}
-          <input
-            type="email"
-            name="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-      </p>
-      <p>
-        <label>
-          Senha{' '}
-          <input
-            type="password"
-            name="senha"
-            autoComplete="current-password"
-            required
-            value={senha}
-            onChange={(e) => setSenha(e.target.value)}
-          />
-        </label>
-      </p>
-      {erro && <p role="alert">{erro}</p>}
-      <button type="submit" disabled={enviando}>
+    <form onSubmit={entrar} className="space-y-5 px-6 py-6">
+      <div className="space-y-2">
+        <Label htmlFor="email">E-mail</Label>
+        <Input
+          id="email"
+          type="email"
+          name="email"
+          autoComplete="username"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="senha">Senha</Label>
+        <Input
+          id="senha"
+          type="password"
+          name="senha"
+          autoComplete="current-password"
+          required
+          value={senha}
+          onChange={(e) => setSenha(e.target.value)}
+        />
+      </div>
+      {erro && (
+        <p role="alert" className="text-sm text-destructive">
+          {erro}
+        </p>
+      )}
+      <Button type="submit" size="lg" className="w-full" disabled={enviando}>
         {enviando ? 'Entrando...' : 'Entrar'}
-      </button>
+      </Button>
     </form>
   );
 }
