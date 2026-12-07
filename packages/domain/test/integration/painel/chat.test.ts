@@ -203,3 +203,17 @@ test('a conversa aberta traz as mensagens na ordem, a hora em que a janela fecha
   c = await obterConversa(db, ctx, conversaId, relogio);
   assert.equal(c?.janelaAberta, false);
 });
+
+test('a lista marca como aguardando só a conversa com a equipe em que a última mensagem é do lead', async () => {
+  const aguardando = async () => (await listarConversas(db, ctx, relogio)).map((c) => c.aguardandoResposta);
+
+  // Com o agente, a última mensagem é do lead, mas quem responde é o agente.
+  assert.deepEqual(await aguardando(), [false]);
+
+  await comHumano();
+  assert.deepEqual(await aguardando(), [true]);
+
+  relogio.avancar(60_000);
+  assert.ok((await responderComoHumano(db, ctx, conversaId, 'Oi, Marina!', relogio)).ok);
+  assert.deepEqual(await aguardando(), [false]);
+});
