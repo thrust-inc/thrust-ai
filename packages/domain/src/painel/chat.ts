@@ -30,10 +30,12 @@ export type ConversaNaLista = {
   avisosNaoVistos: number;
   /** A janela de 24 h do WhatsApp está aberta: dá para mandar texto livre. */
   janelaAberta: boolean;
+  /** Está com a equipe e a última mensagem é do lead. A mesma conta do indicador "Aguardando". */
+  aguardandoResposta: boolean;
   ultimaAtividade: Date;
 };
 
-export type ConversaAberta = Omit<ConversaNaLista, 'ultimaMensagem' | 'ultimaAtividade'> & {
+export type ConversaAberta = Omit<ConversaNaLista, 'ultimaMensagem' | 'ultimaAtividade' | 'aguardandoResposta'> & {
   /** Quando a janela de 24 h fecha (ou fechou). Sem mensagem do lead, não há janela. */
   janelaFechaEm: Date | null;
   /** Há um turno do agente rodando. */
@@ -85,6 +87,7 @@ export async function listarConversas(db: Db, ctx: CtxUsuario, relogio: Relogio)
         : null,
       avisosNaoVistos: c.notificacoes.length,
       janelaAberta: janela(c.dataUltimaEntrada, agora).janelaAberta,
+      aguardandoResposta: c.status === 'com_humano' && ultima?.direcao === 'entrada',
       ultimaAtividade: dataUltima ?? c.dataUltimaEntrada ?? c.createdAt,
     };
   });
