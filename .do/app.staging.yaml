@@ -13,7 +13,7 @@ databases:
 
 services:
   - name: web
-    github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: true }
+    github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: false }
     source_dir: /
     dockerfile_path: apps/web/Dockerfile
     http_port: 3000
@@ -34,7 +34,7 @@ services:
       - { key: BETTER_AUTH_URL, scope: RUN_TIME, value: '${APP_URL}' }
 
   - name: webhook
-    github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: true }
+    github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: false }
     source_dir: /
     dockerfile_path: apps/webhook/Dockerfile
     http_port: 8080
@@ -54,7 +54,7 @@ services:
 
 workers:
   - name: worker
-    github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: true }
+    github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: false }
     source_dir: /
     dockerfile_path: apps/worker/Dockerfile
     instance_size_slug: apps-s-1vcpu-1gb
@@ -76,7 +76,7 @@ workers:
 jobs:
   - name: migrar
     kind: PRE_DEPLOY
-    github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: true }
+    github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: false }
     source_dir: /
     dockerfile_path: apps/worker/Dockerfile
     instance_size_slug: apps-s-1vcpu-0.5gb
