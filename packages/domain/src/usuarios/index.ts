@@ -3,3 +3,12 @@ export type { CodigoErroUsuarios, ErroUsuarios } from './escopo.ts';
 export { listarPapeis, criarPapel, alterarPapel, removerPapel, TAMANHO_MAXIMO_NOME_PAPEL } from './papeis.ts';
 export type { PapelNaLista, PapeisDoTenant } from './papeis.ts';
 export type { EmailSaida, MensagemEmail, ResultadoEmail } from './email.ts';
+export {
+  convidarUsuario,
+  reenviarConvite,
+  revogarConvite,
+  TASK_ENVIAR_CONVITE,
+  VALIDADE_DO_CONVITE_MS,
+  MAXIMO_DE_ENVIOS,
+  TAMANHO_MAXIMO_NOME_PESSOA,
+} from './convites.ts';

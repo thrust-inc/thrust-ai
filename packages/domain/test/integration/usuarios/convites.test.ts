@@ -221,17 +221,18 @@ test('o admin de um tenant não convida nem mexe em convite de outro, e a Thrust
 
   const r = await convidarUsuario(db, thrust, naBeta, relogio);
   assert.ok(r.ok);
-  await cliente.convites.update({ where: { id: r.conviteId }, data: { enviadoEm: relogio.agora(), envios: 1 } });
+  const conviteId: string = r.conviteId;
+  await cliente.convites.update({ where: { id: conviteId }, data: { enviadoEm: relogio.agora(), envios: 1 } });
   relogio.avancar(120_000);
 
   // O convite é da Beta: nem pelo próprio tenant o admin da Alfa chega nele.
   for (const tenantId of [a.tenantId, b.tenantId]) {
-    const alvo = { tenantId, conviteId: r.conviteId };
+    const alvo = { tenantId, conviteId };
     assert.deepEqual(await reenviarConvite(db, a.admin, alvo, relogio), naoEncontrado);
     assert.deepEqual(await revogarConvite(db, a.admin, alvo, relogio), naoEncontrado);
   }
-  assert.equal((await cliente.convites.findUniqueOrThrow({ where: { id: r.conviteId } })).status, 'pendente');
-  assert.deepEqual(await reenviarConvite(db, thrust, { tenantId: b.tenantId, conviteId: r.conviteId }, relogio), {
+  assert.equal((await cliente.convites.findUniqueOrThrow({ where: { id: conviteId } })).status, 'pendente');
+  assert.deepEqual(await reenviarConvite(db, thrust, { tenantId: b.tenantId, conviteId }, relogio), {
     ok: true,
   });
 });

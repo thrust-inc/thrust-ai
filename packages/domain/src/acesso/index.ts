@@ -5,6 +5,7 @@ export {
   semearAdmin,
   definirSenha,
   validarSenha,
+  normalizarEmail,
   ErroSenhaInvalida,
   ErroUsuarioNaoEncontrado,
   TAMANHO_MINIMO_SENHA,

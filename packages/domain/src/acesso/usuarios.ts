@@ -38,7 +38,7 @@ export function validarSenha(senha: string): void {
   }
 }
 
-const normalizarEmail = (email: string) => email.trim().toLowerCase();
+export const normalizarEmail = (email: string) => email.trim().toLowerCase();
 
 export type NovoAdmin = { email: string; nome: string; senha: string };
 export type AdminSemeado = { userId: string; tenantId: string; usuarioCriado: boolean };
