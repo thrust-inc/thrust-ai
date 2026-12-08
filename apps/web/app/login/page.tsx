@@ -12,7 +12,9 @@ export default async function PaginaLogin({
 }: {
   searchParams: Promise<{ [chave: string]: string | string[] | undefined }>;
 }) {
-  const destino = destinoSeguro((await searchParams).de);
+  const parametros = await searchParams;
+  const destino = destinoSeguro(parametros.de);
+  const cadastroConcluido = parametros.convite === 'aceito';
   const { sessao, semVinculo } = await lerSessao();
   if (semVinculo) redirect('/sem-acesso');
   if (sessao) redirect(destino);
@@ -23,6 +25,11 @@ export default async function PaginaLogin({
         <div className="border-b border-border px-6 py-5">
           <h1 className="text-2xl leading-tight">Entrar</h1>
         </div>
+        {cadastroConcluido && (
+          <p role="status" className="border-b border-border px-6 py-4 text-sm leading-relaxed text-muted-foreground">
+            Cadastro concluído. Entre com o seu e-mail e a senha que você criou.
+          </p>
+        )}
         <Formulario destino={destino} />
       </div>
     </main>
