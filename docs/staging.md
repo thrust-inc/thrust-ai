@@ -42,7 +42,8 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
 5. **Secrets.** Copiar o spec para `.do/app.staging.local.yaml`, que fica fora do git, e preencher o `value` de cada secret:
    - `DATABASE_URL` do web: `connection.uri` do pool `web`.
    - `DATABASE_URL` do webhook: `connection.uri` do pool `webhook`.
-   - `SPACES_KEY` e `SPACES_SECRET` do worker: a chave do passo 4.
+   - `SPACES_KEY` e `SPACES_SECRET` do worker: a chave do passo 4. Sem as duas, o worker sobe com a leitura de mídia desligada, e o lead que manda áudio ou imagem recebe o aviso de que o arquivo não abriu. Com só uma, ele não sobe.
+   - `OPENAI_MODEL_VISAO` e `OPENAI_MODEL_TRANSCRICAO` do worker: já vêm no spec, com `gpt-6-luna` e `gpt-transcribe`. O modelo de conversa descreve imagem, mas não recebe áudio, então a transcrição usa um modelo próprio.
    - `META_APP_SECRET` e `META_VERIFY_TOKEN` do webhook: o app secret do app da Meta e o verify token cadastrado com a URL de callback. Sem o app secret, o webhook recusa todo evento com 401.
    - `META_ACCESS_TOKEN` do worker: o token de acesso do system user. `META_PHONE_NUMBER_ID` e `META_WABA_ID` não são segredos e vão como valor comum. Com as três vazias, o worker atende só o simulador; com só algumas, ele não sobe.
    - `BETTER_AUTH_SECRET` do web: o segredo que assina o cookie da sessão do painel, gerado com `openssl rand -base64 32`. Trocar esse valor encerra todas as sessões.
