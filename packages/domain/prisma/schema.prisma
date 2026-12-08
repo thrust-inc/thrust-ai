@@ -518,6 +518,7 @@ model Mensagens {
   lockedUntil        DateTime?       @db.Timestamptz(3)
   tentativas         Int             @default(0) // repetições por erro passageiro
   proximaTentativaEm DateTime?       @db.Timestamptz(3)
+  dataIncerta        DateTime?       @db.Timestamptz(3) // desde quando está incerta (reconciliação)
   statusEntrega      StatusEntrega?
   codigoErro         String?
   interna            Boolean         @default(false)

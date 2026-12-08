@@ -40,10 +40,10 @@ export async function enviarMensagem(db: Db, mensagemId: string, opcoes: OpcoesE
   await registrarResultado(db, { mensagemId: m.id, conversaId: m.conversaId, resultado, relogio });
 }
 
-/** Repetições de um envio com erro passageiro, depois da primeira tentativa. */
-export const REPETICOES_MAXIMAS = 5;
+/** Tentativas de envio de uma mensagem, contando a primeira (spec, "Regra de reenvio"). */
+export const TENTATIVAS_MAXIMAS = 5;
 
-/** Espera antes da repetição n (1ª, 2ª...): 1 s, 4 s, 16 s, 64 s e 256 s, como a Meta recomenda. */
+/** Espera antes da repetição n (1ª, 2ª...): 1 s, 4 s, 16 s e 64 s, como a Meta recomenda. */
 export function esperaDaRepeticao(n: number, esperaMinimaMs: number): number {
   return Math.max(1000 * 4 ** (n - 1), esperaMinimaMs);
 }
@@ -69,7 +69,7 @@ async function registrarResultado(
     });
     if (atual) {
       const r = p.resultado;
-      if (r.status === 'repetir' && atual.tentativas < REPETICOES_MAXIMAS) {
+      if (r.status === 'repetir' && atual.tentativas + 1 < TENTATIVAS_MAXIMAS) {
         // Volta para pendente e segura as seguintes até a hora da repetição.
         const quando = new Date(agora.getTime() + esperaDaRepeticao(atual.tentativas + 1, r.esperaMinimaMs));
         await tx.mensagens.update({
@@ -89,10 +89,12 @@ async function registrarResultado(
       await tx.mensagens.update({
         where: { id: p.mensagemId },
         data: {
-          // Repetições esgotadas: o erro passageiro termina em falhou.
+          // Tentativas esgotadas: o erro passageiro termina em falhou.
           status: r.status === 'repetir' ? 'falhou' : r.status,
           lockedUntil: null,
           proximaTentativaEm: null,
+          // O prazo da reconciliação conta de quando a mensagem ficou incerta.
+          dataIncerta: r.status === 'incerta' ? agora : null,
           waMessageId: r.status === 'enviada' ? r.waMessageId : undefined,
           codigoErro: r.status === 'falhou' || r.status === 'repetir' ? r.codigoErro : null,
           updatedAt: agora,

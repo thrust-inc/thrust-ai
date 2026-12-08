@@ -2,6 +2,7 @@
 // e cria ou adia o Turn. Também grava a reação, aplica o status de entrega e registra o erro do canal. Os jobs podem rodar fora de ordem: a ordem vale pelo timestamp do WhatsApp.
 import { CTX_SISTEMA, type Db, type Relogio, type Transacao } from '../base/index.ts';
 import { travarConversa } from '../fila/index.ts';
+import { ERRO_SEM_CONFIRMACAO } from '../saida/index.ts';
 import { limparDadosSensiveis } from '../limpeza/index.ts';
 import { registrarEvento } from '../auditoria/index.ts';
 import type { EventoCanal, EventoErro, EventoMensagem, EventoReacao, EventoStatus, Remetente } from '../canal/index.ts';
@@ -168,17 +169,27 @@ async function aplicarStatus(tx: Transacao, e: EventoStatus, agora: Date): Promi
   await travarConversa(tx, achada.conversaId);
   const m = await tx.mensagens.findUniqueOrThrow({
     where: { id: achada.id },
-    select: { status: true, statusEntrega: true, waMessageId: true },
+    select: { status: true, statusEntrega: true, waMessageId: true, codigoErro: true },
   });
   const avanca = !m.statusEntrega || ORDEM_ENTREGA[e.status] > ORDEM_ENTREGA[m.statusEntrega];
-  // O status prova que a mensagem incerta saiu.
-  const saiu = m.status === 'incerta';
-  if (!avanca && !saiu && m.waMessageId) return;
+  // O status prova que a Meta aceitou a mensagem: a incerta saiu, e também a que a reconciliação
+  // já tinha devolvido para pendente ou dado como falhou. Nenhuma delas é reenviada.
+  const semResposta =
+    m.status === 'incerta' ||
+    (!m.waMessageId && (m.status === 'pendente' || (m.status === 'falhou' && m.codigoErro === ERRO_SEM_CONFIRMACAO)));
+  if (!avanca && !semResposta && m.waMessageId) return;
   await tx.mensagens.update({
     where: { id: achada.id },
     data: {
       ...(m.waMessageId ? {} : { waMessageId: e.waMessageId }),
-      ...(saiu ? { status: 'enviada' } : {}),
+      ...(semResposta
+        ? {
+            status: e.status === 'falhou' ? 'falhou' : 'enviada',
+            dataIncerta: null,
+            proximaTentativaEm: null,
+            codigoErro: null,
+          }
+        : {}),
       ...(avanca ? { statusEntrega: e.status } : {}),
       ...(avanca && e.status === 'falhou' ? { codigoErro: e.codigoErro } : {}),
       updatedAt: agora,
