@@ -8,7 +8,7 @@ export function lerConfig(env: NodeJS.ProcessEnv) {
   const modelo = env.OPENAI_MODEL;
   if (!modelo) throw new Error('OPENAI_MODEL não definida');
   return {
-    whatsapp: lerMeta(env),
+    ...lerCanalReal(env),
     url,
     ca: env.DATABASE_CA_CERT,
     concorrencia,
@@ -59,6 +59,51 @@ function lerEmail(env: NodeJS.ProcessEnv) {
     email: { apiKey: env.RESEND_API_KEY, remetente: env.EMAIL_REMETENTE },
     emailSimulado: false,
     urlPainel: url.origin,
+  };
+}
+
+/**
+ * O número real tem um canal só: a Cloud API da Meta ou, enquanto a Thrust não tem credenciais
+ * próprias, o Zapichat. Qualquer variável ZAPICHAT_* escolhe o Zapichat.
+ */
+function lerCanalReal(env: NodeJS.ProcessEnv) {
+  const zapichat = lerZapichat(env);
+  return zapichat ? { whatsapp: null, zapichat } : { whatsapp: lerMeta(env), zapichat: null };
+}
+
+/**
+ * Canal provisório: a chave de API, o canal e o endereço do Zapichat, mais os ids do número, que
+ * são os mesmos da Cloud API. O token da Meta fica com o Zapichat, então ele não vale junto.
+ * Com só parte das variáveis, o worker não sobe.
+ */
+function lerZapichat(env: NodeJS.ProcessEnv) {
+  const proprias = {
+    ZAPICHAT_API_KEY: env.ZAPICHAT_API_KEY,
+    ZAPICHAT_CHANNEL_ID: env.ZAPICHAT_CHANNEL_ID,
+    ZAPICHAT_BASE_URL: env.ZAPICHAT_BASE_URL,
+  };
+  if (Object.values(proprias).every((valor) => !valor)) return null;
+  if (env.META_ACCESS_TOKEN) {
+    throw new Error('META_ACCESS_TOKEN e ZAPICHAT_* não valem juntas: o número real tem um canal só');
+  }
+  const variaveis = { ...proprias, META_PHONE_NUMBER_ID: env.META_PHONE_NUMBER_ID, META_WABA_ID: env.META_WABA_ID };
+  const faltam = Object.entries(variaveis)
+    .filter(([, valor]) => !valor)
+    .map(([nome]) => nome);
+  if (faltam.length > 0) throw new Error(`configuração do Zapichat incompleta: falta ${faltam.join(', ')}`);
+  let url: URL | null = null;
+  try {
+    url = new URL(variaveis.ZAPICHAT_BASE_URL!);
+  } catch {
+    // cai no erro abaixo
+  }
+  if (url?.protocol !== 'https:') throw new Error('ZAPICHAT_BASE_URL tem de ser um endereço https');
+  return {
+    apiKey: variaveis.ZAPICHAT_API_KEY!,
+    channelId: variaveis.ZAPICHAT_CHANNEL_ID!,
+    baseUrl: variaveis.ZAPICHAT_BASE_URL!,
+    phoneNumberId: variaveis.META_PHONE_NUMBER_ID!,
+    wabaId: variaveis.META_WABA_ID!,
   };
 }
 
