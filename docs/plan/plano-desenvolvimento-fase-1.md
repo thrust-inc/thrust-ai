@@ -316,8 +316,8 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 
 **Testes escritos antes**
 
-- [ ] Contrato do adaptador, com payloads de exemplo da documentação da Meta: texto, áudio, imagem, botão, localização, reação, status e erro são lidos corretamente (A9). O envio monta a requisição esperada, com `biz_opaque_callback_data`.
-- [ ] Classificação de erros, em tabela: 429, 5xx, 130429 e 131056 repetem até 5 vezes (mínimo de 6 s no 131056). Erro definitivo marca falhou. Timeout marca incerta.
+- [x] Contrato do adaptador, com payloads de exemplo da documentação da Meta: texto, áudio, imagem, botão, localização, reação, status e erro são lidos corretamente (A9). O envio monta a requisição esperada, com `biz_opaque_callback_data`.
+- [x] Classificação de erros, em tabela: 429, 5xx, 130429 e 131056 repetem até 5 vezes (mínimo de 6 s no 131056). Erro definitivo marca falhou. Timeout marca incerta. A espera entre as repetições é de 1 s, 4 s, 16 s, 64 s e 256 s, e a mensagem que espera segura as seguintes da conversa.
 - [ ] Reconciliação: os 4 desfechos (status chegou, última mensagem reenviada, mensagem seguinte já saiu, caminho de status parado).
 - [ ] Status: não regride, falhou sempre grava, e o status que chega antes do `waMessageId` é aplicado.
 - [ ] Agendador, com relógio injetado: confirmação 24 h antes, lembrete 2 h antes, verificação 1 h depois e no dia seguinte às 10h (A13). Com a janela aberta e a conversa ativa vira Turn; senão, template. Nada sai com opt-out ou para visita cancelada. Conflito com Turn pendente segue A2.
