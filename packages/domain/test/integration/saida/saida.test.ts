@@ -253,3 +253,53 @@ test('a espera cresce a cada repetição, e a 5ª tentativa que falha termina em
     [{ mensagemId: segunda }],
   );
 });
+
+// --- Mídia do produto ---
+
+async function mensagemComMidia(tipo: string, storageKey: string | null) {
+  const r = await responder(db, turno, { texto: 'Planta do 2 dormitórios' }, relogio);
+  assert.ok(r.ok);
+  await pool.query(
+    `INSERT INTO "Midias" (id, direcao, "mensagemId", tipo, mime, "storageKey", descricao, "updatedAt")
+     VALUES (gen_random_uuid(), 'enviada', $1, $2, 'image/jpeg', $3, 'Planta do 2 dormitórios', now())`,
+    [r.mensagemId, tipo, storageKey],
+  );
+  return r.mensagemId;
+}
+
+test('a mensagem com mídia do produto sai como arquivo, por link assinado, com a descrição na legenda', async () => {
+  const id = await mensagemComMidia('imagem', 'produtos/aurora/planta-2d.jpg');
+  const { canal, enviarTexto } = canalFalso();
+  const enviarMidia = mock.method(canal, 'enviarMidia');
+  const urlDaMidia = mock.fn(async (chave: string) => `https://spaces.exemplo/${chave}?assinatura=1`);
+  await enviarMensagem(db, id, { canal, relogio, urlDaMidia });
+
+  assert.equal(enviarTexto.mock.callCount(), 0);
+  const envio = enviarMidia.mock.calls[0]!.arguments[0];
+  assert.deepEqual(
+    { tipo: envio.tipo, link: envio.link, legenda: envio.legenda, mensagemId: envio.mensagemId },
+    {
+      tipo: 'imagem',
+      link: 'https://spaces.exemplo/produtos/aurora/planta-2d.jpg?assinatura=1',
+      legenda: 'Planta do 2 dormitórios',
+      mensagemId: id,
+    },
+  );
+  const [m] = await mensagensDa(pool, conversaId, 'saida');
+  assert.equal(m.status, 'enviada');
+});
+
+test('sem arquivo no storage, ou sem storage configurado, a mídia sai como texto com a descrição', async () => {
+  const semArquivo = await mensagemComMidia('imagem', null);
+  const { canal, enviarTexto } = canalFalso();
+  const enviarMidia = mock.method(canal, 'enviarMidia');
+  await enviarMensagem(db, semArquivo, { canal, relogio, urlDaMidia: async () => 'https://x' });
+  relogio.avancar(1000);
+  const semStorage = await mensagemComMidia('imagem', 'produtos/aurora/planta-2d.jpg');
+  await enviarMensagem(db, semStorage, { canal, relogio });
+  assert.equal(enviarMidia.mock.callCount(), 0);
+  assert.deepEqual(
+    enviarTexto.mock.calls.map((c) => c.arguments[0].texto),
+    ['Planta do 2 dormitórios', 'Planta do 2 dormitórios'],
+  );
+});
