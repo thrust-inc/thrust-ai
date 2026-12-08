@@ -1,0 +1,16 @@
+// Agendador: task do crontab, a cada minuto. Calcula, a partir do estado, os envios de visita e os
+// nudges vencidos. Um envio pode sair até 1 minuto depois do horário.
+import type { Db, Relogio } from '../base/index.ts';
+import { agendarNudges } from './nudges.ts';
+import { agendarEnviosDeVisita } from './visitas.ts';
+
+export async function executarAgendador(db: Db, relogio: Relogio): Promise<void> {
+  await agendarEnviosDeVisita(db, relogio);
+  await agendarNudges(db, relogio);
+}
+
+export { agendarEnviosDeVisita, desfazerEnvioDeVisita, horariosDosEnvios, dataEHoraPorExtenso } from './visitas.ts';
+export { HORA_VERIFICACAO_2, PRAZO_SEM_RESULTADO_MS } from './visitas.ts';
+export { agendarNudges, emSilencio, NUDGES_POR_JANELA, INTERVALO_NUDGE_MS, SILENCIO } from './nudges.ts';
+export { TEMPLATES_VISITA, IDIOMA_TEMPLATES, CATEGORIA_TEMPLATES, renderizarTemplate } from './templates.ts';
+export type { EnvioVisita, DefinicaoTemplate } from './templates.ts';
