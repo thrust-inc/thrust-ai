@@ -104,6 +104,25 @@ export function criarCanalWhatsapp(opcoes: OpcoesWhatsapp): Canal {
       });
       if (!resposta.ok) throw new Error(`indicador de digitação recusado: HTTP ${resposta.status}`);
     },
+
+    // A Meta entrega a mídia em dois passos: a URL pelo id, que vale 5 minutos, e o arquivo pela URL.
+    async baixarMidia(alvo) {
+      const cabecalhos = { authorization: `Bearer ${opcoes.token}` };
+      const meta = await buscar(`${base}/${alvo.waMediaId}`, {
+        headers: cabecalhos,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const dados = (await meta.json().catch(() => null)) as { url?: unknown; mime_type?: unknown } | null;
+      if (!meta.ok || typeof dados?.url !== 'string') {
+        throw new Error(`a Meta não devolveu a URL da mídia ${alvo.waMediaId}: HTTP ${meta.status}`);
+      }
+      const arquivo = await buscar(dados.url, { headers: cabecalhos, signal: AbortSignal.timeout(timeoutMs) });
+      if (!arquivo.ok) throw new Error(`download da mídia ${alvo.waMediaId} recusado: HTTP ${arquivo.status}`);
+      return {
+        bytes: new Uint8Array(await arquivo.arrayBuffer()),
+        mime: typeof dados.mime_type === 'string' ? dados.mime_type : arquivo.headers.get('content-type'),
+      };
+    },
   };
 }
 

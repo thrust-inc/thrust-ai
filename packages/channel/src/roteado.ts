@@ -23,5 +23,10 @@ export function criarCanalRoteado(canais: { simulador: Canal; whatsapp: Canal | 
     enviarMidia: async (envio) => doNumero(envio.phoneNumberId)?.enviarMidia(envio) ?? SEM_CANAL,
     enviarTemplate: async (envio) => doNumero(envio.phoneNumberId)?.enviarTemplate(envio) ?? SEM_CANAL,
     digitando: async (alvo) => doNumero(alvo.phoneNumberId)?.digitando(alvo),
+    async baixarMidia(alvo) {
+      const canal = doNumero(alvo.phoneNumberId);
+      if (!canal) throw new Error('canal real não configurado: a mídia não pode ser baixada');
+      return canal.baixarMidia(alvo);
+    },
   };
 }

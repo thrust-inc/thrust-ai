@@ -61,6 +61,9 @@ export function criarCanalSimulador(opcoes: OpcoesSimulador = {}): Canal {
     async digitando(alvo) {
       await opcoes.aoDigitar?.(alvo);
     },
+    async baixarMidia() {
+      throw new Error('o simulador não recebe mídia');
+    },
   };
 }
 
