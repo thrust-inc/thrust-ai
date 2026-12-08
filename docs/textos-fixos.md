@@ -12,6 +12,8 @@ Regras usadas na redação:
 
 ## Templates
 
+Os textos abaixo estão no código, em `packages/domain/src/agendador/templates.ts`: mudar um deles aqui ou lá pede nova aprovação da Meta. Em Templates, a `finalidade` é `confirmacao`, `lembrete`, `verificacao_1` ou `verificacao_2`, e o Agendador só usa o template com `statusAprovacao` igual a `aprovado`.
+
 Idioma `pt_BR`, categoria `UTILITY`. Os quatro saem só fora da janela de 24 h. Dentro dela, o Agendador cria um Turn, e o agente escreve a mensagem.
 
 ### Variáveis

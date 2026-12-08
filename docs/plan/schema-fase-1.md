@@ -221,6 +221,7 @@ erDiagram
     string conversaId FK
     string turnId FK "opcional"
     string templateId FK "opcional, plano"
+    json templateParametros "variáveis do template, por nome"
     enum direcao "entrada, saida"
     enum origem "lead, agente, template, fallback, humano, sistema (A16)"
     string texto "plano, já limpo de CPF e cartão"
