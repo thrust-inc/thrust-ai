@@ -123,11 +123,11 @@ erDiagram
   Convites {
     string id PK
     string tenantId FK
-    string roleId FK "B7, vazio se o papel for apagado"
-    string email "B7, normalizado"
+    string roleId FK "B10, vazio se o papel for apagado"
+    string email "B10, normalizado"
     string nome "opcional"
     enum status "pendente, aceito, revogado"
-    string tokenHash UK "B7, SHA-256 do token do link"
+    string tokenHash UK "B10, SHA-256 do token do link"
     datetime expiraEm "72 h depois do envio"
     int envios "no máximo 5"
     datetime enviadoEm
@@ -160,7 +160,7 @@ erDiagram
     string id PK
     string tenantId FK "vazio nos papéis do sistema"
     string nome "UK com tenantId"
-    boolean administrador "B8, um por tenant, não editável"
+    boolean administrador "B11, um por tenant, não editável"
   }
   Permissions {
     string id PK
@@ -181,9 +181,9 @@ erDiagram
 
 O login é do Better Auth (plano, B2), que lê e grava Users, Sessoes, Contas, Verificacoes e LimitesTaxa. A senha fica em Contas, e não em Users. Contas tem ainda as colunas de OAuth que a biblioteca exige (`accessToken`, `refreshToken`, `idToken`, `accessTokenExpiresAt`, `refreshTokenExpiresAt` e `scope`), vazias na Fase 1. Verificacoes guarda valores de uso único da biblioteca e não tem uso. Apagar a linha de Sessoes encerra a sessão na requisição seguinte.
 
-As pessoas entram no painel por convite (plano, B7). Convites guarda o e-mail, a empresa e o papel de quem foi chamado. O token do link não é gravado: `tokenHash` é o SHA-256 dele, trocado pelo worker a cada envio, e vale até `expiraEm`. O usuário só é criado no aceite, que muda o convite de `pendente` para `aceito` e apaga o hash. Verificacoes, da biblioteca de login, segue sem uso: o convite tem tabela própria. As rotas públicas do convite contam as tentativas por IP em LimitesTaxa, com chaves `convite:<rota>:<ip>`, e o limite de convites por pessoa usa `convites:ator:<userId>`.
+As pessoas entram no painel por convite (plano, B10). Convites guarda o e-mail, o cliente e o papel de quem foi chamado. O token do link não é gravado: `tokenHash` é o SHA-256 dele, trocado pelo worker a cada envio, e vale até `expiraEm`. O usuário só é criado no aceite, que muda o convite de `pendente` para `aceito` e apaga o hash. Verificacoes, da biblioteca de login, segue sem uso: o convite tem tabela própria. As rotas públicas do convite contam as tentativas por IP em LimitesTaxa, com chaves `convite:<rota>:<ip>`, e o limite de convites por pessoa usa `convites:ator:<userId>`.
 
-Os papéis são de cada empresa (plano, B8). O papel com `administrador` não tem linhas em Permissions: vale por todas as permissões do escopo do tenant, calculadas no código. As permissões têm escopo, de empresa (`conversas.responder`, `conversas.assumir`, `alertas.ver`, `usuarios.gerir`, `papeis.gerir`) ou de plataforma (`tenants.gerir`), e uma chave fora do escopo do tenant é ignorada. O papel sem tenant é do sistema e só vale no tenant da plataforma.
+Os papéis são de cada cliente (plano, B11). O papel com `administrador` não tem linhas em Permissions: vale por todas as permissões do escopo do tenant, calculadas no código. As permissões têm escopo, de cliente (`conversas.responder`, `conversas.assumir`, `alertas.ver`, `usuarios.gerir`, `papeis.gerir`) ou de plataforma (`tenants.gerir`), e uma chave fora do escopo do tenant é ignorada. O papel sem tenant é do sistema e só vale no tenant da plataforma.
 
 Eventos do módulo de usuários, sempre com o `tenantId` em `dados` e sem token nem senha:
 
@@ -191,7 +191,7 @@ Eventos do módulo de usuários, sempre com o `tenantId` em `dados` e sem token 
 | --- | --- |
 | Tenants | `tenant_criado` |
 | Roles | `papel_criado`, `papel_alterado` (permissões adicionadas e removidas), `papel_removido` |
-| Convites | `convite_criado`, `convite_reenviado`, `convite_enviado`, `convite_envio_falhou`, `convite_nao_enviado` (o e-mail já pertence a uma empresa), `convite_revogado`, `convite_aceito` |
+| Convites | `convite_criado`, `convite_reenviado`, `convite_enviado`, `convite_envio_falhou`, `convite_nao_enviado` (o e-mail já pertence a um cliente), `convite_revogado`, `convite_aceito` |
 | Users | `usuario_criado`, `usuario_vinculado` (conta que já existia), `usuario_papel_alterado`, `usuario_removido` |
 
 ## Canal e conversa
@@ -661,10 +661,10 @@ Os índices únicos parciais ficam no `schema.prisma`, com `@@unique(..., where:
 | EventosMeta | Único em `eventId` | Um evento por atribuição e tipo |
 | Conversas | Único em (`leadId`, `waAccountId`) | Uma conversa por lead e número |
 | TenantUsers | Único em (`userId`, `tenantId`) | Um papel por usuário em cada tenant |
-| Roles | Único em (`tenantId`, `nome`) | Nome de papel sem repetição na empresa |
-| Roles | Único parcial em `tenantId` onde `administrador` (B8) | Um papel administrador por empresa |
-| Convites | Único parcial em (`tenantId`, `email`) onde status = `pendente` (B7) | Um convite em aberto por e-mail em cada empresa, sem uma empresa bloquear a outra |
-| Convites | Único em `tokenHash`, índices em (`tenantId`, `status`) e em `email` | Achar o convite pelo token e listar os de uma empresa |
+| Roles | Único em (`tenantId`, `nome`) | Nome de papel sem repetição no cliente |
+| Roles | Único parcial em `tenantId` onde `administrador` (B11) | Um papel administrador por cliente |
+| Convites | Único parcial em (`tenantId`, `email`) onde status = `pendente` (B10) | Um convite em aberto por e-mail em cada cliente, sem um cliente bloquear o outro |
+| Convites | Único em `tokenHash`, índices em (`tenantId`, `status`) e em `email` | Achar o convite pelo token e listar os de um cliente |
 | Sessoes | Único em `token`, índice em `userId` | Achar a sessão pelo cookie e encerrar as de um usuário |
 | Contas | Único em (`provedorId`, `contaId`), índice em `userId` | Uma conta de e-mail e senha por usuário |
 | LimitesTaxa | Único em `chave` | Um contador por IP e rota |

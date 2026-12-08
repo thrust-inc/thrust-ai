@@ -19,6 +19,6 @@ export function abasDeUsuarios(permissoes: readonly string[]): AbaDeUsuarios[] {
   const abas: AbaDeUsuarios[] = [];
   if (permissoes.includes('usuarios.gerir')) abas.push({ href: '/usuarios/pessoas', rotulo: 'Pessoas' });
   if (permissoes.includes('papeis.gerir')) abas.push({ href: '/usuarios/papeis', rotulo: 'Papéis' });
-  if (permissoes.includes('tenants.gerir')) abas.push({ href: '/usuarios/empresas', rotulo: 'Empresas' });
+  if (permissoes.includes('tenants.gerir')) abas.push({ href: '/usuarios/clientes', rotulo: 'Clientes' });
   return abas;
 }

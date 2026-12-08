@@ -1,4 +1,4 @@
-// Convida uma pessoa para a empresa. O e-mail sai pelo worker.
+// Convida uma pessoa para o cliente. O e-mail sai pelo worker.
 import { convidarUsuario, relogioDoSistema } from '@thrust/domain';
 import { comSessaoEOrigem, ehUuid, NAO_ENCONTRADO, respostaDeUsuarios, texto } from '../../../../../lib/api.ts';
 import { db } from '../../../../../lib/db.ts';

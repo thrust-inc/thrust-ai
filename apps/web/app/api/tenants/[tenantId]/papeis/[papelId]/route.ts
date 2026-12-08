@@ -1,4 +1,4 @@
-// Um papel da empresa: trocar o nome e as permissões (PUT) ou remover (DELETE).
+// Um papel do cliente: trocar o nome e as permissões (PUT) ou remover (DELETE).
 import { alterarPapel, relogioDoSistema, removerPapel } from '@thrust/domain';
 import { comSessaoEOrigem, ehUuid, NAO_ENCONTRADO, respostaDeUsuarios, texto } from '../../../../../../lib/api.ts';
 import { db } from '../../../../../../lib/db.ts';

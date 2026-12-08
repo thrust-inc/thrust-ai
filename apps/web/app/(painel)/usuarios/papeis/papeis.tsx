@@ -1,5 +1,5 @@
 'use client';
-// Papéis de uma empresa: o nome e as permissões de cada um. O papel Administrador e os papéis
+// Papéis de um cliente: o nome e as permissões de cada um. O papel Administrador e os papéis
 // do sistema aparecem, mas não são editáveis.
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';

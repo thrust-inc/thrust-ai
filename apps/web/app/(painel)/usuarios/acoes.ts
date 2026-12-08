@@ -6,18 +6,18 @@ const MENSAGEM_DO_ERRO: Record<string, string> = {
   nome_invalido: 'Informe um nome válido.',
   nome_em_uso: 'Já existe um item com esse nome.',
   email_invalido: 'Informe um e-mail válido.',
-  tipo_invalido: 'Escolha o tipo da empresa.',
-  permissao_invalida: 'Uma das permissões não vale para esta empresa.',
+  tipo_invalido: 'Escolha o tipo do cliente.',
+  permissao_invalida: 'Uma das permissões não vale para este cliente.',
   permissao_excedente: 'Você só pode conceder, alterar ou retirar o que o seu próprio papel permite.',
-  papel_invalido: 'Escolha um papel desta empresa.',
+  papel_invalido: 'Escolha um papel deste cliente.',
   papel_protegido: 'Este papel não pode ser alterado nem removido.',
   papel_em_uso: 'Há pessoas ou convites com este papel. Troque o papel deles antes de remover.',
-  ja_e_usuario: 'Essa pessoa já faz parte desta empresa.',
-  email_em_outro_tenant: 'Esse e-mail já pertence a outra empresa.',
+  ja_e_usuario: 'Essa pessoa já faz parte deste cliente.',
+  email_em_outro_tenant: 'Esse e-mail já pertence a outro cliente.',
   limite_de_convites: 'Você chegou ao limite de convites por hora. Tente mais tarde.',
   limite_de_envios: 'Este convite já foi enviado o máximo de vezes. Revogue e convide de novo.',
   aguarde_reenvio: 'Espere um minuto antes de reenviar.',
-  ultimo_admin: 'A empresa precisa de pelo menos um administrador.',
+  ultimo_admin: 'O cliente precisa de pelo menos um administrador.',
   proprio_usuario: 'Você não pode mudar o seu próprio acesso.',
   origem_invalida: 'Recarregue a página e tente de novo.',
 };
@@ -47,7 +47,7 @@ export const ROTULO_DA_PERMISSAO: Record<string, string> = {
   'alertas.ver': 'Ver alertas',
   'usuarios.gerir': 'Gerir pessoas e convites',
   'papeis.gerir': 'Gerir papéis',
-  'tenants.gerir': 'Gerir empresas',
+  'tenants.gerir': 'Gerir clientes',
 };
 
 export const rotuloDaPermissao = (chave: string) => ROTULO_DA_PERMISSAO[chave] ?? chave;

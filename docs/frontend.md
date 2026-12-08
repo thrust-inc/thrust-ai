@@ -43,7 +43,7 @@ Vêm das apresentações de features do site (agente de campanhas, atendimento, 
 
 Barra lateral à esquerda, com um item por módulo. Dentro do módulo: título, cards de indicadores e abas, nessa ordem. O Atendimento (`/atendimento`) é o primeiro, com as abas Conversas, Visitas, Leads e, quando ligado, Simulador.
 
-O módulo Usuários (`/usuarios`) tem as abas Pessoas, Papéis e Empresas. O item da barra lateral e cada aba só aparecem para quem tem a permissão (`lib/modulos.ts`), e a página confere a permissão de novo: esconder o item não protege nada. No painel, o tenant é chamado de empresa. A Thrust escolhe a empresa que a página mostra por `?empresa=`, e o DOMAIN confere se ela pode.
+O módulo Usuários (`/usuarios`) tem as abas Pessoas, Papéis e Clientes. O item da barra lateral e cada aba só aparecem para quem tem a permissão (`lib/modulos.ts`), e a página confere a permissão de novo: esconder o item não protege nada. No painel, o tenant é chamado de cliente. A Thrust escolhe o cliente que a página mostra por `?cliente=`, e o DOMAIN confere se ela pode.
 
 A página `/convite` é pública, aberta pelo link do e-mail, e segue a tela de login. O token vem no fragmento do endereço, é lido no navegador, tirado da barra de endereço e enviado só no corpo das requisições.
 

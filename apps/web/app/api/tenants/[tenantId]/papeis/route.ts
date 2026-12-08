@@ -1,4 +1,4 @@
-// Cria um papel na empresa, com as permissões marcadas.
+// Cria um papel no cliente, com as permissões marcadas.
 import { criarPapel, relogioDoSistema } from '@thrust/domain';
 import { comSessaoEOrigem, ehUuid, NAO_ENCONTRADO, respostaDeUsuarios, texto } from '../../../../../lib/api.ts';
 import { db } from '../../../../../lib/db.ts';

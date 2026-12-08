@@ -8,7 +8,7 @@ export type Aba = { href: string; rotulo: string; aviso?: 'handoffs' | 'visitas'
 
 /**
  * Abas de uma página do painel: a ativa fica sublinhada, e a que tem aviso não visto leva o número.
- * `manter` são os parâmetros do endereço que seguem de uma aba para a outra, como a empresa
+ * `manter` são os parâmetros do endereço que seguem de uma aba para a outra, como o cliente
  * que a Thrust está gerindo.
  */
 export function Abas({ itens, rotulo, manter = [] }: { itens: Aba[]; rotulo: string; manter?: string[] }) {

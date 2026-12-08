@@ -46,7 +46,7 @@ export function respostaDoChat(r: { ok: true } | ErroChat): Response {
 }
 
 /**
- * Para as rotas que mudam usuários, papéis e empresas: além da sessão, a requisição tem de ter
+ * Para as rotas que mudam usuários, papéis e clientes: além da sessão, a requisição tem de ter
  * saído de uma página do próprio painel.
  */
 export async function comSessaoEOrigem(

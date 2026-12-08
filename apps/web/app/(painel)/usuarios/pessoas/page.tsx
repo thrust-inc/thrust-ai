@@ -2,8 +2,8 @@ import { notFound } from 'next/navigation';
 import { listarPapeis, listarUsuarios, relogioDoSistema } from '@thrust/domain';
 import { db } from '../../../../lib/db.ts';
 import { exigirSessao } from '../../../../lib/sessao.ts';
-import { empresaDaPagina, type Parametros } from '../empresa.ts';
-import { SeletorDeEmpresa } from '../seletor-empresa.tsx';
+import { clienteDaPagina, type Parametros } from '../cliente.ts';
+import { SeletorDeCliente } from '../seletor-cliente.tsx';
 import { Pessoas } from './pessoas.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +12,7 @@ export const metadata = { title: 'Pessoas — Thrust' };
 export default async function PaginaPessoas({ searchParams }: { searchParams: Parametros }) {
   const sessao = await exigirSessao();
   if (!sessao.ctx.permissoes.includes('usuarios.gerir')) notFound();
-  const { tenantId, opcoes } = await empresaDaPagina(sessao, searchParams);
+  const { tenantId, opcoes } = await clienteDaPagina(sessao, searchParams);
   const [lista, papeis] = await Promise.all([
     listarUsuarios(db(), sessao.ctx, tenantId, relogioDoSistema),
     listarPapeis(db(), sessao.ctx, tenantId),
@@ -21,10 +21,10 @@ export default async function PaginaPessoas({ searchParams }: { searchParams: Pa
 
   return (
     <main className="space-y-4">
-      <SeletorDeEmpresa atual={tenantId} opcoes={opcoes} />
+      <SeletorDeCliente atual={tenantId} opcoes={opcoes} />
       <Pessoas
         tenantId={tenantId}
-        empresa={lista.tenant.nome}
+        cliente={lista.tenant.nome}
         papeis={papeis.papeis.map((p) => ({ id: p.id, nome: p.nome }))}
         usuarios={lista.usuarios.map((u) => ({
           userId: u.userId,

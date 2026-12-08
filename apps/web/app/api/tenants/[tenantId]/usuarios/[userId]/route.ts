@@ -1,4 +1,4 @@
-// Uma pessoa da empresa: trocar o papel (PATCH) ou tirar o acesso (DELETE).
+// Uma pessoa do cliente: trocar o papel (PATCH) ou tirar o acesso (DELETE).
 import { alterarPapelDoUsuario, relogioDoSistema, removerUsuario } from '@thrust/domain';
 import { comSessaoEOrigem, ehUuid, NAO_ENCONTRADO, respostaDeUsuarios, texto } from '../../../../../../lib/api.ts';
 import { db } from '../../../../../../lib/db.ts';

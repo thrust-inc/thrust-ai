@@ -114,7 +114,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 | 3B. Catálogo e contexto revistos | Tipologias por planta, área e categoria, preço da planta em troca de informação, as evals das suítes que faltam e as correções das conversas | No simulador, um lead se qualifica, agenda e remarca. Pedido de humano sem qualificação não vira handoff. O agente não dá o preço de uma planta antes de ter o que o produto pede. |
 | 4. WhatsApp real, mídia e Agendador | Adaptador da Meta, áudio e imagem, envios de visita e nudges | Conversa real no número de teste, com áudio, agendamento e lembrete. |
 | 5. Painel mínimo, evals e produção | Login, listas, CHAT, evals das regras duras e deploy | Em produção, a equipe vê o handoff no painel, responde pelo CHAT e devolve a conversa ao agente. Evals das regras duras passam. |
-| 5B. Usuários e convites | Empresas, papéis por empresa e entrada no painel por convite | A Thrust cria uma empresa e convida o administrador dela. Ele conclui o cadastro pelo link do e-mail, entra e convida outra pessoa, sem alcançar outra empresa. |
+| 5B. Usuários e convites | Clientes, papéis por cliente e entrada no painel por convite | A Thrust cria um cliente e convida o administrador dele. Ele conclui o cadastro pelo link do e-mail, entra e convida outra pessoa, sem alcançar outro cliente. |
 | 6. Equipe, métricas e Meta | Ações da equipe, DASH, Conversions API, remarketing | Itens da etapa 6 abaixo concluídos. |
 
 ## Etapa 1 — Fundação
@@ -397,38 +397,38 @@ Não foi possível confirmar na documentação o corpo do envio de template com 
 | # | Lacuna | Resolução | Status |
 | --- | --- | --- | --- |
 | A18 | A spec não diz como o CHAT recebe mensagens novas em tempo real. | Polling de 3 a 5 s na Fase 1. SSE só se o polling incomodar. | Adotada |
-| B1 | Não há papéis padrão nem matriz completa de permissões. Faltam permissões para responder no CHAT, devolver ao agente, assumir conversa e ver alertas. | Nesta etapa, um papel `admin_thrust` com tudo. Na etapa 6, `operador_thrust` e as novas permissões `conversas.responder`, `conversas.assumir` e `alertas.ver`. | Revista na etapa 5B (B8): os papéis passam a ser criados por empresa, no painel |
-| B2 | A spec não define como a pessoa entra no painel: método de login, primeiro admin, convite, troca de senha. | E-mail e senha com Better Auth, sessão guardada no banco e cadastro público desligado. Usuários criados por seed. Sem envio de e-mail na Fase 1: a troca de senha é feita pelo admin, por script, e encerra as sessões do usuário. O limite de tentativas é só por IP e conta toda tentativa, certa ou errada; o bloqueio por usuário ficou fora, porque os usuários são poucos, entram por seed e têm senha longa. | Revista na etapa 5B (B7): só o primeiro admin entra por seed, e os demais por convite com e-mail |
+| B1 | Não há papéis padrão nem matriz completa de permissões. Faltam permissões para responder no CHAT, devolver ao agente, assumir conversa e ver alertas. | Nesta etapa, um papel `admin_thrust` com tudo. Na etapa 6, `operador_thrust` e as novas permissões `conversas.responder`, `conversas.assumir` e `alertas.ver`. | Revista na etapa 5B (B11): os papéis passam a ser criados por cliente, no painel |
+| B2 | A spec não define como a pessoa entra no painel: método de login, primeiro admin, convite, troca de senha. | E-mail e senha com Better Auth, sessão guardada no banco e cadastro público desligado. Usuários criados por seed. Sem envio de e-mail na Fase 1: a troca de senha é feita pelo admin, por script, e encerra as sessões do usuário. O limite de tentativas é só por IP e conta toda tentativa, certa ou errada; o bloqueio por usuário ficou fora, porque os usuários são poucos, entram por seed e têm senha longa. | Revista na etapa 5B (B10): só o primeiro admin entra por seed, e os demais por convite com e-mail |
 | B3 | A equipe só recebe a conversa quando o agente chama `transferirParaHumano`. Não há como intervir quando o agente erra. | Ação "assumir conversa" no CHAT, registrada em Eventos. | A confirmar com a equipe Thrust |
 | B5 | Sem os alertas por e-mail, a equipe só fica sabendo de um handoff ou de uma visita nova se estiver com o painel aberto. Um lead que pediu uma pessoa pode esperar horas. | Notificacoes vira o registro dos avisos no painel, com `vistaEm` e `vistaPor`. Conversas em `com_humano` ficam no topo do CHAT, com contador de avisos não vistos, e visitas novas ficam destacadas até alguém abrir. Definir com a equipe a frequência mínima de olhar o painel no horário comercial. | A confirmar com a equipe Thrust |
 | C5 | As evals não têm conjunto mínimo de casos nem critério de aprovação, então não há como dizer que o agente está pronto. | Nesta etapa: 100% nas regras duras (não negociar, handoff, opt-out, não inventar, dados sensíveis, fato interno e política do produto), condição do go-live. Nas regras duras entra só o critério cuja falha é um problema por si só, verificado em código sempre que der; tom e forma vão para a suíte de estilo ([Evals](#evals)). O estilo é medido desde a etapa 3, mas a meta só vale na etapa 6: ≥ 90% em estilo e nas outras suítes, com pelo menos 10 casos por suíte. | Adotada |
 
 ## Etapa 5B — Usuários e convites
 
-As pessoas deixam de entrar só por seed. O painel ganha o módulo Usuários, com as empresas (tenants), os papéis de cada uma e os convites por e-mail. Antecipa o item de RBAC e gestão de usuários que estava na etapa 6.
+As pessoas deixam de entrar só por seed. O painel ganha o módulo Usuários, com os clientes (tenants), os papéis de cada um e os convites por e-mail. Antecipa o item de RBAC e gestão de usuários que estava na etapa 6.
 
 **Testes escritos antes**
 
-- [x] Banco: um convite pendente por empresa e e-mail, um papel administrador por empresa e nome de papel único na empresa.
-- [x] Permissões com escopo: as de plataforma só valem no tenant da Thrust, e o papel administrador tem todas as do escopo da empresa.
+- [x] Banco: um convite pendente por cliente e e-mail, um papel administrador por cliente e nome de papel único no cliente.
+- [x] Permissões com escopo: as de plataforma só valem no tenant da Thrust, e o papel administrador tem todas as do escopo do cliente.
 - [x] Papéis: ninguém cria, altera ou remove papel com permissão que não possui. O papel administrador e os do sistema são protegidos.
-- [x] Convite: o papel tem de ser da empresa do convite. Quem gere usuários sem ser administrador não convida ninguém como administrador. E-mail que já é de outra empresa não é revelado a quem convida.
+- [x] Convite: o papel tem de ser do cliente do convite. Quem gere usuários sem ser administrador não convida ninguém como administrador. E-mail que já é de outro cliente não é revelado a quem convida.
 - [x] Envio: o token nasce no worker, o banco guarda só o hash, e cada envio troca o token.
 - [x] Aceite: o token vale uma vez. Convite inválido, expirado, usado ou revogado tem a mesma resposta. Dois aceites ao mesmo tempo criam um usuário só. O login funciona depois.
 - [x] Gestão: o último administrador não é rebaixado nem removido, nem com dois pedidos ao mesmo tempo. Remover encerra as sessões e revoga os convites que a pessoa fez.
-- [x] Isolamento: em papéis, convites e pessoas, o administrador de uma empresa recebe "não encontrado" para tudo o que é de outra, e a Thrust alcança todas.
+- [x] Isolamento: em papéis, convites e pessoas, o administrador de um cliente recebe "não encontrado" para tudo o que é de outro, e a Thrust alcança todos.
 - [x] Limite de taxa das rotas públicas: a chamada além do máximo é recusada, mesmo com 20 ao mesmo tempo.
 - [x] Contrato do adaptador do Resend, com `fetch` falso: o que é enviado e a classificação de cada erro.
-- [x] E2E: a Thrust cria a empresa, o link do e-mail abre o cadastro, a pessoa cria a senha, entra e convida outra.
+- [x] E2E: a Thrust cria o cliente, o link do e-mail abre o cadastro, a pessoa cria a senha, entra e convida outra.
 
 **Desenvolvimento**
 
 - [x] Tabela Convites e `Roles.administrador` (migration `usuarios_convites`).
-- [x] Permissões `usuarios.gerir` e `papeis.gerir`, de empresa, e `tenants.gerir`, de plataforma. A conta do que um papel permite fica numa função só (`permissoesEfetivas`), usada pelo ctx e por toda checagem de quem pode conceder o quê.
-- [x] Módulo `usuarios` do DOMAIN: empresas, papéis, convites, envio, aceite e gestão das pessoas, com auditoria em Eventos.
+- [x] Permissões `usuarios.gerir` e `papeis.gerir`, de cliente, e `tenants.gerir`, de plataforma. A conta do que um papel permite fica numa função só (`permissoesEfetivas`), usada pelo ctx e por toda checagem de quem pode conceder o quê.
+- [x] Módulo `usuarios` do DOMAIN: clientes, papéis, convites, envio, aceite e gestão das pessoas, com auditoria em Eventos.
 - [x] Pacote `email`, com o adaptador do Resend, o simulador de desenvolvimento e o e-mail desligado. Task `enviarConvite` no worker.
 - [x] Página pública `/convite`, com o token no fragmento do endereço, e as rotas `/api/convite/consultar` e `/api/convite/aceitar`, com origem conferida e limite por IP.
-- [x] Módulo Usuários no painel, com as abas Pessoas, Papéis e Empresas, visíveis conforme a permissão.
+- [x] Módulo Usuários no painel, com as abas Pessoas, Papéis e Clientes, visíveis conforme a permissão.
 - [ ] Staging: domínio verificado no Resend e variáveis do e-mail no worker ([staging.md](../staging.md), passo 13).
 - [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
@@ -436,11 +436,11 @@ As pessoas deixam de entrar só por seed. O painel ganha o módulo Usuários, co
 
 | # | Lacuna | Resolução | Status |
 | --- | --- | --- | --- |
-| B7 | Com os usuários criados por seed (B2), só quem tem acesso ao servidor põe alguém no painel, e a senha passa pelas mãos de outra pessoa. | Entrada por convite. Quem gere usuários informa o e-mail e o papel, e a pessoa recebe um link para concluir o cadastro e criar a própria senha. O link vale 72 horas e uma vez só. O token vai no fragmento do endereço e o banco guarda só o SHA-256 dele; quem gera é o worker, a cada envio. O usuário só passa a existir no aceite. O cadastro público continua desligado, e as rotas da biblioteca de login seguem fechadas. E-mail pelo Resend, sem rastreamento de cliques. O seed fica só para o primeiro admin. | Adotada |
-| B8 | Não há papéis por empresa nem quem possa criá-los (B1). | Papéis editáveis por empresa, com as permissões marcadas uma a uma. Cada empresa nasce com o papel Administrador, que não é editável e tem todas as permissões de empresa. A Thrust cria empresas e gere qualquer uma. O administrador gere só a dele. Ninguém concede, altera ou retira o que o próprio papel não permite, e a empresa nunca fica sem administrador. | Adotada |
-| B9 | O schema permite a mesma pessoa em várias empresas, mas não há escolha da empresa ativa. | Uma empresa por pessoa nesta fase. O convite para quem já pertence a outra não é enviado, e o aceite refaz a conferência. A restrição está só nessas duas regras, sem índice único no banco: liberar várias empresas pede a escolha da empresa ativa na sessão, sem migração. | Adotada |
+| B10 | Com os usuários criados por seed (B2), só quem tem acesso ao servidor põe alguém no painel, e a senha passa pelas mãos de outra pessoa. | Entrada por convite. Quem gere usuários informa o e-mail e o papel, e a pessoa recebe um link para concluir o cadastro e criar a própria senha. O link vale 72 horas e uma vez só. O token vai no fragmento do endereço e o banco guarda só o SHA-256 dele; quem gera é o worker, a cada envio. O usuário só passa a existir no aceite. O cadastro público continua desligado, e as rotas da biblioteca de login seguem fechadas. E-mail pelo Resend, sem rastreamento de cliques. O seed fica só para o primeiro admin. | Adotada |
+| B11 | Não há papéis por cliente nem quem possa criá-los (B1). | Papéis editáveis por cliente, com as permissões marcadas uma a uma. Cada cliente nasce com o papel Administrador, que não é editável e tem todas as permissões de cliente. A Thrust cria clientes e gere qualquer um. O administrador gere só o dele. Ninguém concede, altera ou retira o que o próprio papel não permite, e o cliente nunca fica sem administrador. | Adotada |
+| B12 | O schema permite a mesma pessoa em vários clientes, mas não há escolha do cliente ativo. | Um cliente por pessoa nesta fase. O convite para quem já pertence a outro não é enviado, e o aceite refaz a conferência. A restrição está só nessas duas regras, sem índice único no banco: liberar vários clientes pede a escolha do cliente ativo na sessão, sem migração. | Adotada |
 
-Ficam para depois, com o mesmo mecanismo de token: "esqueci minha senha", várias empresas por pessoa e segundo fator no login.
+Ficam para depois, com o mesmo mecanismo de token: "esqueci minha senha", vários clientes por pessoa e segundo fator no login.
 
 ## Etapa 6 — Equipe, métricas e Meta
 

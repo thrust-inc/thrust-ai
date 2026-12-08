@@ -1,5 +1,5 @@
 'use client';
-// Pessoas de uma empresa e os convites em aberto. Cada ação vai a uma rota do painel, e a
+// Pessoas de um cliente e os convites em aberto. Cada ação vai a uma rota do painel, e a
 // lista é lida de novo do servidor em seguida.
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
@@ -82,13 +82,13 @@ function estadoDoConvite(c: Convite): { rotulo: string; variante: 'secondary' | 
 
 export function Pessoas({
   tenantId,
-  empresa,
+  cliente,
   papeis,
   usuarios,
   convites,
 }: {
   tenantId: string;
-  empresa: string;
+  cliente: string;
   papeis: Papel[];
   usuarios: Usuario[];
   convites: Convite[];
@@ -132,7 +132,7 @@ export function Pessoas({
       <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
         <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-4 sm:px-6">
           <div className="min-w-0">
-            <h2 className="truncate text-xl leading-tight">{empresa}</h2>
+            <h2 className="truncate text-xl leading-tight">{cliente}</h2>
             <p className="text-sm text-muted-foreground">Pessoas com acesso ao painel.</p>
           </div>
           <Button type="button" onClick={() => setConvidando(true)}>

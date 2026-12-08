@@ -1,4 +1,4 @@
-// Empresas (tenants) do painel: só a Thrust cria. A empresa nasce com o papel Administrador e
+// Clientes (tenants) do painel: só a Thrust cria. O cliente nasce com o papel Administrador e
 // o convite da primeira pessoa.
 import { criarTenant, relogioDoSistema } from '@thrust/domain';
 import { comSessaoEOrigem, respostaDeUsuarios, texto } from '../../../lib/api.ts';

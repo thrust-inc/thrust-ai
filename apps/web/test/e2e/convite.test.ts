@@ -1,4 +1,4 @@
-// E2E do convite: a Thrust cria uma empresa e convida o administrador dela; o link do e-mail
+// E2E do convite: a Thrust cria um cliente e convida o administrador dele; o link do e-mail
 // abre a página de concluir cadastro; a pessoa cria a senha, entra e convida outra. Sobe o web
 // de verdade, contra o banco de teste, e usa um navegador pela biblioteca do Playwright.
 //
@@ -134,23 +134,23 @@ after(async () => {
   await db?.fechar();
 });
 
-test('a Thrust cria a empresa e o convite do administrador fica em aberto', async () => {
+test('a Thrust cria o cliente e o convite do administrador fica em aberto', async () => {
   // No modo dev a página compila no primeiro acesso: espera a rede parar antes de preencher.
   await pagina.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
   await entrar(ADMIN);
 
   await pagina.getByRole('navigation', { name: 'Módulos' }).getByRole('link', { name: 'Usuários' }).click();
   await pagina.waitForURL(`${BASE}/usuarios/pessoas`);
-  await pagina.getByRole('navigation', { name: 'Usuários' }).getByRole('link', { name: 'Empresas' }).click();
-  await pagina.waitForURL(`${BASE}/usuarios/empresas`);
+  await pagina.getByRole('navigation', { name: 'Usuários' }).getByRole('link', { name: 'Clientes' }).click();
+  await pagina.waitForURL(`${BASE}/usuarios/clientes`);
 
-  await pagina.getByRole('button', { name: 'Nova empresa' }).click();
-  const dialogo = pagina.getByRole('dialog', { name: 'Nova empresa' });
-  await dialogo.getByLabel('Nome da empresa').fill('Alfa Imóveis');
+  await pagina.getByRole('button', { name: 'Novo cliente' }).click();
+  const dialogo = pagina.getByRole('dialog', { name: 'Novo cliente' });
+  await dialogo.getByLabel('Nome do cliente').fill('Alfa Imóveis');
   await dialogo.getByLabel('Tipo').click();
   await pagina.getByRole('option', { name: 'Imobiliária' }).click();
   await dialogo.getByLabel('E-mail do administrador').fill(DONA.email);
-  await dialogo.getByRole('button', { name: 'Criar empresa' }).click();
+  await dialogo.getByRole('button', { name: 'Criar cliente' }).click();
   await dialogo.waitFor({ state: 'detached' });
   await pagina.getByRole('listitem').filter({ hasText: 'Alfa Imóveis' }).waitFor();
 
@@ -210,21 +210,21 @@ test('o link já usado não abre o cadastro de novo', async () => {
   await outra.close();
 });
 
-test('a administradora da empresa vê só a empresa dela e convida outra pessoa', async () => {
+test('a administradora do cliente vê só o cliente dela e convida outra pessoa', async () => {
   await pagina.goto(`${BASE}/usuarios`, { waitUntil: 'networkidle' });
   await pagina.waitForURL(`${BASE}/usuarios/pessoas`);
   await pagina.getByRole('heading', { name: 'Alfa Imóveis' }).waitFor();
   const abas = pagina.getByRole('navigation', { name: 'Usuários' });
-  assert.equal(await abas.getByRole('link', { name: 'Empresas' }).count(), 0);
-  assert.equal(await pagina.getByLabel('Empresa', { exact: true }).count(), 0);
+  assert.equal(await abas.getByRole('link', { name: 'Clientes' }).count(), 0);
+  assert.equal(await pagina.getByLabel('Cliente', { exact: true }).count(), 0);
 
-  // Pedir outra empresa pelo endereço não muda nada: continua na dela.
-  await pagina.goto(`${BASE}/usuarios/pessoas?empresa=${tenantThrust}`, { waitUntil: 'networkidle' });
+  // Pedir outro cliente pelo endereço não muda nada: continua no dela.
+  await pagina.goto(`${BASE}/usuarios/pessoas?cliente=${tenantThrust}`, { waitUntil: 'networkidle' });
   await pagina.getByRole('heading', { name: 'Alfa Imóveis' }).waitFor();
   assert.equal(await pagina.getByText(ADMIN.email).count(), 0);
-  const empresas = await pagina.goto(`${BASE}/usuarios/empresas`);
-  assert.equal(empresas?.status(), 404);
-  // E pela rota, a empresa dos outros responde como se não existisse.
+  const clientes = await pagina.goto(`${BASE}/usuarios/clientes`);
+  assert.equal(clientes?.status(), 404);
+  // E pela rota, o cliente dos outros responde como se não existisse.
   const cookies = (await contexto.cookies()).map((c) => `${c.name}=${c.value}`).join('; ');
   const alheio = await fetch(`${BASE}/api/tenants/${tenantThrust}/convites`, {
     method: 'POST',
@@ -345,17 +345,17 @@ test('a administradora cria um papel, reenvia e revoga convite, troca o papel de
   assert.equal((await db.pool.query(`SELECT 1 FROM "Roles" WHERE nome = 'Atendente'`)).rowCount, 0);
 });
 
-test('a Thrust troca de aba sem perder a empresa que está gerindo', async () => {
+test('a Thrust troca de aba sem perder o cliente que está gerindo', async () => {
   await contexto.clearCookies();
   await pagina.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
   await entrar(ADMIN);
   const alfa = (await db.pool.query(`SELECT id FROM "Tenants" WHERE nome = 'Alfa Imóveis'`)).rows[0].id;
-  await pagina.goto(`${BASE}/usuarios/pessoas?empresa=${alfa}`, { waitUntil: 'networkidle' });
+  await pagina.goto(`${BASE}/usuarios/pessoas?cliente=${alfa}`, { waitUntil: 'networkidle' });
   await pagina.getByRole('heading', { name: 'Alfa Imóveis' }).waitFor();
   await pagina.getByText(DONA.email).waitFor();
 
   await pagina.getByRole('navigation', { name: 'Usuários' }).getByRole('link', { name: 'Papéis' }).click();
-  await pagina.waitForURL(`${BASE}/usuarios/papeis?empresa=${alfa}`);
+  await pagina.waitForURL(`${BASE}/usuarios/papeis?cliente=${alfa}`);
   // Os papéis são os da Alfa, e não os da Thrust.
   await pagina.getByRole('listitem').filter({ hasText: 'Administrador' }).waitFor();
   assert.equal(await pagina.getByText('admin_thrust').count(), 0);
