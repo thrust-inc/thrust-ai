@@ -44,6 +44,8 @@ test('o envio vai para a API do Resend com a chave, o remetente e a mensagem em 
   const headers = new Headers(init.headers);
   assert.equal(headers.get('authorization'), 'Bearer re_teste');
   assert.equal(headers.get('content-type'), 'application/json');
+  // Sem User-Agent o Resend responde 403.
+  assert.ok(headers.get('user-agent'));
   assert.ok(init.signal instanceof AbortSignal);
   // Só estes campos: nada de rastreamento, tags ou anexos.
   assert.deepEqual(corpo, {
@@ -57,9 +59,11 @@ test('o envio vai para a API do Resend com a chave, o remetente e a mensagem em 
 
 test('recusa de validação, de chave ou de domínio é definitiva, com o nome do erro do Resend', async () => {
   const casos: [number, string][] = [
-    [422, 'validation_error'],
+    [400, 'validation_error'],
+    [422, 'missing_required_field'],
     [401, 'missing_api_key'],
-    [403, 'invalid_api_key'],
+    [401, 'restricted_api_key'],
+    [403, 'suspended_api_key'],
     [403, 'validation_error'],
     [404, 'not_found'],
   ];

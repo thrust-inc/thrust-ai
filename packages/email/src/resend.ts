@@ -45,7 +45,12 @@ export function criarEmailResend(opcoes: OpcoesResend): EmailSaida {
       try {
         resposta = await buscar(url, {
           method: 'POST',
-          headers: { authorization: `Bearer ${opcoes.apiKey}`, 'content-type': 'application/json' },
+          // O Resend recusa com 403 a requisição sem User-Agent.
+          headers: {
+            authorization: `Bearer ${opcoes.apiKey}`,
+            'content-type': 'application/json',
+            'user-agent': 'painel-convites/1.0',
+          },
           // Só o necessário: sem tags, sem anexos e sem nada que peça rastreamento.
           body: JSON.stringify({
             from: opcoes.remetente,
