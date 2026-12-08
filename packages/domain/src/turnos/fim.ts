@@ -5,7 +5,12 @@ import { ErroTurnoPerdido } from './erros.ts';
 import { aplicarFallback } from './fallback.ts';
 
 /** Os tokens não entram aqui: são somados a cada ida ao modelo (somarUsoTurno). */
-export type ResultadoTurno = { status: 'ok' | 'falhou'; lastError?: string };
+export type ResultadoTurno = {
+  status: 'ok' | 'falhou';
+  lastError?: string;
+  /** Qual aviso o lead recebe quando o turno falha: o padrão, ou o da mídia que não abriu. */
+  fallback?: 'midia';
+};
 
 /** Se a conversa tem um Turn pendente, enfileira o job dele no runAt. */
 export async function enfileirarPendente(tx: Transacao, conversaId: string): Promise<void> {
@@ -32,7 +37,7 @@ export async function encerrarTurno(
       updatedAt: agora,
     },
   });
-  if (r.status === 'falhou') await aplicarFallback(tx, turn, agora);
+  if (r.status === 'falhou') await aplicarFallback(tx, turn, agora, r.fallback);
   await enfileirarPendente(tx, turn.conversaId);
 }
 

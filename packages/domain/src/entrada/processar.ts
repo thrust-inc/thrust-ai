@@ -1,6 +1,7 @@
 // ENTRADA (task processarEvento): lê o evento recebido, resolve lead e conversa, grava a mensagem
 // e cria ou adia o Turn. Também grava a reação, aplica o status de entrega e registra o erro do canal. Os jobs podem rodar fora de ordem: a ordem vale pelo timestamp do WhatsApp.
 import { CTX_SISTEMA, type Db, type Relogio, type Transacao } from '../base/index.ts';
+import { textoParaOAgente } from '../conversas/index.ts';
 import { travarConversa } from '../fila/index.ts';
 import { ERRO_SEM_CONFIRMACAO } from '../saida/index.ts';
 import { limparDadosSensiveis } from '../limpeza/index.ts';
@@ -54,28 +55,6 @@ async function abrirConversa(
     where: { id: conversa.id },
     select: { id: true, dataUltimaEntrada: true },
   });
-}
-
-const MARCADOR_MIDIA = {
-  audio: '[o lead enviou um áudio]',
-  imagem: '[o lead enviou uma imagem]',
-  video: '[o lead enviou um vídeo]',
-  documento: '[o lead enviou um documento]',
-  figurinha: '[o lead enviou uma figurinha]',
-} as const;
-
-const MARCADOR_SEM_LEITURA = {
-  contato: '[o lead enviou um contato]',
-  desconhecido: '[o lead enviou uma mensagem de um tipo que não dá para ler por aqui]',
-} as const;
-
-/**
- * O que o agente lê da mensagem: o texto, ou um marcador do que chegou, seguido da legenda (A9).
- * A transcrição do áudio e a descrição da imagem substituem o marcador quando a mídia é lida.
- */
-export function textoParaOAgente(e: Pick<EventoMensagem, 'texto' | 'midia' | 'semLeitura'>): string {
-  const marcador = e.midia ? MARCADOR_MIDIA[e.midia.tipo] : e.semLeitura ? MARCADOR_SEM_LEITURA[e.semLeitura] : null;
-  return [marcador, e.texto].filter(Boolean).join(' ');
 }
 
 async function gravarMensagemDoLead(tx: Transacao, e: EventoMensagem, relogio: Relogio): Promise<void> {

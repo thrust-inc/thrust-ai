@@ -12,6 +12,7 @@ export async function aplicarFallback(
   tx: Transacao,
   turn: { id: string; conversaId: string },
   agora: Date,
+  tipo?: 'midia',
 ): Promise<void> {
   const respondeu = await tx.mensagens.count({ where: { turnId: turn.id, direcao: 'saida' } });
   if (respondeu > 0) return;
@@ -31,7 +32,11 @@ export async function aplicarFallback(
     return;
   }
   const m = await tx.mensagens.create({
-    data: { ...base, texto: TEXTOS_FIXOS.turnoFalho, status: 'pendente' },
+    data: {
+      ...base,
+      texto: tipo === 'midia' ? TEXTOS_FIXOS.midiaNaoAbre : TEXTOS_FIXOS.turnoFalho,
+      status: 'pendente',
+    },
     select: { id: true },
   });
   await enfileirarEnvio(tx, m.id);

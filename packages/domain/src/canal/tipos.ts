@@ -109,5 +109,9 @@ export interface CanalSaida {
   enviarTemplate(envio: EnvioTemplate): Promise<ResultadoEnvio>;
 }
 
+/** Mídia recebida a baixar do canal, pelo número que a recebeu. */
+export type AlvoMidia = { phoneNumberId: string; waMediaId: string };
+export type MidiaBaixada = { bytes: Uint8Array; mime: string | null };
+
 /** Mensagem do lead que o indicador de digitação marca como lida. */
 export type AlvoDigitando = { phoneNumberId: string; waMessageId: string };

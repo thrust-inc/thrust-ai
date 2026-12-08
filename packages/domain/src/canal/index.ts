@@ -15,5 +15,7 @@ export type {
   ResultadoEnvio,
   CanalSaida,
   AlvoDigitando,
+  AlvoMidia,
+  MidiaBaixada,
 } from './tipos.ts';
 export { garantirNumero } from './numero.ts';

@@ -30,6 +30,8 @@ export interface ContextoTurno {
    * um nudge de conversa parada ou por um envio da visita (confirmação, lembrete ou verificação).
    */
   motivoDoTurno: { tipo: MotivoDoTurno; visitaId?: string };
+  /** Categorias que a Moderation marcou nas mensagens do lead deste turno. Só vem quando há alguma. */
+  moderacao?: string[];
   perfil: PerfilDoTurno['perfil'];
   visitaEmFoco: { id: string; produto: string; dataHora: string } | null;
   /** O nome do perfil do WhatsApp não entra: pode ser um apelido ou o nome de uma loja. */
