@@ -113,7 +113,12 @@ test('com e-mail real, o endereço do painel tem de ser https e sem caminho', ()
   );
 });
 
-test('o worker sabe quando roda em produção, para não simular e-mail nela', () => {
-  assert.equal(lerConfig(BASE).producao, false);
-  assert.equal(lerConfig({ ...BASE, NODE_ENV: 'production' }).producao, true);
+test('o e-mail só é simulado com pedido explícito, e nunca em produção nem junto com o Resend', () => {
+  assert.equal(lerConfig(BASE).emailSimulado, false);
+  assert.equal(lerConfig({ ...BASE, NODE_ENV: 'development' }).emailSimulado, false);
+  assert.equal(lerConfig({ ...BASE, EMAIL_SIMULADO: 'true' }).emailSimulado, true);
+  assert.equal(lerConfig({ ...BASE, EMAIL_SIMULADO: '1' }).emailSimulado, false);
+  assert.throws(() => lerConfig({ ...BASE, EMAIL_SIMULADO: 'true', NODE_ENV: 'production' }), /EMAIL_SIMULADO/);
+  assert.throws(() => lerConfig({ ...BASE, ...EMAIL, EMAIL_SIMULADO: 'true' }), /EMAIL_SIMULADO/);
+  assert.equal(lerConfig({ ...BASE, ...EMAIL }).emailSimulado, false);
 });

@@ -37,19 +37,19 @@ const entrada: ServicosDeEntrada = {
 };
 console.log(config.spaces ? `mídia: bucket ${config.spaces.bucket}` : 'mídia desligada: Spaces não configurado');
 
-// Convites do painel: Resend quando configurado. Sem ele, o simulador mostra o link no registro,
-// mas só fora de produção; em produção o envio é recusado e o convite fica com a falha.
+// Convites do painel: Resend quando configurado. Sem ele, o envio é recusado e o convite fica
+// com a falha. O simulador, que mostra o link no registro, só liga com EMAIL_SIMULADO=true.
 const email = config.email
   ? criarEmailResend(config.email)
-  : config.producao
-    ? criarEmailDesligado()
-    : criarEmailSimulador({ registrar: (linha) => console.log(linha) });
+  : config.emailSimulado
+    ? criarEmailSimulador({ registrar: (linha) => console.log(linha) })
+    : criarEmailDesligado();
 console.log(
   config.email
     ? `e-mail: Resend, links para ${config.urlPainel}`
-    : config.producao
-      ? 'e-mail desligado: Resend não configurado'
-      : `e-mail simulado: o link do convite sai aqui no registro, para ${config.urlPainel}`,
+    : config.emailSimulado
+      ? `e-mail simulado: o link do convite sai aqui no registro, para ${config.urlPainel}`
+      : 'e-mail desligado: Resend não configurado',
 );
 
 const workerId = `${hostname()}:${process.pid}:${crypto.randomUUID().slice(0, 8)}`;
