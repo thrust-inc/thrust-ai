@@ -3,7 +3,7 @@ import { hostname } from 'node:os';
 import { run } from 'graphile-worker';
 import { criarDb, criarPool, garantirNumero, relogioDoSistema } from '@thrust/domain';
 import { criarLeitorDeMidiaOpenAI, criarModeloOpenAI, type ServicosDeEntrada } from '@thrust/agent';
-import { criarCanalRoteado, criarCanalSimulador, criarCanalWhatsapp } from '@thrust/channel';
+import { criarCanalRoteado, criarCanalSimulador, criarCanalWhatsapp, listarTemplatesWhatsapp } from '@thrust/channel';
 import { lerConfig } from './config.ts';
 import { armazenamentoDesligado, criarArmazenamentoSpaces } from './spaces.ts';
 import { criarTasks, CRONTAB } from './tasks/index.ts';
@@ -36,14 +36,26 @@ const entrada: ServicosDeEntrada = {
 };
 console.log(config.spaces ? `mídia: bucket ${config.spaces.bucket}` : 'mídia desligada: Spaces não configurado');
 
+// A tabela Templates acompanha o que está aprovado na Meta para a conta.
+const { whatsapp } = config;
+const templates = whatsapp
+  ? {
+      wabaId: whatsapp.wabaId,
+      listar: () => listarTemplatesWhatsapp({ token: whatsapp.token, wabaId: whatsapp.wabaId }),
+    }
+  : undefined;
+
 const workerId = `${hostname()}:${process.pid}:${crypto.randomUUID().slice(0, 8)}`;
 
 const runner = await run({
   pgPool: pool,
   concurrency: config.concorrencia,
-  taskList: criarTasks({ db, relogio: relogioDoSistema, canal, modelo, entrada, urlDaMidia, workerId }),
+  taskList: criarTasks({ db, relogio: relogioDoSistema, canal, modelo, entrada, urlDaMidia, templates, workerId }),
   crontab: CRONTAB,
 });
+
+// Na subida, sem esperar o crontab. A chave evita job repetido quando vários workers sobem juntos.
+if (templates) await runner.addJob('sincronizarTemplates', {}, { jobKey: 'sincronizarTemplates', maxAttempts: 1 });
 
 // O Graphile trata SIGTERM e SIGINT: para de pegar jobs, sinaliza abortSignal e libera os dele.
 await runner.promise.finally(() => db.fechar());

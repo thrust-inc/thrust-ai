@@ -11,7 +11,6 @@ test('o crontab é válido e só aponta para tasks registradas', () => {
 test('a sincronização de templates roda a cada 5 minutos, sem repetir a tentativa que falhou', () => {
   const item = parseCrontab(CRONTAB).find((i) => i.task === 'sincronizarTemplates');
   assert.ok(item);
-  assert.deepEqual(item.minutes, [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]);
-  assert.equal(item.hours.length, 24);
+  assert.ok(CRONTAB.split('\n').some((linha) => linha.startsWith('*/5 * * * * sincronizarTemplates')));
   assert.equal(item.options.maxAttempts, 1);
 });

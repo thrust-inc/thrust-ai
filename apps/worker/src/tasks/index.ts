@@ -9,9 +9,11 @@ import {
   pegarTurnPendente,
   processarEvento,
   renovarLease,
+  sincronizarTemplates,
   PRAZO_TURNO_MS,
   type Db,
   type Relogio,
+  type TemplateDaMeta,
   type TurnoEmCurso,
 } from '@thrust/domain';
 import { rodarAgente, type Modelo, type ServicosDeEntrada } from '@thrust/agent';
@@ -26,6 +28,8 @@ export type Dependencias = {
   urlDaMidia?: (storageKey: string) => Promise<string>;
   /** Leitura de mídia e Moderation, antes do agente. */
   entrada?: ServicosDeEntrada;
+  /** Templates da conta na Meta. Sem o canal real, a sincronização não roda. */
+  templates?: { wabaId: string; listar: () => Promise<TemplateDaMeta[]> };
   workerId: string;
 };
 
@@ -73,6 +77,13 @@ export function criarTasks(deps: Dependencias): TaskList {
     async manutencao() {
       await executarManutencao(deps.db, deps.relogio);
     },
+
+    async sincronizarTemplates() {
+      const { db, relogio, templates } = deps;
+      if (!templates) return;
+      // A lista vem inteira ou a chamada falha: com erro na Meta, a tabela fica como estava.
+      await sincronizarTemplates(db, templates.wabaId, await templates.listar(), relogio);
+    },
   };
 }
 
@@ -117,5 +128,10 @@ async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobH
   }
 }
 
-/** Agendador e manutenção a cada minuto: os dois calculam tudo a partir do estado, sem backfill. */
-export const CRONTAB = ['* * * * * agendador', '* * * * * manutencao'].join('\n');
+/**
+ * Agendador e manutenção a cada minuto: os dois calculam tudo a partir do estado, sem backfill.
+ * Os templates acompanham a Meta a cada 5 minutos; a tentativa que falha não repete, a seguinte resolve.
+ */
+export const CRONTAB = ['* * * * * agendador', '* * * * * manutencao', '*/5 * * * * sincronizarTemplates ?max=1'].join(
+  '\n',
+);

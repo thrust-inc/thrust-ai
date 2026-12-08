@@ -28,7 +28,7 @@ after(async () => {
   await Promise.all([db.fechar(), pool.end()]);
 });
 
-const rodar = (templates?: Dependencias['templates']) => {
+const rodar = async (templates?: Dependencias['templates']): Promise<void> => {
   const tasks = criarTasks({
     db,
     relogio,
@@ -37,7 +37,7 @@ const rodar = (templates?: Dependencias['templates']) => {
     workerId: 'A',
     templates,
   });
-  return tasks.sincronizarTemplates!({}, helpersFalsos());
+  await tasks.sincronizarTemplates!({}, helpersFalsos());
 };
 const linhas = async () =>
   (await pool.query(`SELECT nome, "statusAprovacao" FROM "Templates" ORDER BY nome`)).rows.map((t) => [
