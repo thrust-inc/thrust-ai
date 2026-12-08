@@ -18,6 +18,8 @@ test('com a chave e o modelo, a configuração da OpenAI vem completa', () => {
   assert.deepEqual(config.openai, {
     apiKey: 'sk-teste',
     modelo: 'modelo-x',
+    modeloVisao: 'gpt-6-luna',
+    modeloTranscricao: 'gpt-transcribe',
   });
 });
 
@@ -43,4 +45,37 @@ test('com só parte das variáveis da Meta, o worker não sobe', () => {
   for (const falta of Object.keys(META)) {
     assert.throws(() => lerConfig({ ...BASE, ...META, [falta]: '' }), new RegExp(falta), falta);
   }
+});
+
+test('os modelos de visão e de transcrição vêm da configuração, quando definidos (A15)', () => {
+  const config = lerConfig({ ...BASE, OPENAI_MODEL_VISAO: 'visao-x', OPENAI_MODEL_TRANSCRICAO: 'transcricao-x' });
+  assert.equal(config.openai.modeloVisao, 'visao-x');
+  assert.equal(config.openai.modeloTranscricao, 'transcricao-x');
+});
+
+const SPACES = {
+  SPACES_ENDPOINT: 'https://nyc3.digitaloceanspaces.com',
+  SPACES_BUCKET: 'thrust-staging-midias',
+  SPACES_KEY: 'chave',
+  SPACES_SECRET: 'segredo',
+};
+
+test('sem o Spaces, o worker sobe sem a leitura de mídia', () => {
+  assert.equal(lerConfig(BASE).spaces, null);
+  // O endpoint e o bucket vêm fixos no spec do app: sem a chave, o storage segue desligado.
+  assert.equal(
+    lerConfig({ ...BASE, SPACES_ENDPOINT: SPACES.SPACES_ENDPOINT, SPACES_BUCKET: SPACES.SPACES_BUCKET }).spaces,
+    null,
+  );
+});
+
+test('com o Spaces completo, o storage fica configurado; com a chave pela metade, o worker não sobe', () => {
+  assert.deepEqual(lerConfig({ ...BASE, ...SPACES }).spaces, {
+    endpoint: 'https://nyc3.digitaloceanspaces.com',
+    bucket: 'thrust-staging-midias',
+    chave: 'chave',
+    segredo: 'segredo',
+  });
+  assert.throws(() => lerConfig({ ...BASE, ...SPACES, SPACES_SECRET: '' }), /SPACES_SECRET/);
+  assert.throws(() => lerConfig({ ...BASE, ...SPACES, SPACES_BUCKET: '' }), /SPACES_BUCKET/);
 });
