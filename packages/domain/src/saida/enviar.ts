@@ -1,6 +1,7 @@
 // SAÍDA (task enviarMensagem): uma mensagem por vez por conversa, na ordem de criação. O job
 // carrega o id de uma mensagem, mas a SAÍDA sempre pega a pendente mais antiga da conversa; ao
-// concluir qualquer envio, enfileira a próxima (A1). Ela não grava direto: reporta pelo DOMAIN.
+// concluir qualquer envio, enfileira a próxima (A1). O erro passageiro volta para pendente e repete
+// depois de uma espera, segurando as seguintes. Ela não grava direto: reporta pelo DOMAIN.
 import { CTX_SISTEMA, type Db, type Relogio } from '../base/index.ts';
 import type { CanalSaida, ResultadoEnvio } from '../canal/index.ts';
 import { pegarMensagemPendente, travarConversa } from '../fila/index.ts';
@@ -36,13 +37,16 @@ export async function enviarMensagem(db: Db, mensagemId: string, opcoes: OpcoesE
         })
         .catch(() => ({ status: 'incerta' }) as const); // sem resposta: não dá para saber se saiu
 
-  // A repetição do erro passageiro entra com a classificação de erros; até lá ele termina em falhou.
-  const final: ResultadoFinal =
-    resultado.status === 'repetir' ? { status: 'falhou', codigoErro: resultado.codigoErro } : resultado;
-  await registrarResultado(db, { mensagemId: m.id, conversaId: m.conversaId, resultado: final, relogio });
+  await registrarResultado(db, { mensagemId: m.id, conversaId: m.conversaId, resultado, relogio });
 }
 
-type ResultadoFinal = Exclude<ResultadoEnvio, { status: 'repetir' }>;
+/** Repetições de um envio com erro passageiro, depois da primeira tentativa. */
+export const REPETICOES_MAXIMAS = 5;
+
+/** Espera antes da repetição n (1ª, 2ª...): 1 s, 4 s, 16 s, 64 s e 256 s, como a Meta recomenda. */
+export function esperaDaRepeticao(n: number, esperaMinimaMs: number): number {
+  return Math.max(1000 * 4 ** (n - 1), esperaMinimaMs);
+}
 
 /** Template é sempre iniciativa da Thrust; aviso, fallback e humano respondem ao lead. */
 function iniciativa(origem: string, trigger: string | undefined): Iniciativa {
@@ -53,23 +57,48 @@ function iniciativa(origem: string, trigger: string | undefined): Iniciativa {
 
 async function registrarResultado(
   db: Db,
-  p: { mensagemId: string; conversaId: string; resultado: ResultadoFinal; relogio: Relogio },
+  p: { mensagemId: string; conversaId: string; resultado: ResultadoEnvio; relogio: Relogio },
 ): Promise<void> {
   const agora = p.relogio.agora();
-  const r = p.resultado;
   await db.cliente(CTX_SISTEMA).$transaction(async (tx) => {
     await travarConversa(tx, p.conversaId);
     // Se a lease venceu durante o envio, a manutenção já marcou incerta; o resultado real vale mais.
-    await tx.mensagens.updateMany({
+    const atual = await tx.mensagens.findFirst({
       where: { id: p.mensagemId, status: { in: ['enviando', 'incerta'] } },
-      data: {
-        status: r.status,
-        lockedUntil: null,
-        ...(r.status === 'enviada' ? { waMessageId: r.waMessageId } : {}),
-        ...(r.status === 'falhou' ? { codigoErro: r.codigoErro } : {}),
-        updatedAt: agora,
-      },
+      select: { tentativas: true },
     });
+    if (atual) {
+      const r = p.resultado;
+      if (r.status === 'repetir' && atual.tentativas < REPETICOES_MAXIMAS) {
+        // Volta para pendente e segura as seguintes até a hora da repetição.
+        const quando = new Date(agora.getTime() + esperaDaRepeticao(atual.tentativas + 1, r.esperaMinimaMs));
+        await tx.mensagens.update({
+          where: { id: p.mensagemId },
+          data: {
+            status: 'pendente',
+            lockedUntil: null,
+            tentativas: atual.tentativas + 1,
+            proximaTentativaEm: quando,
+            codigoErro: r.codigoErro,
+            updatedAt: agora,
+          },
+        });
+        await enfileirarEnvio(tx, p.mensagemId, quando);
+        return;
+      }
+      await tx.mensagens.update({
+        where: { id: p.mensagemId },
+        data: {
+          // Repetições esgotadas: o erro passageiro termina em falhou.
+          status: r.status === 'repetir' ? 'falhou' : r.status,
+          lockedUntil: null,
+          proximaTentativaEm: null,
+          waMessageId: r.status === 'enviada' ? r.waMessageId : undefined,
+          codigoErro: r.status === 'falhou' || r.status === 'repetir' ? r.codigoErro : null,
+          updatedAt: agora,
+        },
+      });
+    }
     const proxima = await tx.mensagens.findFirst({
       where: { conversaId: p.conversaId, direcao: 'saida', status: 'pendente' },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
