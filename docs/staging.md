@@ -46,6 +46,7 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
    - `OPENAI_MODEL_VISAO` e `OPENAI_MODEL_TRANSCRICAO` do worker: já vêm no spec, com `gpt-6-luna` e `gpt-transcribe`. O modelo de conversa descreve imagem, mas não recebe áudio, então a transcrição usa um modelo próprio.
    - `META_APP_SECRET` e `META_VERIFY_TOKEN` do webhook: o app secret do app da Meta e o verify token cadastrado com a URL de callback. Sem o app secret, o webhook recusa todo evento com 401.
    - `META_ACCESS_TOKEN` do worker: o token de acesso do system user. `META_PHONE_NUMBER_ID` e `META_WABA_ID` não são segredos e vão como valor comum. Com as três vazias, o worker atende só o simulador; com só algumas, ele não sobe.
+   - `RESEND_API_KEY` do worker: a chave do Resend, do passo 13. `EMAIL_REMETENTE` não é segredo e vai como valor comum, e `PAINEL_URL` já vem no spec com `${APP_URL}`. Sem a chave, o worker sobe com o e-mail desligado, e cada convite fica com a falha de envio registrada. Com a chave e sem o remetente, ele não sobe.
    - `BETTER_AUTH_SECRET` do web: o segredo que assina o cookie da sessão do painel, gerado com `openssl rand -base64 32`. Trocar esse valor encerra todas as sessões.
 
    O App Platform criptografa os secrets na criação. Depois, eles só aparecem cifrados no spec do app.
@@ -98,7 +99,7 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
 
 12. **Login do painel.** O web precisa de `BETTER_AUTH_SECRET` (passo 5) e de `BETTER_AUTH_URL`, que o spec preenche com `${APP_URL}`, a URL pública do app. Sem as duas, nenhuma página do painel abre, e o `/api/health` continua respondendo. Conferir no console do componente `web` que `BETTER_AUTH_URL` começa com `https://` e é o endereço que as pessoas usam: é ela que define a origem aceita no login e o `Secure` do cookie. Com um domínio próprio, trocar `${APP_URL}` pelo endereço novo.
 
-    Os usuários entram por seed (B2). Depois do deploy, no console do componente `worker`, com a senha digitada ali e nunca gravada no spec:
+    O primeiro admin entra por seed, e os demais por convite (passo 13). Depois do deploy, no console do componente `worker`, com a senha digitada ali e nunca gravada no spec:
 
     ```sh
     cd /app && ADMIN_EMAIL=... ADMIN_NOME='...' ADMIN_SENHA='...' npm run acesso:seed -w @thrust/domain
@@ -115,6 +116,15 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
     - `SELECT ip FROM "Sessoes" ORDER BY "createdAt" DESC LIMIT 1` mostra o IP público de quem entrou. O limite de 5 tentativas de login em 15 min é por IP, lido do header `do-connecting-ip`. Se a coluna vier vazia, todos dividem um contador só, e 5 tentativas de qualquer pessoa travam o login de todos.
     - Os logs do web não trazem o aviso `Rate limiting could not determine a client IP`.
     - Para destravar um IP antes dos 15 min: `DELETE FROM "LimitesTaxa" WHERE chave LIKE '<ip>|%'`.
+
+13. **E-mail dos convites.** As pessoas entram no painel por convite: quem gere usuários informa o e-mail, e o worker manda o link pelo [Resend](https://resend.com). Sem essa configuração o painel funciona, mas nenhum convite chega.
+    - No Resend, adicionar um domínio de envio, de preferência um subdomínio só para isso (por exemplo `mail.<domínio>`), e criar no DNS os registros que o painel do Resend mostra, de SPF e DKIM. Com um registro DMARC no domínio, a entrega melhora. O domínio precisa aparecer como verificado antes do primeiro envio.
+    - Nas configurações do domínio no Resend, deixar desligados o rastreamento de cliques e o de aberturas. O rastreamento de cliques troca o link do e-mail por um endereço do Resend, e o link do convite precisa chegar como saiu: o token está no fragmento (`#`).
+    - Criar uma chave de API com permissão só de envio, restrita a esse domínio, e gravá-la em `RESEND_API_KEY` do worker (passo 5). Em `EMAIL_REMETENTE`, o remetente nesse domínio, no formato `Thrust <convites@mail.<domínio>>`.
+    - `PAINEL_URL` do worker vem no spec com `${APP_URL}`. É dela que sai o link do convite, então tem de ser o endereço https que as pessoas usam, o mesmo de `BETTER_AUTH_URL`. Com um domínio próprio, trocar as duas.
+    - Na subida, o log do worker mostra `e-mail: Resend, links para https://...`. Sem a chave, mostra `e-mail desligado: Resend não configurado`.
+    - Teste: no painel, em Usuários, convidar um e-mail da equipe. O convite aparece como "Enviado", o e-mail chega com o link para `https://<app>/convite#...`, sem passar por endereço de rastreamento, e o link abre a página de concluir cadastro. Depois de criada a senha, o mesmo link deixa de valer.
+    - As rotas públicas do convite têm limite por IP (30 consultas e 10 aceites a cada 15 min). Para destravar um IP: `DELETE FROM "LimitesTaxa" WHERE chave LIKE 'convite:%:<ip>'`.
 
 ## Conexões do banco (A17)
 
