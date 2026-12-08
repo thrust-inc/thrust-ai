@@ -16,3 +16,4 @@ export type {
   CanalSaida,
   AlvoDigitando,
 } from './tipos.ts';
+export { garantirNumero } from './numero.ts';
