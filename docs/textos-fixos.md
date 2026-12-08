@@ -12,7 +12,14 @@ Regras usadas na redação:
 
 ## Templates
 
-Os textos abaixo estão no código, em `packages/domain/src/agendador/templates.ts`: mudar um deles aqui ou lá pede nova aprovação da Meta. Em Templates, a `finalidade` é `confirmacao`, `lembrete`, `verificacao_1` ou `verificacao_2`, e o Agendador só usa o template com `statusAprovacao` igual a `aprovado`.
+Os textos abaixo são os submetidos à Meta. O código não guarda nenhum deles: o worker lista os templates da conta na Meta, na subida e a cada 5 minutos, e grava nome, texto, categoria e status de aprovação na tabela Templates. O Agendador monta a mensagem a partir da linha com `statusAprovacao` igual a `aprovado`.
+
+Para mudar um texto, basta criar o template novo na Meta, sem deploy:
+
+- A `finalidade` sai do nome: `visita_confirmacao`, `visita_lembrete`, `visita_verificacao_1` e `visita_verificacao_2`. Template com outro nome fica na tabela com finalidade `outra`, e o Agendador não o usa.
+- A versão nova de um texto leva o sufixo `_v2`, `_v3` e assim por diante, porque a Meta bloqueia por 30 dias o nome de um template apagado. Entre aprovados da mesma finalidade, vale o de versão mais alta.
+- O template só pode usar as variáveis da tabela abaixo, como parâmetros nomeados. Com qualquer outra, o Agendador não envia e registra `envio_visita_sem_template` em Eventos.
+- O template que sai da Meta fica na tabela como `removido`.
 
 Idioma `pt_BR`, categoria `UTILITY`. Os quatro saem só fora da janela de 24 h. Dentro dela, o Agendador cria um Turn, e o agente escreve a mensagem.
 
@@ -45,13 +52,13 @@ Botões de resposta rápida: **Confirmo** e **Preciso remarcar**. O pipeline lê
 
 Sem botões.
 
-### `visita_verificacao_1`: 1 h depois do horário
+### `visita_verificacao_1_v2`: 1 h depois do horário
 
-> Oi, {{nome}}! E aí, como foi a visita ao {{produto}}?
+> Oi, {{nome}}! Sua visita ao {{produto}} estava marcada para hoje. Ela aconteceu?
 >
-> Conta para a gente o que achou. Se não deu para ir, também é só avisar que marcamos outro horário.
+> Se não deu para ir, é só responder esta mensagem que marcamos outro horário.
 
-Sem botões: a resposta livre traz a impressão do lead, que vai para ResultadosVisita.
+Sem botões. O texto só pergunta se a visita aconteceu: a primeira versão pedia a opinião do lead ("conta para a gente o que achou"), e a Meta a classificou como marketing. A impressão do lead vem na conversa com o agente, depois da resposta, e vai para ResultadosVisita.
 
 ### `visita_verificacao_2`: dia seguinte, às 10h
 

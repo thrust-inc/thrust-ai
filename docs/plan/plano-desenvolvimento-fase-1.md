@@ -333,7 +333,7 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 - [x] Reconciliação de mensagens incertas, na manutenção.
 - [x] Mídia: download para o Spaces, transcrição e visão, tipos não suportados (A9) e Moderation. A leitura roda no início do turno, antes do agente, e a Moderation entrega as categorias no contexto, sem bloquear. A mídia do produto sai por link assinado do Spaces. O catálogo ainda não carrega mídias de produto, então `enviarMidia` não tem o que enviar.
 - [x] Agendador: confirmação, lembrete e as duas verificações (template fora da janela), mais os nudges com silêncio das 22h às 8h (A2, A12, A13). Fallback de turno falho. O contexto do turno traz o motivo dele, e o núcleo orienta os turnos que o agente inicia; as evals desses turnos ainda não foram escritas.
-- [ ] Submeter os templates à aprovação (C3, B4, B8).
+- [x] Submeter os templates à aprovação (C3, B8): os quatro de visita foram criados pela API, com parâmetros nomeados, e aguardam a análise da Meta. A tabela Templates acompanha a Meta sozinha: o worker lista os templates da conta na subida e a cada 5 minutos, e o Agendador lê nome, texto e variáveis da linha aprovada ([textos-fixos.md](../textos-fixos.md)). O template de retomada para uso humano (B4) segue em aberto.
 - [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
 **Lacunas resolvidas nesta etapa**
@@ -346,7 +346,7 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 | A13 | A 2ª verificação sai "no dia seguinte", sem horário. | No dia seguinte às 10h, no fuso do produto. | Adotada |
 | B4 | Numa conversa `com_humano` com a janela fechada, a equipe não tem template para falar com o lead, porque os templates de retomada estão fora da Fase 1. | Aceitar o limite na Fase 1 e deixar escrito na spec, ou incluir um template de utilidade de retomada para uso humano. | A confirmar com a equipe Thrust |
 | B8 | Templates com botões de resposta rápida ("Confirmo", "Quero remarcar") mudam o tipo de mensagem recebida e o texto dos templates. | Botões **Confirmo** e **Preciso remarcar** só na confirmação, 24 h antes ([textos-fixos.md](../textos-fixos.md)). Lembrete e verificações sem botões, porque a resposta livre traz a impressão do lead. O pipeline trata botão como texto (A9). | Adotada |
-| C3 | A aprovação dos templates (decisão 3) leva tempo e pode ser reprovada. A spec não diz quem submete, já que a WABA é do grupo. | Submeter pela API com o token do grupo, se ele permitir. Senão, o grupo submete. Textos prontos em [textos-fixos.md](../textos-fixos.md). | A confirmar com o grupo quem submete |
+| C3 | A aprovação dos templates (decisão 3) leva tempo e pode ser reprovada. A spec não diz quem submete, já que a WABA é do grupo. | Submeter pela API com o token do grupo, se ele permitir. Senão, o grupo submete. Textos prontos em [textos-fixos.md](../textos-fixos.md). | Resolvida: submetidos pela API, com o token do system user |
 | C9 | A própria spec pede para reconfirmar as regras da janela de 24 h, dos templates e do erro 131049 na documentação do WhatsApp. | Fazer antes do adaptador da Meta e registrar as diferenças na spec. | Reconfirmada na documentação da Graph API v27.0, com o resultado em [O que a documentação da Meta confirma](#o-que-a-documentação-da-meta-confirma-c9). Faltou confirmar o corpo do envio de template e os campos de cada tipo de mensagem recebida |
 
 ### O que a documentação da Meta confirma (C9)
