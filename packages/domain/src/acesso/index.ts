@@ -19,3 +19,5 @@ export {
   permissoesEfetivas,
 } from './permissoes.ts';
 export type { Permissao, TipoDeTenant } from './permissoes.ts';
+export { consumirLimite } from './limite.ts';
+export type { Limite, ResultadoLimite } from './limite.ts';
