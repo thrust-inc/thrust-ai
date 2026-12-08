@@ -78,7 +78,9 @@ test('segue a paginação até o fim', async () => {
 });
 
 test('template sem corpo de texto vem com corpo null', async () => {
-  const { promessa } = listar(() => json({ data: [{ ...LEMBRETE, components: [{ type: 'HEADER', format: 'IMAGE' }] }] }));
+  const { promessa } = listar(() =>
+    json({ data: [{ ...LEMBRETE, components: [{ type: 'HEADER', format: 'IMAGE' }] }] }),
+  );
   assert.equal((await promessa)[0]!.corpo, null);
 });
 
