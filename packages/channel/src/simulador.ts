@@ -1,6 +1,6 @@
 // Adaptador do simulador: a tela do painel faz o papel do lead, sem a Meta.
 // O payload imita o essencial do webhook (remetente, id, horário, referral) num formato próprio.
-import type { AlvoDigitando, EventoMensagem, Referral } from '@thrust/domain';
+import type { AlvoDigitando, EventoMensagem, Referral, ResultadoEnvio } from '@thrust/domain';
 import type { Canal } from './canal.ts';
 
 /** Número da Thrust no simulador. Precisa existir em WaAccounts. */
@@ -54,13 +54,18 @@ export function criarCanalSimulador(opcoes: OpcoesSimulador = {}): Canal {
       if (!ehDoSimulador(payload)) return [];
       return payload.mensagens.map(lerMensagem);
     },
-    async enviarTexto() {
-      return { status: 'enviada', waMessageId: `sim.${crypto.randomUUID()}` };
-    },
+    // No simulador todo envio sai: a tela mostra o texto da mensagem gravada.
+    enviarTexto: enviar,
+    enviarMidia: enviar,
+    enviarTemplate: enviar,
     async digitando(alvo) {
       await opcoes.aoDigitar?.(alvo);
     },
   };
+}
+
+async function enviar(): Promise<ResultadoEnvio> {
+  return { status: 'enviada', waMessageId: `sim.${crypto.randomUUID()}` };
 }
 
 function ehDoSimulador(payload: unknown): payload is PayloadSimulador {

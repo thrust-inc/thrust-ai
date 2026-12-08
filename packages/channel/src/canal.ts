@@ -1,5 +1,5 @@
 // Interface de canal: a ENTRADA lê eventos por ela e a SAÍDA envia por ela.
-// O simulador e o WhatsApp são dois adaptadores; o pipeline não muda quando a Meta entrar.
+// O simulador e o WhatsApp são dois adaptadores; o pipeline não muda de um para o outro.
 import type { AlvoDigitando, CanalSaida, EventoCanal } from '@thrust/domain';
 
 export interface Canal extends CanalSaida {
