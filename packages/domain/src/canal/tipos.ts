@@ -1,5 +1,5 @@
 // Porta de canal: o que o DOMAIN recebe dos adaptadores (simulador, WhatsApp) e o que pede a eles.
-// Os adaptadores ficam no pacote channel e implementam estes tipos; o pipeline não muda com a Meta.
+// Os adaptadores ficam no pacote channel e implementam estes tipos; o pipeline não muda de um para outro.
 
 export type Remetente = {
   telefone: string | null;
@@ -11,6 +11,10 @@ export type Remetente = {
 /** Click-to-WhatsApp: o anúncio de origem da mensagem. */
 export type Referral = { sourceId: string; ctwaClid?: string };
 
+/** Mídia recebida do lead. O arquivo é baixado da Meta pelo `waMediaId`, que vale 7 dias. */
+export type TipoMidia = 'audio' | 'imagem' | 'video' | 'documento' | 'figurinha';
+export type MidiaRecebida = { tipo: TipoMidia; waMediaId: string; mime: string | null };
+
 export type EventoMensagem = {
   tipo: 'mensagem';
   /** Número da Thrust que recebeu a mensagem. */
@@ -18,12 +22,42 @@ export type EventoMensagem = {
   waMessageId: string;
   dataWhatsapp: Date;
   de: Remetente;
+  /** Texto, legenda da mídia, rótulo do botão ou a localização por extenso. Vazio quando não há. */
   texto: string;
+  midia?: MidiaRecebida;
+  /** Mensagem sem conteúdo que o agente consiga ler: cartão de contato ou tipo que o canal não conhece (A9). */
+  semLeitura?: 'contato' | 'desconhecido';
   referral?: Referral;
 };
 
-/** Evento normalizado lido do payload bruto. Os status de entrega entram na etapa 4. */
-export type EventoCanal = EventoMensagem;
+/** Reação do lead a uma mensagem. É gravada e não gera turno (A9). `emoji` nulo é reação removida. */
+export type EventoReacao = {
+  tipo: 'reacao';
+  phoneNumberId: string;
+  waMessageId: string;
+  dataWhatsapp: Date;
+  de: Remetente;
+  alvoWaMessageId: string;
+  emoji: string | null;
+};
+
+/** Status de entrega de uma mensagem enviada. */
+export type EventoStatus = {
+  tipo: 'status';
+  phoneNumberId: string;
+  waMessageId: string;
+  status: 'enviada' | 'entregue' | 'lida' | 'falhou';
+  data: Date;
+  /** Id da linha em Mensagens, devolvido em biz_opaque_callback_data. */
+  mensagemId: string | null;
+  codigoErro: string | null;
+};
+
+/** Erro que o canal avisa fora de uma mensagem (conta, app ou número). */
+export type EventoErro = { tipo: 'erro'; phoneNumberId: string; codigo: string; detalhe: string | null };
+
+/** Evento normalizado lido do payload bruto. */
+export type EventoCanal = EventoMensagem | EventoReacao | EventoStatus | EventoErro;
 
 export type Destino = { telefone: string | null; bsuid: string | null };
 
@@ -35,12 +69,44 @@ export type EnvioTexto = {
   texto: string;
 };
 
+export type EnvioMidia = {
+  mensagemId: string;
+  phoneNumberId: string;
+  destino: Destino;
+  /** Figurinha não é enviada. */
+  tipo: Exclude<TipoMidia, 'figurinha'>;
+  /** URL pública ou assinada do arquivo, que a Meta baixa. */
+  link: string;
+  legenda?: string;
+  /** Nome mostrado no documento. */
+  nomeArquivo?: string;
+};
+
+export type EnvioTemplate = {
+  mensagemId: string;
+  phoneNumberId: string;
+  destino: Destino;
+  nome: string;
+  idioma: string;
+  /** Parâmetros nomeados do corpo, na ordem do template. */
+  parametros: Record<string, string>;
+};
+
+/**
+ * `repetir` é erro passageiro: a SAÍDA tenta de novo, depois de pelo menos `esperaMinimaMs`.
+ * `incerta` é envio sem resposta: não dá para saber se a mensagem saiu.
+ */
 export type ResultadoEnvio =
-  { status: 'enviada'; waMessageId: string } | { status: 'falhou'; codigoErro: string } | { status: 'incerta' };
+  | { status: 'enviada'; waMessageId: string }
+  | { status: 'falhou'; codigoErro: string }
+  | { status: 'repetir'; codigoErro: string; esperaMinimaMs: number }
+  | { status: 'incerta' };
 
 /** O que a SAÍDA usa do canal. */
 export interface CanalSaida {
   enviarTexto(envio: EnvioTexto): Promise<ResultadoEnvio>;
+  enviarMidia(envio: EnvioMidia): Promise<ResultadoEnvio>;
+  enviarTemplate(envio: EnvioTemplate): Promise<ResultadoEnvio>;
 }
 
 /** Mensagem do lead que o indicador de digitação marca como lida. */

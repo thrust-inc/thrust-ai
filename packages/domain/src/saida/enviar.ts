@@ -36,8 +36,13 @@ export async function enviarMensagem(db: Db, mensagemId: string, opcoes: OpcoesE
         })
         .catch(() => ({ status: 'incerta' }) as const); // sem resposta: não dá para saber se saiu
 
-  await registrarResultado(db, { mensagemId: m.id, conversaId: m.conversaId, resultado, relogio });
+  // A repetição do erro passageiro entra com a classificação de erros; até lá ele termina em falhou.
+  const final: ResultadoFinal =
+    resultado.status === 'repetir' ? { status: 'falhou', codigoErro: resultado.codigoErro } : resultado;
+  await registrarResultado(db, { mensagemId: m.id, conversaId: m.conversaId, resultado: final, relogio });
 }
+
+type ResultadoFinal = Exclude<ResultadoEnvio, { status: 'repetir' }>;
 
 /** Template é sempre iniciativa da Thrust; aviso, fallback e humano respondem ao lead. */
 function iniciativa(origem: string, trigger: string | undefined): Iniciativa {
@@ -48,7 +53,7 @@ function iniciativa(origem: string, trigger: string | undefined): Iniciativa {
 
 async function registrarResultado(
   db: Db,
-  p: { mensagemId: string; conversaId: string; resultado: ResultadoEnvio; relogio: Relogio },
+  p: { mensagemId: string; conversaId: string; resultado: ResultadoFinal; relogio: Relogio },
 ): Promise<void> {
   const agora = p.relogio.agora();
   const r = p.resultado;

@@ -32,9 +32,9 @@ let turno: TurnoEmCurso;
 /** Canal falso: devolve os resultados roteirizados, e depois sempre enviada. */
 function canalFalso(...resultados: ResultadoEnvio[]) {
   let n = 0;
-  const canal: CanalSaida = {
-    enviarTexto: async () => resultados.shift() ?? { status: 'enviada', waMessageId: `wamid.saida.${++n}` },
-  };
+  const enviar = async (): Promise<ResultadoEnvio> =>
+    resultados.shift() ?? { status: 'enviada', waMessageId: `wamid.saida.${++n}` };
+  const canal: CanalSaida = { enviarTexto: enviar, enviarMidia: enviar, enviarTemplate: enviar };
   return { canal, enviarTexto: mock.method(canal, 'enviarTexto') };
 }
 
