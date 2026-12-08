@@ -1,9 +1,9 @@
 // Worker: Graphile Worker com conexão direta (o LISTEN não funciona no pool em modo transaction).
 import { hostname } from 'node:os';
 import { run } from 'graphile-worker';
-import { criarDb, criarPool, relogioDoSistema } from '@thrust/domain';
+import { criarDb, criarPool, garantirNumero, relogioDoSistema } from '@thrust/domain';
 import { criarModeloOpenAI } from '@thrust/agent';
-import { criarCanalSimulador } from '@thrust/channel';
+import { criarCanalRoteado, criarCanalSimulador, criarCanalWhatsapp } from '@thrust/channel';
 import { lerConfig } from './config.ts';
 import { criarTasks, CRONTAB } from './tasks/index.ts';
 
@@ -13,8 +13,15 @@ const db = criarDb(pool);
 
 const modelo = criarModeloOpenAI(config.openai);
 
-// Etapa 2: só o simulador. O adaptador do WhatsApp entra na etapa 4.
-const canal = criarCanalSimulador();
+// O simulador sempre atende. O número real entra quando a configuração da Meta está completa.
+if (config.whatsapp) await garantirNumero(db, config.whatsapp, relogioDoSistema);
+const canal = criarCanalRoteado({
+  simulador: criarCanalSimulador(),
+  whatsapp: config.whatsapp ? criarCanalWhatsapp({ token: config.whatsapp.token }) : null,
+});
+console.log(
+  config.whatsapp ? `canal real: número ${config.whatsapp.phoneNumberId}` : 'canal real desligado: só o simulador',
+);
 const workerId = `${hostname()}:${process.pid}:${crypto.randomUUID().slice(0, 8)}`;
 
 const runner = await run({
