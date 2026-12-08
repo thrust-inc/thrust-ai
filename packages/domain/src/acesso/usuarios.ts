@@ -44,8 +44,9 @@ export type NovoAdmin = { email: string; nome: string; senha: string };
 export type AdminSemeado = { userId: string; tenantId: string; usuarioCriado: boolean };
 
 /**
- * Cria o tenant da plataforma, o papel admin_thrust com todas as permissões e o usuário
- * admin. Pode rodar de novo: completa o que faltar e não troca a senha de quem já existe.
+ * Cria o tenant da plataforma, o papel admin_thrust, que é o administrador dela, com todas as
+ * permissões, e o usuário admin. Pode rodar de novo: completa o que faltar e não troca a senha
+ * de quem já existe.
  */
 export async function semearAdmin(db: Db, admin: NovoAdmin, relogio: Relogio): Promise<AdminSemeado> {
   validarSenha(admin.senha);
@@ -59,9 +60,10 @@ export async function semearAdmin(db: Db, admin: NovoAdmin, relogio: Relogio): P
       (await tx.tenants.findFirst({ where: { nome: TENANT_PLATAFORMA, tipo: 'plataforma' } })) ??
       (await tx.tenants.create({ data: { nome: TENANT_PLATAFORMA, tipo: 'plataforma', ...datas } }));
 
-    const papel =
-      (await tx.roles.findFirst({ where: { nome: PAPEL_ADMIN_THRUST, tenantId: null } })) ??
-      (await tx.roles.create({ data: { nome: PAPEL_ADMIN_THRUST, ...datas } }));
+    const existentePapel = await tx.roles.findFirst({ where: { nome: PAPEL_ADMIN_THRUST, tenantId: null } });
+    const papel = existentePapel
+      ? await tx.roles.update({ where: { id: existentePapel.id }, data: { administrador: true } })
+      : await tx.roles.create({ data: { nome: PAPEL_ADMIN_THRUST, administrador: true, ...datas } });
     await tx.permissions.createMany({
       data: PERMISSOES.map((chave) => ({ roleId: papel.id, chave, ...datas })),
       skipDuplicates: true,

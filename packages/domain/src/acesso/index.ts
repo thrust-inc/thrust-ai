@@ -10,5 +10,12 @@ export {
   TAMANHO_MINIMO_SENHA,
 } from './usuarios.ts';
 export type { NovoAdmin, AdminSemeado } from './usuarios.ts';
-export { PERMISSOES, PAPEL_ADMIN_THRUST } from './permissoes.ts';
-export type { Permissao } from './permissoes.ts';
+export {
+  PERMISSOES,
+  PERMISSOES_DE_TENANT,
+  PERMISSOES_DE_PLATAFORMA,
+  PAPEL_ADMIN_THRUST,
+  permissoesDoTipo,
+  permissoesEfetivas,
+} from './permissoes.ts';
+export type { Permissao, TipoDeTenant } from './permissoes.ts';
