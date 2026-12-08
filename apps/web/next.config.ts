@@ -15,6 +15,27 @@ const config: NextConfig = {
   // O Prisma e o pg rodam no servidor como pacotes do Node. O Better Auth também: carregado
   // pelo Node, ele usa o scrypt nativo para o hash da senha, e não a versão em JavaScript.
   serverExternalPackages: ['pg', '@prisma/adapter-pg', '@prisma/client', 'better-auth', '@better-auth/utils'],
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          // O painel não é embutido em outra página.
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        ],
+      },
+      {
+        // A página do convite não diz a ninguém de onde o visitante veio e não fica em cache.
+        source: '/convite',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'Cache-Control', value: 'no-store' },
+        ],
+      },
+    ];
+  },
 };
 
 export default config;

@@ -11,7 +11,7 @@ export default async function LayoutPainel({ children }: { children: ReactNode }
   const sessao = await exigirSessao();
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
-      <BarraLateral nome={sessao.nome} email={sessao.email} />
+      <BarraLateral nome={sessao.nome} email={sessao.email} permissoes={[...sessao.ctx.permissoes]} />
       <div className="min-w-0 flex-1">
         <div className="mx-auto w-full max-w-[76rem] px-4 py-6 md:px-10 md:py-9">{children}</div>
       </div>

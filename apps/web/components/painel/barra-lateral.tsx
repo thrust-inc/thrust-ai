@@ -1,17 +1,16 @@
 'use client';
-// Barra lateral da plataforma: a marca, os módulos e, embaixo, quem está logado. Hoje só o
-// Atendimento existe; os outros módulos entram na lista de ITENS conforme forem escritos.
+// Barra lateral da plataforma: a marca, os módulos e, embaixo, quem está logado. Os módulos
+// que a pessoa vê saem das permissões dela (lib/modulos.ts).
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { MessageSquare, type LucideIcon } from 'lucide-react';
+import { MessageSquare, Users, type LucideIcon } from 'lucide-react';
 import { BotaoSair } from '@/app/sair';
+import { modulosVisiveis, type Modulo } from '@/lib/modulos';
 import { cn } from '@/lib/utils';
 import { useAvisos, type Avisos } from './avisos.ts';
 import { Marca } from './marca.tsx';
 
-type Item = { href: string; rotulo: string; icone: LucideIcon; aviso?: keyof Avisos };
-
-const ITENS: Item[] = [{ href: '/atendimento', rotulo: 'Atendimento', icone: MessageSquare, aviso: 'total' }];
+const ICONES: Record<Modulo['chave'], LucideIcon> = { atendimento: MessageSquare, usuarios: Users };
 
 /** Iniciais de até duas palavras do nome: "Júlia da Equipe" vira "JE". */
 function iniciais(nome: string): string {
@@ -33,14 +32,15 @@ function Logo() {
   );
 }
 
-function Modulos({ horizontal = false }: { horizontal?: boolean }) {
+function Modulos({ itens, horizontal = false }: { itens: Modulo[]; horizontal?: boolean }) {
   const caminho = usePathname();
   const avisos = useAvisos();
   return (
     <nav aria-label="Módulos" className={cn('flex gap-1', horizontal ? 'items-center' : 'flex-col')}>
-      {ITENS.map((item) => {
+      {itens.map((item) => {
+        const Icone = ICONES[item.chave];
         const ativo = caminho.startsWith(item.href);
-        const naoVistos = item.aviso ? (avisos?.[item.aviso] ?? 0) : 0;
+        const naoVistos = item.aviso ? (avisos?.[item.aviso as keyof Avisos] ?? 0) : 0;
         return (
           <Link
             key={item.href}
@@ -53,8 +53,8 @@ function Modulos({ horizontal = false }: { horizontal?: boolean }) {
                 : 'text-foreground/70 hover:bg-surface hover:text-foreground',
             )}
           >
-            <item.icone strokeWidth={1.5} className="size-[1.125rem] shrink-0" />
-            <span className="flex-1 truncate">{item.rotulo}</span>
+            <Icone strokeWidth={1.5} className="size-[1.125rem] shrink-0" />
+            <span className={cn('flex-1 truncate', horizontal && 'max-sm:sr-only')}>{item.rotulo}</span>
             {naoVistos > 0 && (
               <span
                 className={cn(
@@ -73,14 +73,15 @@ function Modulos({ horizontal = false }: { horizontal?: boolean }) {
   );
 }
 
-export function BarraLateral({ nome, email }: { nome: string; email: string }) {
+export function BarraLateral({ nome, email, permissoes }: { nome: string; email: string; permissoes: string[] }) {
+  const itens = modulosVisiveis(permissoes);
   return (
     <>
       {/* Telas pequenas: a barra vira uma faixa no topo. */}
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-4 border-b border-border bg-background/85 px-4 backdrop-blur-md md:hidden">
         <Logo />
         <div className="flex items-center gap-2">
-          <Modulos horizontal />
+          <Modulos itens={itens} horizontal />
           <BotaoSair />
         </div>
       </header>
@@ -90,7 +91,7 @@ export function BarraLateral({ nome, email }: { nome: string; email: string }) {
           <Logo />
         </div>
         <div className="flex-1 overflow-y-auto px-3 py-2">
-          <Modulos />
+          <Modulos itens={itens} />
         </div>
         <div className="flex items-center gap-3 border-t border-border px-4 py-4">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-[0.8125rem] font-medium">

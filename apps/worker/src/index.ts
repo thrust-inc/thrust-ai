@@ -4,6 +4,7 @@ import { run } from 'graphile-worker';
 import { criarDb, criarPool, garantirNumero, relogioDoSistema } from '@thrust/domain';
 import { criarLeitorDeMidiaOpenAI, criarModeloOpenAI, type ServicosDeEntrada } from '@thrust/agent';
 import { criarCanalRoteado, criarCanalSimulador, criarCanalWhatsapp, listarTemplatesWhatsapp } from '@thrust/channel';
+import { criarEmailDesligado, criarEmailResend, criarEmailSimulador } from '@thrust/email';
 import { lerConfig } from './config.ts';
 import { armazenamentoDesligado, criarArmazenamentoSpaces } from './spaces.ts';
 import { criarTasks, CRONTAB } from './tasks/index.ts';
@@ -39,6 +40,21 @@ const entrada: ServicosDeEntrada = {
 };
 console.log(config.spaces ? `mídia: bucket ${config.spaces.bucket}` : 'mídia desligada: Spaces não configurado');
 
+// Convites do painel: Resend quando configurado. Sem ele, o envio é recusado e o convite fica
+// com a falha. O simulador, que mostra o link no registro, só liga com EMAIL_SIMULADO=true.
+const email = config.email
+  ? criarEmailResend(config.email)
+  : config.emailSimulado
+    ? criarEmailSimulador({ registrar: (linha) => console.log(linha) })
+    : criarEmailDesligado();
+console.log(
+  config.email
+    ? `e-mail: Resend, links para ${config.urlPainel}`
+    : config.emailSimulado
+      ? `e-mail simulado: o link do convite sai aqui no registro, para ${config.urlPainel}`
+      : 'e-mail desligado: Resend não configurado',
+);
+
 // A tabela Templates acompanha o que está aprovado na Meta para a conta.
 const { whatsapp } = config;
 const templates = whatsapp
@@ -53,7 +69,18 @@ const workerId = `${hostname()}:${process.pid}:${crypto.randomUUID().slice(0, 8)
 const runner = await run({
   pgPool: pool,
   concurrency: config.concorrencia,
-  taskList: criarTasks({ db, relogio: relogioDoSistema, canal, modelo, entrada, urlDaMidia, templates, workerId }),
+  taskList: criarTasks({
+    db,
+    relogio: relogioDoSistema,
+    canal,
+    modelo,
+    entrada,
+    urlDaMidia,
+    email,
+    urlPainel: config.urlPainel,
+    templates,
+    workerId,
+  }),
   crontab: CRONTAB,
 });
 

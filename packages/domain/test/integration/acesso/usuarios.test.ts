@@ -50,6 +50,7 @@ test('o seed cria o tenant da plataforma, o papel admin_thrust com todas as perm
   });
   assert.equal(vinculo.role.nome, PAPEL_ADMIN_THRUST);
   assert.equal(vinculo.role.tenantId, null);
+  assert.equal(vinculo.role.administrador, true);
   assert.deepEqual(vinculo.role.permissions.map((p) => p.chave).sort(), [...PERMISSOES].sort());
   const usuario = await cliente.users.findUniqueOrThrow({ where: { id: userId } });
   assert.deepEqual([usuario.email, usuario.nome, usuario.emailVerificado], [ADMIN.email, ADMIN.nome, true]);
@@ -112,4 +113,14 @@ test('trocar a senha de quem não existe ou por senha curta é recusado', async 
   );
   await assert.rejects(definirSenha(db, { email: ADMIN.email, senha: 'curta' }, relogio), ErroSenhaInvalida);
   assert.equal((await entrar(acesso, ADMIN.email, ADMIN.senha)).status, 200);
+});
+
+test('o seed marca como administrador o papel admin_thrust que já existia', async () => {
+  await cliente.roles.create({ data: { nome: PAPEL_ADMIN_THRUST } });
+
+  const { userId } = await semearAdmin(db, ADMIN, relogio);
+
+  const vinculo = await cliente.tenantUsers.findFirstOrThrow({ where: { userId }, include: { role: true } });
+  assert.equal(vinculo.role.administrador, true);
+  assert.equal(await cliente.roles.count(), 1);
 });

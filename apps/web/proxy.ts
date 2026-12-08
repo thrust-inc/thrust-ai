@@ -13,7 +13,10 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // Fica de fora o que funciona sem sessão: o login, as rotas do login, o health check, o ícone
-  // da aba e os arquivos do próprio Next.
-  matcher: ['/((?!login|sem-acesso|api/auth|api/health|_next/static|_next/image|favicon.ico|icon.svg).*)'],
+  // Fica de fora o que funciona sem sessão: o login, as rotas do login, a página do convite e
+  // as rotas dela, o health check, o ícone da aba e os arquivos do próprio Next. O casamento é
+  // por prefixo: nenhuma rota do painel pode começar com "convite".
+  matcher: [
+    '/((?!login|sem-acesso|convite|api/convite|api/auth|api/health|_next/static|_next/image|favicon.ico|icon.svg).*)',
+  ],
 };

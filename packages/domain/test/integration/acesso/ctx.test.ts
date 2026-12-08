@@ -1,7 +1,14 @@
 import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
-import { criarDb, resolverCtxUsuario, ErroSemVinculo, ErroVinculoAmbiguo } from '../../../src/index.ts';
+import {
+  criarDb,
+  resolverCtxUsuario,
+  ErroSemVinculo,
+  ErroVinculoAmbiguo,
+  PERMISSOES,
+  PERMISSOES_DE_TENANT,
+} from '../../../src/index.ts';
 
 const pool = novoPool();
 const db = criarDb(novoPool());
@@ -15,9 +22,10 @@ after(async () => {
 
 const cliente = db.cliente();
 const novoUsuario = (email: string) => cliente.users.create({ data: { nome: 'Pessoa', email } });
-const novoTenant = (nome: string) => cliente.tenants.create({ data: { nome, tipo: 'plataforma' } });
-const novoPapel = (nome: string, chaves: string[]) =>
-  cliente.roles.create({ data: { nome, permissions: { create: chaves.map((chave) => ({ chave })) } } });
+const novoTenant = (nome: string, tipo: 'plataforma' | 'imobiliaria' = 'plataforma') =>
+  cliente.tenants.create({ data: { nome, tipo } });
+const novoPapel = (nome: string, chaves: string[], extra: { tenantId?: string; administrador?: boolean } = {}) =>
+  cliente.roles.create({ data: { nome, ...extra, permissions: { create: chaves.map((chave) => ({ chave })) } } });
 
 test('o ctx traz o tenant do vínculo e as permissões do papel', async () => {
   const usuario = await novoUsuario('a@thrust.test');
@@ -59,4 +67,31 @@ test('usuário com dois tenants não recebe ctx enquanto não há tenant ativo',
     await cliente.tenantUsers.create({ data: { userId: usuario.id, tenantId: tenant.id, roleId: papel.id } });
   }
   await assert.rejects(resolverCtxUsuario(db, usuario.id), ErroVinculoAmbiguo);
+});
+
+test('o papel administrador recebe todas as permissões do escopo do tenant, sem linhas em Permissions', async () => {
+  const usuario = await novoUsuario('admin@cliente.test');
+  const tenant = await novoTenant('Imobiliária', 'imobiliaria');
+  const papel = await novoPapel('Administrador', [], { tenantId: tenant.id, administrador: true });
+  await cliente.tenantUsers.create({ data: { userId: usuario.id, tenantId: tenant.id, roleId: papel.id } });
+
+  assert.deepEqual((await resolverCtxUsuario(db, usuario.id)).permissoes, [...PERMISSOES_DE_TENANT].sort());
+});
+
+test('o administrador da plataforma recebe também as permissões de plataforma', async () => {
+  const usuario = await novoUsuario('a@thrust.test');
+  const tenant = await novoTenant('Thrust');
+  const papel = await novoPapel('admin_thrust', [], { administrador: true });
+  await cliente.tenantUsers.create({ data: { userId: usuario.id, tenantId: tenant.id, roleId: papel.id } });
+
+  assert.deepEqual((await resolverCtxUsuario(db, usuario.id)).permissoes, [...PERMISSOES].sort());
+});
+
+test('permissão de plataforma gravada em papel de tenant de cliente não entra no ctx', async () => {
+  const usuario = await novoUsuario('esperto@cliente.test');
+  const tenant = await novoTenant('Imobiliária', 'imobiliaria');
+  const papel = await novoPapel('Gestor', ['tenants.gerir', 'usuarios.gerir'], { tenantId: tenant.id });
+  await cliente.tenantUsers.create({ data: { userId: usuario.id, tenantId: tenant.id, roleId: papel.id } });
+
+  assert.deepEqual((await resolverCtxUsuario(db, usuario.id)).permissoes, ['usuarios.gerir']);
 });

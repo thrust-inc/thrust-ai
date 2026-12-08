@@ -79,3 +79,46 @@ test('com o Spaces completo, o storage fica configurado; com a chave pela metade
   assert.throws(() => lerConfig({ ...BASE, ...SPACES, SPACES_SECRET: '' }), /SPACES_SECRET/);
   assert.throws(() => lerConfig({ ...BASE, ...SPACES, SPACES_BUCKET: '' }), /SPACES_BUCKET/);
 });
+
+const EMAIL = {
+  RESEND_API_KEY: 're_teste',
+  EMAIL_REMETENTE: 'Thrust <convites@mail.thrust.test>',
+  PAINEL_URL: 'https://painel.thrust.test',
+};
+
+test('sem a chave do Resend, o e-mail fica desligado, e o endereço do painel tem padrão local', () => {
+  const config = lerConfig(BASE);
+  assert.equal(config.email, null);
+  assert.equal(config.urlPainel, 'http://localhost:3000');
+  // O endereço do painel vem fixo no spec do app: sem a chave, o e-mail segue desligado.
+  assert.equal(lerConfig({ ...BASE, PAINEL_URL: EMAIL.PAINEL_URL }).email, null);
+  assert.equal(lerConfig({ ...BASE, PAINEL_URL: EMAIL.PAINEL_URL }).urlPainel, EMAIL.PAINEL_URL);
+});
+
+test('com a chave do Resend, o remetente e o endereço do painel são obrigatórios', () => {
+  assert.deepEqual(lerConfig({ ...BASE, ...EMAIL }).email, {
+    apiKey: 're_teste',
+    remetente: 'Thrust <convites@mail.thrust.test>',
+  });
+  assert.throws(() => lerConfig({ ...BASE, ...EMAIL, EMAIL_REMETENTE: '' }), /EMAIL_REMETENTE/);
+  assert.throws(() => lerConfig({ ...BASE, ...EMAIL, PAINEL_URL: '' }), /PAINEL_URL/);
+});
+
+test('com e-mail real, o endereço do painel tem de ser https e sem caminho', () => {
+  assert.throws(() => lerConfig({ ...BASE, ...EMAIL, PAINEL_URL: 'http://painel.thrust.test' }), /PAINEL_URL/);
+  assert.throws(() => lerConfig({ ...BASE, ...EMAIL, PAINEL_URL: 'nao-e-url' }), /PAINEL_URL/);
+  assert.equal(
+    lerConfig({ ...BASE, ...EMAIL, PAINEL_URL: 'https://painel.thrust.test/' }).urlPainel,
+    'https://painel.thrust.test',
+  );
+});
+
+test('o e-mail só é simulado com pedido explícito, e nunca em produção nem junto com o Resend', () => {
+  assert.equal(lerConfig(BASE).emailSimulado, false);
+  assert.equal(lerConfig({ ...BASE, NODE_ENV: 'development' }).emailSimulado, false);
+  assert.equal(lerConfig({ ...BASE, EMAIL_SIMULADO: 'true' }).emailSimulado, true);
+  assert.equal(lerConfig({ ...BASE, EMAIL_SIMULADO: '1' }).emailSimulado, false);
+  assert.throws(() => lerConfig({ ...BASE, EMAIL_SIMULADO: 'true', NODE_ENV: 'production' }), /EMAIL_SIMULADO/);
+  assert.throws(() => lerConfig({ ...BASE, ...EMAIL, EMAIL_SIMULADO: 'true' }), /EMAIL_SIMULADO/);
+  assert.equal(lerConfig({ ...BASE, ...EMAIL }).emailSimulado, false);
+});

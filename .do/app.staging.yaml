@@ -79,6 +79,11 @@ workers:
       - { key: SPACES_BUCKET, scope: RUN_TIME, value: 'thrust-staging-midias' }
       - { key: SPACES_KEY, scope: RUN_TIME, type: SECRET }
       - { key: SPACES_SECRET, scope: RUN_TIME, type: SECRET }
+      # E-mail dos convites (Resend). Sem a chave, o e-mail fica desligado e o convite registra a
+      # falha de envio. Com a chave, o remetente e o endereço do painel são obrigatórios.
+      - { key: RESEND_API_KEY, scope: RUN_TIME, type: SECRET } # chave só de envio
+      - { key: EMAIL_REMETENTE, scope: RUN_TIME } # remetente no domínio verificado no Resend
+      - { key: PAINEL_URL, scope: RUN_TIME, value: '${APP_URL}' } # o link do convite sai daqui
 
 jobs:
   - name: migrar

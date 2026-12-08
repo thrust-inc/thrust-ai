@@ -1,6 +1,7 @@
 // Do usuário autenticado ao ctx de autorização. O tenant e as permissões saem do vínculo
 // gravado em TenantUsers, nunca do que a requisição envia.
 import type { CtxUsuario, Db } from '../base/index.ts';
+import { permissoesEfetivas } from './permissoes.ts';
 
 /** O usuário entrou, mas não está ligado a nenhum tenant: não recebe ctx. */
 export class ErroSemVinculo extends Error {
@@ -25,13 +26,20 @@ export class ErroVinculoAmbiguo extends Error {
 export async function resolverCtxUsuario(db: Db, userId: string): Promise<CtxUsuario> {
   const vinculos = await db.cliente().tenantUsers.findMany({
     where: { userId },
-    select: { tenantId: true, role: { select: { permissions: { select: { chave: true } } } } },
+    select: {
+      tenantId: true,
+      tenant: { select: { tipo: true } },
+      role: { select: { administrador: true, permissions: { select: { chave: true } } } },
+    },
     take: 2,
   });
   const [vinculo, outro] = vinculos;
   if (!vinculo) throw new ErroSemVinculo(userId);
   if (outro) throw new ErroVinculoAmbiguo(userId);
-  const permissoes = vinculo.role.permissions.map((p) => p.chave).sort();
+  const permissoes = permissoesEfetivas(
+    { administrador: vinculo.role.administrador, chaves: vinculo.role.permissions.map((p) => p.chave) },
+    vinculo.tenant.tipo,
+  );
   return Object.freeze({
     ator: 'usuario' as const,
     userId,

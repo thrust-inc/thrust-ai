@@ -9,7 +9,7 @@ test('a migration aplica do zero num banco vazio', async () => {
     const tabelas = await pool.query(
       `SELECT count(*)::int AS n FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`,
     );
-    assert.equal(tabelas.rows[0].n, 38);
+    assert.equal(tabelas.rows[0].n, 39);
 
     const parciais = await pool.query(
       `SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexdef LIKE '%WHERE%' ORDER BY indexname`,
@@ -17,8 +17,10 @@ test('a migration aplica do zero num banco vazio', async () => {
     assert.deepEqual(
       parciais.rows.map((r) => r.indexname),
       [
+        'Convites_tenantId_email_pendente_key',
         'Mensagens_conversaId_enviando_key',
         'PerfisComprador_produtoId_padrao_key',
+        'Roles_tenantId_administrador_key',
         'Turns_conversaId_pendente_key',
         'Turns_conversaId_rodando_key',
         'Visitas_leadId_produtoId_agendada_key',

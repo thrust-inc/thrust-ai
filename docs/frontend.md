@@ -43,6 +43,10 @@ Vêm das apresentações de features do site (agente de campanhas, atendimento, 
 
 Barra lateral à esquerda, com um item por módulo. Dentro do módulo: título, cards de indicadores e abas, nessa ordem. O Atendimento (`/atendimento`) é o primeiro, com as abas Conversas, Visitas, Leads e, quando ligado, Simulador.
 
+O módulo Usuários (`/usuarios`) tem as abas Pessoas, Papéis e Clientes. O item da barra lateral e cada aba só aparecem para quem tem a permissão (`lib/modulos.ts`), e a página confere a permissão de novo: esconder o item não protege nada. No painel, o tenant é chamado de cliente. A Thrust escolhe o cliente que a página mostra por `?cliente=`, e o DOMAIN confere se ela pode.
+
+A página `/convite` é pública, aberta pelo link do e-mail, e segue a tela de login. O token vem no fragmento do endereço, é lido no navegador, tirado da barra de endereço e enviado só no corpo das requisições.
+
 ## Convenções
 
 - Tela nova usa os tokens (`bg-card`, `text-muted-foreground`, `border-border`). Cor em hexadecimal e `style` inline não entram.
@@ -50,3 +54,4 @@ Barra lateral à esquerda, com um item por módulo. Dentro do módulo: título, 
 - O que muda sozinho (lista do CHAT, conversa aberta, contador de avisos) é lido de novo a cada 3 a 5 s, e só com a aba visível (A18).
 - Filtro de lista (Todos, IA, Humano e Aguardando, nas Conversas) é aplicado na tela, sobre a lista que já chegou, e fica na URL (`?filtro=`). A regra de cada filtro tem teste unitário.
 - A tela de login é a entrada da plataforma toda, e não leva texto do módulo de atendimento.
+- Ação que muda dados (convidar, trocar papel, remover) vai por `fetch` a um Route Handler, e a lista é lida de novo com `router.refresh()`. O erro vem como código e vira mensagem na tela (`usuarios/acoes.ts`). Confirmação de ação que tira acesso usa `Dialog`.
