@@ -13,4 +13,6 @@ test('a sincronização de templates roda a cada 5 minutos, sem repetir a tentat
   assert.ok(item);
   assert.ok(CRONTAB.split('\n').some((linha) => linha.startsWith('*/5 * * * * sincronizarTemplates')));
   assert.equal(item.options.maxAttempts, 1);
+  // A mesma chave da subida do worker: uma execução toma o lugar da outra, sem acumular job que falhou.
+  assert.equal(item.options.jobKey, 'sincronizarTemplates');
 });

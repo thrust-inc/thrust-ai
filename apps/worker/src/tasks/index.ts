@@ -131,7 +131,10 @@ async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobH
 /**
  * Agendador e manutenção a cada minuto: os dois calculam tudo a partir do estado, sem backfill.
  * Os templates acompanham a Meta a cada 5 minutos; a tentativa que falha não repete, a seguinte resolve.
+ * A chave faz a execução nova tomar o lugar da que falhou, sem acumular job morto na fila.
  */
-export const CRONTAB = ['* * * * * agendador', '* * * * * manutencao', '*/5 * * * * sincronizarTemplates ?max=1'].join(
-  '\n',
-);
+export const CRONTAB = [
+  '* * * * * agendador',
+  '* * * * * manutencao',
+  '*/5 * * * * sincronizarTemplates ?max=1&jobKey=sincronizarTemplates&jobKeyMode=replace',
+].join('\n');
