@@ -24,6 +24,12 @@ enum TipoTenant {
   corretor
 }
 
+enum StatusConvite {
+  pendente
+  aceito
+  revogado
+}
+
 enum AtorEvento {
   agente
   usuario
@@ -263,6 +269,7 @@ model Tenants {
 
   tenantUsers  TenantUsers[]
   roles        Roles[]
+  convites     Convites[]
   produtos     Produtos[]
   acessosLead  AcessosLead[]
   notificacoes Notificacoes[]
@@ -282,6 +289,9 @@ model Users {
   sessoes             Sessoes[]
   contas              Contas[]
   tenantUsers         TenantUsers[]
+  convitesFeitos      Convites[]         @relation("ConviteConvidadoPor")
+  convitesAceitos     Convites[]         @relation("ConviteAceitoPor")
+  convitesRevogados   Convites[]         @relation("ConviteRevogadoPor")
   eventos             Eventos[]
   acessosConcedidos   AcessosLead[]
   notificacoesVistas  Notificacoes[]
@@ -305,16 +315,57 @@ model TenantUsers {
   @@unique([userId, tenantId])
 }
 
+/// Papel sem tenant é do sistema e só vale no tenant da plataforma. O papel administrador de
+/// cada tenant não é editável e recebe todas as permissões do escopo do tenant, sem linhas em
+/// Permissions.
 model Roles {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  tenantId  String?  @db.Uuid
-  nome      String
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String?  @db.Uuid
+  nome          String
+  administrador Boolean  @default(false)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
 
   tenant      Tenants?      @relation(fields: [tenantId], references: [id])
   permissions Permissions[]
   tenantUsers TenantUsers[]
+  convites    Convites[]
+
+  @@unique([tenantId, nome])
+  @@unique([tenantId], where: { administrador: true }, map: "Roles_tenantId_administrador_key")
+}
+
+/// Convite para entrar num tenant. O token do link nunca é gravado: fica só o SHA-256 dele, que
+/// o worker troca a cada envio. O usuário só é criado quando o convite é aceito.
+model Convites {
+  id                 String        @id @default(uuid(7)) @db.Uuid
+  tenantId           String        @db.Uuid
+  roleId             String?       @db.Uuid
+  email              String
+  nome               String?
+  status             StatusConvite @default(pendente)
+  tokenHash          String?       @unique
+  expiraEm           DateTime?     @db.Timestamptz(3)
+  envios             Int           @default(0)
+  enviadoEm          DateTime?     @db.Timestamptz(3)
+  falhaEnvio         String?
+  convidadoPorUserId String        @db.Uuid
+  aceitoEm           DateTime?     @db.Timestamptz(3)
+  aceitoPorUserId    String?       @db.Uuid
+  revogadoEm         DateTime?     @db.Timestamptz(3)
+  revogadoPorUserId  String?       @db.Uuid
+  createdAt          DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime      @updatedAt @db.Timestamptz(3)
+
+  tenant       Tenants @relation(fields: [tenantId], references: [id])
+  role         Roles?  @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  convidadoPor Users   @relation("ConviteConvidadoPor", fields: [convidadoPorUserId], references: [id])
+  aceitoPor    Users?  @relation("ConviteAceitoPor", fields: [aceitoPorUserId], references: [id])
+  revogadoPor  Users?  @relation("ConviteRevogadoPor", fields: [revogadoPorUserId], references: [id])
+
+  @@unique([tenantId, email], where: { status: "pendente" }, map: "Convites_tenantId_email_pendente_key")
+  @@index([tenantId, status])
+  @@index([email])
 }
 
 model Permissions {
