@@ -18,3 +18,13 @@ export { enviarConvite, ErroEnvioPassageiro } from './envio.ts';
 export type { ResultadoEnvioConvite, DepsEnvioConvite } from './envio.ts';
 export { consultarConvite, aceitarConvite } from './aceite.ts';
 export type { ConviteAberto, ErroAceite } from './aceite.ts';
+export { listarUsuarios, alterarPapelDoUsuario, removerUsuario } from './gestao.ts';
+export type { UsuarioNaLista, ConviteNaLista, UsuariosDoTenant } from './gestao.ts';
+export {
+  listarTenants,
+  criarTenant,
+  TIPOS_DE_CLIENTE,
+  TAMANHO_MAXIMO_NOME_TENANT,
+  PAPEL_ADMINISTRADOR,
+} from './tenants.ts';
+export type { TenantNaLista, NovoTenant, TipoDeCliente } from './tenants.ts';

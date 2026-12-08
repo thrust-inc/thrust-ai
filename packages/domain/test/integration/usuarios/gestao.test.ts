@@ -161,12 +161,15 @@ test('o último administrador do tenant não é rebaixado nem removido, nem pela
 test('dois administradores que se removem ao mesmo tempo não deixam o tenant sem nenhum', async () => {
   const segundo = await novaPessoa(db, a.tenantId, a.papelAdminId, 'admin2@alfa.test');
 
-  const respostas = await Promise.all([
+  const respostas = await Promise.allSettled([
     removerUsuario(db, a.admin, { tenantId: a.tenantId, userId: segundo.userId }, relogio),
     removerUsuario(db, segundo, { tenantId: a.tenantId, userId: a.admin.userId }, relogio),
   ]);
 
-  assert.equal(respostas.filter((r) => r.ok).length, 1);
+  // Quem chega depois da trava já foi removido: a ação dele é recusada por falta de permissão.
+  assert.equal(respostas.filter((r) => r.status === 'fulfilled' && r.value.ok).length, 1);
+  const recusada = respostas.find((r) => r.status === 'rejected');
+  assert.ok(recusada && recusada.reason instanceof ErroSemPermissao);
   assert.equal(await cliente.tenantUsers.count({ where: { tenantId: a.tenantId, roleId: a.papelAdminId } }), 1);
 });
 
