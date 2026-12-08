@@ -39,6 +39,8 @@ export type DepsEnvioConvite = {
   /** Endereço do painel, da configuração. O link nunca sai do que a requisição informa. */
   urlPainel: string;
   relogio: Relogio;
+  /** A fila não vai tentar de novo: a falha passageira fica gravada no convite em vez de lançar. */
+  ultimaTentativa?: boolean;
 };
 
 export async function enviarConvite(db: Db, conviteId: string, deps: DepsEnvioConvite): Promise<ResultadoEnvioConvite> {
@@ -111,8 +113,10 @@ export async function enviarConvite(db: Db, conviteId: string, deps: DepsEnvioCo
   });
   const resposta = await deps.email.enviar({ para: convite.email, ...mensagem });
 
-  if (resposta.status === 'repetir') throw new ErroEnvioPassageiro(resposta.codigoErro, resposta.esperaMinimaMs);
-  if (resposta.status === 'falhou') {
+  if (resposta.status === 'repetir' && !deps.ultimaTentativa) {
+    throw new ErroEnvioPassageiro(resposta.codigoErro, resposta.esperaMinimaMs);
+  }
+  if (resposta.status !== 'enviada') {
     await cliente.$transaction(async (tx) => {
       await tx.convites.updateMany({
         where: { id: convite.id },

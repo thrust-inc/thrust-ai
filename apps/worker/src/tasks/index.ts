@@ -2,6 +2,7 @@ import type { JobHelpers, TaskList } from 'graphile-worker';
 import {
   controlarTurno,
   devolverTurno,
+  enviarConvite,
   enviarMensagem,
   executarAgendador,
   executarManutencao,
@@ -11,6 +12,7 @@ import {
   renovarLease,
   PRAZO_TURNO_MS,
   type Db,
+  type EmailSaida,
   type Relogio,
   type TurnoEmCurso,
 } from '@thrust/domain';
@@ -26,6 +28,10 @@ export type Dependencias = {
   urlDaMidia?: (storageKey: string) => Promise<string>;
   /** Leitura de mídia e Moderation, antes do agente. */
   entrada?: ServicosDeEntrada;
+  /** Envio dos convites do painel. */
+  email?: EmailSaida;
+  /** Endereço do painel, para o link do convite. */
+  urlPainel?: string;
   workerId: string;
 };
 
@@ -64,6 +70,21 @@ export function criarTasks(deps: Dependencias): TaskList {
     async enviarMensagem(payload) {
       const { db, relogio, canal } = deps;
       await enviarMensagem(db, id(payload, 'mensagemId'), { canal, relogio, urlDaMidia: deps.urlDaMidia });
+    },
+
+    async enviarConvite(payload, helpers) {
+      const { db, relogio, email, urlPainel } = deps;
+      if (!email || !urlPainel) throw new Error('e-mail não configurado no worker');
+      const job = helpers.job;
+      const ultimaTentativa = job ? job.attempts >= job.max_attempts : false;
+      // A falha passageira lança, e o Graphile tenta de novo com espera crescente.
+      const { resultado } = await enviarConvite(db, id(payload, 'conviteId'), {
+        email,
+        urlPainel,
+        relogio,
+        ultimaTentativa,
+      });
+      if (resultado === 'falhou') helpers.logger.warn(`convite ${id(payload, 'conviteId')}: envio recusado`);
     },
 
     async agendador() {

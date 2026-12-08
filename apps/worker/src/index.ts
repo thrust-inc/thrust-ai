@@ -4,6 +4,7 @@ import { run } from 'graphile-worker';
 import { criarDb, criarPool, garantirNumero, relogioDoSistema } from '@thrust/domain';
 import { criarLeitorDeMidiaOpenAI, criarModeloOpenAI, type ServicosDeEntrada } from '@thrust/agent';
 import { criarCanalRoteado, criarCanalSimulador, criarCanalWhatsapp } from '@thrust/channel';
+import { criarEmailDesligado, criarEmailResend, criarEmailSimulador } from '@thrust/email';
 import { lerConfig } from './config.ts';
 import { armazenamentoDesligado, criarArmazenamentoSpaces } from './spaces.ts';
 import { criarTasks, CRONTAB } from './tasks/index.ts';
@@ -36,12 +37,37 @@ const entrada: ServicosDeEntrada = {
 };
 console.log(config.spaces ? `mídia: bucket ${config.spaces.bucket}` : 'mídia desligada: Spaces não configurado');
 
+// Convites do painel: Resend quando configurado. Sem ele, o simulador mostra o link no registro,
+// mas só fora de produção; em produção o envio é recusado e o convite fica com a falha.
+const email = config.email
+  ? criarEmailResend(config.email)
+  : config.producao
+    ? criarEmailDesligado()
+    : criarEmailSimulador({ registrar: (linha) => console.log(linha) });
+console.log(
+  config.email
+    ? `e-mail: Resend, links para ${config.urlPainel}`
+    : config.producao
+      ? 'e-mail desligado: Resend não configurado'
+      : `e-mail simulado: o link do convite sai aqui no registro, para ${config.urlPainel}`,
+);
+
 const workerId = `${hostname()}:${process.pid}:${crypto.randomUUID().slice(0, 8)}`;
 
 const runner = await run({
   pgPool: pool,
   concurrency: config.concorrencia,
-  taskList: criarTasks({ db, relogio: relogioDoSistema, canal, modelo, entrada, urlDaMidia, workerId }),
+  taskList: criarTasks({
+    db,
+    relogio: relogioDoSistema,
+    canal,
+    modelo,
+    entrada,
+    urlDaMidia,
+    email,
+    urlPainel: config.urlPainel,
+    workerId,
+  }),
   crontab: CRONTAB,
 });
 

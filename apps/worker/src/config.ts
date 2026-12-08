@@ -24,7 +24,33 @@ export function lerConfig(env: NodeJS.ProcessEnv) {
       modeloTranscricao: env.OPENAI_MODEL_TRANSCRICAO || 'gpt-transcribe',
     },
     spaces: lerSpaces(env),
+    ...lerEmail(env),
+    // Em produção o e-mail nunca é simulado: o link do convite não pode sair no registro.
+    producao: env.NODE_ENV === 'production',
   };
+}
+
+const PAINEL_LOCAL = 'http://localhost:3000';
+
+/**
+ * E-mail dos convites. Sem a chave do Resend, o e-mail fica desligado. Com a chave, o remetente
+ * e o endereço do painel são obrigatórios, e o endereço tem de ser https: o link do convite
+ * sai dele, nunca do que uma requisição informa.
+ */
+function lerEmail(env: NodeJS.ProcessEnv) {
+  if (!env.RESEND_API_KEY) return { email: null, urlPainel: (env.PAINEL_URL || PAINEL_LOCAL).replace(/\/+$/, '') };
+  if (!env.EMAIL_REMETENTE) throw new Error('configuração do e-mail incompleta: falta EMAIL_REMETENTE');
+  if (!env.PAINEL_URL) throw new Error('configuração do e-mail incompleta: falta PAINEL_URL');
+  let url: URL;
+  try {
+    url = new URL(env.PAINEL_URL);
+  } catch {
+    throw new Error('PAINEL_URL não é um endereço válido');
+  }
+  if (url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash) {
+    throw new Error('PAINEL_URL tem de ser o endereço https do painel, sem caminho');
+  }
+  return { email: { apiKey: env.RESEND_API_KEY, remetente: env.EMAIL_REMETENTE }, urlPainel: url.origin };
 }
 
 /**

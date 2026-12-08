@@ -10,6 +10,7 @@ COPY apps/worker/package.json apps/worker/
 COPY packages/domain/package.json packages/domain/
 COPY packages/agent/package.json packages/agent/
 COPY packages/channel/package.json packages/channel/
+COPY packages/email/package.json packages/email/
 # O postinstall do domain roda prisma generate e precisa do schema.
 COPY packages/domain/prisma packages/domain/prisma
 COPY packages/domain/prisma.config.ts packages/domain/
