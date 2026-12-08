@@ -12,3 +12,7 @@ export {
   MAXIMO_DE_ENVIOS,
   TAMANHO_MAXIMO_NOME_PESSOA,
 } from './convites.ts';
+export { montarEmailConvite } from './email.ts';
+export type { DadosDoConvite } from './email.ts';
+export { enviarConvite, ErroEnvioPassageiro } from './envio.ts';
+export type { ResultadoEnvioConvite, DepsEnvioConvite } from './envio.ts';
