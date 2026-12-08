@@ -3,6 +3,7 @@ import {
   controlarTurno,
   devolverTurno,
   enviarMensagem,
+  executarAgendador,
   executarManutencao,
   finalizarTurno,
   pegarTurnPendente,
@@ -55,6 +56,10 @@ export function criarTasks(deps: Dependencias): TaskList {
       await enviarMensagem(db, id(payload, 'mensagemId'), { canal, relogio });
     },
 
+    async agendador() {
+      await executarAgendador(deps.db, deps.relogio);
+    },
+
     async manutencao() {
       await executarManutencao(deps.db, deps.relogio);
     },
@@ -102,5 +107,5 @@ async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobH
   }
 }
 
-/** Manutenção a cada minuto. O Agendador entra na etapa 4; remarketing e expurgo, na etapa 6. */
-export const CRONTAB = ['* * * * * manutencao'].join('\n');
+/** Agendador e manutenção a cada minuto: os dois calculam tudo a partir do estado, sem backfill. */
+export const CRONTAB = ['* * * * * agendador', '* * * * * manutencao'].join('\n');
