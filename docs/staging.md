@@ -46,6 +46,7 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
    - `OPENAI_MODEL_VISAO` e `OPENAI_MODEL_TRANSCRICAO` do worker: já vêm no spec, com `gpt-6-luna` e `gpt-transcribe`. O modelo de conversa descreve imagem, mas não recebe áudio, então a transcrição usa um modelo próprio.
    - `META_APP_SECRET` e `META_VERIFY_TOKEN` do webhook: o app secret do app da Meta e o verify token cadastrado com a URL de callback. Sem o app secret, o webhook recusa todo evento com 401.
    - `META_ACCESS_TOKEN` do worker: o token de acesso do system user, com as permissões `whatsapp_business_messaging` (envio) e `whatsapp_business_management` (listagem dos templates, que o worker sincroniza com a tabela Templates). `META_PHONE_NUMBER_ID` e `META_WABA_ID` não são segredos e vão como valor comum. Com as três vazias, o worker atende só o simulador; com só algumas, ele não sobe.
+   - Canal provisório, só enquanto o número sair pelo Zapichat ([Canal provisório: Zapichat](#canal-provisório-zapichat)): `ZAPICHAT_API_KEY` do worker e `ZAPICHAT_WEBHOOK_SECRET` do webhook. `ZAPICHAT_CHANNEL_ID` e `ZAPICHAT_BASE_URL` não são segredos e vão como valor comum. Com as três do worker preenchidas, `META_ACCESS_TOKEN` fica vazia: com as duas credenciais, o worker não sobe.
    - `RESEND_API_KEY` do worker: a chave do Resend, do passo 13. `EMAIL_REMETENTE` não é segredo e vai como valor comum, e `PAINEL_URL` já vem no spec com `${APP_URL}`. Sem a chave, o worker sobe com o e-mail desligado, e cada convite fica com a falha de envio registrada. Com a chave e sem o remetente, ele não sobe.
    - `BETTER_AUTH_SECRET` do web: o segredo que assina o cookie da sessão do painel, gerado com `openssl rand -base64 32`. Trocar esse valor encerra todas as sessões.
 
@@ -78,7 +79,7 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
      SELECT graphile_worker.add_job('ping', '{"origem":"smoke"}'::json);
      ```
 
-   - Canal real: com as variáveis da Meta preenchidas, o log do worker mostra `canal real: número <phone number ID>` na subida, e o número aparece em WaAccounts. A URL de callback a cadastrar no app da Meta é `https://<app>/webhook`, com o campo `messages`. O número é o de produção: até o go-live, só telefones da equipe conversam com ele.
+   - Canal real: com as variáveis da Meta preenchidas, o log do worker mostra `canal real: número <phone number ID>` na subida, e o número aparece em WaAccounts. A URL de callback a cadastrar no app da Meta é `https://<app>/webhook`, com o campo `messages`. O número do staging não é o de produção, mas fica na mesma WABA: só telefones da equipe conversam com ele.
 
 10. **Produtos.** Os produtos entram pelo script de import (C7), que lê os arquivos de `packages/domain/catalogo` e pode rodar de novo sem duplicar nada. Depois do deploy, no console do componente `worker`:
 
@@ -125,6 +126,62 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
     - Na subida, o log do worker mostra `e-mail: Resend, links para https://...`. Sem a chave, mostra `e-mail desligado: Resend não configurado`. O simulador de e-mail (`EMAIL_SIMULADO`) é só do desenvolvimento: o worker não sobe com ele em produção.
     - Teste: no painel, em Usuários, convidar um e-mail da equipe. O convite aparece como "Enviado", o e-mail chega com o link para `https://<app>/convite#...`, sem passar por endereço de rastreamento, e o link abre a página de concluir cadastro. Depois de criada a senha, o mesmo link deixa de valer.
     - As rotas públicas do convite têm limite por IP (30 consultas e 10 aceites a cada 15 min). Para destravar um IP: `DELETE FROM "LimitesTaxa" WHERE chave LIKE 'convite:%:<ip>'`.
+
+## Canal provisório: Zapichat
+
+Enquanto a Thrust não tem credenciais próprias na Meta, o número do staging entra e sai pelo Zapichat (guia de integração da API para parceiros, versão 1.16). O que muda no código está no [plano](plan/plano-desenvolvimento-fase-1.md#canal-provisório-zapichat). Aqui fica a ativação, feita uma vez, com a chave de API (`zpk_…`).
+
+```sh
+export ZAPICHAT_BASE_URL=https://hdtgavgpteyaqvsfxowk.supabase.co/functions/v1/public-api
+export ZAPICHAT_API_KEY=zpk_test_...
+```
+
+1. **Criar o canal**, no modo padrão (`partner_api`: a conversa fica só no nosso banco, e a equipe atende pelo CHAT do painel).
+
+   ```sh
+   curl -sS -X POST "$ZAPICHAT_BASE_URL/v1/channels" \
+     -H "Authorization: Bearer $ZAPICHAT_API_KEY" -H "Content-Type: application/json" \
+     -d '{"name":"Thrust staging","external_ref":"staging"}'
+   ```
+
+   Guardar o `channel_id` (é o `ZAPICHAT_CHANNEL_ID`) e o `onboarding_url`. Um 404 aqui é chave sem o escopo `channels:manage`: o Zapichat responde 404, e não 403, a quem não tem o escopo da rota.
+
+2. **Registrar o webhook**, antes de o link de ativação ser aberto. Evento que chega sem webhook registrado fica parado e não é reenviado sozinho.
+
+   ```sh
+   curl -sS -X POST "$ZAPICHAT_BASE_URL/v1/channels/$ZAPICHAT_CHANNEL_ID/webhook" \
+     -H "Authorization: Bearer $ZAPICHAT_API_KEY" -H "Content-Type: application/json" \
+     -d '{"url":"https://<app>/webhook/zapichat","events":[]}'
+   ```
+
+   O `secret` da resposta (`whsec_…`) aparece uma única vez: é o `ZAPICHAT_WEBHOOK_SECRET`. Registrar de novo troca o segredo.
+
+3. **Configurar o app.** Preencher `ZAPICHAT_WEBHOOK_SECRET` no webhook e `ZAPICHAT_API_KEY`, `ZAPICHAT_CHANNEL_ID` e `ZAPICHAT_BASE_URL` no worker, esvaziar `META_ACCESS_TOKEN` e publicar. `META_PHONE_NUMBER_ID` e `META_WABA_ID` continuam como estão. O log do worker passa a mostrar `canal real: número <phone number ID>, pelo Zapichat (canal <channel_id>)`.
+
+4. **Ativar o número.** Quem administra o número na Meta abre o `onboarding_url` e escolhe o número do staging. O link vale 60 minutos e uma ativação; se vencer, criar outro canal e repetir os passos 1 a 3. A ativação é bloqueada se o número já estiver ligado a outra organização do Zapichat.
+
+5. **Conferir.**
+
+   ```sh
+   curl -sS "$ZAPICHAT_BASE_URL/v1/channels/$ZAPICHAT_CHANNEL_ID" -H "Authorization: Bearer $ZAPICHAT_API_KEY"
+   ```
+
+   O `status` tem de ser `connected`, e o `phone_number_id`, igual ao `META_PHONE_NUMBER_ID`. Se for outro, a mensagem chega e é recusada, porque o número não está em WaAccounts.
+
+6. **Aceite**, só com telefones da equipe: texto, áudio, mídia do produto, template fora da janela e os status de entrega no CHAT.
+
+Evento que se perdeu (webhook fora do ar por mais de 8 h, ou entregue antes do passo 2) volta por replay: `GET /v1/events?channel_id=…&status=pending&since=<ISO 8601>` lista, e `POST /v1/events/{id}/replay` reenvia cada um. O Zapichat guarda os eventos por até 30 dias.
+
+Numa recusa de envio, o log do worker traz `zapichat: envio recusado … code=… request_id=…`. O `request_id` é o que o suporte do Zapichat pede, e no `send_rejected` é o único caminho: mexer na mensagem não resolve.
+
+### Saída para a Cloud API
+
+Quando a Thrust tiver o token próprio:
+
+1. Cadastrar a URL `https://<app>/webhook` no app da Meta, com o campo `messages`. Os dois caminhos passam a entregar ao mesmo tempo, e a mensagem repetida é descartada pelo `waMessageId`.
+2. No worker, esvaziar as três `ZAPICHAT_*`, preencher `META_ACCESS_TOKEN` e publicar.
+3. Desligar o canal: `POST /v1/channels/{channel_id}/disconnect`. Conferir `meta_revoked` na resposta: a inscrição do app do Zapichat é por WABA, e o número de produção está na mesma conta. Pedir a quem administra a WABA que remova o app do Zapichat no Business Manager, o que o Zapichat não faz.
+4. Remover o código, como descrito no plano.
 
 ## Conexões do banco (A17)
 
