@@ -67,14 +67,24 @@ beforeEach(async () => {
       [leadId, produtoId, conversaId, VISITA],
     )
   ).id;
-  for (const finalidade of ['confirmacao', 'lembrete', 'verificacao_1', 'verificacao_2']) {
-    await pool.query(
-      `INSERT INTO "Templates" (id, "waAccountId", nome, idioma, categoria, "statusAprovacao", finalidade, "updatedAt")
-       VALUES (gen_random_uuid(), $1, $2, 'pt_BR', 'UTILITY', 'aprovado', $3, now())`,
-      [waAccountId, `visita_${finalidade}`, finalidade],
-    );
-  }
+  for (const [finalidade, corpo] of Object.entries(CORPOS))
+    await novoTemplate(`visita_${finalidade}`, finalidade, corpo);
 });
+
+// Os textos vêm da tabela, como a sincronização com a Meta os grava.
+const CORPOS = {
+  confirmacao:
+    'Olá, {{nome}}! Passando para confirmar sua visita ao {{produto}} amanhã, {{data}}, às {{hora}}.\n\nO endereço é {{endereco}}. Você confirma?',
+  lembrete: 'Oi, {{nome}}! Sua visita ao {{produto}} é hoje, às {{hora}}, com o {{atendente}}.',
+  verificacao_1: 'Oi, {{nome}}! Sua visita ao {{produto}} estava marcada para hoje. Ela aconteceu?',
+  verificacao_2: 'Olá, {{nome}}! Sua visita ao {{produto}} estava marcada para ontem. Você conseguiu ir?',
+};
+const novoTemplate = (nome: string, finalidade: string, corpo: string | null, status = 'aprovado') =>
+  pool.query(
+    `INSERT INTO "Templates" (id, "waAccountId", nome, idioma, categoria, corpo, "statusAprovacao", finalidade, "updatedAt")
+     VALUES (gen_random_uuid(), $1, $2, 'pt_BR', 'UTILITY', $3, $4, $5, now())`,
+    [waAccountId, nome, corpo, status, finalidade],
+  );
 after(async () => {
   await Promise.all([db.fechar(), pool.end()]);
 });
@@ -165,6 +175,56 @@ test('sem template aprovado, o envio fora da janela é marcado como feito, com r
   const eventos = (await pool.query(`SELECT tipo, "entidadeId", dados FROM "Eventos"`)).rows;
   assert.deepEqual(eventos, [
     { tipo: 'envio_visita_sem_template', entidadeId: visitaId, dados: { envio: 'confirmacao' } },
+  ]);
+});
+
+test('o texto e as variáveis do template vêm da linha aprovada na tabela', async () => {
+  await pool.query(`UPDATE "Templates" SET corpo = $1 WHERE finalidade = 'confirmacao'`, [
+    'Oi, {{nome}}. Visita ao {{produto}} às {{hora}}?',
+  ]);
+  irPara(-24 * HORA);
+  await rodar();
+  const [m] = await templates();
+  assert.equal(m.texto, 'Oi, Marina. Visita ao Jardim Aurora às 12h?');
+  assert.deepEqual(m.templateParametros, { nome: 'Marina', produto: 'Jardim Aurora', hora: '12h' });
+});
+
+test('com dois templates aprovados da mesma finalidade, sai o de versão mais alta', async () => {
+  await novoTemplate('visita_confirmacao_v10', 'confirmacao', 'Versão dez, {{nome}}.');
+  await novoTemplate('visita_confirmacao_v2', 'confirmacao', 'Versão dois, {{nome}}.');
+  await novoTemplate('visita_confirmacao_v11', 'confirmacao', 'Versão onze, {{nome}}.', 'pendente');
+  irPara(-24 * HORA);
+  await rodar();
+  const [m] = await templates();
+  assert.equal(m.texto, 'Versão dez, Marina.');
+  const t = await um(`SELECT nome FROM "Templates" WHERE id = $1`, [m.templateId]);
+  assert.equal(t.nome, 'visita_confirmacao_v10');
+});
+
+test('linha sem corpo não é usada: vale como sem template', async () => {
+  await pool.query(`UPDATE "Templates" SET corpo = NULL WHERE finalidade = 'confirmacao'`);
+  irPara(-24 * HORA);
+  await rodar();
+  assert.deepEqual(await templates(), []);
+  const eventos = (await pool.query(`SELECT tipo, dados FROM "Eventos"`)).rows;
+  assert.deepEqual(eventos, [{ tipo: 'envio_visita_sem_template', dados: { envio: 'confirmacao' } }]);
+});
+
+test('template com variável que o Agendador não sabe preencher não sai, com registro em Eventos', async () => {
+  await pool.query(`UPDATE "Templates" SET corpo = $1 WHERE finalidade = 'confirmacao'`, [
+    'Olá, {{nome}}! Seu cupom é {{cupom}} e o código é {{1}}.',
+  ]);
+  irPara(-24 * HORA);
+  await rodar();
+  assert.deepEqual(await templates(), []);
+  assert.deepEqual((await visita()).dataEnvioConfirmacao, relogio.agora());
+  const eventos = (await pool.query(`SELECT tipo, "entidadeId", dados FROM "Eventos"`)).rows;
+  assert.deepEqual(eventos, [
+    {
+      tipo: 'envio_visita_sem_template',
+      entidadeId: visitaId,
+      dados: { envio: 'confirmacao', template: 'visita_confirmacao', variaveisDesconhecidas: ['cupom', '1'] },
+    },
   ]);
 });
 
