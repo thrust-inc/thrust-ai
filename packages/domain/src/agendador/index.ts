@@ -12,5 +12,17 @@ export async function executarAgendador(db: Db, relogio: Relogio): Promise<void>
 export { agendarEnviosDeVisita, desfazerEnvioDeVisita, horariosDosEnvios, dataEHoraPorExtenso } from './visitas.ts';
 export { HORA_VERIFICACAO_2, PRAZO_SEM_RESULTADO_MS } from './visitas.ts';
 export { agendarNudges, emSilencio, NUDGES_POR_JANELA, INTERVALO_NUDGE_MS, SILENCIO } from './nudges.ts';
-export { TEMPLATES_VISITA, IDIOMA_TEMPLATES, CATEGORIA_TEMPLATES, renderizarTemplate } from './templates.ts';
-export type { EnvioVisita, DefinicaoTemplate } from './templates.ts';
+export {
+  sincronizarTemplates,
+  lerNomeDoTemplate,
+  variaveisDoCorpo,
+  renderizarTemplate,
+  statusDeAprovacao,
+  escolherTemplate,
+  FINALIDADE,
+  FINALIDADE_OUTRA,
+  STATUS_REMOVIDO,
+  VARIAVEIS_CONHECIDAS,
+  IDIOMA_TEMPLATES,
+} from './templates.ts';
+export type { EnvioVisita } from './templates.ts';

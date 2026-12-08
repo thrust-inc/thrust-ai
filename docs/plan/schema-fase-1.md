@@ -337,6 +337,7 @@ erDiagram
     string nome
     string idioma
     string categoria
+    string corpo
     json variaveis
     string statusAprovacao
     string finalidade

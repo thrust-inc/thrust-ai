@@ -3,7 +3,7 @@ import { hostname } from 'node:os';
 import { run } from 'graphile-worker';
 import { criarDb, criarPool, garantirNumero, relogioDoSistema } from '@thrust/domain';
 import { criarLeitorDeMidiaOpenAI, criarModeloOpenAI, type ServicosDeEntrada } from '@thrust/agent';
-import { criarCanalRoteado, criarCanalSimulador, criarCanalWhatsapp } from '@thrust/channel';
+import { criarCanalRoteado, criarCanalSimulador, criarCanalWhatsapp, listarTemplatesWhatsapp } from '@thrust/channel';
 import { criarEmailDesligado, criarEmailResend, criarEmailSimulador } from '@thrust/email';
 import { lerConfig } from './config.ts';
 import { armazenamentoDesligado, criarArmazenamentoSpaces } from './spaces.ts';
@@ -16,7 +16,10 @@ const db = criarDb(pool);
 const modelo = criarModeloOpenAI(config.openai);
 
 // O simulador sempre atende. O número real entra quando a configuração da Meta está completa.
-if (config.whatsapp) await garantirNumero(db, config.whatsapp, relogioDoSistema);
+if (config.whatsapp) {
+  const { wabaId, phoneNumberId } = config.whatsapp;
+  await garantirNumero(db, { wabaId, phoneNumberId }, relogioDoSistema);
+}
 const canal = criarCanalRoteado({
   simulador: criarCanalSimulador(),
   whatsapp: config.whatsapp ? criarCanalWhatsapp({ token: config.whatsapp.token }) : null,
@@ -52,6 +55,15 @@ console.log(
       : 'e-mail desligado: Resend não configurado',
 );
 
+// A tabela Templates acompanha o que está aprovado na Meta para a conta.
+const { whatsapp } = config;
+const templates = whatsapp
+  ? {
+      wabaId: whatsapp.wabaId,
+      listar: () => listarTemplatesWhatsapp({ token: whatsapp.token, wabaId: whatsapp.wabaId }),
+    }
+  : undefined;
+
 const workerId = `${hostname()}:${process.pid}:${crypto.randomUUID().slice(0, 8)}`;
 
 const runner = await run({
@@ -66,10 +78,14 @@ const runner = await run({
     urlDaMidia,
     email,
     urlPainel: config.urlPainel,
+    templates,
     workerId,
   }),
   crontab: CRONTAB,
 });
+
+// Na subida, sem esperar o crontab. A chave evita job repetido quando vários workers sobem juntos.
+if (templates) await runner.addJob('sincronizarTemplates', {}, { jobKey: 'sincronizarTemplates', maxAttempts: 1 });
 
 // O Graphile trata SIGTERM e SIGINT: para de pegar jobs, sinaliza abortSignal e libera os dele.
 await runner.promise.finally(() => db.fechar());

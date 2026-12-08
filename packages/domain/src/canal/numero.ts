@@ -10,9 +10,12 @@ export async function garantirNumero(
   relogio: Relogio,
 ): Promise<void> {
   const agora = relogio.agora();
+  // Só os dois ids, campo a campo: quem chama pode passar um objeto maior (a configuração da Meta
+  // traz o token), e o erro de validação do Prisma imprime os argumentos no log.
+  const { wabaId, phoneNumberId } = numero;
   await db.cliente(CTX_SISTEMA).waAccounts.upsert({
-    where: { phoneNumberId: numero.phoneNumberId },
-    create: { ...numero, createdAt: agora, updatedAt: agora },
-    update: { wabaId: numero.wabaId, updatedAt: agora },
+    where: { phoneNumberId },
+    create: { wabaId, phoneNumberId, createdAt: agora, updatedAt: agora },
+    update: { wabaId, updatedAt: agora },
   });
 }

@@ -82,6 +82,16 @@ export type EnvioMidia = {
   nomeArquivo?: string;
 };
 
+/** Um template como a Meta o lista na conta (WABA). `status` e `categoria` vêm como a Meta manda. */
+export type TemplateDaMeta = {
+  nome: string;
+  idioma: string;
+  categoria: string;
+  status: string;
+  /** Texto do corpo, com as variáveis em {{nome}}. Null quando o template não tem corpo de texto. */
+  corpo: string | null;
+};
+
 export type EnvioTemplate = {
   mensagemId: string;
   phoneNumberId: string;
