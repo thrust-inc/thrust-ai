@@ -29,8 +29,25 @@ const postar = (rota: string, corpo: unknown) =>
     body: JSON.stringify(corpo),
   }).catch(() => null);
 
+/** Lê o token do endereço, tira ele de lá e pergunta ao servidor de quem é o convite. */
+async function abrirConvite(token: { current: string }): Promise<{ estado: Estado; nome: string }> {
+  token.current = window.location.hash.slice(1);
+  // O token sai do endereço: não fica no histórico nem em quem copiar a URL.
+  window.history.replaceState(null, '', window.location.pathname);
+  const com = (estado: Estado, nome = '') => ({ estado, nome });
+  if (!token.current) return com({ fase: 'invalido' });
+  const r = await postar('consultar', { token: token.current });
+  if (!r) return com({ fase: 'sem_conexao' });
+  // O corpo é sempre lido até o fim, para a conexão não ficar aberta.
+  const corpo = (await r.json().catch(() => null)) as { email?: string; tenant?: string; nome?: string | null } | null;
+  if (r.status === 429) return com({ fase: 'bloqueado', esperaSeg: Number(r.headers.get('x-retry-after')) });
+  if (!r.ok || !corpo?.email || !corpo.tenant) return com({ fase: 'invalido' });
+  return com({ fase: 'pronto', email: corpo.email, tenant: corpo.tenant }, corpo.nome ?? '');
+}
+
 export function Formulario({ tamanhoMinimoSenha }: { tamanhoMinimoSenha: number }) {
   const token = useRef('');
+  const consulta = useRef<ReturnType<typeof abrirConvite> | null>(null);
   const [estado, setEstado] = useState<Estado>({ fase: 'carregando' });
   const [nome, setNome] = useState('');
   const [senha, setSenha] = useState('');
@@ -40,23 +57,13 @@ export function Formulario({ tamanhoMinimoSenha }: { tamanhoMinimoSenha: number 
 
   useEffect(() => {
     let ativo = true;
-    async function abrir() {
-      if (!token.current) {
-        token.current = window.location.hash.slice(1);
-        // O token sai do endereço: não fica no histórico nem em quem copiar a URL.
-        window.history.replaceState(null, '', window.location.pathname);
-      }
-      if (!token.current) return setEstado({ fase: 'invalido' });
-      const r = await postar('consultar', { token: token.current });
+    // Uma consulta só, mesmo que o React monte o componente duas vezes em desenvolvimento.
+    consulta.current ??= abrirConvite(token);
+    void consulta.current.then((aberto) => {
       if (!ativo) return;
-      if (!r) return setEstado({ fase: 'sem_conexao' });
-      if (r.status === 429) return setEstado({ fase: 'bloqueado', esperaSeg: Number(r.headers.get('x-retry-after')) });
-      if (!r.ok) return setEstado({ fase: 'invalido' });
-      const convite = (await r.json()) as { email: string; tenant: string; nome: string | null };
-      setNome(convite.nome ?? '');
-      setEstado({ fase: 'pronto', email: convite.email, tenant: convite.tenant });
-    }
-    void abrir();
+      setNome(aberto.nome);
+      setEstado(aberto.estado);
+    });
     return () => {
       ativo = false;
     };
@@ -76,8 +83,8 @@ export function Formulario({ tamanhoMinimoSenha }: { tamanhoMinimoSenha: number 
     }
     setEnviando(false);
     if (!r) return setErro('Sem conexão com o servidor. Tente de novo.');
-    if (r.status === 429) return setErro(mensagemDeBloqueio(Number(r.headers.get('x-retry-after'))));
     const { erro: codigo } = (await r.json().catch(() => ({}))) as { erro?: string };
+    if (r.status === 429) return setErro(mensagemDeBloqueio(Number(r.headers.get('x-retry-after'))));
     if (codigo === 'senha_invalida') return setErro(`A senha precisa ter de ${tamanhoMinimoSenha} a 128 caracteres.`);
     if (codigo === 'nome_invalido') return setErro('Informe o seu nome, com até 120 caracteres.');
     if (codigo === 'convite_invalido') return setEstado({ fase: 'invalido' });
