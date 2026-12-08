@@ -76,3 +76,14 @@ export async function tiposDeEvento(db: Db): Promise<string[]> {
   const eventos = await db.cliente().eventos.findMany({ orderBy: { id: 'asc' }, select: { tipo: true } });
   return eventos.map((e) => e.tipo);
 }
+
+export async function jobsDeConvite(db: Db): Promise<{ conviteId: string; key: string | null }[]> {
+  const { rows } = await db.pool.query<{ payload: { conviteId: string }; key: string | null }>(
+    `SELECT j.payload, j.key
+       FROM graphile_worker._private_jobs j
+       JOIN graphile_worker._private_tasks t ON t.id = j.task_id
+      WHERE t.identifier = 'enviarConvite'
+      ORDER BY j.id`,
+  );
+  return rows.map((r) => ({ conviteId: r.payload.conviteId, key: r.key }));
+}
