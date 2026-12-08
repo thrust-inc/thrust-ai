@@ -227,23 +227,23 @@ test('o limite por par de números (131056) espera pelo menos 6 s', async () => 
   assert.deepEqual(m.proximaTentativaEm, new Date(relogio.agora().getTime() + 6000));
 });
 
-test('a espera cresce a cada repetição, e depois de 5 repetições a mensagem termina em falhou', async () => {
+test('a espera cresce a cada repetição, e a 5ª tentativa que falha termina em falhou', async () => {
   const [primeira, segunda] = await duasRespostas();
-  const { canal, enviarTexto } = canalFalso(...Array.from({ length: 6 }, () => PASSAGEIRO));
+  const { canal, enviarTexto } = canalFalso(...Array.from({ length: 5 }, () => PASSAGEIRO));
   const esperas: number[] = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 4; i++) {
     await enviarMensagem(db, primeira, { canal, relogio });
     const [m] = await mensagensDa(pool, conversaId, 'saida');
-    assert.equal(m.status, 'pendente', `repetição ${i + 1}`);
+    assert.equal(m.status, 'pendente', `tentativa ${i + 1}`);
     const espera = m.proximaTentativaEm.getTime() - relogio.agora().getTime();
     esperas.push(espera);
     relogio.avancar(espera);
   }
-  assert.deepEqual(esperas, [1000, 4000, 16_000, 64_000, 256_000]);
+  assert.deepEqual(esperas, [1000, 4000, 16_000, 64_000]);
 
   await apagarJobs(pool);
-  await enviarMensagem(db, primeira, { canal, relogio }); // 6ª chamada: a 5ª repetição também falha
-  assert.equal(enviarTexto.mock.callCount(), 6);
+  await enviarMensagem(db, primeira, { canal, relogio }); // 5ª tentativa
+  assert.equal(enviarTexto.mock.callCount(), 5);
   const [m] = await mensagensDa(pool, conversaId, 'saida');
   assert.equal(m.status, 'falhou');
   assert.equal(m.codigoErro, '130429');
