@@ -6,3 +6,4 @@ export { assinaturaMetaValida } from './assinatura.ts';
 export { criarCanalWhatsapp, VERSAO_GRAPH_API, TIMEOUT_ENVIO_MS } from './whatsapp/canal.ts';
 export type { OpcoesWhatsapp } from './whatsapp/canal.ts';
 export { classificarErro } from './whatsapp/erros.ts';
+export { criarCanalRoteado } from './roteado.ts';
