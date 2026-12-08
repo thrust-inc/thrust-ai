@@ -22,20 +22,33 @@ export async function enviarMensagem(db: Db, mensagemId: string, opcoes: OpcoesE
     where: { id: pega.id },
     include: {
       turn: { select: { trigger: true } },
+      template: { select: { nome: true, idioma: true } },
       conversa: { include: { lead: true, waAccount: true } },
     },
   });
-  const validacao = validarEnvio(m.conversa, iniciativa(m.origem, m.turn?.trigger), relogio.agora());
-  const resultado: ResultadoEnvio = !validacao.ok
-    ? { status: 'falhou', codigoErro: validacao.codigo }
-    : await canal
-        .enviarTexto({
-          mensagemId: m.id,
-          phoneNumberId: m.conversa.waAccount.phoneNumberId,
-          destino: { telefone: m.conversa.lead.telefone, bsuid: m.conversa.lead.bsuid },
-          texto: m.texto ?? '',
-        })
-        .catch(() => ({ status: 'incerta' }) as const); // sem resposta: não dá para saber se saiu
+  const destino = { telefone: m.conversa.lead.telefone, bsuid: m.conversa.lead.bsuid };
+  const base = { mensagemId: m.id, phoneNumberId: m.conversa.waAccount.phoneNumberId, destino };
+  const semResposta = () => ({ status: 'incerta' }) as const; // sem resposta: não dá para saber se saiu
+  let resultado: ResultadoEnvio;
+  if (m.template) {
+    // O template sai fora da janela de 24 h: só o opt-out o segura.
+    resultado =
+      m.conversa.dataOptOut || m.conversa.dataPedidoOptOut
+        ? { status: 'falhou', codigoErro: 'opt_out' }
+        : await canal
+            .enviarTemplate({
+              ...base,
+              nome: m.template.nome,
+              idioma: m.template.idioma,
+              parametros: (m.templateParametros ?? {}) as Record<string, string>,
+            })
+            .catch(semResposta);
+  } else {
+    const validacao = validarEnvio(m.conversa, iniciativa(m.origem, m.turn?.trigger), relogio.agora());
+    resultado = !validacao.ok
+      ? { status: 'falhou', codigoErro: validacao.codigo }
+      : await canal.enviarTexto({ ...base, texto: m.texto ?? '' }).catch(semResposta);
+  }
 
   await registrarResultado(db, { mensagemId: m.id, conversaId: m.conversaId, resultado, relogio });
 }

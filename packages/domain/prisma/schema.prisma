@@ -509,6 +509,7 @@ model Mensagens {
   conversaId         String          @db.Uuid
   turnId             String?         @db.Uuid
   templateId         String?         @db.Uuid
+  templateParametros Json? // variáveis do template, por nome
   direcao            DirecaoMensagem
   origem             OrigemMensagem
   texto              String?

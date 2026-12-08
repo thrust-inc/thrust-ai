@@ -5,7 +5,7 @@ import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
-import { jobsDa, apagarJobs, eventoMensagem, receber, mensagensDa, turnsDa } from '../conversa.ts';
+import { jobsDa, apagarJobs, eventoMensagem, receber, mensagensDa, turnsDa, PHONE_NUMBER_ID } from '../conversa.ts';
 import {
   criarDb,
   relogioFixo,
@@ -27,7 +27,8 @@ const T0 = new Date('2026-11-30T15:00:00Z');
 // A visita: quarta-feira, 02/12/2026, 12h em São Paulo.
 const VISITA = new Date(T0.getTime() + 48 * HORA);
 const TELEFONE = '5511977776666';
-const PHONE = 'phone-agendador';
+// O mesmo número dos eventos de teste (conversa.ts).
+const PHONE = PHONE_NUMBER_ID;
 let relogio: ReturnType<typeof relogioFixo>;
 let produtoId: string;
 let waAccountId: string;
@@ -304,14 +305,14 @@ test('a SAÍDA envia o template pelo canal, mesmo com a janela fechada, e respei
   await enviarMensagem(db, m.id, { canal, relogio });
   assert.equal(enviados.length, 1);
   assert.deepEqual(
-    { ...enviados[0], parametros: Object.keys(enviados[0]!.parametros) },
+    { ...enviados[0], parametros: Object.keys(enviados[0]!.parametros).sort() },
     {
       mensagemId: m.id,
       phoneNumberId: PHONE,
       destino: { telefone: TELEFONE, bsuid: null },
       nome: 'visita_lembrete',
       idioma: 'pt_BR',
-      parametros: ['nome', 'produto', 'hora', 'endereco', 'atendente'],
+      parametros: ['atendente', 'endereco', 'hora', 'nome', 'produto'],
     },
   );
   assert.equal((await templates())[0].status, 'enviada');
