@@ -144,6 +144,15 @@ test('falha passageira do provedor lança, para a fila tentar de novo, e não co
   assert.equal((await gravado()).tokenHash, hash(tokenDoEmail(email.enviados[0]!)));
 });
 
+test('na última tentativa da fila, a falha passageira fica gravada em vez de lançar', async () => {
+  email.proximo = { status: 'repetir', codigoErro: 'sem_resposta' };
+
+  const r = await enviarConvite(db, conviteId, { email, urlPainel: URL_PAINEL, relogio, ultimaTentativa: true });
+
+  assert.deepEqual(r, { resultado: 'falhou' });
+  assert.equal((await gravado()).falhaEnvio, 'sem_resposta');
+});
+
 test('o link sai da URL configurada, sem barra dobrada', async () => {
   await enviarConvite(db, conviteId, { email, urlPainel: `${URL_PAINEL}/`, relogio });
   assert.match(email.enviados[0]!.texto, /https:\/\/painel\.thrust\.test\/convite#/);
