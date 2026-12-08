@@ -15,7 +15,10 @@ const db = criarDb(pool);
 const modelo = criarModeloOpenAI(config.openai);
 
 // O simulador sempre atende. O número real entra quando a configuração da Meta está completa.
-if (config.whatsapp) await garantirNumero(db, config.whatsapp, relogioDoSistema);
+if (config.whatsapp) {
+  const { wabaId, phoneNumberId } = config.whatsapp;
+  await garantirNumero(db, { wabaId, phoneNumberId }, relogioDoSistema);
+}
 const canal = criarCanalRoteado({
   simulador: criarCanalSimulador(),
   whatsapp: config.whatsapp ? criarCanalWhatsapp({ token: config.whatsapp.token }) : null,
