@@ -9,7 +9,7 @@
     "start": "next start",
     "typecheck": "next typegen && tsc -p tsconfig.json",
     "test:unit": "node --test \"test/unit/**/*.test.ts\"",
-    "test:e2e": "node --env-file-if-exists=../../.env --test \"test/e2e/**/*.test.ts\""
+    "test:e2e": "node --env-file-if-exists=../../.env --test --test-concurrency=1 \"test/e2e/**/*.test.ts\""
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
