@@ -67,6 +67,7 @@ test('o worker registra as tasks do pipeline e do crontab', () => {
     'ping',
     'processarEvento',
     'rodarTurno',
+    'sincronizarTemplates',
   ]);
 });
 
