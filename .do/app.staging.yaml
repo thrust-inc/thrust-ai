@@ -68,6 +68,9 @@ workers:
       # não sobe e o deploy falha. O modelo final é escolhido na etapa 3 (A15).
       - { key: OPENAI_API_KEY, scope: RUN_TIME, type: SECRET }
       - { key: OPENAI_MODEL, scope: RUN_TIME }
+      # Modelos da mídia (A15): visão num modelo de conversa, transcrição num modelo de transcrição.
+      - { key: OPENAI_MODEL_VISAO, scope: RUN_TIME, value: 'gpt-6-luna' }
+      - { key: OPENAI_MODEL_TRANSCRICAO, scope: RUN_TIME, value: 'gpt-transcribe' }
       # Canal real (C1). Com as três vazias, o worker atende só o simulador; com só algumas, não sobe.
       - { key: META_ACCESS_TOKEN, scope: RUN_TIME, type: SECRET } # token do system user
       - { key: META_PHONE_NUMBER_ID, scope: RUN_TIME } # phone number ID do agente

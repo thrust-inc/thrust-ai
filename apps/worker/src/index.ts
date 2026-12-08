@@ -2,9 +2,10 @@
 import { hostname } from 'node:os';
 import { run } from 'graphile-worker';
 import { criarDb, criarPool, garantirNumero, relogioDoSistema } from '@thrust/domain';
-import { criarModeloOpenAI } from '@thrust/agent';
+import { criarLeitorDeMidiaOpenAI, criarModeloOpenAI, type ServicosDeEntrada } from '@thrust/agent';
 import { criarCanalRoteado, criarCanalSimulador, criarCanalWhatsapp } from '@thrust/channel';
 import { lerConfig } from './config.ts';
+import { armazenamentoDesligado, criarArmazenamentoSpaces } from './spaces.ts';
 import { criarTasks, CRONTAB } from './tasks/index.ts';
 
 const config = lerConfig(process.env);
@@ -22,12 +23,20 @@ const canal = criarCanalRoteado({
 console.log(
   config.whatsapp ? `canal real: número ${config.whatsapp.phoneNumberId}` : 'canal real desligado: só o simulador',
 );
+// Entrada do turno: mídia do lead para o Spaces, transcrição, visão e Moderation.
+const entrada: ServicosDeEntrada = {
+  baixarMidia: (alvo) => canal.baixarMidia(alvo),
+  armazenamento: config.spaces ? criarArmazenamentoSpaces(config.spaces) : armazenamentoDesligado,
+  ...criarLeitorDeMidiaOpenAI(config.openai),
+};
+console.log(config.spaces ? `mídia: bucket ${config.spaces.bucket}` : 'mídia desligada: Spaces não configurado');
+
 const workerId = `${hostname()}:${process.pid}:${crypto.randomUUID().slice(0, 8)}`;
 
 const runner = await run({
   pgPool: pool,
   concurrency: config.concorrencia,
-  taskList: criarTasks({ db, relogio: relogioDoSistema, canal, modelo, workerId }),
+  taskList: criarTasks({ db, relogio: relogioDoSistema, canal, modelo, entrada, workerId }),
   crontab: CRONTAB,
 });
 
