@@ -22,6 +22,8 @@ export type Dependencias = {
   relogio: Relogio;
   canal: Canal;
   modelo: Modelo;
+  /** URL assinada do arquivo no storage, para a Meta baixar a mídia do produto. */
+  urlDaMidia?: (storageKey: string) => Promise<string>;
   /** Leitura de mídia e Moderation, antes do agente. */
   entrada?: ServicosDeEntrada;
   workerId: string;
@@ -61,7 +63,7 @@ export function criarTasks(deps: Dependencias): TaskList {
 
     async enviarMensagem(payload) {
       const { db, relogio, canal } = deps;
-      await enviarMensagem(db, id(payload, 'mensagemId'), { canal, relogio });
+      await enviarMensagem(db, id(payload, 'mensagemId'), { canal, relogio, urlDaMidia: deps.urlDaMidia });
     },
 
     async agendador() {

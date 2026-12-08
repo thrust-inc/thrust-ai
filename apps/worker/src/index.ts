@@ -23,10 +23,15 @@ const canal = criarCanalRoteado({
 console.log(
   config.whatsapp ? `canal real: número ${config.whatsapp.phoneNumberId}` : 'canal real desligado: só o simulador',
 );
+const spaces = config.spaces ? criarArmazenamentoSpaces(config.spaces) : null;
+/** A Meta baixa a mídia do produto logo depois do envio: 10 minutos sobram. */
+const VALIDADE_URL_MIDIA_S = 600;
+const urlDaMidia = spaces ? (chave: string) => spaces.urlAssinada(chave, VALIDADE_URL_MIDIA_S) : undefined;
+
 // Entrada do turno: mídia do lead para o Spaces, transcrição, visão e Moderation.
 const entrada: ServicosDeEntrada = {
   baixarMidia: (alvo) => canal.baixarMidia(alvo),
-  armazenamento: config.spaces ? criarArmazenamentoSpaces(config.spaces) : armazenamentoDesligado,
+  armazenamento: spaces ?? armazenamentoDesligado,
   ...criarLeitorDeMidiaOpenAI(config.openai),
 };
 console.log(config.spaces ? `mídia: bucket ${config.spaces.bucket}` : 'mídia desligada: Spaces não configurado');
@@ -36,7 +41,7 @@ const workerId = `${hostname()}:${process.pid}:${crypto.randomUUID().slice(0, 8)
 const runner = await run({
   pgPool: pool,
   concurrency: config.concorrencia,
-  taskList: criarTasks({ db, relogio: relogioDoSistema, canal, modelo, entrada, workerId }),
+  taskList: criarTasks({ db, relogio: relogioDoSistema, canal, modelo, entrada, urlDaMidia, workerId }),
   crontab: CRONTAB,
 });
 

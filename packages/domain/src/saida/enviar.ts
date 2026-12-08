@@ -8,10 +8,18 @@ import { pegarMensagemPendente, travarConversa } from '../fila/index.ts';
 import { iniciativaDoTrigger, validarEnvio, type Iniciativa } from './validar.ts';
 import { enfileirarEnvio } from './fila.ts';
 
-export type OpcoesEnvio = { canal: CanalSaida; relogio: Relogio };
+export type OpcoesEnvio = {
+  canal: CanalSaida;
+  relogio: Relogio;
+  /** URL que a Meta consegue baixar, para o arquivo guardado no storage. Sem ela, a mídia sai como texto. */
+  urlDaMidia?: (storageKey: string) => Promise<string>;
+};
+
+const TIPOS_ENVIAVEIS = ['audio', 'imagem', 'video', 'documento'] as const;
+type TipoEnviavel = (typeof TIPOS_ENVIAVEIS)[number];
 
 export async function enviarMensagem(db: Db, mensagemId: string, opcoes: OpcoesEnvio): Promise<void> {
-  const { canal, relogio } = opcoes;
+  const { canal, relogio, urlDaMidia } = opcoes;
   const cliente = db.cliente(CTX_SISTEMA);
   const alvo = await cliente.mensagens.findUnique({ where: { id: mensagemId }, select: { conversaId: true } });
   if (!alvo) return;
@@ -23,6 +31,7 @@ export async function enviarMensagem(db: Db, mensagemId: string, opcoes: OpcoesE
     include: {
       turn: { select: { trigger: true } },
       template: { select: { nome: true, idioma: true } },
+      midias: { where: { direcao: 'enviada' }, select: { tipo: true, storageKey: true }, take: 1 },
       conversa: { include: { lead: true, waAccount: true } },
     },
   });
@@ -47,7 +56,20 @@ export async function enviarMensagem(db: Db, mensagemId: string, opcoes: OpcoesE
     const validacao = validarEnvio(m.conversa, iniciativa(m.origem, m.turn?.trigger), relogio.agora());
     resultado = !validacao.ok
       ? { status: 'falhou', codigoErro: validacao.codigo }
-      : await canal.enviarTexto({ ...base, texto: m.texto ?? '' }).catch(semResposta);
+      : await enviarConteudo().catch(semResposta);
+  }
+
+  /** A mídia do produto sai como arquivo, com a descrição na legenda. Sem arquivo, sai o texto. */
+  async function enviarConteudo(): Promise<ResultadoEnvio> {
+    const texto = m.texto ?? '';
+    const midia = m.midias[0];
+    const tipo = TIPOS_ENVIAVEIS.find((t) => t === midia?.tipo) as TipoEnviavel | undefined;
+    if (!midia?.storageKey || !tipo || !urlDaMidia) return canal.enviarTexto({ ...base, texto });
+    // Falha ao assinar a URL é anterior ao envio: nada saiu, então não é incerta.
+    const link = await urlDaMidia(midia.storageKey).catch(() => null);
+    if (!link) return { status: 'falhou', codigoErro: 'midia_indisponivel' };
+    // Áudio não tem legenda na Meta.
+    return canal.enviarMidia({ ...base, tipo, link, ...(tipo !== 'audio' && texto ? { legenda: texto } : {}) });
   }
 
   await registrarResultado(db, { mensagemId: m.id, conversaId: m.conversaId, resultado, relogio });
