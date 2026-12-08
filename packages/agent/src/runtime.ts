@@ -77,6 +77,7 @@ export async function rodarAgente(
       db.cliente(CTX_AGENTE),
       turn.conversaId,
       relogio.agora(),
+      turn,
     );
     const tools = definicoesDasTools(perfil.tools);
     const ctx: ContextoTool = { db, relogio, turno, conversaId: turn.conversaId, leadId, produtoAtivoId };
