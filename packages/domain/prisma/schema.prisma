@@ -624,6 +624,8 @@ model Templates {
   nome            String
   idioma          String
   categoria       String
+  /// Texto do corpo como está na Meta, com as variáveis em {{nome}}. Vem da sincronização.
+  corpo           String?
   variaveis       Json?
   statusAprovacao String
   finalidade      String
