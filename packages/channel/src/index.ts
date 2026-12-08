@@ -9,3 +9,5 @@ export { classificarErro } from './whatsapp/erros.ts';
 export { listarTemplatesWhatsapp } from './whatsapp/templates.ts';
 export type { OpcoesListarTemplates } from './whatsapp/templates.ts';
 export { criarCanalRoteado } from './roteado.ts';
+// Zapichat: canal provisório, até a Thrust ter credenciais próprias na Meta. Sai com a pasta.
+export { assinaturaZapichatValida } from './zapichat/assinatura.ts';
