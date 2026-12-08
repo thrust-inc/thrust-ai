@@ -331,3 +331,31 @@ test('o envio leva um sinal de cancelamento, para o timeout valer', async () => 
 test('sem token, o adaptador não é criado', () => {
   assert.throws(() => criarCanalWhatsapp({ token: '' }));
 });
+
+// --- Mídia recebida ---
+
+test('a mídia é baixada em dois passos: a URL pelo id, e o arquivo pela URL, os dois com o token', async () => {
+  const bytes = new Uint8Array([1, 2, 3, 4]);
+  const { canal, chamadas } = canalCom((c) =>
+    c.url.endsWith('/1908647269898587')
+      ? json({ url: 'https://lookaside.fbsbx.com/arquivo?mid=1', mime_type: 'audio/ogg; codecs=opus', file_size: 4 })
+      : new Response(bytes, { headers: { 'content-type': 'audio/ogg' } }),
+  );
+  const midia = await canal.baixarMidia({ phoneNumberId: p.PHONE_NUMBER_ID, waMediaId: '1908647269898587' });
+  assert.deepEqual([...midia.bytes], [1, 2, 3, 4]);
+  assert.equal(midia.mime, 'audio/ogg; codecs=opus');
+  assert.deepEqual(
+    chamadas.map((c) => c.url),
+    ['https://graph.facebook.com/v27.0/1908647269898587', 'https://lookaside.fbsbx.com/arquivo?mid=1'],
+  );
+  for (const c of chamadas) assert.equal(new Headers(c.init.headers).get('authorization'), 'Bearer token-de-teste');
+});
+
+test('mídia que a Meta não entrega lança erro', async () => {
+  const semUrl = canalCom(() => erroMeta(100, 400));
+  await assert.rejects(semUrl.canal.baixarMidia({ phoneNumberId: p.PHONE_NUMBER_ID, waMediaId: 'x' }));
+  const semArquivo = canalCom((c) =>
+    c.url.endsWith('/x') ? json({ url: 'https://l/arq' }) : new Response('', { status: 404 }),
+  );
+  await assert.rejects(semArquivo.canal.baixarMidia({ phoneNumberId: p.PHONE_NUMBER_ID, waMediaId: 'x' }));
+});

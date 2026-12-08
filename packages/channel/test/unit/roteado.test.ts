@@ -22,6 +22,7 @@ function canalReal() {
     enviarMidia: async () => ({ status: 'enviada', waMessageId: 'wamid.REAL' }),
     enviarTemplate: async () => ({ status: 'enviada', waMessageId: 'wamid.REAL' }),
     digitando: async () => {},
+    baixarMidia: async () => ({ bytes: new Uint8Array([7]), mime: 'image/jpeg' }),
   };
   return canal;
 }
@@ -83,4 +84,13 @@ test('sem o canal real configurado, o envio para um número real falha sem sair'
     canal.lerEventos(p.texto).map((e) => e.tipo),
     ['mensagem'],
   );
+});
+
+test('a mídia é baixada pelo canal do número, e o simulador não tem mídia', async () => {
+  const canal = criarCanalRoteado({ simulador: criarCanalSimulador(), whatsapp: canalReal() });
+  const real = await canal.baixarMidia({ phoneNumberId: p.PHONE_NUMBER_ID, waMediaId: 'm' });
+  assert.deepEqual([...real.bytes], [7]);
+  await assert.rejects(canal.baixarMidia({ phoneNumberId: PHONE_NUMBER_ID_SIMULADOR, waMediaId: 'm' }));
+  const semReal = criarCanalRoteado({ simulador: criarCanalSimulador(), whatsapp: null });
+  await assert.rejects(semReal.baixarMidia({ phoneNumberId: p.PHONE_NUMBER_ID, waMediaId: 'm' }));
 });
