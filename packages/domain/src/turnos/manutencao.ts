@@ -5,6 +5,7 @@ import { CTX_SISTEMA, type Db, type Relogio } from '../base/index.ts';
 import { existeJob, travarConversa } from '../fila/index.ts';
 import { enfileirarTurno, jobKeyTurno } from '../entrada/index.ts';
 import { enfileirarEnvio } from '../saida/index.ts';
+import { aplicarFallback } from './fallback.ts';
 import { voltarParaFila } from './fim.ts';
 
 /** Vezes que um Turn com lease vencida volta para a fila antes de terminar falhou. */
@@ -28,7 +29,7 @@ export async function executarManutencao(db: Db, relogio: Relogio): Promise<void
       if (!turn || turn.status !== 'rodando' || !turn.lockedUntil || turn.lockedUntil >= agora) return;
       const respondeu = await tx.mensagens.count({ where: { turnId: turn.id, direcao: 'saida' } });
       if (respondeu > 0 || turn.attempts > DEVOLUCOES_MAXIMAS) {
-        // Rodar de novo com resposta gravada duplicaria a resposta. O fallback entra na etapa 4.
+        // Rodar de novo com resposta gravada duplicaria a resposta. Sem resposta, o lead recebe o fallback.
         await tx.turns.update({
           where: { id: turn.id },
           data: {
@@ -39,6 +40,7 @@ export async function executarManutencao(db: Db, relogio: Relogio): Promise<void
             updatedAt: agora,
           },
         });
+        await aplicarFallback(tx, turn, agora);
         return;
       }
       await voltarParaFila(tx, turn.id, turn.conversaId, agora);

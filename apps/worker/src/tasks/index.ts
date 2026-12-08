@@ -92,7 +92,7 @@ async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobH
       await devolverTurno(db, turno, relogio);
       return;
     }
-    // Prazo do turno estourado. O fallback ao lead entra na etapa 4.
+    // Prazo do turno estourado: o DOMAIN grava o falhou e envia o fallback ao lead.
     await finalizarTurno(db, turno, { status: 'falhou', lastError: `prazo do turno: ${String(erro)}` }, relogio);
   } finally {
     clearTimeout(prazo);

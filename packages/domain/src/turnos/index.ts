@@ -8,3 +8,4 @@ export { registrarToolCall, registrarTextoForaDeTool } from './tool-calls.ts';
 export { somarUsoTurno } from './uso.ts';
 export type { UsoTurno } from './uso.ts';
 export type { NovaToolCall } from './tool-calls.ts';
+export { MARCADOR_TURNO_FALHO } from './fallback.ts';
