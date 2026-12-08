@@ -15,7 +15,7 @@ export default async function LayoutUsuarios({ children }: { children: ReactNode
         <h1 className="text-3xl leading-tight font-medium">Usuários</h1>
         <p className="text-muted-foreground">Quem acessa o painel, com que papel, e os convites em aberto.</p>
       </header>
-      <Abas itens={abasDeUsuarios(sessao.ctx.permissoes)} rotulo="Usuários" />
+      <Abas itens={abasDeUsuarios(sessao.ctx.permissoes)} rotulo="Usuários" manter={['empresa']} />
       {children}
     </div>
   );
