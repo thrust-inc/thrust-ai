@@ -16,3 +16,5 @@ export { montarEmailConvite } from './email.ts';
 export type { DadosDoConvite } from './email.ts';
 export { enviarConvite, ErroEnvioPassageiro } from './envio.ts';
 export type { ResultadoEnvioConvite, DepsEnvioConvite } from './envio.ts';
+export { consultarConvite, aceitarConvite } from './aceite.ts';
+export type { ConviteAberto, ErroAceite } from './aceite.ts';

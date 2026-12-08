@@ -1,8 +1,7 @@
-// Usuários do painel entram por seed e a senha é trocada pelo admin (plano, B2): não há
-// cadastro, convite nem e-mail na Fase 1. O hash é o do Better Auth (scrypt), para o login
-// conferir a senha gravada aqui.
+// O primeiro admin entra por seed, e os demais por convite (módulo usuarios). A senha de todos
+// é gravada aqui, com o hash do Better Auth (scrypt), para o login conferir.
 import { hashPassword } from 'better-auth/crypto';
-import type { Db, Relogio } from '../base/index.ts';
+import type { Db, Relogio, Transacao } from '../base/index.ts';
 import { registrarEvento } from '../auditoria/index.ts';
 import { PAPEL_ADMIN_THRUST, PERMISSOES } from './permissoes.ts';
 
@@ -88,6 +87,32 @@ export async function semearAdmin(db: Db, admin: NovoAdmin, relogio: Relogio): P
   });
 }
 
+/** Confere a política de senha e devolve o hash que o login sabe conferir. */
+export async function gerarHashDaSenha(senha: string): Promise<string> {
+  validarSenha(senha);
+  return hashPassword(senha);
+}
+
+/** Grava o hash como a senha do usuário, criando a conta de e-mail e senha se não houver. */
+export async function gravarCredencial(
+  tx: Pick<Transacao, 'contas'>,
+  userId: string,
+  senha: string,
+  agora: Date,
+): Promise<void> {
+  await tx.contas.upsert({
+    where: { provedorId_contaId: { provedorId: PROVEDOR_SENHA, contaId: userId } },
+    create: { userId, contaId: userId, provedorId: PROVEDOR_SENHA, senha, createdAt: agora, updatedAt: agora },
+    update: { senha, updatedAt: agora },
+  });
+}
+
+/** Apaga as sessões do usuário: ele sai do painel na requisição seguinte. */
+export async function encerrarSessoes(tx: Pick<Transacao, 'sessoes'>, userId: string): Promise<number> {
+  const { count } = await tx.sessoes.deleteMany({ where: { userId } });
+  return count;
+}
+
 /** Troca a senha de um usuário e encerra as sessões dele, tudo de uma vez. */
 export async function definirSenha(
   db: Db,
@@ -103,19 +128,8 @@ export async function definirSenha(
     const usuario = await tx.users.findUnique({ where: { email } });
     if (!usuario) throw new ErroUsuarioNaoEncontrado(email);
 
-    const { count } = await tx.sessoes.deleteMany({ where: { userId: usuario.id } });
-    await tx.contas.upsert({
-      where: { provedorId_contaId: { provedorId: PROVEDOR_SENHA, contaId: usuario.id } },
-      create: {
-        userId: usuario.id,
-        contaId: usuario.id,
-        provedorId: PROVEDOR_SENHA,
-        senha,
-        createdAt: agora,
-        updatedAt: agora,
-      },
-      update: { senha, updatedAt: agora },
-    });
+    const count = await encerrarSessoes(tx, usuario.id);
+    await gravarCredencial(tx, usuario.id, senha, agora);
     await registrarEvento(
       tx,
       {
