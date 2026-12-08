@@ -16,3 +16,5 @@ export { lerEventosZapichat } from './zapichat/leitura.ts';
 export { criarCanalZapichat, TIMEOUT_ZAPICHAT_MS } from './zapichat/canal.ts';
 export type { OpcoesZapichat } from './zapichat/canal.ts';
 export { classificarErroZapichat } from './zapichat/erros.ts';
+export { listarTemplatesZapichat } from './zapichat/templates.ts';
+export type { OpcoesListarTemplatesZapichat } from './zapichat/templates.ts';
