@@ -35,7 +35,11 @@ const aceita = () =>
     202,
   );
 const erro = (code: string, status: number, headers: Record<string, string> = {}) =>
-  json({ error: { type: 'invalid_request', code, message: 'frase que pode mudar', request_id: 'req-123' } }, status, headers);
+  json(
+    { error: { type: 'invalid_request', code, message: 'frase que pode mudar', request_id: 'req-123' } },
+    status,
+    headers,
+  );
 const cabecalho = (c: Chamada, nome: string) => new Headers(c.init.headers).get(nome);
 
 const ENVIO = {
