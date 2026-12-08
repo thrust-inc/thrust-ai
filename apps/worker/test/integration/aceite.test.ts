@@ -58,9 +58,10 @@ async function mensagens(direcao: 'entrada' | 'saida') {
     .mensagens.findMany({ where: { direcao }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
 }
 
-test('o worker registra as tasks da etapa 2', () => {
+test('o worker registra as tasks do pipeline e do crontab', () => {
   const { tasks } = montar('A', respondeOi());
   assert.deepEqual(Object.keys(tasks).sort(), [
+    'agendador',
     'enviarMensagem',
     'manutencao',
     'ping',
