@@ -322,7 +322,7 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 - [x] Status: não regride, falhou sempre grava, e o status que chega antes do `waMessageId` é aplicado. O status de uma mensagem incerta mostra que ela saiu.
 - [ ] Agendador, com relógio injetado: confirmação 24 h antes, lembrete 2 h antes, verificação 1 h depois e no dia seguinte às 10h (A13). Com a janela aberta e a conversa ativa vira Turn; senão, template. Nada sai com opt-out ou para visita cancelada. Conflito com Turn pendente segue A2.
 - [ ] Nudges: o primeiro 2 h depois da última mensagem do lead, no máximo 3, nada entre 22h e 8h no fuso do produto, bloqueio de A12, contagem zerada quando o lead escreve.
-- [ ] Fallback: turno de lead com a janela aberta envia o fallback. Turno de nudge deixa só o marcador interno. Mídia que não abre recebe o fallback específico.
+- [ ] Fallback: turno de lead com a janela aberta envia o fallback. Turno de nudge deixa só o marcador interno. Mídia que não abre recebe o fallback específico. Feito o do turno: sai só quando o turno não gravou nenhuma resposta, e os turnos de visita seguem a regra do nudge. Falta o da mídia, que entra com o download.
 - [ ] Aceite (manual, no número do agente, que já é o de produção): conversa real com áudio, agendamento e lembrete, só com telefones da equipe.
 
 **Desenvolvimento**
