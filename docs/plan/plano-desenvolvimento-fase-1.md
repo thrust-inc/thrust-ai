@@ -317,8 +317,8 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 **Testes escritos antes**
 
 - [x] Contrato do adaptador, com payloads de exemplo da documentação da Meta: texto, áudio, imagem, botão, localização, reação, status e erro são lidos corretamente (A9). O envio monta a requisição esperada, com `biz_opaque_callback_data`.
-- [x] Classificação de erros, em tabela: 429, 5xx, 130429 e 131056 repetem até 5 vezes (mínimo de 6 s no 131056). Erro definitivo marca falhou. Timeout marca incerta. A espera entre as repetições é de 1 s, 4 s, 16 s, 64 s e 256 s, e a mensagem que espera segura as seguintes da conversa.
-- [ ] Reconciliação: os 4 desfechos (status chegou, última mensagem reenviada, mensagem seguinte já saiu, caminho de status parado).
+- [x] Classificação de erros, em tabela: 429, 5xx, 130429 e 131056 repetem até 5 vezes (mínimo de 6 s no 131056). Erro definitivo marca falhou. Timeout marca incerta. São 5 tentativas no total, com espera de 1 s, 4 s, 16 s e 64 s entre elas, e a mensagem que espera segura as seguintes da conversa.
+- [x] Reconciliação: os 4 desfechos (status chegou, última mensagem reenviada, mensagem seguinte já saiu, caminho de status parado). A incerta reenviada sem confirmação conta nas 5 tentativas, e o status que chega depois de o reenvio ser agendado cancela o reenvio.
 - [x] Status: não regride, falhou sempre grava, e o status que chega antes do `waMessageId` é aplicado. O status de uma mensagem incerta mostra que ela saiu.
 - [ ] Agendador, com relógio injetado: confirmação 24 h antes, lembrete 2 h antes, verificação 1 h depois e no dia seguinte às 10h (A13). Com a janela aberta e a conversa ativa vira Turn; senão, template. Nada sai com opt-out ou para visita cancelada. Conflito com Turn pendente segue A2.
 - [ ] Nudges: o primeiro 2 h depois da última mensagem do lead, no máximo 3, nada entre 22h e 8h no fuso do produto, bloqueio de A12, contagem zerada quando o lead escreve.
@@ -330,7 +330,7 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 - [x] Reconfirmar na documentação do WhatsApp as regras da janela de 24 h, dos templates e do erro 131049 (C9).
 - [x] Adaptador WhatsApp Cloud API: texto, mídia, template, indicador de digitação e `biz_opaque_callback_data`. O worker atende o simulador e o número real ao mesmo tempo, e cadastra o número na subida.
 - [x] Classificação de erros da Meta e status de entrega.
-- [ ] Reconciliação de mensagens incertas.
+- [x] Reconciliação de mensagens incertas, na manutenção.
 - [ ] Mídia: download para o Spaces, transcrição e visão, tipos não suportados (A9) e Moderation.
 - [ ] Agendador: confirmação, lembrete e as duas verificações (template fora da janela), mais os nudges com silêncio das 22h às 8h (A2, A12, A13). Fallback de turno falho.
 - [ ] Submeter os templates à aprovação (C3, B4, B8).

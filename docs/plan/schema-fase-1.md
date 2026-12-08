@@ -228,7 +228,8 @@ erDiagram
     datetime dataWhatsapp "plano, ordem por conversa"
     enum status "pendente, enviando, enviada, falhou, incerta"
     datetime lockedUntil
-    int tentativas "repetições por erro passageiro, até 5"
+    int tentativas "tentativas de envio além da primeira; 5 no total"
+    datetime dataIncerta "desde quando está incerta; prazo de 5 min da reconciliação"
     datetime proximaTentativaEm "a partir de quando a repetição pode sair"
     enum statusEntrega "enviada, entregue, lida, falhou"
     string codigoErro "plano, código da Meta"
