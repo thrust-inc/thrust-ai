@@ -319,7 +319,7 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 - [x] Contrato do adaptador, com payloads de exemplo da documentação da Meta: texto, áudio, imagem, botão, localização, reação, status e erro são lidos corretamente (A9). O envio monta a requisição esperada, com `biz_opaque_callback_data`.
 - [x] Classificação de erros, em tabela: 429, 5xx, 130429 e 131056 repetem até 5 vezes (mínimo de 6 s no 131056). Erro definitivo marca falhou. Timeout marca incerta. A espera entre as repetições é de 1 s, 4 s, 16 s, 64 s e 256 s, e a mensagem que espera segura as seguintes da conversa.
 - [ ] Reconciliação: os 4 desfechos (status chegou, última mensagem reenviada, mensagem seguinte já saiu, caminho de status parado).
-- [ ] Status: não regride, falhou sempre grava, e o status que chega antes do `waMessageId` é aplicado.
+- [x] Status: não regride, falhou sempre grava, e o status que chega antes do `waMessageId` é aplicado. O status de uma mensagem incerta mostra que ela saiu.
 - [ ] Agendador, com relógio injetado: confirmação 24 h antes, lembrete 2 h antes, verificação 1 h depois e no dia seguinte às 10h (A13). Com a janela aberta e a conversa ativa vira Turn; senão, template. Nada sai com opt-out ou para visita cancelada. Conflito com Turn pendente segue A2.
 - [ ] Nudges: o primeiro 2 h depois da última mensagem do lead, no máximo 3, nada entre 22h e 8h no fuso do produto, bloqueio de A12, contagem zerada quando o lead escreve.
 - [ ] Fallback: turno de lead com a janela aberta envia o fallback. Turno de nudge deixa só o marcador interno. Mídia que não abre recebe o fallback específico.
@@ -328,8 +328,9 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 **Desenvolvimento**
 
 - [x] Reconfirmar na documentação do WhatsApp as regras da janela de 24 h, dos templates e do erro 131049 (C9).
-- [ ] Adaptador WhatsApp Cloud API: texto, mídia, template, indicador de digitação e `biz_opaque_callback_data`.
-- [ ] Classificação de erros da Meta, reconciliação de mensagens incertas e status de entrega.
+- [x] Adaptador WhatsApp Cloud API: texto, mídia, template, indicador de digitação e `biz_opaque_callback_data`. O worker atende o simulador e o número real ao mesmo tempo, e cadastra o número na subida.
+- [x] Classificação de erros da Meta e status de entrega.
+- [ ] Reconciliação de mensagens incertas.
 - [ ] Mídia: download para o Spaces, transcrição e visão, tipos não suportados (A9) e Moderation.
 - [ ] Agendador: confirmação, lembrete e as duas verificações (template fora da janela), mais os nudges com silêncio das 22h às 8h (A2, A12, A13). Fallback de turno falho.
 - [ ] Submeter os templates à aprovação (C3, B4, B8).
@@ -340,7 +341,7 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 | # | Lacuna | Resolução | Status |
 | --- | --- | --- | --- |
 | A2 | O índice único permite um Turn pendente por conversa, mas o Turn tem um só `trigger` e um só `visitaId`. A spec não diz o que acontece quando o Agendador quer criar um Turn e já existe outro pendente, nem quando chega mensagem do lead com um Turn de sistema pendente. | A mensagem do lead prevalece: o Turn pendente de sistema vira `mensagem_lead`. Nudge descartado não conta em `nudgesEnviados`. Envio de visita descartado fica com a marca vazia e é calculado de novo no minuto seguinte. O Agendador não cria Turn se a conversa tem um Turn pendente ou rodando. | Adotada |
-| A9 | Tipos de mensagem fora de texto, áudio e imagem não estão cobertos: vídeo, documento, figurinha, localização, contato, reação, resposta de botão de template, mensagem editada ou apagada. | Botão vira texto. Localização vira texto com endereço e coordenadas. Reação é gravada e não gera turno. Vídeo, documento e figurinha são gravados, e o agente recebe "[o lead enviou um vídeo]", com resposta padrão de que por aqui ele lê texto, áudio e imagem. | Adotada |
+| A9 | Tipos de mensagem fora de texto, áudio e imagem não estão cobertos: vídeo, documento, figurinha, localização, contato, reação, resposta de botão de template, mensagem editada ou apagada. | Botão vira texto. Localização vira texto com endereço e coordenadas. Reação é gravada e não gera turno. Vídeo, documento e figurinha são gravados, e o agente recebe "[o lead enviou um vídeo]", com resposta padrão de que por aqui ele lê texto, áudio e imagem. Contato e tipo que o canal não conhece seguem a mesma regra, com marcador próprio. A reação não renova a janela de 24 h, e a reação removida não é gravada. Mensagem editada ou apagada não chega pelo webhook da Cloud API. | Adotada. Leitura e gravação prontas; falta a resposta padrão do agente ao marcador |
 | A12 | O nudge não sai "para lead desqualificado", mas a qualificação é por produto. | Bloqueia quando o lead não tem nenhuma qualificação `qualificado` nem `em_andamento`. | Adotada |
 | A13 | A 2ª verificação sai "no dia seguinte", sem horário. | No dia seguinte às 10h, no fuso do produto. | Adotada |
 | B4 | Numa conversa `com_humano` com a janela fechada, a equipe não tem template para falar com o lead, porque os templates de retomada estão fora da Fase 1. | Aceitar o limite na Fase 1 e deixar escrito na spec, ou incluir um template de utilidade de retomada para uso humano. | A confirmar com a equipe Thrust |

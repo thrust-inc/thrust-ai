@@ -43,6 +43,8 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
    - `DATABASE_URL` do web: `connection.uri` do pool `web`.
    - `DATABASE_URL` do webhook: `connection.uri` do pool `webhook`.
    - `SPACES_KEY` e `SPACES_SECRET` do worker: a chave do passo 4.
+   - `META_APP_SECRET` e `META_VERIFY_TOKEN` do webhook: o app secret do app da Meta e o verify token cadastrado com a URL de callback. Sem o app secret, o webhook recusa todo evento com 401.
+   - `META_ACCESS_TOKEN` do worker: o token de acesso do system user. `META_PHONE_NUMBER_ID` e `META_WABA_ID` não são segredos e vão como valor comum. Com as três vazias, o worker atende só o simulador; com só algumas, ele não sobe.
    - `BETTER_AUTH_SECRET` do web: o segredo que assina o cookie da sessão do painel, gerado com `openssl rand -base64 32`. Trocar esse valor encerra todas as sessões.
 
    O App Platform criptografa os secrets na criação. Depois, eles só aparecem cifrados no spec do app.
@@ -73,6 +75,8 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
      ```sql
      SELECT graphile_worker.add_job('ping', '{"origem":"smoke"}'::json);
      ```
+
+   - Canal real: com as variáveis da Meta preenchidas, o log do worker mostra `canal real: número <phone number ID>` na subida, e o número aparece em WaAccounts. A URL de callback a cadastrar no app da Meta é `https://<app>/webhook`, com o campo `messages`. O número é o de produção: até o go-live, só telefones da equipe conversam com ele.
 
 10. **Produtos.** Os produtos entram pelo script de import (C7), que lê os arquivos de `packages/domain/catalogo` e pode rodar de novo sem duplicar nada. Depois do deploy, no console do componente `worker`:
 
