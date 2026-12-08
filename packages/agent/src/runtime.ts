@@ -17,6 +17,7 @@ import {
   type Relogio,
   type TurnoEmCurso,
 } from '@thrust/domain';
+import { lerMidiasDoTurno, moderarTurno, type ServicosDeEntrada } from './entrada.ts';
 import { entradaDoHistorico, TOOLS_NO_HISTORICO } from './historico.ts';
 import type { ItemEntrada, Modelo, Uso } from './modelo.ts';
 import { definicoesDasTools, ErroArgumento, TOOLS, type ContextoTool } from './tools.ts';
@@ -32,7 +33,13 @@ export const MAX_PASSOS = 6;
 export const AVISO_TEXTO_SOLTO =
   'O texto acima não foi enviado: o lead só recebe o que passa pela tool responder. Se era para o lead, envie com responder. Se o turno é de silêncio, não chame nada.';
 
-export type DependenciasAgente = { db: Db; modelo: Modelo; relogio: Relogio };
+export type DependenciasAgente = {
+  db: Db;
+  modelo: Modelo;
+  relogio: Relogio;
+  /** Leitura de mídia e Moderation. Sem ela (evals, simulador), o turno vai direto ao agente. */
+  entrada?: ServicosDeEntrada;
+};
 
 export type FimAgente = { status: 'ok' | 'falhou' | 'perdido' | 'substituido' };
 
@@ -55,7 +62,7 @@ export async function rodarAgente(
   turno: TurnoEmCurso,
   opcoes: { signal?: AbortSignal } = {},
 ): Promise<FimAgente> {
-  const { db, modelo, relogio } = deps;
+  const { db, modelo, relogio, entrada: servicos } = deps;
   const fim = (status: 'ok' | 'falhou', lastError?: string) =>
     finalizarTurno(db, turno, { status, ...(lastError ? { lastError } : {}) }, relogio).then((gravou): FimAgente => ({
       status: gravou ? status : 'perdido',
@@ -72,13 +79,37 @@ export async function rodarAgente(
 
   try {
     const turn = await db.cliente(CTX_AGENTE).turns.findUniqueOrThrow({ where: { id: turno.turnId } });
+    // Áudio e imagem viram texto antes de tudo: o histórico e o contexto já leem a mensagem completa.
+    if (servicos) {
+      try {
+        await lerMidiasDoTurno({ db, relogio, entrada: servicos }, turno, opcoes);
+      } catch (erro) {
+        if (erro instanceof ErroTurnoPerdido || erro instanceof ErroTurnoSubstituido || opcoes.signal?.aborted) {
+          throw erro;
+        }
+        // Mídia que não abre não é repetida: o lead recebe o fallback específico.
+        const motivo = `mídia: ${erro instanceof Error ? erro.message : String(erro)}`;
+        const gravou = await finalizarTurno(
+          db,
+          turno,
+          { status: 'falhou', lastError: motivo, fallback: 'midia' },
+          relogio,
+        );
+        return { status: gravou ? 'falhou' : 'perdido' };
+      }
+    }
+    // A Moderation classifica o que veio de uma pessoa. Nudge e envio de visita não passam por ela.
+    const moderacao =
+      servicos && turn.trigger === 'mensagem_lead' ? await moderarTurno({ db, entrada: servicos }, turno, opcoes) : [];
+
     // O perfil e o contexto são calculados no início do turno e valem para o turno inteiro.
-    const { contexto, perfil, leadId, produtoAtivoId } = await montarContextoTurno(
-      db.cliente(CTX_AGENTE),
-      turn.conversaId,
-      relogio.agora(),
-      turn,
-    );
+    const {
+      contexto: contextoBase,
+      perfil,
+      leadId,
+      produtoAtivoId,
+    } = await montarContextoTurno(db.cliente(CTX_AGENTE), turn.conversaId, relogio.agora(), turn);
+    const contexto = moderacao.length > 0 ? { ...contextoBase, moderacao } : contextoBase;
     const tools = definicoesDasTools(perfil.tools);
     const ctx: ContextoTool = { db, relogio, turno, conversaId: turn.conversaId, leadId, produtoAtivoId };
     const mensagens = await obterHistoricoConversa(db, turn.conversaId);
