@@ -8,7 +8,15 @@ import { enfileirarTurno } from '../entrada/index.ts';
 import { travarConversa } from '../fila/index.ts';
 import { enfileirarEnvio, validarEnvio } from '../saida/index.ts';
 import { instanteLocal } from '../visitas/index.ts';
-import { IDIOMA_TEMPLATES, renderizarTemplate, TEMPLATES_VISITA, type EnvioVisita } from './templates.ts';
+import {
+  escolherTemplate,
+  FINALIDADE,
+  IDIOMA_TEMPLATES,
+  renderizarTemplate,
+  variaveisDoCorpo,
+  VARIAVEIS_CONHECIDAS,
+  type EnvioVisita,
+} from './templates.ts';
 
 const HORA = 3600_000;
 /** Hora local da segunda verificação, no dia seguinte ao da visita (A13). */
@@ -191,19 +199,24 @@ async function agendarEnviosDaVisita(tx: Transacao, visitaId: string, relogio: R
       return;
     }
 
-    const definicao = TEMPLATES_VISITA[envio];
-    const template = await tx.templates.findFirst({
+    // O texto é o que a sincronização trouxe da Meta. Linha sem corpo não serve.
+    const aprovados = await tx.templates.findMany({
       where: {
         waAccountId: conversa.waAccountId,
-        finalidade: definicao.finalidade,
+        finalidade: FINALIDADE[envio],
         idioma: IDIOMA_TEMPLATES,
         statusAprovacao: 'aprovado',
+        corpo: { not: null },
       },
-      select: { id: true },
+      select: { id: true, nome: true, corpo: true },
     });
+    const template = escolherTemplate(aprovados);
+    const variaveis = template ? variaveisDoCorpo(template.corpo!) : [];
+    const variaveisDesconhecidas = variaveis.filter((v) => !(VARIAVEIS_CONHECIDAS as readonly string[]).includes(v));
     await marcar(envio);
-    if (!template) {
-      // Sem template aprovado, o envio fora da janela não sai (risco aceito no início do piloto).
+    if (!template || variaveisDesconhecidas.length > 0) {
+      // Sem template aprovado que o Agendador saiba preencher, o envio fora da janela não sai
+      // (risco aceito no início do piloto).
       await registrarEvento(
         tx,
         {
@@ -211,13 +224,13 @@ async function agendarEnviosDaVisita(tx: Transacao, visitaId: string, relogio: R
           entidade: 'Visitas',
           entidadeId: visita.id,
           ator: 'sistema',
-          dados: { envio },
+          dados: template ? { envio, template: template.nome, variaveisDesconhecidas } : { envio },
         },
         relogio,
       );
       return;
     }
-    const parametros = await parametrosDoTemplate(tx, visita, definicao.variaveis);
+    const parametros = await parametrosDoTemplate(tx, visita, variaveis);
     const mensagem = await tx.mensagens.create({
       data: {
         conversaId: conversa.id,
@@ -225,7 +238,7 @@ async function agendarEnviosDaVisita(tx: Transacao, visitaId: string, relogio: R
         templateParametros: parametros,
         direcao: 'saida',
         origem: 'template',
-        texto: renderizarTemplate(definicao, parametros),
+        texto: renderizarTemplate(template.corpo!, parametros),
         status: 'pendente',
         createdAt: agora,
         updatedAt: agora,

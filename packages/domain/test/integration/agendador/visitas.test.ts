@@ -75,7 +75,8 @@ beforeEach(async () => {
 const CORPOS = {
   confirmacao:
     'Olá, {{nome}}! Passando para confirmar sua visita ao {{produto}} amanhã, {{data}}, às {{hora}}.\n\nO endereço é {{endereco}}. Você confirma?',
-  lembrete: 'Oi, {{nome}}! Sua visita ao {{produto}} é hoje, às {{hora}}, com o {{atendente}}.',
+  lembrete:
+    'Oi, {{nome}}! Sua visita ao {{produto}} é hoje, às {{hora}}.\n\nO endereço é {{endereco}}, e quem vai te receber é o {{atendente}}.',
   verificacao_1: 'Oi, {{nome}}! Sua visita ao {{produto}} estava marcada para hoje. Ela aconteceu?',
   verificacao_2: 'Olá, {{nome}}! Sua visita ao {{produto}} estava marcada para ontem. Você conseguiu ir?',
 };
