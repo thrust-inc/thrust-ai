@@ -54,6 +54,20 @@ function exigirIntervalo(convite: { envios: number; enviadoEm: Date | null }, ag
   }
 }
 
+/**
+ * Ninguém mexe num convite para um papel que tem mais do que a própria pessoa: nem para
+ * rebaixar, nem para revogar. Convite que ficou sem papel pode ser mexido por quem gere usuários.
+ */
+async function exigirConviteAoAlcance(
+  tx: Transacao,
+  ctx: CtxUsuario,
+  alvo: TenantAlvo,
+  papelId: string | null,
+): Promise<void> {
+  const papel = papelId ? await papelDoTenant(tx, alvo, papelId) : null;
+  if (papel && excede(ctx, permissoesDoPapel(papel, alvo))) throw new Recusa('permissao_excedente');
+}
+
 export type NovoConvite = { email: string; nome: string | null; papelId: string };
 
 /**
@@ -85,10 +99,11 @@ export async function criarConviteNaTransacao(
 
   const pendente = await tx.convites.findFirst({
     where: { tenantId: alvo.id, email: novo.email, status: 'pendente' },
-    select: { id: true, envios: true, enviadoEm: true },
+    select: { id: true, roleId: true, envios: true, enviadoEm: true },
   });
   let conviteId: string;
   if (pendente) {
+    await exigirConviteAoAlcance(tx, ctx, alvo, pendente.roleId);
     exigirIntervalo(pendente, agora);
     await tx.convites.update({
       where: { id: pendente.id },
@@ -220,6 +235,13 @@ export async function revogarConvite(
     db.cliente(ctx).$transaction(async (tx) => {
       const alvo = await resolverTenantAlvo(tx, ctx, entrada.tenantId);
       if (!alvo) throw new Recusa('nao_encontrado');
+      await travarTenant(tx, alvo.id);
+      const convite = await tx.convites.findFirst({
+        where: { id: entrada.conviteId, tenantId: alvo.id, status: 'pendente' },
+        select: { roleId: true },
+      });
+      if (!convite) throw new Recusa('nao_encontrado');
+      await exigirConviteAoAlcance(tx, ctx, alvo, convite.roleId);
       const { count } = await tx.convites.updateMany({
         where: { id: entrada.conviteId, tenantId: alvo.id, status: 'pendente' },
         data: {

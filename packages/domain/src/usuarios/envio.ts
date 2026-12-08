@@ -80,7 +80,8 @@ export async function enviarConvite(db: Db, conviteId: string, deps: DepsEnvioCo
         where: { id: convite.id, status: 'pendente' },
         data: {
           tokenHash: null,
-          expiraEm: null,
+          // A validade é a de um envio de verdade: a lista de quem convidou mostra o mesmo.
+          expiraEm: new Date(agora.getTime() + VALIDADE_DO_CONVITE_MS),
           enviadoEm: agora,
           envios: { increment: 1 },
           falhaEnvio: null,

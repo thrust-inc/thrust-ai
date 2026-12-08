@@ -8,6 +8,7 @@ import {
   convidarUsuario,
   revogarConvite,
   enviarConvite,
+  listarUsuarios,
   ErroEnvioPassageiro,
   CTX_SISTEMA,
 } from '../../../src/index.ts';
@@ -121,6 +122,21 @@ test('e-mail que já é de algum tenant não recebe convite, e a lista de quem c
     ['pendente', null, relogio.agora(), 1, null],
   );
   assert.ok((await tiposDeEvento(db)).includes('convite_nao_enviado'));
+
+  // Na lista de quem convidou, ele é igual a um convite enviado de verdade no mesmo instante.
+  const outro = await convidarUsuario(
+    db,
+    a.admin,
+    { tenantId: a.tenantId, email: 'livre@alfa.test', papelId: convite.roleId! },
+    relogio,
+  );
+  assert.ok(outro.ok);
+  await enviarConvite(db, outro.conviteId, { email, urlPainel: URL_PAINEL, relogio });
+  const lista = await listarUsuarios(db, a.admin, a.tenantId, relogio);
+  assert.ok(lista.ok);
+  const semIdentidade = lista.convites.map(({ id: _id, email: _email, ...resto }) => resto);
+  assert.equal(semIdentidade.length, 2);
+  assert.deepEqual(semIdentidade[0], semIdentidade[1]);
 });
 
 test('recusa definitiva do provedor fica gravada no convite', async () => {

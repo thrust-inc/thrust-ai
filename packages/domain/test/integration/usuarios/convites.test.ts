@@ -95,6 +95,22 @@ test('quem gere usuários sem ser administrador não convida ninguém como admin
   assert.ok((await convidarUsuario(db, gestor, convite('x@alfa.test', atendenteA), relogio)).ok);
 });
 
+test('quem gere usuários sem ser administrador não revoga nem rebaixa o convite de um administrador', async () => {
+  const gestorId = await novoPapel(db, a.tenantId, 'Gestor', ['usuarios.gerir', 'conversas.responder']);
+  const gestor = await novaPessoa(db, a.tenantId, gestorId, 'gestor@alfa.test');
+  const doAdmin = await convidarUsuario(db, a.admin, convite('chefe@alfa.test', a.papelAdminId), relogio);
+  assert.ok(doAdmin.ok);
+  const conviteId: string = doAdmin.conviteId;
+  const excedente = { ok: false, codigo: 'permissao_excedente' };
+
+  assert.deepEqual(await revogarConvite(db, gestor, { tenantId: a.tenantId, conviteId }, relogio), excedente);
+  // Convidar de novo o mesmo e-mail com um papel menor trocaria o papel do convite pendente.
+  assert.deepEqual(await convidarUsuario(db, gestor, convite('chefe@alfa.test', atendenteA), relogio), excedente);
+
+  const gravado = await cliente.convites.findUniqueOrThrow({ where: { id: conviteId } });
+  assert.deepEqual([gravado.status, gravado.roleId], ['pendente', a.papelAdminId]);
+});
+
 test('e-mail inválido e nome inválido são recusados', async () => {
   for (const email of ['', 'sem-arroba', 'a@b', 'a b@c.test', `${'x'.repeat(250)}@c.test`]) {
     assert.deepEqual(await convidarUsuario(db, a.admin, convite(email), relogio), {
