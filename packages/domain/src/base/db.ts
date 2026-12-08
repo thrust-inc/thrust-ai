@@ -5,7 +5,10 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client.ts';
 import type { Ctx } from './ctx.ts';
 
-/** Tabelas com dados de lead: só são consultadas com ctx (spec, "Acesso e permissões"). */
+/**
+ * Tabelas que só são consultadas com ctx (spec, "Acesso e permissões"): as de dados de lead e
+ * os convites.
+ */
 export const TABELAS_COM_ESCOPO = Object.freeze([
   'Leads',
   'Conversas',
@@ -15,6 +18,7 @@ export const TABELAS_COM_ESCOPO = Object.freeze([
   'Qualificacoes',
   'DadosLead',
   'AcessosLead',
+  'Convites',
 ] as const);
 
 const comEscopo = new Set<string>(TABELAS_COM_ESCOPO);
