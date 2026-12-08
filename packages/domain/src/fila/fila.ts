@@ -99,7 +99,8 @@ export async function pegarTurnPendente(
 
 /**
  * Pega a mensagem de saída pendente mais antiga da conversa, se nenhuma estiver enviando.
- * Mensagens falhou ou incerta não seguram as seguintes. Lease de 60 s.
+ * Mensagens falhou ou incerta não seguram as seguintes. A que espera a repetição de um erro
+ * passageiro segura, para a ordem não mudar. Lease de 60 s.
  */
 export async function pegarMensagemPendente(
   db: Db,
@@ -124,6 +125,7 @@ export async function pegarMensagemPendente(
           LIMIT 1
           FOR UPDATE SKIP LOCKED
        )
+         AND ("proximaTentativaEm" IS NULL OR "proximaTentativaEm" <= ${agora}::timestamptz)
       RETURNING id`;
     return linhas[0] ?? null;
   });

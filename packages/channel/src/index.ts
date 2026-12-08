@@ -1,5 +1,9 @@
-// Pacote channel: a interface de canal e os adaptadores. O WhatsApp entra na etapa 4.
+// Pacote channel: a interface de canal e os adaptadores (simulador e WhatsApp Cloud API).
 export type { Canal } from './canal.ts';
 export { criarCanalSimulador, payloadSimulador, PHONE_NUMBER_ID_SIMULADOR } from './simulador.ts';
 export type { PayloadSimulador, OpcoesSimulador } from './simulador.ts';
 export { assinaturaMetaValida } from './assinatura.ts';
+export { criarCanalWhatsapp, VERSAO_GRAPH_API, TIMEOUT_ENVIO_MS } from './whatsapp/canal.ts';
+export type { OpcoesWhatsapp } from './whatsapp/canal.ts';
+export { classificarErro } from './whatsapp/erros.ts';
+export { criarCanalRoteado } from './roteado.ts';

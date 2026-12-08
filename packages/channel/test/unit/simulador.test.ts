@@ -1,6 +1,13 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { criarCanalSimulador, payloadSimulador, PHONE_NUMBER_ID_SIMULADOR } from '../../src/index.ts';
+import type { EventoMensagem } from '@thrust/domain';
+import { criarCanalSimulador as criarCanal, payloadSimulador, PHONE_NUMBER_ID_SIMULADOR } from '../../src/index.ts';
+
+/** O simulador só gera eventos de mensagem. */
+function criarCanalSimulador(...args: Parameters<typeof criarCanal>) {
+  const canal = criarCanal(...args);
+  return { ...canal, lerEventos: (payload: unknown) => canal.lerEventos(payload) as EventoMensagem[] };
+}
 
 const DATA = new Date('2026-12-01T12:00:00Z');
 // O payload passa por EventosEntrada (JSON) antes de ser lido.

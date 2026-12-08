@@ -32,9 +32,9 @@ let turno: TurnoEmCurso;
 /** Canal falso: devolve os resultados roteirizados, e depois sempre enviada. */
 function canalFalso(...resultados: ResultadoEnvio[]) {
   let n = 0;
-  const canal: CanalSaida = {
-    enviarTexto: async () => resultados.shift() ?? { status: 'enviada', waMessageId: `wamid.saida.${++n}` },
-  };
+  const enviar = async (): Promise<ResultadoEnvio> =>
+    resultados.shift() ?? { status: 'enviada', waMessageId: `wamid.saida.${++n}` };
+  const canal: CanalSaida = { enviarTexto: enviar, enviarMidia: enviar, enviarTemplate: enviar };
   return { canal, enviarTexto: mock.method(canal, 'enviarTexto') };
 }
 
@@ -170,4 +170,136 @@ test('depois do opt-out, a resposta a uma mensagem do lead ainda sai', async () 
   const { canal, enviarTexto } = canalFalso();
   await enviarMensagem(db, r.mensagemId, { canal, relogio });
   assert.equal(enviarTexto.mock.callCount(), 1);
+});
+
+// --- Erro passageiro: a SAÍDA repete ---
+
+const PASSAGEIRO = { status: 'repetir', codigoErro: '130429', esperaMinimaMs: 0 } satisfies ResultadoEnvio;
+
+test('erro passageiro devolve a mensagem para pendente e agenda a repetição', async () => {
+  const [primeira] = await duasRespostas();
+  const { canal } = canalFalso(PASSAGEIRO);
+  await enviarMensagem(db, primeira, { canal, relogio });
+
+  const [m] = await mensagensDa(pool, conversaId, 'saida');
+  assert.equal(m.status, 'pendente');
+  assert.equal(m.tentativas, 1);
+  assert.equal(m.codigoErro, '130429');
+  assert.equal(m.lockedUntil, null);
+  const quando = new Date(relogio.agora().getTime() + 1000);
+  assert.deepEqual(m.proximaTentativaEm, quando);
+  const jobs = await jobsDa(pool, 'enviarMensagem');
+  assert.deepEqual(
+    jobs.map((j) => [j.payload, j.run_at]),
+    [[{ mensagemId: primeira }, quando]],
+  );
+});
+
+test('a mensagem que espera a repetição segura as seguintes, para a ordem não mudar', async () => {
+  const [primeira, segunda] = await duasRespostas();
+  const { canal, enviarTexto } = canalFalso(PASSAGEIRO);
+  await enviarMensagem(db, primeira, { canal, relogio });
+  await enviarMensagem(db, segunda, { canal, relogio }); // job da segunda, antes da hora da repetição
+  assert.equal(enviarTexto.mock.callCount(), 1);
+
+  relogio.avancar(1000);
+  await enviarMensagem(db, primeira, { canal, relogio });
+  await enviarMensagem(db, segunda, { canal, relogio });
+  assert.deepEqual(
+    enviarTexto.mock.calls.map((c) => c.arguments[0].texto),
+    ['primeira', 'primeira', 'segunda'],
+  );
+  const saida = await mensagensDa(pool, conversaId, 'saida');
+  assert.deepEqual(
+    saida.map((m) => [m.status, m.codigoErro]),
+    [
+      ['enviada', null],
+      ['enviada', null],
+    ],
+  );
+});
+
+test('o limite por par de números (131056) espera pelo menos 6 s', async () => {
+  const [primeira] = await duasRespostas();
+  const { canal } = canalFalso({ status: 'repetir', codigoErro: '131056', esperaMinimaMs: 6000 });
+  await enviarMensagem(db, primeira, { canal, relogio });
+  const [m] = await mensagensDa(pool, conversaId, 'saida');
+  assert.deepEqual(m.proximaTentativaEm, new Date(relogio.agora().getTime() + 6000));
+});
+
+test('a espera cresce a cada repetição, e a 5ª tentativa que falha termina em falhou', async () => {
+  const [primeira, segunda] = await duasRespostas();
+  const { canal, enviarTexto } = canalFalso(...Array.from({ length: 5 }, () => PASSAGEIRO));
+  const esperas: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    await enviarMensagem(db, primeira, { canal, relogio });
+    const [m] = await mensagensDa(pool, conversaId, 'saida');
+    assert.equal(m.status, 'pendente', `tentativa ${i + 1}`);
+    const espera = m.proximaTentativaEm.getTime() - relogio.agora().getTime();
+    esperas.push(espera);
+    relogio.avancar(espera);
+  }
+  assert.deepEqual(esperas, [1000, 4000, 16_000, 64_000]);
+
+  await apagarJobs(pool);
+  await enviarMensagem(db, primeira, { canal, relogio }); // 5ª tentativa
+  assert.equal(enviarTexto.mock.callCount(), 5);
+  const [m] = await mensagensDa(pool, conversaId, 'saida');
+  assert.equal(m.status, 'falhou');
+  assert.equal(m.codigoErro, '130429');
+  assert.equal(m.proximaTentativaEm, null);
+  assert.deepEqual(
+    (await jobsDa(pool, 'enviarMensagem')).map((j) => j.payload),
+    [{ mensagemId: segunda }],
+  );
+});
+
+// --- Mídia do produto ---
+
+async function mensagemComMidia(tipo: string, storageKey: string | null) {
+  const r = await responder(db, turno, { texto: 'Planta do 2 dormitórios' }, relogio);
+  assert.ok(r.ok);
+  await pool.query(
+    `INSERT INTO "Midias" (id, direcao, "mensagemId", tipo, mime, "storageKey", descricao, "updatedAt")
+     VALUES (gen_random_uuid(), 'enviada', $1, $2, 'image/jpeg', $3, 'Planta do 2 dormitórios', now())`,
+    [r.mensagemId, tipo, storageKey],
+  );
+  return r.mensagemId;
+}
+
+test('a mensagem com mídia do produto sai como arquivo, por link assinado, com a descrição na legenda', async () => {
+  const id = await mensagemComMidia('imagem', 'produtos/aurora/planta-2d.jpg');
+  const { canal, enviarTexto } = canalFalso();
+  const enviarMidia = mock.method(canal, 'enviarMidia');
+  const urlDaMidia = mock.fn(async (chave: string) => `https://spaces.exemplo/${chave}?assinatura=1`);
+  await enviarMensagem(db, id, { canal, relogio, urlDaMidia });
+
+  assert.equal(enviarTexto.mock.callCount(), 0);
+  const envio = enviarMidia.mock.calls[0]!.arguments[0];
+  assert.deepEqual(
+    { tipo: envio.tipo, link: envio.link, legenda: envio.legenda, mensagemId: envio.mensagemId },
+    {
+      tipo: 'imagem',
+      link: 'https://spaces.exemplo/produtos/aurora/planta-2d.jpg?assinatura=1',
+      legenda: 'Planta do 2 dormitórios',
+      mensagemId: id,
+    },
+  );
+  const [m] = await mensagensDa(pool, conversaId, 'saida');
+  assert.equal(m.status, 'enviada');
+});
+
+test('sem arquivo no storage, ou sem storage configurado, a mídia sai como texto com a descrição', async () => {
+  const semArquivo = await mensagemComMidia('imagem', null);
+  const { canal, enviarTexto } = canalFalso();
+  const enviarMidia = mock.method(canal, 'enviarMidia');
+  await enviarMensagem(db, semArquivo, { canal, relogio, urlDaMidia: async () => 'https://x' });
+  relogio.avancar(1000);
+  const semStorage = await mensagemComMidia('imagem', 'produtos/aurora/planta-2d.jpg');
+  await enviarMensagem(db, semStorage, { canal, relogio });
+  assert.equal(enviarMidia.mock.callCount(), 0);
+  assert.deepEqual(
+    enviarTexto.mock.calls.map((c) => c.arguments[0].texto),
+    ['Planta do 2 dormitórios', 'Planta do 2 dormitórios'],
+  );
 });

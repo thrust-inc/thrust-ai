@@ -42,7 +42,10 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
 5. **Secrets.** Copiar o spec para `.do/app.staging.local.yaml`, que fica fora do git, e preencher o `value` de cada secret:
    - `DATABASE_URL` do web: `connection.uri` do pool `web`.
    - `DATABASE_URL` do webhook: `connection.uri` do pool `webhook`.
-   - `SPACES_KEY` e `SPACES_SECRET` do worker: a chave do passo 4.
+   - `SPACES_KEY` e `SPACES_SECRET` do worker: a chave do passo 4. Sem as duas, o worker sobe com a leitura de mídia desligada, e o lead que manda áudio ou imagem recebe o aviso de que o arquivo não abriu. Com só uma, ele não sobe.
+   - `OPENAI_MODEL_VISAO` e `OPENAI_MODEL_TRANSCRICAO` do worker: já vêm no spec, com `gpt-6-luna` e `gpt-transcribe`. O modelo de conversa descreve imagem, mas não recebe áudio, então a transcrição usa um modelo próprio.
+   - `META_APP_SECRET` e `META_VERIFY_TOKEN` do webhook: o app secret do app da Meta e o verify token cadastrado com a URL de callback. Sem o app secret, o webhook recusa todo evento com 401.
+   - `META_ACCESS_TOKEN` do worker: o token de acesso do system user. `META_PHONE_NUMBER_ID` e `META_WABA_ID` não são segredos e vão como valor comum. Com as três vazias, o worker atende só o simulador; com só algumas, ele não sobe.
    - `BETTER_AUTH_SECRET` do web: o segredo que assina o cookie da sessão do painel, gerado com `openssl rand -base64 32`. Trocar esse valor encerra todas as sessões.
 
    O App Platform criptografa os secrets na criação. Depois, eles só aparecem cifrados no spec do app.
@@ -54,7 +57,16 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
    ```
 
    Para mudanças posteriores, partir do spec atual do app (`doctl apps spec get <app-id>`), que traz os secrets já cifrados (`EV[...]`), e aplicar com `doctl apps update <app-id> --spec ...`. Não reenviar o `.do/app.staging.yaml` do repositório, que não tem os valores dos secrets.
-7. **Deploy.** O job `migrar` (PRE_DEPLOY) roda as migrations do Prisma e do Graphile antes de cada deploy. Se ele falhar, o deploy para.
+7. **Deploy.** O deploy é manual: os quatro componentes estão com `deploy_on_push: false`, então um push no `main` não publica nada. Para publicar o `main` como ele está:
+
+   ```sh
+   doctl apps list --format ID,Spec.Name          # o <app-id> do thrust-staging
+   doctl apps create-deployment <app-id> --wait
+   ```
+
+   O mesmo se faz no console do app, em Actions → Deploy. O job `migrar` (PRE_DEPLOY) roda as migrations do Prisma e do Graphile antes de cada deploy. Se ele falhar, o deploy para.
+
+   O `deploy_on_push` do arquivo do repositório só vale na criação do app. Num app que já existe, ligar ou desligar o deploy automático é uma mudança de spec, feita como no passo 6 ou no console, em Settings de cada componente. Aplicar um spec novo também publica o app.
 8. **Fontes confiáveis.** No banco, em Settings → Trusted Sources, deixar só o app `thrust-staging` e, se for preciso acessar o banco de fora, o IP de quem acessa. Um IP fora da lista não conecta, nem pelo `doctl` nem pelo `psql`.
 9. **Smoke test.**
    - `GET https://<app>/api/health` e `GET https://<app>/webhook/health` respondem `{"ok":true,"banco":true}`.
@@ -64,6 +76,8 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
      ```sql
      SELECT graphile_worker.add_job('ping', '{"origem":"smoke"}'::json);
      ```
+
+   - Canal real: com as variáveis da Meta preenchidas, o log do worker mostra `canal real: número <phone number ID>` na subida, e o número aparece em WaAccounts. A URL de callback a cadastrar no app da Meta é `https://<app>/webhook`, com o campo `messages`. O número é o de produção: até o go-live, só telefones da equipe conversam com ele.
 
 10. **Produtos.** Os produtos entram pelo script de import (C7), que lê os arquivos de `packages/domain/catalogo` e pode rodar de novo sem duplicar nada. Depois do deploy, no console do componente `worker`:
 

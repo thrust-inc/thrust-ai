@@ -2,9 +2,15 @@ import type { Db, Relogio, Transacao } from '../base/index.ts';
 import { enfileirarTurno } from '../entrada/index.ts';
 import { comoDono, type TurnoEmCurso } from './dono.ts';
 import { ErroTurnoPerdido } from './erros.ts';
+import { aplicarFallback } from './fallback.ts';
 
 /** Os tokens não entram aqui: são somados a cada ida ao modelo (somarUsoTurno). */
-export type ResultadoTurno = { status: 'ok' | 'falhou'; lastError?: string };
+export type ResultadoTurno = {
+  status: 'ok' | 'falhou';
+  lastError?: string;
+  /** Qual aviso o lead recebe quando o turno falha: o padrão, ou o da mídia que não abriu. */
+  fallback?: 'midia';
+};
 
 /** Se a conversa tem um Turn pendente, enfileira o job dele no runAt. */
 export async function enfileirarPendente(tx: Transacao, conversaId: string): Promise<void> {
@@ -12,7 +18,10 @@ export async function enfileirarPendente(tx: Transacao, conversaId: string): Pro
   if (pendente) await enfileirarTurno(tx, conversaId, pendente.runAt);
 }
 
-/** Grava o fim do turno e enfileira o próximo pendente. Para quem já conferiu o dono na transação. */
+/**
+ * Grava o fim do turno, aplica o fallback se ele falhou e enfileira o próximo pendente.
+ * Para quem já conferiu o dono na transação.
+ */
 export async function encerrarTurno(
   tx: Transacao,
   turn: { id: string; conversaId: string },
@@ -28,6 +37,7 @@ export async function encerrarTurno(
       updatedAt: agora,
     },
   });
+  if (r.status === 'falhou') await aplicarFallback(tx, turn, agora, r.fallback);
   await enfileirarPendente(tx, turn.conversaId);
 }
 

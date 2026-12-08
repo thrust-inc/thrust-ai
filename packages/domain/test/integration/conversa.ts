@@ -51,10 +51,10 @@ export function eventoMensagem(o: {
 
 /** O payload gravado em EventosEntrada é JSON: o leitor de teste devolve as datas. */
 export function lerEventosTeste(payload: unknown): EventoCanal[] {
-  return (payload as (EventoCanal & { dataWhatsapp: string })[]).map((e) => ({
-    ...e,
-    dataWhatsapp: new Date(e.dataWhatsapp),
-  }));
+  return (payload as Record<string, unknown>[]).map((e) => {
+    const data = (campo: string) => (typeof e[campo] === 'string' ? { [campo]: new Date(e[campo]) } : {});
+    return { ...e, ...data('dataWhatsapp'), ...data('data') } as EventoCanal;
+  });
 }
 
 /** Webhook + ENTRADA: grava o evento e o processa, com o relógio do teste. */

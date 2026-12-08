@@ -1,0 +1,122 @@
+// Mídia recebida do lead (spec, "Funções do Controle"). A ENTRADA grava a mensagem com um marcador
+// do que chegou. No início do turno, gravarMidia registra o arquivo baixado para o Spaces, e
+// gravarMensagem completa a mensagem com o texto da transcrição ou da visão, já limpo de CPF e cartão.
+import { CTX_SISTEMA, type Db, type Relogio } from '../base/index.ts';
+import type { EventoMensagem } from '../canal/index.ts';
+import { limparDadosSensiveis } from '../limpeza/index.ts';
+import { comoDono, type TurnoEmCurso } from '../turnos/index.ts';
+
+const MARCADOR_MIDIA = {
+  audio: '[o lead enviou um áudio]',
+  imagem: '[o lead enviou uma imagem]',
+  video: '[o lead enviou um vídeo]',
+  documento: '[o lead enviou um documento]',
+  figurinha: '[o lead enviou uma figurinha]',
+} as const;
+
+const MARCADOR_SEM_LEITURA = {
+  contato: '[o lead enviou um contato]',
+  desconhecido: '[o lead enviou uma mensagem de um tipo que não dá para ler por aqui]',
+} as const;
+
+/**
+ * O que o agente lê da mensagem: o texto, ou um marcador do que chegou, seguido da legenda (A9).
+ * A transcrição do áudio e a descrição da imagem substituem o marcador quando a mídia é lida.
+ */
+export function textoParaOAgente(e: Pick<EventoMensagem, 'texto' | 'midia' | 'semLeitura'>): string {
+  const marcador = e.midia ? MARCADOR_MIDIA[e.midia.tipo] : e.semLeitura ? MARCADOR_SEM_LEITURA[e.semLeitura] : null;
+  return [marcador, e.texto].filter(Boolean).join(' ');
+}
+
+/** Só áudio e imagem são lidos. Vídeo, documento e figurinha ficam no marcador (A9). */
+const TIPOS_LIDOS = ['audio', 'imagem'] as const;
+export type MidiaALer = {
+  id: string;
+  tipo: (typeof TIPOS_LIDOS)[number];
+  mime: string | null;
+  waMediaId: string;
+  /** Preenchida se o arquivo já foi baixado numa tentativa anterior do turno. */
+  storageKey: string | null;
+  conversaId: string;
+  /** Número que recebeu a mídia: é por ele que o canal a baixa. */
+  phoneNumberId: string;
+};
+
+/** Mídias das mensagens do turno que ainda não viraram texto, na ordem em que chegaram. */
+export async function midiasDoTurno(db: Db, turnId: string): Promise<MidiaALer[]> {
+  const linhas = await db.cliente(CTX_SISTEMA).midias.findMany({
+    where: {
+      direcao: 'recebida',
+      tipo: { in: [...TIPOS_LIDOS] },
+      descricao: null,
+      waMediaId: { not: null },
+      mensagem: { turnId },
+    },
+    include: { mensagem: { select: { createdAt: true, conversa: { select: { id: true, waAccount: true } } } } },
+  });
+  return linhas
+    .sort((a, b) => a.mensagem!.createdAt.getTime() - b.mensagem!.createdAt.getTime() || a.id.localeCompare(b.id))
+    .map((m) => ({
+      id: m.id,
+      tipo: m.tipo as MidiaALer['tipo'],
+      mime: m.mime,
+      waMediaId: m.waMediaId!,
+      storageKey: m.storageKey,
+      conversaId: m.mensagem!.conversa.id,
+      phoneNumberId: m.mensagem!.conversa.waAccount.phoneNumberId,
+    }));
+}
+
+/** gravarMidia: registra onde o arquivo baixado ficou, antes de a URL da Meta expirar. */
+export async function gravarMidia(
+  db: Db,
+  turno: TurnoEmCurso,
+  p: { midiaId: string; storageKey: string; mime: string | null; tamanho: number },
+  relogio: Relogio,
+): Promise<void> {
+  await comoDono(db, turno, relogio, async (tx, _turn, agora) => {
+    await tx.midias.update({
+      where: { id: p.midiaId },
+      data: { storageKey: p.storageKey, tamanho: p.tamanho, ...(p.mime ? { mime: p.mime } : {}), updatedAt: agora },
+    });
+  });
+}
+
+/**
+ * gravarMensagem: completa a mensagem do lead com o texto que veio da transcrição ou da visão.
+ * No áudio, o texto é o que o lead disse. Na imagem, é a descrição, e a legenda dele é mantida.
+ */
+export async function gravarMensagem(
+  db: Db,
+  turno: TurnoEmCurso,
+  p: { midiaId: string; texto: string },
+  relogio: Relogio,
+): Promise<void> {
+  await comoDono(db, turno, relogio, async (tx, _turn, agora) => {
+    const midia = await tx.midias.findUniqueOrThrow({
+      where: { id: p.midiaId },
+      include: { mensagem: { select: { id: true, texto: true } } },
+    });
+    if (!midia.mensagem) throw new Error(`mídia ${p.midiaId} sem mensagem`);
+    const lido = limparDadosSensiveis(p.texto.trim());
+    const marcador = MARCADOR_MIDIA[midia.tipo as keyof typeof MARCADOR_MIDIA];
+    const atual = midia.mensagem.texto ?? '';
+    const legenda = (atual.startsWith(marcador) ? atual.slice(marcador.length) : atual).trim();
+    const texto =
+      midia.tipo === 'audio'
+        ? `[áudio do lead] ${lido}`
+        : [`[imagem do lead: ${lido}]`, legenda].filter(Boolean).join(' ');
+    await tx.midias.update({ where: { id: midia.id }, data: { descricao: lido, updatedAt: agora } });
+    await tx.mensagens.update({ where: { id: midia.mensagem.id }, data: { texto, updatedAt: agora } });
+  });
+}
+
+/** Os textos das mensagens do lead neste turno, na ordem: é o que a Moderation classifica. */
+export async function textosDoLeadNoTurno(db: Db, turnId: string): Promise<string[]> {
+  const mensagens = await db.cliente(CTX_SISTEMA).mensagens.findMany({
+    where: { turnId, direcao: 'entrada', origem: 'lead' },
+    orderBy: [{ dataWhatsapp: 'asc' }, { createdAt: 'asc' }],
+    select: { texto: true },
+  });
+  return mensagens.map((m) => m.texto ?? '').filter(Boolean);
+}

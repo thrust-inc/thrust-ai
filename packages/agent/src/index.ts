@@ -8,3 +8,7 @@ export type { ConfigOpenAI } from './openai.ts';
 export type { Modelo, PedidoModelo, RespostaModelo, ChamadaTool, DefinicaoTool, ItemEntrada, Uso } from './modelo.ts';
 export { PROMPT_VERSION, INSTRUCOES, lerNucleo, versaoDoNucleo, itemContexto } from './prompt.ts';
 export { TOOLS, DEFINICOES_TOOLS, definicoesDasTools } from './tools.ts';
+export { lerMidiasDoTurno, moderarTurno, extensaoDoMime, tipoDoMime } from './entrada.ts';
+export type { ServicosDeEntrada, Armazenamento } from './entrada.ts';
+export { criarLeitorDeMidiaOpenAI, MODELO_MODERACAO, INSTRUCAO_VISAO } from './openai-midia.ts';
+export type { ConfigMidiaOpenAI } from './openai-midia.ts';

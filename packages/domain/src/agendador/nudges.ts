@@ -1,0 +1,87 @@
+// Agendador, nudges de conversa parada (spec, "Janela de 24 horas e mensagens iniciadas pela
+// Thrust"): até 3 por janela, o primeiro 2 h depois da última mensagem do lead e cada um 2 h depois
+// do anterior. Só dentro da janela, em conversa ativa, sem opt-out, fora do silêncio das 22h às 8h.
+// O nudge vira um Turn, e o agente escreve a mensagem a partir do histórico.
+import { CTX_SISTEMA, type Db, type Relogio } from '../base/index.ts';
+import { enfileirarTurno } from '../entrada/index.ts';
+import { travarConversa } from '../fila/index.ts';
+import { JANELA_MS, validarEnvio } from '../saida/index.ts';
+import { formatarNoFuso } from '../visitas/index.ts';
+
+export const NUDGES_POR_JANELA = 3;
+export const INTERVALO_NUDGE_MS = 2 * 3600_000;
+/** Silêncio dos nudges, em hora local do produto ativo: das 22h às 8h. */
+export const SILENCIO = { inicio: 22, fim: 8 } as const;
+const FUSO_PADRAO = 'America/Sao_Paulo';
+
+export function emSilencio(agora: Date, fuso: string): boolean {
+  const hora = Number(formatarNoFuso(agora, fuso).hora.slice(0, 2));
+  return hora >= SILENCIO.inicio || hora < SILENCIO.fim;
+}
+
+export async function agendarNudges(db: Db, relogio: Relogio): Promise<void> {
+  const agora = relogio.agora();
+  const cliente = db.cliente(CTX_SISTEMA);
+  const candidatas = await cliente.conversas.findMany({
+    where: {
+      status: 'ativa',
+      dataOptOut: null,
+      dataPedidoOptOut: null,
+      nudgesEnviados: { lt: NUDGES_POR_JANELA },
+      dataUltimaEntrada: {
+        gt: new Date(agora.getTime() - JANELA_MS),
+        lte: new Date(agora.getTime() - INTERVALO_NUDGE_MS),
+      },
+    },
+    select: { id: true },
+  });
+  for (const c of candidatas) {
+    await cliente.$transaction(async (tx) => {
+      await travarConversa(tx, c.id);
+      const conversa = await tx.conversas.findUniqueOrThrow({
+        where: { id: c.id },
+        include: { produtoAtivo: { select: { fusoHorario: true } } },
+      });
+      if (conversa.status !== 'ativa' || conversa.nudgesEnviados >= NUDGES_POR_JANELA) return;
+      if (!validarEnvio(conversa, 'thrust', agora).ok) return; // janela fechada ou opt-out
+      // O primeiro conta da última mensagem do lead; os seguintes, do nudge anterior.
+      const base =
+        conversa.nudgesEnviados > 0 && conversa.dataUltimoNudge
+          ? conversa.dataUltimoNudge
+          : conversa.dataUltimaEntrada!;
+      if (agora.getTime() - base.getTime() < INTERVALO_NUDGE_MS) return;
+      // O nudge que cai no silêncio espera: sai às 8h, se a janela ainda estiver aberta.
+      if (emSilencio(agora, conversa.produtoAtivo?.fusoHorario ?? FUSO_PADRAO)) return;
+
+      // Lead desqualificado em tudo o que foi avaliado não recebe nudge (A12).
+      const qualificacoes = await tx.qualificacoes.findMany({
+        where: { leadId: conversa.leadId },
+        select: { status: true },
+      });
+      if (qualificacoes.length > 0 && qualificacoes.every((q) => q.status === 'desqualificado')) return;
+
+      // Com outro Turn pendente ou rodando, o nudge espera e não conta (A2).
+      const emCurso = await tx.turns.findFirst({
+        where: { conversaId: conversa.id, status: { in: ['pendente', 'rodando'] } },
+        select: { id: true },
+      });
+      if (emCurso) return;
+
+      await tx.turns.create({
+        data: {
+          conversaId: conversa.id,
+          trigger: 'nudge',
+          status: 'pendente',
+          runAt: agora,
+          createdAt: agora,
+          updatedAt: agora,
+        },
+      });
+      await tx.conversas.update({
+        where: { id: conversa.id },
+        data: { nudgesEnviados: conversa.nudgesEnviados + 1, dataUltimoNudge: agora, updatedAt: agora },
+      });
+      await enfileirarTurno(tx, conversa.id, agora);
+    });
+  }
+}

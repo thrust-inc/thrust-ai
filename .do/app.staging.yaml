@@ -13,7 +13,7 @@ databases:
 
 services:
   - name: web
-    github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: true }
+    github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: false }
     source_dir: /
     dockerfile_path: apps/web/Dockerfile
     http_port: 3000
@@ -34,7 +34,7 @@ services:
       - { key: BETTER_AUTH_URL, scope: RUN_TIME, value: '${APP_URL}' }
 
   - name: webhook
-    github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: true }
+    github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: false }
     source_dir: /
     dockerfile_path: apps/webhook/Dockerfile
     http_port: 8080
@@ -54,7 +54,7 @@ services:
 
 workers:
   - name: worker
-    github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: true }
+    github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: false }
     source_dir: /
     dockerfile_path: apps/worker/Dockerfile
     instance_size_slug: apps-s-1vcpu-1gb
@@ -68,6 +68,13 @@ workers:
       # não sobe e o deploy falha. O modelo final é escolhido na etapa 3 (A15).
       - { key: OPENAI_API_KEY, scope: RUN_TIME, type: SECRET }
       - { key: OPENAI_MODEL, scope: RUN_TIME }
+      # Modelos da mídia (A15): visão num modelo de conversa, transcrição num modelo de transcrição.
+      - { key: OPENAI_MODEL_VISAO, scope: RUN_TIME, value: 'gpt-6-luna' }
+      - { key: OPENAI_MODEL_TRANSCRICAO, scope: RUN_TIME, value: 'gpt-transcribe' }
+      # Canal real (C1). Com as três vazias, o worker atende só o simulador; com só algumas, não sobe.
+      - { key: META_ACCESS_TOKEN, scope: RUN_TIME, type: SECRET } # token do system user
+      - { key: META_PHONE_NUMBER_ID, scope: RUN_TIME } # phone number ID do agente
+      - { key: META_WABA_ID, scope: RUN_TIME } # ID da conta do WhatsApp Business
       - { key: SPACES_ENDPOINT, scope: RUN_TIME, value: 'https://nyc3.digitaloceanspaces.com' }
       - { key: SPACES_BUCKET, scope: RUN_TIME, value: 'thrust-staging-midias' }
       - { key: SPACES_KEY, scope: RUN_TIME, type: SECRET }
@@ -76,7 +83,7 @@ workers:
 jobs:
   - name: migrar
     kind: PRE_DEPLOY
-    github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: true }
+    github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: false }
     source_dir: /
     dockerfile_path: apps/worker/Dockerfile
     instance_size_slug: apps-s-1vcpu-0.5gb

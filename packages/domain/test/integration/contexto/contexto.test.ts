@@ -220,3 +220,20 @@ test('qualificações com os últimos sinais, se o lead está marcado e por que 
   assert.deepEqual(q!.sinaisInteresse, ['prazo', 'recursos']);
   assert.equal(q!.saidaMarcacao, 'curiosidade');
 });
+
+test('o contexto diz por que o turno roda: mensagem do lead, nudge ou envio de visita', async () => {
+  const montar = (turn?: {
+    trigger: 'mensagem_lead' | 'nudge' | 'confirmacao' | 'lembrete' | 'verificacao';
+    visitaId: string | null;
+  }) => montarContextoTurno(db.cliente(CTX_AGENTE), conversaId, AGORA, turn);
+  assert.deepEqual((await montar()).contexto.motivoDoTurno, { tipo: 'mensagem_lead' });
+  assert.deepEqual((await montar({ trigger: 'mensagem_lead', visitaId: null })).contexto.motivoDoTurno, {
+    tipo: 'mensagem_lead',
+  });
+  assert.deepEqual((await montar({ trigger: 'nudge', visitaId: null })).contexto.motivoDoTurno, { tipo: 'nudge' });
+  const visitaId = '0193a1b2-0000-7000-8000-000000000009';
+  assert.deepEqual((await montar({ trigger: 'lembrete', visitaId })).contexto.motivoDoTurno, {
+    tipo: 'lembrete',
+    visitaId,
+  });
+});

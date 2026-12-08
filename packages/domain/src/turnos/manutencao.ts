@@ -1,10 +1,11 @@
-// Manutenção (crontab, a cada minuto): aplica as leases vencidas de Turns e Mensagens e
-// reenfileira o que está parado há mais de 2 minutos sem job. O tempo de recuperação de uma
+// Manutenção (crontab, a cada minuto): aplica as leases vencidas de Turns e Mensagens, reconcilia
+// as mensagens incertas e reenfileira o que está parado há mais de 2 minutos sem job. O tempo de recuperação de uma
 // queda vem daqui, e não do Graphile, que só libera os jobs de um worker morto em até 4 horas.
 import { CTX_SISTEMA, type Db, type Relogio } from '../base/index.ts';
 import { existeJob, travarConversa } from '../fila/index.ts';
 import { enfileirarTurno, jobKeyTurno } from '../entrada/index.ts';
-import { enfileirarEnvio } from '../saida/index.ts';
+import { enfileirarEnvio, reconciliarIncertas } from '../saida/index.ts';
+import { aplicarFallback } from './fallback.ts';
 import { voltarParaFila } from './fim.ts';
 
 /** Vezes que um Turn com lease vencida volta para a fila antes de terminar falhou. */
@@ -28,7 +29,7 @@ export async function executarManutencao(db: Db, relogio: Relogio): Promise<void
       if (!turn || turn.status !== 'rodando' || !turn.lockedUntil || turn.lockedUntil >= agora) return;
       const respondeu = await tx.mensagens.count({ where: { turnId: turn.id, direcao: 'saida' } });
       if (respondeu > 0 || turn.attempts > DEVOLUCOES_MAXIMAS) {
-        // Rodar de novo com resposta gravada duplicaria a resposta. O fallback entra na etapa 4.
+        // Rodar de novo com resposta gravada duplicaria a resposta. Sem resposta, o lead recebe o fallback.
         await tx.turns.update({
           where: { id: turn.id },
           data: {
@@ -39,6 +40,7 @@ export async function executarManutencao(db: Db, relogio: Relogio): Promise<void
             updatedAt: agora,
           },
         });
+        await aplicarFallback(tx, turn, agora);
         return;
       }
       await voltarParaFila(tx, turn.id, turn.conversaId, agora);
@@ -55,10 +57,10 @@ export async function executarManutencao(db: Db, relogio: Relogio): Promise<void
       await travarConversa(tx, m.conversaId);
       const { count } = await tx.mensagens.updateMany({
         where: { id: m.id, status: 'enviando', lockedUntil: { lt: agora } },
-        data: { status: 'incerta', lockedUntil: null, updatedAt: agora },
+        data: { status: 'incerta', lockedUntil: null, dataIncerta: agora, updatedAt: agora },
       });
       if (count === 0) return;
-      // A incerta não segura as seguintes. A reconciliação entra na etapa 4.
+      // A incerta não segura as seguintes, e a reconciliação decide depois se ela é reenviada.
       const proxima = await tx.mensagens.findFirst({
         where: { conversaId: m.conversaId, direcao: 'saida', status: 'pendente' },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -67,6 +69,9 @@ export async function executarManutencao(db: Db, relogio: Relogio): Promise<void
       if (proxima) await enfileirarEnvio(tx, proxima.id);
     });
   }
+
+  // Incertas sem status há 5 minutos: reenvia, marca falhou ou espera.
+  await reconciliarIncertas(db, relogio);
 
   // Pendentes parados há mais de 2 minutos sem job.
   const limite = new Date(agora.getTime() - PARADO_MS);

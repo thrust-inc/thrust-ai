@@ -505,22 +505,26 @@ model AtribuicoesAnuncio {
 }
 
 model Mensagens {
-  id            String          @id @default(uuid(7)) @db.Uuid
-  conversaId    String          @db.Uuid
-  turnId        String?         @db.Uuid
-  templateId    String?         @db.Uuid
-  direcao       DirecaoMensagem
-  origem        OrigemMensagem
-  texto         String?
-  waMessageId   String?         @unique
-  dataWhatsapp  DateTime?       @db.Timestamptz(3)
-  status        StatusMensagem?
-  lockedUntil   DateTime?       @db.Timestamptz(3)
-  statusEntrega StatusEntrega?
-  codigoErro    String?
-  interna       Boolean         @default(false)
-  createdAt     DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime        @updatedAt @db.Timestamptz(3)
+  id                 String          @id @default(uuid(7)) @db.Uuid
+  conversaId         String          @db.Uuid
+  turnId             String?         @db.Uuid
+  templateId         String?         @db.Uuid
+  templateParametros Json? // variáveis do template, por nome
+  direcao            DirecaoMensagem
+  origem             OrigemMensagem
+  texto              String?
+  waMessageId        String?         @unique
+  dataWhatsapp       DateTime?       @db.Timestamptz(3)
+  status             StatusMensagem?
+  lockedUntil        DateTime?       @db.Timestamptz(3)
+  tentativas         Int             @default(0) // repetições por erro passageiro
+  proximaTentativaEm DateTime?       @db.Timestamptz(3)
+  dataIncerta        DateTime?       @db.Timestamptz(3) // desde quando está incerta (reconciliação)
+  statusEntrega      StatusEntrega?
+  codigoErro         String?
+  interna            Boolean         @default(false)
+  createdAt          DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime        @updatedAt @db.Timestamptz(3)
 
   conversa Conversas  @relation(fields: [conversaId], references: [id])
   turn     Turns?     @relation(fields: [turnId], references: [id])
@@ -694,7 +698,7 @@ model Produtos {
   prazoMaximoMeses      Int?
   siteUrl               String?
   precoPlantaExige      String[] // A29: o que o lead informa antes do preço de uma planta; vazio = regra geral
-  assuntosReservados    Json     @default("[]") // o que o agente sabe e não diz ao lead: assunto, saber, dizer, termos
+  assuntosReservados    Json                 @default("[]") // o que o agente sabe e não diz ao lead: assunto, saber, dizer, termos
   rotuloAtendente       String? // A19, ex.: "especialista do empreendimento"
   formatosAtendimento   FormatoAtendimento[]
   criteriosQualificacao Json? // A19: campos obrigatórios e condicionais da qualificação

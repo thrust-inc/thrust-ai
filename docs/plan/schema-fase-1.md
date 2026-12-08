@@ -221,6 +221,7 @@ erDiagram
     string conversaId FK
     string turnId FK "opcional"
     string templateId FK "opcional, plano"
+    json templateParametros "variáveis do template, por nome"
     enum direcao "entrada, saida"
     enum origem "lead, agente, template, fallback, humano, sistema (A16)"
     string texto "plano, já limpo de CPF e cartão"
@@ -228,6 +229,9 @@ erDiagram
     datetime dataWhatsapp "plano, ordem por conversa"
     enum status "pendente, enviando, enviada, falhou, incerta"
     datetime lockedUntil
+    int tentativas "tentativas de envio além da primeira; 5 no total"
+    datetime dataIncerta "desde quando está incerta; prazo de 5 min da reconciliação"
+    datetime proximaTentativaEm "a partir de quando a repetição pode sair"
     enum statusEntrega "enviada, entregue, lida, falhou"
     string codigoErro "plano, código da Meta"
     boolean interna "marcador interno no CHAT"

@@ -1,5 +1,6 @@
 // Debounce da ENTRADA: mensagens em sequência curta viram um único turno.
 import type { Transacao } from '../base/index.ts';
+import { desfazerEnvioDeVisita } from '../agendador/index.ts';
 import { enfileirar, PRIORIDADE } from '../fila/index.ts';
 
 /** Espera depois de cada mensagem do lead. Padrão a calibrar nas evals. */
@@ -34,6 +35,8 @@ export async function criarOuAdiarTurn(tx: Transacao, conversaId: string, agora:
       select: { id: true, runAt: true },
     });
   } else {
+    // O envio de visita descartado fica com a marca vazia, e o Agendador o calcula de novo (A2).
+    await desfazerEnvioDeVisita(tx, pendente, agora);
     const primeira = pendente.trigger === 'mensagem_lead' ? (pendente.primeiraMensagemEm ?? agora) : agora;
     const teto = primeira.getTime() + TETO_DEBOUNCE_MS;
     const runAt = new Date(Math.min(Math.max(pendente.runAt.getTime(), desejado.getTime()), teto));

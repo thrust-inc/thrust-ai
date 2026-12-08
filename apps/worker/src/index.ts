@@ -1,10 +1,11 @@
 // Worker: Graphile Worker com conexão direta (o LISTEN não funciona no pool em modo transaction).
 import { hostname } from 'node:os';
 import { run } from 'graphile-worker';
-import { criarDb, criarPool, relogioDoSistema } from '@thrust/domain';
-import { criarModeloOpenAI } from '@thrust/agent';
-import { criarCanalSimulador } from '@thrust/channel';
+import { criarDb, criarPool, garantirNumero, relogioDoSistema } from '@thrust/domain';
+import { criarLeitorDeMidiaOpenAI, criarModeloOpenAI, type ServicosDeEntrada } from '@thrust/agent';
+import { criarCanalRoteado, criarCanalSimulador, criarCanalWhatsapp } from '@thrust/channel';
 import { lerConfig } from './config.ts';
+import { armazenamentoDesligado, criarArmazenamentoSpaces } from './spaces.ts';
 import { criarTasks, CRONTAB } from './tasks/index.ts';
 
 const config = lerConfig(process.env);
@@ -13,14 +14,34 @@ const db = criarDb(pool);
 
 const modelo = criarModeloOpenAI(config.openai);
 
-// Etapa 2: só o simulador. O adaptador do WhatsApp entra na etapa 4.
-const canal = criarCanalSimulador();
+// O simulador sempre atende. O número real entra quando a configuração da Meta está completa.
+if (config.whatsapp) await garantirNumero(db, config.whatsapp, relogioDoSistema);
+const canal = criarCanalRoteado({
+  simulador: criarCanalSimulador(),
+  whatsapp: config.whatsapp ? criarCanalWhatsapp({ token: config.whatsapp.token }) : null,
+});
+console.log(
+  config.whatsapp ? `canal real: número ${config.whatsapp.phoneNumberId}` : 'canal real desligado: só o simulador',
+);
+const spaces = config.spaces ? criarArmazenamentoSpaces(config.spaces) : null;
+/** A Meta baixa a mídia do produto logo depois do envio: 10 minutos sobram. */
+const VALIDADE_URL_MIDIA_S = 600;
+const urlDaMidia = spaces ? (chave: string) => spaces.urlAssinada(chave, VALIDADE_URL_MIDIA_S) : undefined;
+
+// Entrada do turno: mídia do lead para o Spaces, transcrição, visão e Moderation.
+const entrada: ServicosDeEntrada = {
+  baixarMidia: (alvo) => canal.baixarMidia(alvo),
+  armazenamento: spaces ?? armazenamentoDesligado,
+  ...criarLeitorDeMidiaOpenAI(config.openai),
+};
+console.log(config.spaces ? `mídia: bucket ${config.spaces.bucket}` : 'mídia desligada: Spaces não configurado');
+
 const workerId = `${hostname()}:${process.pid}:${crypto.randomUUID().slice(0, 8)}`;
 
 const runner = await run({
   pgPool: pool,
   concurrency: config.concorrencia,
-  taskList: criarTasks({ db, relogio: relogioDoSistema, canal, modelo, workerId }),
+  taskList: criarTasks({ db, relogio: relogioDoSistema, canal, modelo, entrada, urlDaMidia, workerId }),
   crontab: CRONTAB,
 });
 

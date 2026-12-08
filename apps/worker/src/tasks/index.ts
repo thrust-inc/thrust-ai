@@ -3,6 +3,7 @@ import {
   controlarTurno,
   devolverTurno,
   enviarMensagem,
+  executarAgendador,
   executarManutencao,
   finalizarTurno,
   pegarTurnPendente,
@@ -13,10 +14,20 @@ import {
   type Relogio,
   type TurnoEmCurso,
 } from '@thrust/domain';
-import { rodarAgente, type Modelo } from '@thrust/agent';
+import { rodarAgente, type Modelo, type ServicosDeEntrada } from '@thrust/agent';
 import type { Canal } from '@thrust/channel';
 
-export type Dependencias = { db: Db; relogio: Relogio; canal: Canal; modelo: Modelo; workerId: string };
+export type Dependencias = {
+  db: Db;
+  relogio: Relogio;
+  canal: Canal;
+  modelo: Modelo;
+  /** URL assinada do arquivo no storage, para a Meta baixar a mídia do produto. */
+  urlDaMidia?: (storageKey: string) => Promise<string>;
+  /** Leitura de mídia e Moderation, antes do agente. */
+  entrada?: ServicosDeEntrada;
+  workerId: string;
+};
 
 /** Renovação da lease do Turn (90 s) enquanto o turno roda. */
 export const RENOVAR_LEASE_MS = 20_000;
@@ -52,7 +63,11 @@ export function criarTasks(deps: Dependencias): TaskList {
 
     async enviarMensagem(payload) {
       const { db, relogio, canal } = deps;
-      await enviarMensagem(db, id(payload, 'mensagemId'), { canal, relogio });
+      await enviarMensagem(db, id(payload, 'mensagemId'), { canal, relogio, urlDaMidia: deps.urlDaMidia });
+    },
+
+    async agendador() {
+      await executarAgendador(deps.db, deps.relogio);
     },
 
     async manutencao() {
@@ -62,7 +77,7 @@ export function criarTasks(deps: Dependencias): TaskList {
 }
 
 async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobHelpers): Promise<void> {
-  const { db, relogio, canal, modelo } = deps;
+  const { db, relogio, canal, modelo, entrada } = deps;
   const desligando = helpers.abortSignal;
   if (desligando?.aborted) return devolverTurno(db, turno, relogio);
 
@@ -84,7 +99,7 @@ async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobH
   const digitando = setInterval(digitar, RENOVAR_DIGITANDO_MS);
 
   try {
-    const fim = await rodarAgente({ db, modelo, relogio }, turno, { signal: cancelar.signal });
+    const fim = await rodarAgente({ db, modelo, relogio, entrada }, turno, { signal: cancelar.signal });
     if (fim.status === 'perdido') helpers.logger.warn(`turno ${turno.turnId} perdido para outro worker`);
   } catch (erro) {
     if (desligando?.aborted) {
@@ -92,7 +107,7 @@ async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobH
       await devolverTurno(db, turno, relogio);
       return;
     }
-    // Prazo do turno estourado. O fallback ao lead entra na etapa 4.
+    // Prazo do turno estourado: o DOMAIN grava o falhou e envia o fallback ao lead.
     await finalizarTurno(db, turno, { status: 'falhou', lastError: `prazo do turno: ${String(erro)}` }, relogio);
   } finally {
     clearTimeout(prazo);
@@ -102,5 +117,5 @@ async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobH
   }
 }
 
-/** Manutenção a cada minuto. O Agendador entra na etapa 4; remarketing e expurgo, na etapa 6. */
-export const CRONTAB = ['* * * * * manutencao'].join('\n');
+/** Agendador e manutenção a cada minuto: os dois calculam tudo a partir do estado, sem backfill. */
+export const CRONTAB = ['* * * * * agendador', '* * * * * manutencao'].join('\n');
