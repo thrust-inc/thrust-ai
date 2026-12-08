@@ -26,3 +26,11 @@ test('o número que mudou de WABA tem a WABA corrigida', async () => {
   await garantirNumero(db, { wabaId: 'waba-2', phoneNumberId: 'phone-9' }, relogio);
   assert.deepEqual(await numeros(), [{ wabaId: 'waba-2', phoneNumberId: 'phone-9' }]);
 });
+
+test('campo a mais no objeto (a configuração traz o token) não vai para o banco nem quebra o cadastro', async () => {
+  // O worker passa a configuração inteira da Meta. O erro de validação do Prisma imprime os argumentos.
+  const config = { token: 'segredo', wabaId: 'waba-1', phoneNumberId: 'phone-7' };
+  await garantirNumero(db, config, relogio);
+  const { rows } = await pool.query(`SELECT "wabaId" FROM "WaAccounts" WHERE "phoneNumberId" = 'phone-7'`);
+  assert.deepEqual(rows, [{ wabaId: 'waba-1' }]);
+});
