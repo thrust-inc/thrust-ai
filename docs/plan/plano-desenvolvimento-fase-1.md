@@ -153,7 +153,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 | A19 | O catálogo da spec não comporta o material real. PerfisComprador fica preso a uma tipologia, mas toda persona trabalha mais de uma planta. O enquadramento e o teto de renda estão na Tipologia, mas no Torre Bela Vista as duas plantas existem nas três categorias. Não há lugar para políticas do produto, para a exposição de um fato nem para a resposta aprovada de uma objeção. | PerfisComprador vira a persona do produto: sai `tipologiaId`, entram `padrao` (uma persona padrão por produto, índice parcial), tom, emojis, ângulo, gancho padrão, `descobrirAntesDoConvite`, `regraRenda`, `perguntasComplementares`, `camposHandoffExtras`, armadilhas, argumentos, exemplos de fala, `tipologiasFoco`, `categoriasElegiveis`, formatos, `instrucoesPorPolitica` e `rotuloAtendente`. Sem cadastro global de persona: o código se repete entre produtos. Tipologias ganha `codigo` e perde `enquadramento` e `rendaMaxima`, que vão para a nova tabela CategoriasUnidade (`codigo` interno, `rotuloCliente`, teto em salários mínimos, usos permitidos, `statusUsos`, preço "a partir de"). Nova tabela PoliticasProduto, uma linha por tipo (locação por temporada, composição de renda, vagas, usos; a permuta saiu em 04/dez/2026, porque nenhum material trata dela), com `valor`, `textoCliente`, status e exposição. Produtos ganha `criteriosQualificacao`, `faixasRenda`, `formatosAtendimento` e `rotuloAtendente`. NotasProduto ganha `tema`, `exposicao` (proativo, reativo, interno, sem padrão) e `perguntaAntes`; nas objeções, o `texto` é a resposta aprovada. O status de nota, política e uso saiu depois (A24): item preenchido vale, item em branco não tem resposta. | Resolvida. Schema e carga prontos (etapa 3) |
 | A20 | O roteamento do anúncio para produto e persona não está definido. AnunciosMeta só tem `sourceId`, e o parser de `utm_content` da equipe não identifica o produto, porque outros produtos terão personas de mesmo nome. | AnunciosMeta ganha `produtoId`, `perfilCompradorId` (FK composta com o produto, então uma persona de outro produto é recusada), `gancho`, `textoAnuncio` e `cta`, cadastrados na carga. Anúncio desconhecido nasce sem produto. `atribuirAnuncio` (etapa 2) passa a resolver produto e persona por essa tabela. Sem persona, vale a persona padrão. Como o ID chega (referral ou código no texto pré-preenchido) depende da decisão 6. | Resolvida. `atribuirAnuncio` grava a atribuição e o produto ativo, e `resolverAnuncio` dá produto, persona e gancho. Quando o lead troca de produto, vale a persona padrão do novo, sem o gancho do anúncio antigo |
 | A23 | A ficha do handoff da equipe tem cinco blocos (identificação, perfil e motivação, qualificação, conversão, contexto humano) e campos extras por persona. DadosLead cobre só parte. | O que é do lead fica em DadosLead: objetivo (Finalidade ganha `base_na_cidade` e `uso_misto`), para quem é, motivação, situação de moradia, forma de pagamento, FGTS ou entrada e a faixa de renda em salários mínimos (`rendaMinSm`, `rendaMaxSm`, `rendaRecusada`). O que é do produto fica em Qualificacoes: persona observada (`perfilCompradorId`, FK composta com o produto), categorias elegíveis e `enquadramentoAConfirmar` (A21), tipologia de interesse, nível de intenção, o que valoriza, pontos a verificar, abordagem sugerida, resumo e `extras` com os `camposHandoffExtras`. Nenhum campo é obrigatório. | Adotada. Schema pronto; o registro pelas tools entra na etapa 3 |
-| C1 | A conta de negócios, os números e o app da Meta são do grupo, que é tech partner. A spec não lista o que precisamos receber dele para staging. | Enviar ao grupo a lista de [Chaves e acessos a pedir ao grupo](#chaves-e-acessos-a-pedir-ao-grupo). Precisa chegar antes da etapa 4. | Pedido enviado, aguardando o grupo |
+| C1 | A conta de negócios, os números e o app da Meta são do grupo, que é tech partner. A spec não lista o que precisamos receber dele para staging. | Enviar ao grupo a lista de [Chaves e acessos a pedir ao grupo](#chaves-e-acessos-a-pedir-ao-grupo). Precisa chegar antes da etapa 4. | Recebidos o ID da WABA, o phone number ID, o app ID e o verify token. Faltam o app secret, o token de acesso e a assinatura do webhook. Não há número de teste: o número recebido já é o de produção |
 | C2 | O mesmo para produção, incluindo a confirmação do limite de mensagens fora da janela do portfólio, que é compartilhado com outros números. | Pedir junto com C1. Precisa chegar antes da etapa 5. | Pedido enviado, aguardando o grupo |
 | C8 | O staging (cerca de US$ 44 por mês) está fora do orçamento. Captura de erros e heartbeat estão "a definir". | Staging desde a etapa 1. Na etapa 5, a observabilidade fica concentrada no Sentry: erros, logs, alertas, uptime check do webhook (no lugar do DigitalOcean Uptime) e heartbeat do worker. Começar no plano gratuito (1 usuário, alertas por e-mail, 1 monitor de uptime e 1 de cron). Os eventos e logs enviados não levam dados pessoais do lead. Falhas de deploy e CPU e memória continuam na DigitalOcean. | Adotada |
 
@@ -323,11 +323,11 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 - [ ] Agendador, com relógio injetado: confirmação 24 h antes, lembrete 2 h antes, verificação 1 h depois e no dia seguinte às 10h (A13). Com a janela aberta e a conversa ativa vira Turn; senão, template. Nada sai com opt-out ou para visita cancelada. Conflito com Turn pendente segue A2.
 - [ ] Nudges: o primeiro 2 h depois da última mensagem do lead, no máximo 3, nada entre 22h e 8h no fuso do produto, bloqueio de A12, contagem zerada quando o lead escreve.
 - [ ] Fallback: turno de lead com a janela aberta envia o fallback. Turno de nudge deixa só o marcador interno. Mídia que não abre recebe o fallback específico.
-- [ ] Aceite (manual, no número de teste): conversa real com áudio, agendamento e lembrete.
+- [ ] Aceite (manual, no número do agente, que já é o de produção): conversa real com áudio, agendamento e lembrete, só com telefones da equipe.
 
 **Desenvolvimento**
 
-- [ ] Reconfirmar na documentação do WhatsApp as regras da janela de 24 h, dos templates e do erro 131049 (C9).
+- [x] Reconfirmar na documentação do WhatsApp as regras da janela de 24 h, dos templates e do erro 131049 (C9).
 - [ ] Adaptador WhatsApp Cloud API: texto, mídia, template, indicador de digitação e `biz_opaque_callback_data`.
 - [ ] Classificação de erros da Meta, reconciliação de mensagens incertas e status de entrega.
 - [ ] Mídia: download para o Spaces, transcrição e visão, tipos não suportados (A9) e Moderation.
@@ -346,7 +346,28 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 | B4 | Numa conversa `com_humano` com a janela fechada, a equipe não tem template para falar com o lead, porque os templates de retomada estão fora da Fase 1. | Aceitar o limite na Fase 1 e deixar escrito na spec, ou incluir um template de utilidade de retomada para uso humano. | A confirmar com a equipe Thrust |
 | B8 | Templates com botões de resposta rápida ("Confirmo", "Quero remarcar") mudam o tipo de mensagem recebida e o texto dos templates. | Botões **Confirmo** e **Preciso remarcar** só na confirmação, 24 h antes ([textos-fixos.md](../textos-fixos.md)). Lembrete e verificações sem botões, porque a resposta livre traz a impressão do lead. O pipeline trata botão como texto (A9). | Adotada |
 | C3 | A aprovação dos templates (decisão 3) leva tempo e pode ser reprovada. A spec não diz quem submete, já que a WABA é do grupo. | Submeter pela API com o token do grupo, se ele permitir. Senão, o grupo submete. Textos prontos em [textos-fixos.md](../textos-fixos.md). | A confirmar com o grupo quem submete |
-| C9 | A própria spec pede para reconfirmar as regras da janela de 24 h, dos templates e do erro 131049 na documentação do WhatsApp. | Fazer antes do adaptador da Meta e registrar as diferenças na spec. | Adotada |
+| C9 | A própria spec pede para reconfirmar as regras da janela de 24 h, dos templates e do erro 131049 na documentação do WhatsApp. | Fazer antes do adaptador da Meta e registrar as diferenças na spec. | Reconfirmada na documentação da Graph API v27.0, com o resultado em [O que a documentação da Meta confirma](#o-que-a-documentação-da-meta-confirma-c9). Faltou confirmar o corpo do envio de template e os campos de cada tipo de mensagem recebida |
+
+### O que a documentação da Meta confirma (C9)
+
+Consulta à documentação da WhatsApp Cloud API, na Graph API v27.0.
+
+| Assunto | O que a documentação diz | Efeito no desenho |
+| --- | --- | --- |
+| Janela de 24 h | Abre e renova a cada mensagem ou ligação do lead. Fora dela, só template aprovado. | Nenhum. As ligações não chegam ao webhook de mensagens, e a janela continua contada pela última mensagem. |
+| Cobrança | Desde outubro de 2026, o template de utilidade enviado dentro da janela é cobrado. | Nenhum: os templates só saem fora da janela. |
+| Erro 131049 | A Meta não entregou para preservar o engajamento do usuário. Esperar pelo menos 24 h antes de reenviar, sem garantia de entrega. | Marca falhou e não repete. |
+| Erro 131056 | Limite por par de números: 1 mensagem a cada 6 s para o mesmo usuário. | Repete com espera mínima de 6 s. |
+| Erro 130429 | Vazão do número esgotada (80 mensagens por segundo). | Repete. A espera cresce em 4^n segundos, que é a recomendação da Meta. |
+| Erro 131047 | Mais de 24 h desde a última mensagem do lead. | Marca falhou. |
+| Identidade | O BSUID vem em `from_user_id` e em `contacts[].user_id`. Com nome de usuário adotado, `from` e `wa_id` podem faltar. O envio para BSUID usa `recipient` no lugar de `to`. | O adaptador lê os dois e envia por `recipient` quando não há telefone. |
+| Mídia recebida | A URL de download vale 5 minutos, e o id da mídia que chega pelo webhook vale 7 dias. Áudio de voz chega em `audio/ogg; codecs=opus`. | O download para o Spaces acontece assim que a mensagem chega (A8). |
+| Indicador de digitação | Sai junto com a marca de lida, e some na resposta ou depois de 25 s. | Nenhum. |
+| `biz_opaque_callback_data` | Até 512 caracteres, devolvido nos status. | Cabe o id da Mensagem. |
+| Webhook | Sem resposta 200, a Meta repete por até 7 dias, e pode entregar duplicado. | O 500 em erro e o dedupe por `waMessageId` continuam valendo. |
+| Limite fora da janela | É do portfólio, compartilhado entre os números, e começa em 250 usuários por 24 h. | Confirmar o degrau do portfólio antes da etapa 5 (C2). |
+
+Não foi possível confirmar na documentação o corpo do envio de template com parâmetros nomeados e os campos de cada tipo de mensagem recebida (imagem, localização, reação, botão). O adaptador usa o formato conhecido da Cloud API, e o aceite manual confere os dois.
 
 ## Etapa 5 — Painel mínimo, evals e produção
 
@@ -433,6 +454,7 @@ O go-live com leads reais depende de:
 | Cada produto novo chega como roteiro próprio, como o Torre Bela Vista | A ingestão vira trabalho manual por produto, e a pressão para pôr regra de produto no prompt volta | Na Fase 1, o desenvolvimento faz a ingestão de cada produto. O cadastro de produtos com a equipe vem numa fase seguinte (C7). Regra que não cabe nos campos vira campo novo no catálogo, nunca texto no núcleo. |
 | Templates não aprovados até a produção | Confirmação, lembrete e verificação não saem fora da janela | Aceitar no início do piloto: dentro da janela, o agente escreve essas mensagens. |
 | Parecer de LGPD não sai (decisão 7) | O aviso de repasse à incorporadora pode mudar o prompt | O go-live com leads reais espera o parecer. |
+| O teste real da etapa 4 acontece no número de produção | Um erro no staging fala com um número que depois recebe leads | Nenhum anúncio aponta para o número antes do go-live, e o aceite usa só telefones da equipe. Na etapa 5, o webhook do app passa a apontar para a produção. |
 | Uma etapa leva mais que o previsto | Atraso em cascata | Cortar primeiro itens da etapa 5, menos a produção e as evals das regras duras. |
 
 ## Chaves e acessos a pedir ao grupo
@@ -442,7 +464,7 @@ Pedir na etapa 1 um conjunto para staging (necessário na etapa 4) e outro para 
 | Item | Para quê |
 | --- | --- |
 | ID da conta do WhatsApp Business (WABA) | Templates e Conversions API (`whatsapp_business_account_id`) |
-| Phone number ID do número do agente, e um número de teste para staging | Enviar mensagens e o indicador de digitação |
+| Phone number ID do número do agente. Não há número de teste: o número é um só, o de produção | Enviar mensagens e o indicador de digitação |
 | Token de acesso permanente (system user) com permissão de mensagens, de gestão da WABA e da Conversions API | Todas as chamadas à Graph API |
 | App secret do app da Meta | Validar a assinatura `X-Hub-Signature-256` do webhook |
 | Assinatura do webhook: o grupo cadastra a nossa URL de callback e o nosso verify token com o campo `messages` e inscreve o app na WABA | Receber mensagens e status |
