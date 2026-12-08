@@ -25,6 +25,11 @@ const FUSO_PADRAO = 'America/Sao_Paulo';
 
 export interface ContextoTurno {
   agora: { data: string; hora: string; diaSemana: string; fuso: string };
+  /**
+   * Por que o turno roda. Fora de mensagem_lead, o lead não escreveu: é a Thrust que inicia, por
+   * um nudge de conversa parada ou por um envio da visita (confirmação, lembrete ou verificação).
+   */
+  motivoDoTurno: { tipo: MotivoDoTurno; visitaId?: string };
   perfil: PerfilDoTurno['perfil'];
   visitaEmFoco: { id: string; produto: string; dataHora: string } | null;
   /** O nome do perfil do WhatsApp não entra: pode ser um apelido ou o nome de uma loja. */
@@ -89,10 +94,13 @@ const CAMPOS_DADOS = [
   'financiamento',
 ] as const;
 
+export type MotivoDoTurno = 'mensagem_lead' | 'nudge' | 'confirmacao' | 'lembrete' | 'verificacao';
+
 export async function montarContextoTurno(
   db: Cliente | Transacao,
   conversaId: string,
   agora: Date,
+  turn?: { trigger: MotivoDoTurno; visitaId: string | null },
 ): Promise<{ contexto: ContextoTurno; perfil: PerfilDoTurno; leadId: string; produtoAtivoId: string | null }> {
   const conversa = await db.conversas.findUniqueOrThrow({
     where: { id: conversaId },
@@ -157,6 +165,10 @@ export async function montarContextoTurno(
   return {
     contexto: {
       agora: { data: f.data, hora: f.hora, diaSemana: f.diaSemana, fuso },
+      motivoDoTurno: {
+        tipo: turn?.trigger ?? 'mensagem_lead',
+        ...(turn?.visitaId ? { visitaId: turn.visitaId } : {}),
+      },
       perfil: perfil.perfil,
       visitaEmFoco: foco ? { id: foco.id, produto: foco.produto, dataHora: foco.dataHora } : null,
       lead: { nomeCompleto: conversa.lead.nomeCompleto, dados },
