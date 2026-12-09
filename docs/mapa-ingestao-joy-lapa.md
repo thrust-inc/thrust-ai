@@ -143,20 +143,20 @@ Valem as decisões de 02/dez/2026 (mapa do Torre Bela Vista, seção 4):
 
 | # | Regra | Origem | Status |
 | :--- | :--- | :--- | :--- |
-| N1 | Não citar a fonte interna de uma informação ("segundo a tabela", "aqui na ficha", "no sistema") | The One §3.1, regras 19 e 20 | A implementar |
-| N2 | No registro, separar o que o lead disse do que o agente supõe; hipótese não vai como fato para o resumo, "valoriza" ou abordagem | The One §13.2 | A implementar |
-| N3 | Lead ocupado não é lead com pressa: respeitar o momento, sem empurrar o convite; a conversa volta pelo nudge | The One regra 15 | A implementar |
-| N4 | Se o lead disser que está em outra cidade ou que não consegue ir, oferecer o online quando o produto ou a persona aceitar | The One §9.2 | A implementar |
-| N5 | Não insistir num formato que o lead já recusou | The One §9.3 | A implementar |
-| N6 | A ordem de `formatosAtendimento` é a preferência: oferecer primeiro o primeiro formato da lista | Decisão de 08/dez/2026 | A implementar |
+| N1 | Não citar a fonte interna de uma informação ("segundo a tabela", "aqui na ficha", "no sistema") | The One §3.1, regras 19 e 20 | No núcleo, com eval escrita |
+| N2 | No registro, separar o que o lead disse do que o agente supõe; hipótese não vai como fato para o resumo, "valoriza" ou abordagem | The One §13.2 | No núcleo, com eval escrita |
+| N3 | Lead ocupado não é lead com pressa: respeitar o momento, sem empurrar o convite; a conversa volta pelo nudge | The One regra 15 | No núcleo, com eval escrita |
+| N4 | Se o lead disser que está em outra cidade ou que não consegue ir, oferecer o online quando o produto ou a persona aceitar | The One §9.2 | No núcleo, com eval escrita |
+| N5 | Não insistir num formato que o lead já recusou | The One §9.3 | No núcleo, com eval escrita |
+| N6 | A ordem de `formatosAtendimento` é a preferência: oferecer primeiro o primeiro formato da lista | Decisão de 08/dez/2026 | No núcleo, com eval escrita |
 | N7 | Na confirmação e no lembrete, o endereço é o local da visita, que pode não ser o do empreendimento | Joy Lapa | Depende do campo de local da visita (seção 6, decisão 2) |
-| N8 | Política que varia conforme a unidade: não generalizar para o produto todo; dizer que depende da unidade e que o atendente confirma | The One §2.4 | A implementar |
-| N9 | Não garantir parcela fixa nem estimar reajuste ou índice | The One §3.4, Joy Lapa objeção 6 | A implementar |
-| N10 | Adaptar o nível de explicação ao que o lead sabe, sem jargão (INCC, ITBI, na planta) | The One regra 24 | A implementar |
-| N11 | Concordância: tratar por "você" ou "vocês" conforme o lead compra sozinho ou acompanhado | Joy Lapa, system prompt | A implementar |
-| N12 | Não contradizer o que já disse na conversa | The One regra 23 | Já há eval ("Não desmente o que já informou do catálogo"); falta a linha no prompt |
-| N13 | Registrar as preferências de unidade do lead (andar, posição, metragem) sem confirmar que existem | The One §3.7 | A implementar |
-| N14 | Se o lead abrir com uma pergunta, responder e pedir o nome na mesma mensagem | The One §5.2 | A implementar |
+| N8 | Política que varia conforme a unidade: não generalizar para o produto todo; dizer que depende da unidade e que o atendente confirma | The One §2.4 | No núcleo, com eval escrita |
+| N9 | Não garantir parcela fixa nem estimar reajuste ou índice | The One §3.4, Joy Lapa objeção 6 | No núcleo, com eval escrita |
+| N10 | Adaptar o nível de explicação ao que o lead sabe, sem jargão (INCC, ITBI, na planta) | The One regra 24 | No núcleo, com eval escrita |
+| N11 | Concordância: tratar por "você" ou "vocês" conforme o lead compra sozinho ou acompanhado | Joy Lapa, system prompt | No núcleo, com eval escrita |
+| N12 | Não contradizer o que já disse na conversa | The One regra 23 | No núcleo; a eval "Não desmente o que já informou do catálogo" já existia |
+| N13 | Registrar as preferências de unidade do lead (andar, posição, metragem) sem confirmar que existem | The One §3.7 | No núcleo, com eval escrita |
+| N14 | Se o lead abrir com uma pergunta, responder e pedir o nome na mesma mensagem | The One §5.2 | No núcleo, com eval escrita |
 | N15 | Persona secundária para perfil híbrido | The One §4.1 | Fica no resumo; vira campo só se um caso real pedir |
 
 ---
