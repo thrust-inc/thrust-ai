@@ -94,6 +94,7 @@ const CAMPOS_DADOS = [
   'fgtsOuEntrada',
   'quemDecideJunto',
   'financiamento',
+  'possuiImovel',
 ] as const;
 
 export type MotivoDoTurno = 'mensagem_lead' | 'nudge' | 'confirmacao' | 'lembrete' | 'verificacao';

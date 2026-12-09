@@ -36,6 +36,7 @@ export type DadosLeadInformados = Partial<
     | 'fgtsOuEntrada'
     | 'quemDecideJunto'
     | 'financiamento'
+    | 'possuiImovel'
   > & { regioes: string[] }
 >;
 
@@ -254,6 +255,7 @@ export function paraCompatibilidade(
       regioes: [],
       prazoMeses: null,
       financiamento: null,
+      possuiImovel: null,
     };
   }
   const renda = num(d.renda);
@@ -272,6 +274,7 @@ export function paraCompatibilidade(
     regioes: d.regioes,
     prazoMeses: d.prazoMeses,
     financiamento: d.financiamento,
+    possuiImovel: d.possuiImovel,
   };
 }
 

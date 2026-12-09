@@ -26,6 +26,8 @@ export interface DadosParaCompatibilidade {
   regioes: string[];
   prazoMeses: number | null;
   financiamento: string | null;
+  /** O lead disse se tem imóvel próprio; null = não disse. */
+  possuiImovel: boolean | null;
 }
 
 export interface ProdutoParaCompatibilidade {
@@ -39,7 +41,7 @@ export interface ProdutoParaCompatibilidade {
   categorias: CategoriaParaEnquadrar[];
 }
 
-export type RequisitoQualificacao = 'renda' | 'uso' | 'regiao' | 'prazo' | 'financiamento';
+export type RequisitoQualificacao = 'renda' | 'uso' | 'regiao' | 'prazo' | 'financiamento' | 'imovelProprio';
 
 export interface Compatibilidade {
   resultado: 'compativel' | 'incompleto' | 'incompativel';
@@ -68,6 +70,7 @@ export function avaliarCompatibilidade(
     regiao: d.regioes.length > 0,
     prazo: d.prazoMeses !== null,
     financiamento: d.financiamento !== null,
+    imovelProprio: d.possuiImovel !== null,
   };
   const valorDoCampo: Partial<Record<CampoQualificacao, string | null>> = {
     objetivo: d.finalidade,
@@ -77,6 +80,7 @@ export function avaliarCompatibilidade(
   const exigidos = [
     ...p.criterios.obrigatorios,
     ...p.criterios.condicionais.filter((c) => valorDoCampo[c.quando.campo] === c.quando.valor).map((c) => c.campo),
+    ...(p.criterios.semImovelProprio ? (['imovelProprio'] as const) : []),
   ];
   const camposFaltando = [...new Set(exigidos)].filter((c) => !informado[c]);
 
@@ -116,6 +120,7 @@ export function avaliarCompatibilidade(
     if (aceitos.size > 0 && d.financiamento !== null && d.formaPagamento !== 'a_vista') {
       if (!aceitos.has(normalizar(d.financiamento))) return 'financiamento';
     }
+    if (p.criterios.semImovelProprio && d.possuiImovel === true) return 'imovelProprio';
     return null;
   })();
 

@@ -1028,6 +1028,7 @@ model DadosLead {
   fgtsOuEntrada   String? // A23
   quemDecideJunto String?
   financiamento   String?
+  possuiImovel    Boolean? // tem imóvel próprio; só reprova no produto com criteriosQualificacao.semImovelProprio
   createdAt       DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime        @updatedAt @db.Timestamptz(3)
 

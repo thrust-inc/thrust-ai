@@ -23,12 +23,15 @@ export const CAMPOS_QUALIFICACAO = [
   'regiao',
   'prazo',
   'financiamento',
+  'imovelProprio',
 ] as const;
 export type CampoQualificacao = (typeof CAMPOS_QUALIFICACAO)[number];
 
 export interface CriteriosQualificacao {
   obrigatorios: CampoQualificacao[];
   condicionais: { campo: CampoQualificacao; quando: { campo: CampoQualificacao; valor: string } }[];
+  /** O lead não pode ter imóvel próprio (regra do programa, como no Joy Lapa): torna a pergunta obrigatória. */
+  semImovelProprio?: true;
 }
 
 export interface FaixaRenda {
@@ -286,7 +289,10 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       const de = m ? campo(m[1], `${o}.quando`) : null;
       return alvo && de && m ? [{ campo: alvo, quando: { campo: de, valor: m[2]! } }] : [];
     });
-    return { obrigatorios, condicionais };
+    if (v.semImovelProprio !== undefined && typeof v.semImovelProprio !== 'boolean') {
+      problemas.push(`${onde}.semImovelProprio: use true ou false`);
+    }
+    return { obrigatorios, condicionais, ...(v.semImovelProprio === true ? { semImovelProprio: true as const } : {}) };
   }
 
   function lerFaixa(f: Obj, onde: string): FaixaRenda {

@@ -116,6 +116,7 @@ export async function consultarPrecoPlanta(
     regiao: dados.regioes.length > 0,
     prazo: dados.prazoMeses !== null,
     financiamento: dados.financiamento !== null,
+    imovelProprio: dados.possuiImovel !== null,
   };
   const exigidos = new Set(produto.precoPlantaExige as CampoQualificacao[]);
   if (precisaRenda) exigidos.add('faixaRenda');
