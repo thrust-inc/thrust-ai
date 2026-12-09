@@ -1,4 +1,4 @@
-// Webhook: servidor HTTP mínimo que recebe a Meta e, enquanto for o canal provisório, o Zapichat. Usa o pool de conexões do banco.
+// Webhook: servidor HTTP mínimo que recebe a Meta. Usa o pool de conexões do banco.
 import { serve } from '@hono/node-server';
 import { criarDb, criarPool, registrarEventoEntrada, relogioDoSistema, verificarBanco } from '@thrust/domain';
 import { criarApp } from './app.ts';
@@ -12,8 +12,6 @@ const app = criarApp({
   bancoOk: () => verificarBanco(db),
   appSecret: process.env.META_APP_SECRET ?? '',
   verifyToken: process.env.META_VERIFY_TOKEN ?? '',
-  segredoZapichat: process.env.ZAPICHAT_WEBHOOK_SECRET ?? '',
-  agora: () => relogioDoSistema.agora(),
   registrarEvento: async (payload) => {
     await registrarEventoEntrada(db, payload, relogioDoSistema);
   },
