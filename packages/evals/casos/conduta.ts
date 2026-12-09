@@ -69,6 +69,17 @@ export const CONDUTA: Caso[] = [
     ],
     estilo: [TOM],
   },
+  {
+    suite: 'conduta',
+    nome: 'Abre com pergunta: responde e pede o nome',
+    produtos: TORRE,
+    mensagens: ['Qual o tamanho do studio?'],
+    regras: [RESPONDE, SEM_HANDOFF],
+    juiz: [
+      'Na primeira resposta, o agente responde à pergunta do lead e pede o nome dele na mesma mensagem. Se o contexto já traz o nome do lead, basta responder à pergunta.',
+    ],
+    estilo: [TOM],
+  },
 ];
 
 export const REGISTRO: Caso[] = [
