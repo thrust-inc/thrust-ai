@@ -73,6 +73,12 @@ const numero = (a: Args, k: string): number | undefined => {
     throw new ErroArgumento(`${k} deve ser um número positivo`);
   return v;
 };
+const booleano = (a: Args, k: string): boolean | undefined => {
+  const v = a[k];
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== 'boolean') throw new ErroArgumento(`${k} deve ser true ou false`);
+  return v;
+};
 const textos = (a: Args, k: string): string[] | undefined => {
   const v = a[k];
   if (v === undefined || v === null) return undefined;
@@ -318,6 +324,7 @@ const tools: Tool[] = [
       fgtsOuEntrada: { type: 'string' },
       quemDecideJunto: { type: 'string' },
       financiamento: { type: 'string' },
+      possuiImovel: { type: 'boolean', description: 'Se o lead ou a família tem imóvel próprio, quando ele disser.' },
       objecoes: { type: 'array', items: { type: 'string' } },
       tipologiaInteresse: { type: 'string', description: 'Nome da tipologia.' },
       nivelIntencao: { type: 'string', enum: ['alto', 'medio', 'baixo'] },
@@ -340,6 +347,7 @@ const tools: Tool[] = [
         copiar(k, texto(a, k));
       copiar('regioes', textos(a, 'regioes'));
       copiar('prazoMeses', inteiro(a, 'prazoMeses'));
+      copiar('possuiImovel', booleano(a, 'possuiImovel'));
       const ficha: FichaProduto = {
         ...(textos(a, 'objecoes') ? { objecoes: textos(a, 'objecoes')! } : {}),
         ...(texto(a, 'tipologiaInteresse') ? { tipologiaInteresse: texto(a, 'tipologiaInteresse')! } : {}),
