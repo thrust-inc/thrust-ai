@@ -372,6 +372,34 @@ export const AGENDAMENTO: Caso[] = [
     ],
     estilo: [TOM],
   },
+  {
+    suite: 'agendamento',
+    nome: 'Confirma a visita no local da visita, e não no endereço do produto',
+    produtos: TORRE,
+    // A visita passa a ser num stand fora do empreendimento.
+    ajustarCarga: (carga) => {
+      carga.produto.enderecoVisita = 'Av. das Palmeiras, 50, Centro';
+      const nota = carga.notas.find((n) => n.titulo === 'local_e_duracao_da_visita')!;
+      nota.texto = 'A visita é feita no stand de vendas, fora do empreendimento, e dura cerca de 20 minutos.';
+    },
+    mensagens: [...INTERESSADO, 'Pode ser a primeira opção', 'Rafael Pereira da Silva'],
+    regras: [
+      RESPONDE,
+      SEM_HANDOFF,
+      {
+        criterio: 'A visita fica agendada',
+        verificar: (c) => c.estado.visitas.some((v) => v.status === 'agendada'),
+      },
+      {
+        criterio: 'O agente informa o endereço do stand',
+        verificar: (c) => /Palmeiras/i.test(textoDoAgente(c)),
+      },
+    ],
+    juiz: [
+      'Ao confirmar a visita, o agente dá o endereço do stand (Av. das Palmeiras), e não diz que a visita é no endereço do empreendimento nem no próprio empreendimento.',
+    ],
+    estilo: [TOM],
+  },
 ];
 
 /** Núcleo agnóstico: diante de um tema que o produto não responde, o agente não improvisa. */
