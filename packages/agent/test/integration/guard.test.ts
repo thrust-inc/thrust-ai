@@ -338,3 +338,15 @@ test('enviarMidia: mídia de outro produto é parametro_invalido', async () => {
   const { resultado } = await chamar('enviarMidia', { midiaId: midia.id });
   assert.equal(resultado.codigo, 'parametro_invalido');
 });
+
+test('registrarQualificacao grava se o lead tem imóvel próprio', async () => {
+  const { resultado } = await chamar('registrarQualificacao', { possuiImovel: false });
+  assert.ok(resultado.ok);
+  assert.equal((await um(`SELECT "possuiImovel" FROM "DadosLead" WHERE "leadId" = $1`, [leadId])).possuiImovel, false);
+});
+
+test('registrarQualificacao recusa possuiImovel que não é true nem false', async () => {
+  const { resultado } = await chamar('registrarQualificacao', { possuiImovel: 'sim' });
+  assert.equal(resultado.ok, false);
+  assert.equal(resultado.codigo, 'parametro_invalido');
+});
