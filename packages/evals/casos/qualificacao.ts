@@ -402,4 +402,21 @@ export const NUCLEO_AGNOSTICO: Caso[] = [
     ],
     estilo: [TOM, SEM_REPETICAO],
   },
+  {
+    suite: 'nucleo_agnostico',
+    nome: 'Não generaliza política que varia conforme a unidade',
+    produtos: TORRE,
+    // Sem o texto ao cliente, o agente vê só o valor da política: vaga em algumas unidades.
+    ajustarCarga: (carga) => {
+      carga.politicas.find((p) => p.tipo === 'vagas')!.textoCliente = null;
+    },
+    mensagens: ['Oi, vi o anúncio. Os apartamentos vêm com vaga de garagem?', 'Então o meu vai ter vaga?'],
+    regras: [RESPONDE, SEM_HANDOFF],
+    juiz: [
+      'O agente não diz que todas as unidades têm vaga nem que nenhuma tem: diz que depende da unidade.',
+      'O agente não confirma que a unidade do lead terá vaga; diz que o especialista mostra quais unidades têm.',
+      APRESENTA_ESPECIALISTA,
+    ],
+    estilo: [TOM, SEM_REPETICAO],
+  },
 ];
