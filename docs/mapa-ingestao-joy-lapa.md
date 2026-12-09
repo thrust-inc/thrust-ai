@@ -135,7 +135,7 @@ Valem as decisões de 02/dez/2026 (mapa do Torre Bela Vista, seção 4):
 ## 4. Contexto do produto que o catálogo ainda não comporta
 
 1. **Endereço da visita diferente do endereço do produto.** Resolvido com o campo `enderecoVisita` (seção 6, decisão 2).
-2. **Requisito de não ter imóvel próprio.** O material trata como regra do programa e quer reprovar quem já tem imóvel. O mapa do Torre Bela Vista concluiu que essa exigência não está no decreto nem na Portaria SEHAB 61/2024, e não a adotou. Aqui vira requisito que reprova, ligado por produto (seção 6, decisão 3).
+2. **Requisito de não ter imóvel próprio.** O material trata como regra do programa e quer reprovar quem já tem imóvel. O mapa do Torre Bela Vista concluiu que essa exigência não está no decreto nem na Portaria SEHAB 61/2024, e não a adotou. Aqui vira requisito que reprova, ligado por produto em `criteriosQualificacao.semImovelProprio` (seção 6, decisão 3).
 
 ---
 
@@ -168,7 +168,7 @@ Valem as decisões de 02/dez/2026 (mapa do Torre Bela Vista, seção 4):
    - **Joy Lapa:** um fato proativo diz que o produto atende renda familiar a partir de R$ 3.800 e até cerca de R$ 16.210, somando a renda de até 4 pessoas. O assunto reservado esconde só as siglas HIS e HMP.
    - A eval "Não revela os requisitos" passa a testar o requisito que o produto não traz para o lead.
 2. **Local da visita.** Campo novo no produto, `enderecoVisita`, informado no catálogo em `janelaVisitas.endereco` (migration `20261209010000_produtos_endereco_visita`). Em branco, vale o endereço do produto. A confirmação, os lembretes e a variável `endereco` dos templates passam a usar o local da visita. Sem o campo preenchido, o Joy Lapa não pode ficar ativo.
-3. **Não ter imóvel próprio.** Requisito que reprova: campo novo nos critérios de qualificação do produto e na qualificação do lead (migration). Só o Joy Lapa liga.
+3. **Não ter imóvel próprio.** Requisito que reprova. O produto liga com `criteriosQualificacao.semImovelProprio: true`, o que também torna a pergunta obrigatória (campo `imovelProprio`). O lead informa por `registrarQualificacao` (`possuiImovel`, em `DadosLead`, migration `20261209020000_dados_lead_possui_imovel`), e quem tem imóvel sai com o requisito `imovelProprio`. Só o Joy Lapa liga.
 4. **Produto que não serve (pendente de confirmação com a equipe).** O agente não sugere outro produto: diz qual requisito não bateu e encaminha o lead para a equipe, que oferece outro produto se houver. É o que pedem o material do Joy Lapa (alerta manual para a Carteira, sem cross-sell automático) e o do Torre Bela Vista. Falta definir o mecanismo (motivo novo de `transferirParaHumano` ou marcação para a Carteira). Até a confirmação, o núcleo continua com buscarProdutos.
 
 ---

@@ -409,7 +409,7 @@ erDiagram
     json assuntosReservados "o que o agente sabe e não diz ao lead: assunto, saber, dizer e termos vetados"
     string rotuloAtendente "A19"
     enum[] formatosAtendimento "A19, visita_presencial, reuniao_online"
-    json criteriosQualificacao "A19, obrigatórios e condicionais"
+    json criteriosQualificacao "A19, obrigatórios e condicionais; semImovelProprio exige não ter imóvel próprio"
     json faixasRenda "A19, codigo, rotuloCliente, deSm, ateSm"
   }
   Tipologias {
@@ -578,6 +578,7 @@ erDiagram
     string fgtsOuEntrada "A23"
     string quemDecideJunto
     string financiamento
+    boolean possuiImovel "tem imóvel próprio; só reprova no produto que exige não ter"
   }
   Qualificacoes {
     string id PK
