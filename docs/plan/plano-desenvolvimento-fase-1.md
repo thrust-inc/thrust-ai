@@ -10,7 +10,7 @@ Os alertas por e-mail ficam fora da Fase 1. A equipe fica sabendo de handoffs e 
 
 ## Lacunas da spec
 
-A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela Vista acrescentou mais 7 (A19 a A23, B9 e C11), e a etapa 3 acrescentou a A24 e a A25, as evals, a A26 e a A27, e uma conversa manual com o agente, a A28. A revisão do catálogo e do contexto acrescentou a A29 e a A30, na etapa 3B, e a revisão do papel da persona, a A31. A entrada do Zapichat como canal provisório acrescentou a A32 e a C12, e a ingestão do Joy Lapa, a A33, a A34 e a A35. As de schema (A19, A20, A23) entraram na migration inicial. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
+A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela Vista acrescentou mais 7 (A19 a A23, B9 e C11), e a etapa 3 acrescentou a A24 e a A25, as evals, a A26 e a A27, e uma conversa manual com o agente, a A28. A revisão do catálogo e do contexto acrescentou a A29 e a A30, na etapa 3B, e a revisão do papel da persona, a A31. A entrada do Zapichat como canal provisório acrescentou a A32 e a C12, e a ingestão do Joy Lapa, a A33 a A36. As de schema (A19, A20, A23) entraram na migration inicial. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
 
 - **A (32 lacunas): regras técnicas incompletas ou contraditórias.** A resolução está adotada e entra no código. Quem discordar deve avisar antes da etapa.
 - **B (9 lacunas): produto e operação do painel.** A proposta precisa ser confirmada com quem está indicado na coluna Status.
@@ -377,7 +377,8 @@ O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no 
 **2. Produto**
 
 - [x] Local da visita (A33): `Produtos.enderecoVisita`, no catálogo em `janelaVisitas.endereco`, vale no agendamento, nos templates e no resumo do produto. O núcleo diz o endereço que `agendarVisita` devolve.
-- [x] Não ter imóvel próprio (A34): `criteriosQualificacao.semImovelProprio` no produto e `DadosLead.possuiImovel` no lead. No produto que exige, a pergunta é obrigatória e quem tem imóvel é desqualificado com o requisito `imovelProprio`.
+- [x] Não ter imóvel próprio (A34): `criteriosQualificacao.semImovelProprio` no produto e `DadosLead.possuiImovel` no lead. No produto que exige, a pergunta é obrigatória, e quem tem imóvel não atende ao requisito `imovelProprio`.
+- [x] Requisito contornável (A36): por padrão, o requisito que não bate deixa a qualificação em andamento, sem marcação, e o agente tenta o contorno uma vez (compor renda, prazo flexível, região como preferência). O produto declara os impeditivos em `criteriosQualificacao.impeditivos`, que desqualificam na hora; o agente fecha os outros com `semContorno` em `registrarQualificacao`. A renda vira dois requisitos, `rendaAbaixoDoMinimo` e `rendaAcimaDoTeto`. O Joy Lapa declara uso, renda acima do teto e imóvel próprio como impeditivos.
 - [x] Catálogo do Joy Lapa (`joy-lapa.json`): nove tipologias por planta, área e categoria (Tabela V04), três faixas de renda só para moradia, faixa de renda obrigatória também à vista, visita só presencial no stand, cinco personas e a padrão. Passa no gate de produto completo sem avisos.
 - [x] Evals do Joy Lapa: renda atendida sem as siglas, imóvel próprio, visita no stand e temporada.
 
@@ -394,6 +395,7 @@ O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no 
 | --- | --- | --- | --- |
 | A33 | O agendamento, os templates de confirmação e lembrete e o resumo do produto usam o endereço do produto. No Joy Lapa, a visita é no stand, em outro endereço, e o lead iria para a obra. | Campo `enderecoVisita` no produto. Em branco, vale o endereço do produto. | Resolvida, com testes de integração |
 | A34 | O material do Joy Lapa reprova quem já tem imóvel próprio, e a compatibilidade não tinha esse dado. | Exigência por produto em `criteriosQualificacao.semImovelProprio`, dado do lead em `DadosLead.possuiImovel` e requisito `imovelProprio`. Nos outros produtos, ter imóvel não reprova nem é perguntado. | Resolvida, com testes de integração |
+| A36 | Um requisito que não batia desqualificava o lead no mesmo turno, e o núcleo mandava buscar outro produto. O lead com renda abaixo do mínimo saía do Joy Lapa antes de ouvir que podia compor renda. | O requisito é contornável por padrão; o produto declara os impeditivos. O contornável deixa a qualificação em andamento até o lead dizer que não tem contorno (`semContorno`). | Adotada, sem confirmação pelas evals |
 | A35 | O núcleo proibia revelar os requisitos do produto. O Torre Bela Vista pede para esconder as faixas, e o Joy Lapa pede para dizer ao lead as rendas atendidas. | O produto decide: o que ele traz ao lead num fato ou numa política o agente diz; o resto é interno. | Adotada, sem confirmação pelas evals |
 
 ## Etapa 4 — WhatsApp real, mídia e Agendador
