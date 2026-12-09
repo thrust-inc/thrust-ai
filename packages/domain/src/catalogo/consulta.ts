@@ -33,6 +33,8 @@ export interface ResumoProduto {
     bairro: string | null;
     cidade: string | null;
     uf: string | null;
+    /** Onde a visita acontece, quando não é no endereço do produto; null, no endereço do produto. */
+    enderecoVisita: string | null;
     estagioObra: string | null;
     rotuloAtendente: string;
     formatosAtendimento: string[];
@@ -204,6 +206,7 @@ export async function consultarProduto(
       bairro: produto.bairro,
       cidade: produto.cidade,
       uf: produto.uf,
+      enderecoVisita: produto.enderecoVisita,
       estagioObra: produto.estagioObra,
       rotuloAtendente: produto.rotuloAtendente ?? 'especialista',
       formatosAtendimento: produto.formatosAtendimento,

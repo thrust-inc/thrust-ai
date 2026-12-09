@@ -52,6 +52,8 @@ export interface CargaProduto {
     bairro: string | null;
     cidade: string | null;
     uf: string | null;
+    /** Onde a visita acontece, quando não é no endereço do produto. */
+    enderecoVisita: string | null;
     fusoHorario: string;
     estagioObra: EstagioObra | null;
     rotuloAtendente: string | null;
@@ -225,6 +227,7 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     bairro: texto(endereco, 'bairro', 'produto.endereco'),
     cidade: texto(endereco, 'cidade', 'produto.endereco'),
     uf: texto(endereco, 'uf', 'produto.endereco'),
+    enderecoVisita: ehObj(p.janelaVisitas) ? texto(p.janelaVisitas, 'endereco', 'produto.janelaVisitas') : null,
     fusoHorario: texto(p, 'fusoHorario', 'produto') ?? 'America/Sao_Paulo',
     estagioObra: valorDe(EstagioObra, p.situacaoObra, 'produto.situacaoObra'),
     rotuloAtendente: texto(p, 'rotuloAtendente', 'produto'),

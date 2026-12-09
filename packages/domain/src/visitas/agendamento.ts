@@ -130,7 +130,8 @@ export async function agendarVisita(
     visitaId: visita.id,
     dataHora: f.iso,
     diaSemana: f.diaSemana,
-    endereco: [produto.endereco, produto.bairro, produto.cidade].filter(Boolean).join(', ') || null,
+    endereco:
+      produto.enderecoVisita ?? ([produto.endereco, produto.bairro, produto.cidade].filter(Boolean).join(', ') || null),
   };
 }
 

@@ -739,6 +739,7 @@ model Produtos {
   bairro                String?
   cidade                String?
   uf                    String?
+  enderecoVisita        String? // onde a visita acontece, quando não é no endereço do produto (stand, central de vendas)
   latitude              Decimal?             @db.Decimal(9, 6)
   longitude             Decimal?             @db.Decimal(9, 6)
   fusoHorario           String               @default("America/Sao_Paulo")

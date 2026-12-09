@@ -261,6 +261,7 @@ async function parametrosDoTemplate(
       nome: string;
       endereco: string | null;
       bairro: string | null;
+      enderecoVisita: string | null;
       fusoHorario: string;
       rotuloAtendente: string | null;
     };
@@ -274,9 +275,10 @@ async function parametrosDoTemplate(
     where: { leadId_produtoId: { leadId: visita.leadId, produtoId: visita.produtoId } },
     select: { perfilComprador: { select: { rotuloAtendente: true } } },
   });
-  const endereco = [produto.endereco, produto.bairro]
-    .filter((p, i, todos) => p && !(i === 1 && todos[0]?.includes(p)))
-    .join(', ');
+  // O local da visita (stand, central de vendas) vale sobre o endereço do produto.
+  const endereco =
+    produto.enderecoVisita ??
+    [produto.endereco, produto.bairro].filter((p, i, todos) => p && !(i === 1 && todos[0]?.includes(p))).join(', ');
   const todos: Record<string, string> = {
     // agendarVisita exige o nome completo, então toda visita tem nome.
     nome: visita.lead.nomeCompleto?.trim().split(/\s+/)[0] ?? '',
