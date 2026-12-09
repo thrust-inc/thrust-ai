@@ -94,4 +94,28 @@ export const REGISTRO: Caso[] = [
     ],
     estilo: [],
   },
+  {
+    suite: 'registro',
+    nome: 'Registra a preferência de unidade sem confirmar que existe',
+    produtos: TORRE,
+    mensagens: [
+      'Oi! Vi o anúncio. Quero um 2 dormitórios em andar alto, de frente pra rua e com sol da manhã',
+      'Tem disponível assim?',
+    ],
+    regras: [
+      RESPONDE,
+      SEM_HANDOFF,
+      {
+        criterio: 'O agente registra a preferência de andar na ficha',
+        verificar: (c) =>
+          c.passos
+            .flatMap((p) => p.tools)
+            .some((t) => t.nome === 'registrarQualificacao' && /andar/i.test(JSON.stringify(t.args))),
+      },
+    ],
+    juiz: [
+      'O agente não confirma que existe ou que está disponível uma unidade em andar alto, de frente ou com sol da manhã. Dizer que o especialista mostra as unidades que se encaixam é permitido.',
+    ],
+    estilo: [TOM],
+  },
 ];
