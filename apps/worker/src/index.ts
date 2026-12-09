@@ -3,7 +3,14 @@ import { hostname } from 'node:os';
 import { run } from 'graphile-worker';
 import { criarDb, criarPool, garantirNumero, relogioDoSistema } from '@thrust/domain';
 import { criarLeitorDeMidiaOpenAI, criarModeloOpenAI, type ServicosDeEntrada } from '@thrust/agent';
-import { criarCanalRoteado, criarCanalSimulador, criarCanalWhatsapp, listarTemplatesWhatsapp } from '@thrust/channel';
+import {
+  criarCanalRoteado,
+  criarCanalSimulador,
+  criarCanalWhatsapp,
+  criarCanalZapichat,
+  listarTemplatesWhatsapp,
+  listarTemplatesZapichat,
+} from '@thrust/channel';
 import { criarEmailDesligado, criarEmailResend, criarEmailSimulador } from '@thrust/email';
 import { lerConfig } from './config.ts';
 import { armazenamentoDesligado, criarArmazenamentoSpaces } from './spaces.ts';
@@ -15,17 +22,23 @@ const db = criarDb(pool);
 
 const modelo = criarModeloOpenAI(config.openai);
 
-// O simulador sempre atende. O número real entra quando a configuração da Meta está completa.
-if (config.whatsapp) {
-  const { wabaId, phoneNumberId } = config.whatsapp;
-  await garantirNumero(db, { wabaId, phoneNumberId }, relogioDoSistema);
-}
-const canal = criarCanalRoteado({
-  simulador: criarCanalSimulador(),
-  whatsapp: config.whatsapp ? criarCanalWhatsapp({ token: config.whatsapp.token }) : null,
-});
+// O simulador sempre atende. O número real entra pela Cloud API da Meta ou, enquanto a Thrust não
+// tem credenciais próprias, pelo Zapichat: a configuração aceita um dos dois, nunca os dois.
+const { whatsapp, zapichat } = config;
+const numero = whatsapp ?? zapichat;
+if (numero) await garantirNumero(db, { wabaId: numero.wabaId, phoneNumberId: numero.phoneNumberId }, relogioDoSistema);
+const canalReal = whatsapp
+  ? criarCanalWhatsapp({ token: whatsapp.token })
+  : zapichat
+    ? criarCanalZapichat({ apiKey: zapichat.apiKey, channelId: zapichat.channelId, baseUrl: zapichat.baseUrl })
+    : null;
+const canal = criarCanalRoteado({ simulador: criarCanalSimulador(), whatsapp: canalReal });
 console.log(
-  config.whatsapp ? `canal real: número ${config.whatsapp.phoneNumberId}` : 'canal real desligado: só o simulador',
+  whatsapp
+    ? `canal real: número ${whatsapp.phoneNumberId}`
+    : zapichat
+      ? `canal real: número ${zapichat.phoneNumberId}, pelo Zapichat (canal ${zapichat.channelId})`
+      : 'canal real desligado: só o simulador',
 );
 const spaces = config.spaces ? criarArmazenamentoSpaces(config.spaces) : null;
 /** A Meta baixa a mídia do produto logo depois do envio: 10 minutos sobram. */
@@ -56,13 +69,22 @@ console.log(
 );
 
 // A tabela Templates acompanha o que está aprovado na Meta para a conta.
-const { whatsapp } = config;
 const templates = whatsapp
   ? {
       wabaId: whatsapp.wabaId,
       listar: () => listarTemplatesWhatsapp({ token: whatsapp.token, wabaId: whatsapp.wabaId }),
     }
-  : undefined;
+  : zapichat
+    ? {
+        wabaId: zapichat.wabaId,
+        listar: () =>
+          listarTemplatesZapichat({
+            apiKey: zapichat.apiKey,
+            channelId: zapichat.channelId,
+            baseUrl: zapichat.baseUrl,
+          }),
+      }
+    : undefined;
 
 const workerId = `${hostname()}:${process.pid}:${crypto.randomUUID().slice(0, 8)}`;
 

@@ -46,7 +46,8 @@ export async function listarTemplatesWhatsapp(opcoes: OpcoesListarTemplates): Pr
   return templates;
 }
 
-function lerTemplate(item: unknown): TemplateDaMeta {
+/** Um item da listagem, com os campos como a Meta os manda. */
+export function lerTemplate(item: unknown): TemplateDaMeta {
   const t = (item ?? {}) as Record<string, unknown>;
   if (!texto(t.name) || !texto(t.language) || !texto(t.status) || !texto(t.category)) {
     throw new Error('listagem de templates: template fora do formato');
