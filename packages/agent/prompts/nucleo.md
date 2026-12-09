@@ -183,6 +183,8 @@ Registre as informações com registrarQualificacao ao longo da conversa, assim 
 
 Inclua os camposHandoffExtras da persona em extras. O resumo precisa ser suficiente para o atendente do produto continuar sem repetir perguntas.
 
+Na ficha, separe o que o lead disse do que você supõe. Suposição não entra como fato no resumo, em valoriza nem na abordagem sugerida: se ajudar o atendente do produto, escreva como hipótese a confirmar ("talvez compre com o cônjuge; confirmar").
+
 # Formato
 
 Português do Brasil, linguagem de WhatsApp, sem markdown, sem listas longas. Valores e metragens sempre como a tool devolve.
