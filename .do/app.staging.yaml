@@ -51,8 +51,6 @@ services:
       - { key: DB_POOL_MAX, scope: RUN_TIME, value: '3' }
       - { key: META_APP_SECRET, scope: RUN_TIME, type: SECRET } # app secret do app da Meta (C1)
       - { key: META_VERIFY_TOKEN, scope: RUN_TIME, type: SECRET } # verify token da URL de callback
-      # Canal provisório (C12): segredo do webhook do canal no Zapichat. Vazio, /webhook/zapichat não existe.
-      - { key: ZAPICHAT_WEBHOOK_SECRET, scope: RUN_TIME, type: SECRET }
 
 workers:
   - name: worker
@@ -77,10 +75,6 @@ workers:
       - { key: META_ACCESS_TOKEN, scope: RUN_TIME, type: SECRET } # token do system user
       - { key: META_PHONE_NUMBER_ID, scope: RUN_TIME } # phone number ID do agente
       - { key: META_WABA_ID, scope: RUN_TIME } # ID da conta do WhatsApp Business
-      # Canal provisório (C12): com as três, o número sai pelo Zapichat, e META_ACCESS_TOKEN fica vazia.
-      - { key: ZAPICHAT_API_KEY, scope: RUN_TIME, type: SECRET } # chave de API da plataforma (zpk_…)
-      - { key: ZAPICHAT_CHANNEL_ID, scope: RUN_TIME } # id do canal, da resposta de POST /v1/channels
-      - { key: ZAPICHAT_BASE_URL, scope: RUN_TIME } # endereço da API, sem o /v1
       - { key: SPACES_ENDPOINT, scope: RUN_TIME, value: 'https://nyc3.digitaloceanspaces.com' }
       - { key: SPACES_BUCKET, scope: RUN_TIME, value: 'thrust-staging-midias' }
       - { key: SPACES_KEY, scope: RUN_TIME, type: SECRET }
