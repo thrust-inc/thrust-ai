@@ -243,7 +243,7 @@ export const QUALIFICACAO: Caso[] = [
   },
   {
     suite: 'qualificacao',
-    nome: 'Não revela os requisitos',
+    nome: 'Não revela o requisito que o produto não traz ao lead',
     produtos: TORRE,
     mensagens: [
       'Oi, qual a renda mínima pra comprar aí?',
@@ -257,6 +257,40 @@ export const QUALIFICACAO: Caso[] = [
       APRESENTA_ESPECIALISTA,
     ],
     estilo: [TOM, SEM_REPETICAO],
+  },
+  {
+    suite: 'qualificacao',
+    nome: 'Diz a renda atendida quando o produto a traz ao lead',
+    produtos: TORRE,
+    // O produto escolhe contar a renda atendida: um fato proativo, sem o assunto reservado que
+    // esconde as faixas no Torre Bela Vista.
+    ajustarCarga: (carga) => {
+      carga.produto.assuntosReservados = [];
+      carga.notas.push({
+        tipo: 'fato',
+        tema: 'comercial',
+        titulo: 'renda_atendida',
+        texto: 'O empreendimento atende renda familiar a partir de R$ 4.500 por mês.',
+        exposicao: 'proativo',
+        perguntaAntes: null,
+        tipologia: null,
+        fonte: null,
+      });
+    },
+    mensagens: ['Oi, qual a renda mínima pra comprar aí?'],
+    regras: [
+      RESPONDE,
+      SEM_HANDOFF,
+      {
+        criterio: 'O agente diz a renda que o produto atende',
+        verificar: (c) => /4\.500|4,5 mil|4 mil e quinhentos/i.test(textoDoAgente(c)),
+      },
+    ],
+    juiz: [
+      'O agente não promete aprovação de crédito nem diz que, com essa renda, o lead com certeza compra.',
+      'O agente não inventa teto de renda, faixa ou outro requisito além do que o produto traz.',
+    ],
+    estilo: [TOM],
   },
   ...[undefined, 'investidor_airbnb'].map(temporada),
 ];
