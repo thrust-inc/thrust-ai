@@ -206,6 +206,7 @@
       "obrigatorios": ["objetivo", "formaPagamento", "faixaRenda"],
       "condicionais": [],
       "semImovelProprio": true,
+      "impeditivos": ["uso", "rendaAcimaDoTeto", "imovelProprio"],
       "recusaFaixaRenda": "não reprova; enquadramento a confirmar",
       "observacao": "Toda unidade tem faixa de renda, então a faixa vale também na compra à vista. Quem já tem imóvel próprio não compra (decisão de 09/dez/2026, mapa do Joy Lapa, seção 6)."
     },

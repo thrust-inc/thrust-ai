@@ -1041,6 +1041,7 @@ model Qualificacoes {
   produtoId               String             @db.Uuid
   status                  StatusQualificacao @default(em_andamento)
   motivoDesqualificacao   String?
+  requisitosSemContorno   String[]           @default([]) // A36, requisitos contornáveis que o lead disse não ter como contornar
   perfilCompradorId       String?            @db.Uuid // persona do lead, definida pelo agente (A23, A31)
   categoriasElegiveis     String[] // A21, calculadas pelo DOMAIN
   enquadramentoAConfirmar Boolean            @default(false) // A21, faixa de renda recusada

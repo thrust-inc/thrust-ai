@@ -1,5 +1,5 @@
 // Catálogo de produtos: carga pelo script de import (C7).
-export { lerArquivoProduto, ErroArquivoProduto, CAMPOS_QUALIFICACAO } from './arquivo.ts';
+export { lerArquivoProduto, ErroArquivoProduto, CAMPOS_QUALIFICACAO, REQUISITOS_QUALIFICACAO } from './arquivo.ts';
 export { importarProduto } from './importar.ts';
 export { avaliarProdutoCompleto, ErroProdutoIncompleto } from './completo.ts';
 export type { ProdutoCompleto } from './completo.ts';
@@ -9,6 +9,7 @@ export type {
   CampoQualificacao,
   FaixaRenda,
   InstrucoesPorPolitica,
+  RequisitoQualificacao,
 } from './arquivo.ts';
 export { consultarProduto } from './consulta.ts';
 export type { ItemProduto, ResumoProduto, ResultadoConsulta } from './consulta.ts';

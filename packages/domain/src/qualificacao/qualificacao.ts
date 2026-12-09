@@ -7,7 +7,7 @@
 import type { Cliente, Relogio, Transacao } from '../base/index.ts';
 import { registrarEvento } from '../auditoria/index.ts';
 import { concederAcesso, registrarEventoMeta } from '../efeitos/index.ts';
-import type { CriteriosQualificacao } from '../catalogo/index.ts';
+import type { CriteriosQualificacao, RequisitoQualificacao } from '../catalogo/index.ts';
 import type { Prisma } from '../generated/prisma/client.ts';
 import type { SinalInteresse, StatusQualificacao } from '../generated/prisma/enums.ts';
 import {
@@ -47,10 +47,13 @@ export interface QualificacaoCalculada {
   marcacaoRemovida: boolean;
 }
 
-/** Grava os dados do lead e recalcula todas as qualificações dele, criando a do produto informado. */
+/**
+ * Grava os dados do lead e recalcula todas as qualificações dele, criando a do produto informado.
+ * `semContorno`: requisitos contornáveis do produto informado que o lead disse não ter como contornar.
+ */
 export async function gravarDadosLead(
   tx: Transacao,
-  p: { leadId: string; produtoId?: string; dados: DadosLeadInformados },
+  p: { leadId: string; produtoId?: string; dados: DadosLeadInformados; semContorno?: RequisitoQualificacao[] },
   relogio: Relogio,
 ): Promise<{ qualificacoes: Record<string, QualificacaoCalculada> }> {
   const agora = relogio.agora();
@@ -59,6 +62,18 @@ export async function gravarDadosLead(
     create: { ...p.dados, leadId: p.leadId, createdAt: agora, updatedAt: agora },
     update: { ...p.dados, updatedAt: agora },
   });
+  if (p.produtoId && p.semContorno?.length) {
+    const atual = await tx.qualificacoes.findUnique({
+      where: { leadId_produtoId: { leadId: p.leadId, produtoId: p.produtoId } },
+      select: { requisitosSemContorno: true },
+    });
+    const requisitosSemContorno = [...new Set([...(atual?.requisitosSemContorno ?? []), ...p.semContorno])];
+    await tx.qualificacoes.upsert({
+      where: { leadId_produtoId: { leadId: p.leadId, produtoId: p.produtoId } },
+      create: { leadId: p.leadId, produtoId: p.produtoId, requisitosSemContorno, createdAt: agora, updatedAt: agora },
+      update: { requisitosSemContorno },
+    });
+  }
   return { qualificacoes: await recalcularQualificacoes(tx, p.leadId, relogio, p.produtoId) };
 }
 
@@ -88,6 +103,11 @@ export async function recalcularQualificacoes(
       dados,
       await produtoParaCompatibilidade(tx, q.produtoId),
       salarioMinimoEm(agora),
+      q.requisitosSemContorno as RequisitoQualificacao[],
+    );
+    // O "sem contorno" de um requisito que voltou a bater não vale mais.
+    const requisitosSemContorno = q.requisitosSemContorno.filter((r) =>
+      compatibilidade.requisitosNaoAtendidos.includes(r as RequisitoQualificacao),
     );
     if (q.origem === 'manual') {
       r[q.produtoId] = { status: q.status, compatibilidade, marcacaoRemovida: false };
@@ -101,7 +121,8 @@ export async function recalcularQualificacoes(
       where: { id: q.id },
       data: {
         status,
-        motivoDesqualificacao: compatibilidade.requisitoNaoAtendido,
+        motivoDesqualificacao: status === 'desqualificado' ? compatibilidade.requisitoNaoAtendido : null,
+        requisitosSemContorno,
         categoriasElegiveis: compatibilidade.enquadramento.categoriasElegiveis,
         enquadramentoAConfirmar: compatibilidade.enquadramento.aConfirmar,
         // Os sinais ficam: o que o lead disse continua valendo quando o dado volta.

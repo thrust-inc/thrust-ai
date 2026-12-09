@@ -27,11 +27,25 @@ export const CAMPOS_QUALIFICACAO = [
 ] as const;
 export type CampoQualificacao = (typeof CAMPOS_QUALIFICACAO)[number];
 
+/** Requisitos que a compatibilidade confere. Por padrão, todos aceitam contorno (A36). */
+export const REQUISITOS_QUALIFICACAO = [
+  'rendaAbaixoDoMinimo',
+  'rendaAcimaDoTeto',
+  'uso',
+  'regiao',
+  'prazo',
+  'financiamento',
+  'imovelProprio',
+] as const;
+export type RequisitoQualificacao = (typeof REQUISITOS_QUALIFICACAO)[number];
+
 export interface CriteriosQualificacao {
   obrigatorios: CampoQualificacao[];
   condicionais: { campo: CampoQualificacao; quando: { campo: CampoQualificacao; valor: string } }[];
   /** O lead não pode ter imóvel próprio (regra do programa, como no Joy Lapa): torna a pergunta obrigatória. */
   semImovelProprio?: true;
+  /** Requisitos sem contorno: o que não bate desqualifica na hora. Os outros esperam o lead dizer que não tem contorno. */
+  impeditivos?: RequisitoQualificacao[];
 }
 
 export interface FaixaRenda {
@@ -292,7 +306,17 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     if (v.semImovelProprio !== undefined && typeof v.semImovelProprio !== 'boolean') {
       problemas.push(`${onde}.semImovelProprio: use true ou false`);
     }
-    return { obrigatorios, condicionais, ...(v.semImovelProprio === true ? { semImovelProprio: true as const } : {}) };
+    const impeditivos = textos(v.impeditivos, `${onde}.impeditivos`).flatMap((x, i) => {
+      if ((REQUISITOS_QUALIFICACAO as readonly string[]).includes(x)) return [x as RequisitoQualificacao];
+      problemas.push(`${onde}.impeditivos[${i}]: requisito desconhecido ${JSON.stringify(x)}`);
+      return [];
+    });
+    return {
+      obrigatorios,
+      condicionais,
+      ...(v.semImovelProprio === true ? { semImovelProprio: true as const } : {}),
+      ...(impeditivos.length ? { impeditivos } : {}),
+    };
   }
 
   function lerFaixa(f: Obj, onde: string): FaixaRenda {

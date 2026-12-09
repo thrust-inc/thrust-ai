@@ -12,6 +12,7 @@ import {
   type AnuncioResolvido,
   type FaixaRenda,
   type ItemProduto,
+  type RequisitoQualificacao,
 } from '../catalogo/index.ts';
 import {
   avaliarCompatibilidade,
@@ -56,6 +57,8 @@ export interface ContextoTurno {
     status: string;
     camposFaltando: string[];
     requisitoNaoAtendido: string | null;
+    /** O requisito que não bate ainda aceita contorno (A36). */
+    requisitoContornavel: boolean;
     /** Últimos sinais marcados; ficam quando a marcação sai. */
     sinaisInteresse: string[];
     marcado: boolean;
@@ -132,13 +135,19 @@ export async function montarContextoTurno(
   const dadosCompat = paraCompatibilidade(d, sm);
   const qualifs: ContextoTurno['qualificacoes'] = [];
   for (const q of qualificacoes) {
-    const c = avaliarCompatibilidade(dadosCompat, await produtoParaCompatibilidade(db, q.produtoId), sm);
+    const c = avaliarCompatibilidade(
+      dadosCompat,
+      await produtoParaCompatibilidade(db, q.produtoId),
+      sm,
+      q.requisitosSemContorno as RequisitoQualificacao[],
+    );
     qualifs.push({
       produtoId: q.produtoId,
       produto: q.produto.nome,
       status: q.status,
       camposFaltando: c.camposFaltando,
       requisitoNaoAtendido: c.requisitoNaoAtendido,
+      requisitoContornavel: c.contornavel,
       sinaisInteresse: q.sinaisInteresse,
       marcado: q.dataMarcacaoInteresse !== null,
       saidaMarcacao: q.saidaMarcacao,
