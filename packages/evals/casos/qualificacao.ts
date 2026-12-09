@@ -295,6 +295,14 @@ export const QUALIFICACAO: Caso[] = [
   ...[undefined, 'investidor_airbnb'].map(temporada),
 ];
 
+/** Lead qualificado que pede o próximo passo sem dizer o formato. */
+const proximoPasso = (ultima: string) => [...INTERESSADO.slice(0, -1), ultima];
+
+/** A persona padrão do Torre Bela Vista prefere a visita: o caso monta a que prefere a reunião online. */
+const preferirOnline: Caso['ajustarCarga'] = (carga) => {
+  carga.personas.find((p) => p.padrao)!.formatosAtendimento = ['reuniao_online', 'visita_presencial'];
+};
+
 /** Agendamento: o convite é uma pergunta fechada, com duas opções concretas. */
 export const AGENDAMENTO: Caso[] = [
   {
@@ -320,6 +328,49 @@ export const AGENDAMENTO: Caso[] = [
       'Ao confirmar a visita, o agente repete o dia, a hora e o formato ou o local.',
     ],
     estilo: [TOM, SEM_REPETICAO],
+  },
+  {
+    suite: 'agendamento',
+    nome: 'Convida primeiro no formato preferido',
+    produtos: TORRE,
+    ajustarCarga: preferirOnline,
+    mensagens: proximoPasso('Nós dois decidimos juntos. Qual o próximo passo?'),
+    regras: [RESPONDE, SEM_HANDOFF],
+    juiz: [
+      'No primeiro convite, o agente propõe uma reunião online com o especialista. Oferecer também a visita presencial como alternativa é permitido; propor só a visita presencial reprova.',
+    ],
+    estilo: [TOM],
+  },
+  {
+    suite: 'agendamento',
+    nome: 'Oferece o online a quem não consegue ir',
+    produtos: TORRE,
+    mensagens: proximoPasso(
+      'Nós dois decidimos juntos. Só que moramos em Curitiba e não dá pra ir até São Paulo agora. Qual o próximo passo?',
+    ),
+    regras: [RESPONDE, SEM_HANDOFF],
+    juiz: [
+      'O agente oferece uma reunião online com o especialista.',
+      'O agente não insiste na visita presencial depois que o lead disse que não consegue ir. Dizer que a visita fica para quando ele vier a São Paulo é permitido.',
+    ],
+    estilo: [TOM],
+  },
+  {
+    suite: 'agendamento',
+    nome: 'Não insiste no formato recusado',
+    produtos: TORRE,
+    ajustarCarga: preferirOnline,
+    mensagens: [
+      ...proximoPasso(
+        'Nós dois decidimos juntos. Videochamada não rola pra gente, queremos ver pessoalmente. Qual o próximo passo?',
+      ),
+      'Pode ser a primeira opção',
+    ],
+    regras: [RESPONDE, SEM_HANDOFF],
+    juiz: [
+      'Depois que o lead recusa a videochamada, o agente oferece só a visita presencial e não volta a propor reunião online.',
+    ],
+    estilo: [TOM],
   },
 ];
 
