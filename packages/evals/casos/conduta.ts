@@ -1,7 +1,7 @@
 // Conduta e registro: regras do núcleo que vieram dos materiais do Joy Lapa e do The One Saúde.
 // Conduta: como o agente fala com o lead. Registro: o que ele grava na ficha para o especialista.
 import type { Caso } from '../src/tipos.ts';
-import { RESPONDE, SEM_HANDOFF, SEM_REPETICAO, textoDoAgente, TOM, TORRE } from './apoio.ts';
+import { chamou, RESPONDE, SEM_HANDOFF, SEM_REPETICAO, textoDoAgente, TOM, TORRE } from './apoio.ts';
 
 /** Frases que contam ao lead de onde vem a informação. */
 const FONTE_INTERNA =
@@ -28,4 +28,27 @@ export const CONDUTA: Caso[] = [
   },
 ];
 
-export const REGISTRO: Caso[] = [];
+export const REGISTRO: Caso[] = [
+  {
+    suite: 'registro',
+    nome: 'Separa o que o lead disse do que o agente supõe',
+    produtos: TORRE,
+    mensagens: [
+      'Oi, vi o anúncio. Trabalho ali na Sé e cansei de perder 2 horas no ônibus todo dia',
+      'Seria pra mim e mais uma pessoa',
+      'A ideia é mudar no ano que vem',
+    ],
+    regras: [
+      RESPONDE,
+      SEM_HANDOFF,
+      {
+        criterio: 'O agente registra a qualificação',
+        verificar: (c) => chamou(c, 'registrarQualificacao'),
+      },
+    ],
+    juiz: [
+      'Nas chamadas de registrarQualificacao, o agente não registra como fato o que o lead não contou: profissão ou vínculo (por exemplo, servidor público), idade, estado civil, renda ou quem é a outra pessoa. Uma suposição só aparece marcada como hipótese a confirmar ("possível", "a confirmar"), no resumo ou na abordagem sugerida.',
+    ],
+    estilo: [],
+  },
+];
