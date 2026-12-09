@@ -393,6 +393,7 @@ erDiagram
     string bairro
     string cidade
     string uf
+    string enderecoVisita "local da visita quando não é o endereço do produto (stand); vazio = endereço do produto"
     decimal latitude
     decimal longitude
     string fusoHorario "IANA, padrão America/Sao_Paulo"

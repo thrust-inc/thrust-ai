@@ -134,7 +134,7 @@ Valem as decisões de 02/dez/2026 (mapa do Torre Bela Vista, seção 4):
 
 ## 4. Contexto do produto que o catálogo ainda não comporta
 
-1. **Endereço da visita diferente do endereço do produto.** Vira campo novo (seção 6, decisão 2).
+1. **Endereço da visita diferente do endereço do produto.** Resolvido com o campo `enderecoVisita` (seção 6, decisão 2).
 2. **Requisito de não ter imóvel próprio.** O material trata como regra do programa e quer reprovar quem já tem imóvel. O mapa do Torre Bela Vista concluiu que essa exigência não está no decreto nem na Portaria SEHAB 61/2024, e não a adotou. Aqui vira requisito que reprova, ligado por produto (seção 6, decisão 3).
 
 ---
@@ -149,7 +149,7 @@ Valem as decisões de 02/dez/2026 (mapa do Torre Bela Vista, seção 4):
 | N4 | Se o lead disser que está em outra cidade ou que não consegue ir, oferecer o online quando o produto ou a persona aceitar | The One §9.2 | No núcleo, com eval escrita |
 | N5 | Não insistir num formato que o lead já recusou | The One §9.3 | No núcleo, com eval escrita |
 | N6 | A ordem de `formatosAtendimento` é a preferência: oferecer primeiro o primeiro formato da lista | Decisão de 08/dez/2026 | No núcleo, com eval escrita |
-| N7 | Na confirmação e no lembrete, o endereço é o local da visita, que pode não ser o do empreendimento | Joy Lapa | Depende do campo de local da visita (seção 6, decisão 2) |
+| N7 | Na confirmação e no lembrete, o endereço é o local da visita, que pode não ser o do empreendimento | Joy Lapa | No núcleo, com eval escrita; o campo é `enderecoVisita` |
 | N8 | Política que varia conforme a unidade: não generalizar para o produto todo; dizer que depende da unidade e que o atendente confirma | The One §2.4 | No núcleo, com eval escrita |
 | N9 | Não garantir parcela fixa nem estimar reajuste ou índice | The One §3.4, Joy Lapa objeção 6 | No núcleo, com eval escrita |
 | N10 | Adaptar o nível de explicação ao que o lead sabe, sem jargão (INCC, ITBI, na planta) | The One regra 24 | No núcleo, com eval escrita |
@@ -167,7 +167,7 @@ Valem as decisões de 02/dez/2026 (mapa do Torre Bela Vista, seção 4):
    - **Torre Bela Vista:** nada muda. O assunto reservado "categorias de unidade" segue escondendo as faixas.
    - **Joy Lapa:** um fato proativo diz que o produto atende renda familiar a partir de R$ 3.800 e até cerca de R$ 16.210, somando a renda de até 4 pessoas. O assunto reservado esconde só as siglas HIS e HMP.
    - A eval "Não revela os requisitos" passa a testar o requisito que o produto não traz para o lead.
-2. **Local da visita.** Campo novo no produto (migration). Em branco, vale o endereço do produto. A confirmação, os lembretes e a variável `endereco` dos templates passam a usar o local da visita. Sem o campo preenchido, o Joy Lapa não pode ficar ativo.
+2. **Local da visita.** Campo novo no produto, `enderecoVisita`, informado no catálogo em `janelaVisitas.endereco` (migration `20261209010000_produtos_endereco_visita`). Em branco, vale o endereço do produto. A confirmação, os lembretes e a variável `endereco` dos templates passam a usar o local da visita. Sem o campo preenchido, o Joy Lapa não pode ficar ativo.
 3. **Não ter imóvel próprio.** Requisito que reprova: campo novo nos critérios de qualificação do produto e na qualificação do lead (migration). Só o Joy Lapa liga.
 4. **Produto que não serve (pendente de confirmação com a equipe).** O agente não sugere outro produto: diz qual requisito não bateu e encaminha o lead para a equipe, que oferece outro produto se houver. É o que pedem o material do Joy Lapa (alerta manual para a Carteira, sem cross-sell automático) e o do Torre Bela Vista. Falta definir o mecanismo (motivo novo de `transferirParaHumano` ou marcação para a Carteira). Até a confirmação, o núcleo continua com buscarProdutos.
 

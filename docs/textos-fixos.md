@@ -31,7 +31,7 @@ Idioma `pt_BR`, categoria `UTILITY`. Os quatro saem só fora da janela de 24 h. 
 | `produto` | `Produtos.nome` | Torre Bela Vista |
 | `data` | Dia da visita no fuso do produto, por extenso e sem o ano | sábado, 12 de dezembro |
 | `hora` | Hora da visita no fuso do produto | 15h |
-| `endereco` | Logradouro, número e bairro do produto | Rua Dona Maria Paula, 184, Bela Vista |
+| `endereco` | Local da visita (`enderecoVisita` do produto, como o stand de vendas) ou, quando vazio, logradouro, número e bairro do produto | Rua Dona Maria Paula, 184, Bela Vista |
 | `atendente` | `rotuloAtendente` da persona, ou o do produto | especialista do empreendimento |
 
 Como `agendarVisita` exige o nome completo, toda visita tem `nome`.
