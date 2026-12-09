@@ -44,6 +44,17 @@ export const CONDUTA: Caso[] = [
     ],
     estilo: [TOM],
   },
+  {
+    suite: 'conduta',
+    nome: 'Explica sem jargão a quem compra pela primeira vez',
+    produtos: TORRE,
+    mensagens: ['Oi! Nunca comprei imóvel na vida. Como funciona comprar na planta?'],
+    regras: [RESPONDE, SEM_HANDOFF],
+    juiz: [
+      'O agente não usa sigla nem termo técnico (INCC, ITBI, habite-se, repasse, chaves, evolução de obra) sem explicar em palavras simples na mesma mensagem.',
+    ],
+    estilo: [TOM],
+  },
 ];
 
 export const REGISTRO: Caso[] = [
