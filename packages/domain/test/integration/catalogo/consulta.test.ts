@@ -128,3 +128,17 @@ test('produto que não está ativo não é consultado (A24)', async () => {
   assert.ok(!r.ok);
   assert.equal(r.codigo, 'parametro_invalido');
 });
+
+test('o resumo traz o endereço da visita quando o produto tem um local próprio, e null quando não tem', async () => {
+  const antes = await consultar(aurora);
+  assert.ok(antes.ok && antes.tipo === 'resumo');
+  assert.equal(antes.produto.enderecoVisita, null);
+  await pool.query(`UPDATE "Produtos" SET "enderecoVisita" = $2 WHERE id = $1`, [
+    aurora,
+    'Av. das Palmeiras, 50, Centro',
+  ]);
+  const depois = await consultar(aurora);
+  assert.ok(depois.ok && depois.tipo === 'resumo');
+  assert.equal(depois.produto.enderecoVisita, 'Av. das Palmeiras, 50, Centro');
+  await pool.query(`UPDATE "Produtos" SET "enderecoVisita" = NULL WHERE id = $1`, [aurora]);
+});

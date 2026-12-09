@@ -361,3 +361,10 @@ test('um assunto tem um tema só: o tema de um fato ou objeção não repete o d
     },
   );
 });
+
+test('o endereço da visita vem de janelaVisitas.endereco; sem ele, a carga não traz local próprio', () => {
+  assert.equal(lerArquivoProduto(TBV).produto.enderecoVisita, null);
+  const a = copia();
+  a.produto.janelaVisitas.endereco = 'Av. Ermano Marchetti, 381, Lapa, São Paulo';
+  assert.equal(lerArquivoProduto(a).produto.enderecoVisita, 'Av. Ermano Marchetti, 381, Lapa, São Paulo');
+});

@@ -212,3 +212,13 @@ test('visita de outro lead ou que já passou não é alterada', async () => {
   const passada = await alterar({ leadId, visitaId: v!.id as string, acao: 'cancelar' });
   assert.equal(passada.ok ? null : passada.codigo, 'fora_do_horario');
 });
+
+test('com o local da visita preenchido, agendar devolve o local, e não o endereço do produto', async () => {
+  await pool.query(`UPDATE "Produtos" SET "enderecoVisita" = $2 WHERE id = $1`, [
+    aurora,
+    'Av. das Palmeiras, 50, Centro',
+  ]);
+  const r = await agendar('2026-12-03T10:00:00-03:00');
+  assert.ok(r.ok);
+  assert.equal(r.endereco, 'Av. das Palmeiras, 50, Centro');
+});
