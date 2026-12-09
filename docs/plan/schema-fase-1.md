@@ -393,6 +393,7 @@ erDiagram
     string bairro
     string cidade
     string uf
+    string enderecoVisita "local da visita quando não é o endereço do produto (stand); vazio = endereço do produto"
     decimal latitude
     decimal longitude
     string fusoHorario "IANA, padrão America/Sao_Paulo"
@@ -408,7 +409,7 @@ erDiagram
     json assuntosReservados "o que o agente sabe e não diz ao lead: assunto, saber, dizer e termos vetados"
     string rotuloAtendente "A19"
     enum[] formatosAtendimento "A19, visita_presencial, reuniao_online"
-    json criteriosQualificacao "A19, obrigatórios e condicionais"
+    json criteriosQualificacao "A19, obrigatórios e condicionais; semImovelProprio exige não ter imóvel próprio; impeditivos (A36)"
     json faixasRenda "A19, codigo, rotuloCliente, deSm, ateSm"
   }
   Tipologias {
@@ -577,6 +578,7 @@ erDiagram
     string fgtsOuEntrada "A23"
     string quemDecideJunto
     string financiamento
+    boolean possuiImovel "tem imóvel próprio; só reprova no produto que exige não ter"
   }
   Qualificacoes {
     string id PK
@@ -584,6 +586,7 @@ erDiagram
     string produtoId FK
     enum status "em_andamento, qualificado, desqualificado"
     string motivoDesqualificacao
+    string[] requisitosSemContorno "A36, contornáveis que o lead disse não ter como contornar"
     string perfilCompradorId FK "persona do lead, definida pelo agente (A23, A31)"
     string[] categoriasElegiveis "A21, calculadas pelo DOMAIN"
     boolean enquadramentoAConfirmar "A21"

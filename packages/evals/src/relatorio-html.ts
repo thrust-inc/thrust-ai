@@ -17,6 +17,8 @@ const NOMES_SUITES: Record<string, string> = {
   persona: 'Persona',
   marcacao_removida: 'Marcação removida',
   curiosidade: 'Curiosidade',
+  conduta: 'Conduta',
+  registro: 'Registro',
   estilo: 'Estilo',
 };
 

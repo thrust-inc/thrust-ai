@@ -1,7 +1,7 @@
 // Compatibilidade (B9): o que o lead declarou atende aos critérios do produto? O modelo coleta,
 // o DOMAIN julga. Função pura: o salário mínimo vem de quem chama, pela data do relógio.
 import type { FormaPagamento, Finalidade, UsoImovel } from '../generated/prisma/enums.ts';
-import type { CampoQualificacao, CriteriosQualificacao } from '../catalogo/index.ts';
+import type { CampoQualificacao, CriteriosQualificacao, RequisitoQualificacao } from '../catalogo/index.ts';
 import { enquadrar, type CategoriaParaEnquadrar, type Enquadramento } from './enquadramento.ts';
 
 /** Salário mínimo nacional por início de vigência, do mais novo para o mais antigo. */
@@ -26,6 +26,8 @@ export interface DadosParaCompatibilidade {
   regioes: string[];
   prazoMeses: number | null;
   financiamento: string | null;
+  /** O lead disse se tem imóvel próprio; null = não disse. */
+  possuiImovel: boolean | null;
 }
 
 export interface ProdutoParaCompatibilidade {
@@ -39,12 +41,18 @@ export interface ProdutoParaCompatibilidade {
   categorias: CategoriaParaEnquadrar[];
 }
 
-export type RequisitoQualificacao = 'renda' | 'uso' | 'regiao' | 'prazo' | 'financiamento';
+export type { RequisitoQualificacao };
 
 export interface Compatibilidade {
-  resultado: 'compativel' | 'incompleto' | 'incompativel';
+  /** a_contornar: um requisito contornável não bate, e o lead ainda não disse que não tem contorno. */
+  resultado: 'compativel' | 'incompleto' | 'a_contornar' | 'incompativel';
   camposFaltando: CampoQualificacao[];
+  /** O requisito que decide o resultado: o impeditivo ou sem contorno primeiro, depois o contornável. */
   requisitoNaoAtendido: RequisitoQualificacao | null;
+  /** O requisito que não bate ainda aceita contorno. */
+  contornavel: boolean;
+  /** Todos os requisitos que não batem, na ordem da conferência. */
+  requisitosNaoAtendidos: RequisitoQualificacao[];
   enquadramento: Enquadramento;
   tipologiasCompativeis: string[];
 }
@@ -60,6 +68,8 @@ export function avaliarCompatibilidade(
   d: DadosParaCompatibilidade,
   p: ProdutoParaCompatibilidade,
   salarioMinimo: number,
+  /** Requisitos contornáveis que o lead disse não ter como contornar, neste produto. */
+  semContorno: readonly RequisitoQualificacao[] = [],
 ): Compatibilidade {
   const informado: Record<CampoQualificacao, boolean> = {
     objetivo: d.finalidade !== null,
@@ -68,6 +78,7 @@ export function avaliarCompatibilidade(
     regiao: d.regioes.length > 0,
     prazo: d.prazoMeses !== null,
     financiamento: d.financiamento !== null,
+    imovelProprio: d.possuiImovel !== null,
   };
   const valorDoCampo: Partial<Record<CampoQualificacao, string | null>> = {
     objetivo: d.finalidade,
@@ -77,6 +88,7 @@ export function avaliarCompatibilidade(
   const exigidos = [
     ...p.criterios.obrigatorios,
     ...p.criterios.condicionais.filter((c) => valorDoCampo[c.quando.campo] === c.quando.valor).map((c) => c.campo),
+    ...(p.criterios.semImovelProprio ? (['imovelProprio'] as const) : []),
   ];
   const camposFaltando = [...new Set(exigidos)].filter((c) => !informado[c]);
 
@@ -94,35 +106,53 @@ export function avaliarCompatibilidade(
     .filter((t) => rendaMaxima === null || t.rendaMinima === null || t.rendaMinima <= rendaMaxima)
     .map((t) => t.codigo);
 
-  // Um dado declarado que contradiz o produto reprova, mesmo que o critério não seja exigido.
-  const requisito = ((): RequisitoQualificacao | null => {
-    if (
-      d.usoPretendido &&
-      enquadrar({ faixa: null, uso: d.usoPretendido }, p.categorias).categoriasElegiveis.length === 0
-    ) {
-      return 'uso';
-    }
-    if (faixa !== null && faixa !== 'recusada' && enquadramento.categoriasElegiveis.length === 0) return 'renda';
-    if (rendaMaxima !== null) {
-      if (p.rendaMinima !== null && rendaMaxima < p.rendaMinima) return 'renda';
-      if (p.tipologias.length > 0 && tipologiasCompativeis.length === 0) return 'renda';
-    }
-    const atendidas = new Set(p.regioesAtendidas.map(normalizar));
-    if (atendidas.size > 0 && d.regioes.length > 0 && !d.regioes.some((r) => atendidas.has(normalizar(r)))) {
-      return 'regiao';
-    }
-    if (p.prazoMaximoMeses !== null && d.prazoMeses !== null && d.prazoMeses > p.prazoMaximoMeses) return 'prazo';
-    const aceitos = new Set(p.financiamentosAceitos.map(normalizar));
-    if (aceitos.size > 0 && d.financiamento !== null && d.formaPagamento !== 'a_vista') {
-      if (!aceitos.has(normalizar(d.financiamento))) return 'financiamento';
-    }
-    return null;
-  })();
+  // Um dado declarado que contradiz o produto conta, mesmo que o critério não seja exigido.
+  const naoAtendidos: RequisitoQualificacao[] = [];
+  if (
+    d.usoPretendido &&
+    enquadrar({ faixa: null, uso: d.usoPretendido }, p.categorias).categoriasElegiveis.length === 0
+  ) {
+    naoAtendidos.push('uso');
+  } else if (faixa !== null && faixa !== 'recusada' && enquadramento.categoriasElegiveis.length === 0) {
+    naoAtendidos.push('rendaAcimaDoTeto');
+  }
+  if (
+    rendaMaxima !== null &&
+    ((p.rendaMinima !== null && rendaMaxima < p.rendaMinima) ||
+      (p.tipologias.length > 0 && tipologiasCompativeis.length === 0))
+  ) {
+    naoAtendidos.push('rendaAbaixoDoMinimo');
+  }
+  const atendidas = new Set(p.regioesAtendidas.map(normalizar));
+  if (atendidas.size > 0 && d.regioes.length > 0 && !d.regioes.some((r) => atendidas.has(normalizar(r)))) {
+    naoAtendidos.push('regiao');
+  }
+  if (p.prazoMaximoMeses !== null && d.prazoMeses !== null && d.prazoMeses > p.prazoMaximoMeses) {
+    naoAtendidos.push('prazo');
+  }
+  const aceitos = new Set(p.financiamentosAceitos.map(normalizar));
+  if (aceitos.size > 0 && d.financiamento !== null && d.formaPagamento !== 'a_vista') {
+    if (!aceitos.has(normalizar(d.financiamento))) naoAtendidos.push('financiamento');
+  }
+  if (p.criterios.semImovelProprio && d.possuiImovel === true) naoAtendidos.push('imovelProprio');
+
+  // Impeditivo, ou contornável sem contorno, reprova; o contornável espera o lead (A36).
+  const impeditivos = new Set(p.criterios.impeditivos ?? []);
+  const reprova = naoAtendidos.find((r) => impeditivos.has(r) || semContorno.includes(r));
+  const requisito = reprova ?? naoAtendidos[0] ?? null;
 
   return {
-    resultado: requisito ? 'incompativel' : camposFaltando.length ? 'incompleto' : 'compativel',
+    resultado: reprova
+      ? 'incompativel'
+      : requisito
+        ? 'a_contornar'
+        : camposFaltando.length
+          ? 'incompleto'
+          : 'compativel',
     camposFaltando,
     requisitoNaoAtendido: requisito,
+    contornavel: requisito !== null && !reprova,
+    requisitosNaoAtendidos: naoAtendidos,
     enquadramento,
     tipologiasCompativeis,
   };

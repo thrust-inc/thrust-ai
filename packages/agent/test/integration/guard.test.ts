@@ -243,6 +243,7 @@ test('registrarQualificacao devolve a marcação removida com o que falta e a vi
       status: 'desqualificado',
       camposFaltando: [],
       requisitoNaoAtendido: 'regiao',
+      requisitoContornavel: false,
       visitaMantida: true,
     },
   ]);
@@ -336,5 +337,49 @@ test('enviarMidia: mídia de outro produto é parametro_invalido', async () => {
     [outro.id],
   );
   const { resultado } = await chamar('enviarMidia', { midiaId: midia.id });
+  assert.equal(resultado.codigo, 'parametro_invalido');
+});
+
+test('registrarQualificacao grava se o lead tem imóvel próprio', async () => {
+  const { resultado } = await chamar('registrarQualificacao', { possuiImovel: false });
+  assert.ok(resultado.ok);
+  assert.equal((await um(`SELECT "possuiImovel" FROM "DadosLead" WHERE "leadId" = $1`, [leadId])).possuiImovel, false);
+});
+
+test('registrarQualificacao recusa possuiImovel que não é true nem false', async () => {
+  const { resultado } = await chamar('registrarQualificacao', { possuiImovel: 'sim' });
+  assert.equal(resultado.ok, false);
+  assert.equal(resultado.codigo, 'parametro_invalido');
+});
+
+/** O Jardim Aurora declara a região como impeditivo; estes casos a deixam contornável, o padrão. */
+const regiaoContornavel = () =>
+  pool.query(`UPDATE "Produtos" SET "criteriosQualificacao" = "criteriosQualificacao" - 'impeditivos' WHERE id = $1`, [
+    aurora,
+  ]);
+
+test('registrarQualificacao devolve o requisito contornável sem desqualificar', async () => {
+  await regiaoContornavel();
+  const { resultado } = await chamar('registrarQualificacao', { regioes: ['Zona Norte'] });
+  assert.ok(resultado.ok);
+  assert.equal(resultado.status, 'em_andamento');
+  assert.equal(resultado.requisitoNaoAtendido, 'regiao');
+  assert.equal(resultado.requisitoContornavel, true);
+});
+
+test('registrarQualificacao com semContorno desqualifica pelo requisito contornável', async () => {
+  await regiaoContornavel();
+  await pool.query(
+    `INSERT INTO "DadosLead" (id, "leadId", regioes, "updatedAt") VALUES (gen_random_uuid(), $1, '{Zona Norte}', now())`,
+    [leadId],
+  );
+  const { resultado } = await chamar('registrarQualificacao', { semContorno: ['regiao'] });
+  assert.ok(resultado.ok);
+  assert.equal(resultado.status, 'desqualificado');
+  assert.equal(resultado.requisitoContornavel, false);
+});
+
+test('registrarQualificacao recusa semContorno com requisito desconhecido', async () => {
+  const { resultado } = await chamar('registrarQualificacao', { semContorno: ['renda'] });
   assert.equal(resultado.codigo, 'parametro_invalido');
 });

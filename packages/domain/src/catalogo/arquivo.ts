@@ -23,12 +23,29 @@ export const CAMPOS_QUALIFICACAO = [
   'regiao',
   'prazo',
   'financiamento',
+  'imovelProprio',
 ] as const;
 export type CampoQualificacao = (typeof CAMPOS_QUALIFICACAO)[number];
+
+/** Requisitos que a compatibilidade confere. Por padrão, todos aceitam contorno (A36). */
+export const REQUISITOS_QUALIFICACAO = [
+  'rendaAbaixoDoMinimo',
+  'rendaAcimaDoTeto',
+  'uso',
+  'regiao',
+  'prazo',
+  'financiamento',
+  'imovelProprio',
+] as const;
+export type RequisitoQualificacao = (typeof REQUISITOS_QUALIFICACAO)[number];
 
 export interface CriteriosQualificacao {
   obrigatorios: CampoQualificacao[];
   condicionais: { campo: CampoQualificacao; quando: { campo: CampoQualificacao; valor: string } }[];
+  /** O lead não pode ter imóvel próprio (regra do programa, como no Joy Lapa): torna a pergunta obrigatória. */
+  semImovelProprio?: true;
+  /** Requisitos sem contorno: o que não bate desqualifica na hora. Os outros esperam o lead dizer que não tem contorno. */
+  impeditivos?: RequisitoQualificacao[];
 }
 
 export interface FaixaRenda {
@@ -52,6 +69,8 @@ export interface CargaProduto {
     bairro: string | null;
     cidade: string | null;
     uf: string | null;
+    /** Onde a visita acontece, quando não é no endereço do produto. */
+    enderecoVisita: string | null;
     fusoHorario: string;
     estagioObra: EstagioObra | null;
     rotuloAtendente: string | null;
@@ -225,6 +244,7 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     bairro: texto(endereco, 'bairro', 'produto.endereco'),
     cidade: texto(endereco, 'cidade', 'produto.endereco'),
     uf: texto(endereco, 'uf', 'produto.endereco'),
+    enderecoVisita: ehObj(p.janelaVisitas) ? texto(p.janelaVisitas, 'endereco', 'produto.janelaVisitas') : null,
     fusoHorario: texto(p, 'fusoHorario', 'produto') ?? 'America/Sao_Paulo',
     estagioObra: valorDe(EstagioObra, p.situacaoObra, 'produto.situacaoObra'),
     rotuloAtendente: texto(p, 'rotuloAtendente', 'produto'),
@@ -283,7 +303,20 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       const de = m ? campo(m[1], `${o}.quando`) : null;
       return alvo && de && m ? [{ campo: alvo, quando: { campo: de, valor: m[2]! } }] : [];
     });
-    return { obrigatorios, condicionais };
+    if (v.semImovelProprio !== undefined && typeof v.semImovelProprio !== 'boolean') {
+      problemas.push(`${onde}.semImovelProprio: use true ou false`);
+    }
+    const impeditivos = textos(v.impeditivos, `${onde}.impeditivos`).flatMap((x, i) => {
+      if ((REQUISITOS_QUALIFICACAO as readonly string[]).includes(x)) return [x as RequisitoQualificacao];
+      problemas.push(`${onde}.impeditivos[${i}]: requisito desconhecido ${JSON.stringify(x)}`);
+      return [];
+    });
+    return {
+      obrigatorios,
+      condicionais,
+      ...(v.semImovelProprio === true ? { semImovelProprio: true as const } : {}),
+      ...(impeditivos.length ? { impeditivos } : {}),
+    };
   }
 
   function lerFaixa(f: Obj, onde: string): FaixaRenda {

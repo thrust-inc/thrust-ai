@@ -84,7 +84,8 @@
           "campo": "faixaRenda",
           "quando": "formaPagamento = financiado"
         }
-      ]
+      ],
+      "impeditivos": ["prazo"]
     },
     "politicas": {
       "locacaoTemporada": {

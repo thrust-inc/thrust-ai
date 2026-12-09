@@ -86,7 +86,8 @@
       }
     ],
     "criteriosQualificacao": {
-      "obrigatorios": ["objetivo", "formaPagamento", "faixaRenda", "regiao"]
+      "obrigatorios": ["objetivo", "formaPagamento", "faixaRenda", "regiao"],
+      "impeditivos": ["regiao"]
     },
     "politicas": {
       "locacaoTemporada": {

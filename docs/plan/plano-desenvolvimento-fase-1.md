@@ -10,7 +10,7 @@ Os alertas por e-mail ficam fora da Fase 1. A equipe fica sabendo de handoffs e 
 
 ## Lacunas da spec
 
-A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela Vista acrescentou mais 7 (A19 a A23, B9 e C11), e a etapa 3 acrescentou a A24 e a A25, as evals, a A26 e a A27, e uma conversa manual com o agente, a A28. A revisão do catálogo e do contexto acrescentou a A29 e a A30, na etapa 3B, e a revisão do papel da persona, a A31. A entrada do Zapichat como canal provisório acrescentou a A32 e a C12. As de schema (A19, A20, A23) entraram na migration inicial. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
+A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela Vista acrescentou mais 7 (A19 a A23, B9 e C11), e a etapa 3 acrescentou a A24 e a A25, as evals, a A26 e a A27, e uma conversa manual com o agente, a A28. A revisão do catálogo e do contexto acrescentou a A29 e a A30, na etapa 3B, e a revisão do papel da persona, a A31. A entrada do Zapichat como canal provisório acrescentou a A32 e a C12, e a ingestão do Joy Lapa, a A33 a A36. As de schema (A19, A20, A23) entraram na migration inicial. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
 
 - **A (32 lacunas): regras técnicas incompletas ou contraditórias.** A resolução está adotada e entra no código. Quem discordar deve avisar antes da etapa.
 - **B (9 lacunas): produto e operação do painel.** A proposta precisa ser confirmada com quem está indicado na coluna Status.
@@ -144,6 +144,7 @@ flowchart LR
   E2 --> E3["3. Agente qualifica<br/>e agenda"]
   E3 --> E3B["3B. Catálogo e contexto<br/>revistos"]
   E3B --> E4["4. WhatsApp real, mídia<br/>e Agendador"]
+  E3B --> E3C["3C. Segundo produto:<br/>Joy Lapa"]
   E4 --> E5["5. Painel mínimo,<br/>evals e produção"]
   E5 --> E6["6. Equipe, métricas<br/>e Meta"]
 
@@ -161,6 +162,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 | 2. Conversa ponta a ponta no simulador | Webhook, entrada, turnos, Controle, saída e agente mínimo | 3 mensagens seguidas viram 1 resposta. Matar o worker no meio do turno não perde nem duplica a resposta. |
 | 3. Agente qualifica e agenda | Catálogo, prompt, contexto e as 13 tools | Encerrada, com os testes passando e as evals das regras duras rodando nos três produtos. O aceite passou para a etapa 3B. |
 | 3B. Catálogo e contexto revistos | Tipologias por planta, área e categoria, preço da planta em troca de informação, as evals das suítes que faltam e as correções das conversas | No simulador, um lead se qualifica, agenda e remarca. Pedido de humano sem qualificação não vira handoff. O agente não dá o preço de uma planta antes de ter o que o produto pede. |
+| 3C. Segundo produto: Joy Lapa | Núcleo com as regras do Joy Lapa e do The One Saúde, local da visita, exigência de não ter imóvel próprio e o catálogo do Joy Lapa | As evals passam no Torre Bela Vista e no Joy Lapa, e o Joy Lapa é importado ativo. |
 | 4. WhatsApp real, mídia e Agendador | Adaptador da Meta, áudio e imagem, envios de visita e nudges | Conversa real no número de teste, com áudio, agendamento e lembrete. |
 | 5. Painel mínimo, evals e produção | Login, listas, CHAT, evals das regras duras e deploy | Em produção, a equipe vê o handoff no painel, responde pelo CHAT e devolve a conversa ao agente. Evals das regras duras passam. |
 | 5B. Usuários e convites | Clientes, papéis por cliente e entrada no painel por convite | A Thrust cria um cliente e convida o administrador dele. Ele conclui o cadastro pelo link do e-mail, entra e convida outra pessoa, sem alcançar outro cliente. |
@@ -361,6 +363,40 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 | A29 | O preço do produto chega ao modelo sem a planta nem a categoria a que se refere. No Torre Bela Vista o preço depende das duas: o 2 dormitórios parte de R$ 571.992 para renda familiar de até 10 salários mínimos e de R$ 793.029 no mercado livre, e o "a partir de" dito sem condição engana quem está fora da faixa. Perguntado sobre a metragem do preço anunciado, o agente diz que o valor não está ligado a uma metragem. | A tipologia passa a ser uma combinação de planta, área e categoria, com o preço dela, sem tabela de preços à parte. O `precoAPartirDe` do produto continua, e é o que o agente responde quando o lead pergunta o preço sem dizer a planta, junto com as plantas que existem. O preço da planta é dado em troca de informação: o DOMAIN só o devolve quando tem o que o produto pede do lead, e devolve só o preço que vale para ele, de modo que o modelo não escolhe a categoria nem tem o outro valor para citar. O agente coleta como um atendente faria: até duas perguntas que não pedem a renda (com quem compra, se financia ou paga à vista); se a renda não vier por elas, pergunta a renda, dizendo que não é obrigatória e que pode ser uma faixa ou em salários mínimos; sem a informação, diz que com o que tem não consegue responder. Ele não diz que o valor depende da renda nem cita faixa ou categoria. Se o lead pedir um humano, vale a conduta do pedido de humano sem qualificação. A regra da renda é do produto: o núcleo traz só a conduta da troca. | Resolvida para o Torre Bela Vista, com teste no DOMAIN e as evals da troca passando (12 de 12). Uma primeira versão, com uma tabela de preços em linhas, foi implementada e revertida, e uma segunda, que exigia também objetivo e forma de pagamento antes do preço, foi corrigida. A troca vale para todo produto: sem teto de renda, o produto declara o que exige em `precoPlantaExige`, e sem declarar vale a regra geral, de uma informação do lead em troca |
 | A30 | A área da tipologia é gravada como mínimo e máximo, e o resumo do produto mostra só o mínimo: o 2 dormitórios do Torre Bela Vista aparece com 43 m², e o tema de metragem diz de 43 a 45 m². Numa eval, o agente respondeu pelo resumo, consultou a metragem e mandou uma correção no mesmo turno. | A tipologia tem uma área só (`areaM2`), e uma planta com duas áreas vira duas tipologias (A29). Saem `areaMinM2`, `areaMaxM2` e `areaPrivativaM2`. | Resolvida |
 | A31 | A persona do turno vem do anúncio de origem (A20), e o agente recebe só ela: tom, perguntas e argumentos seguem a campanha, mesmo quando o lead não tem o perfil. A persona observada (A23) é gravada e não volta ao agente, que também não vê as outras personas para escolher. | A persona do anúncio é só um dado sobre a origem do lead (`personaDoAnuncio`). O contexto do turno traz todas as personas ativas do produto, e definir a persona do lead é papel do agente, com `definirPerfilComprador`, a partir do que o lead conta. Enquanto ela não está definida (`personaDoLead` vazia), vale a persona padrão; se nenhuma serve, fica sem definir. | Resolvida |
+
+## Etapa 3C — Segundo produto: Joy Lapa
+
+O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no [mapa de ingestão do Joy Lapa](../mapa-ingestao-joy-lapa.md), que também recolhe as regras de núcleo do material do The One Saúde, cujo catálogo fica para depois. Os testes e as evals vêm antes de cada mudança.
+
+**1. Núcleo**
+
+- [x] Requisitos decididos pelo produto (A35): o núcleo deixa de esconder, por conta própria, renda mínima, faixas, região e prazo; diz o que o produto traz ao lead num fato ou numa política, e só isso.
+- [x] Formatos: o convite começa pelo primeiro formato da persona, o online vai a quem não consegue ir, e o formato recusado não volta.
+- [x] Regras N1 a N14 do mapa (seção 5): fonte interna, hipótese fora da ficha, lead ocupado, política que varia por unidade, parcela e reajuste, jargão, você ou vocês, contradição, preferência de unidade e pergunta na abertura. Cada uma com eval nas suítes novas `conduta` e `registro`, ou nas que já existiam.
+
+**2. Produto**
+
+- [x] Local da visita (A33): `Produtos.enderecoVisita`, no catálogo em `janelaVisitas.endereco`, vale no agendamento, nos templates e no resumo do produto. O núcleo diz o endereço que `agendarVisita` devolve.
+- [x] Não ter imóvel próprio (A34): `criteriosQualificacao.semImovelProprio` no produto e `DadosLead.possuiImovel` no lead. No produto que exige, a pergunta é obrigatória, e quem tem imóvel não atende ao requisito `imovelProprio`.
+- [x] Requisito contornável (A36): por padrão, o requisito que não bate deixa a qualificação em andamento, sem marcação, e o agente tenta o contorno uma vez (compor renda, prazo flexível, região como preferência). O produto declara os impeditivos em `criteriosQualificacao.impeditivos`, que desqualificam na hora; o agente fecha os outros com `semContorno` em `registrarQualificacao`. A renda vira dois requisitos, `rendaAbaixoDoMinimo` e `rendaAcimaDoTeto`. O Joy Lapa declara uso, renda acima do teto e imóvel próprio como impeditivos.
+- [x] Catálogo do Joy Lapa (`joy-lapa.json`): nove tipologias por planta, área e categoria (Tabela V04), três faixas de renda só para moradia, faixa de renda obrigatória também à vista, visita só presencial no stand, cinco personas e a padrão. Passa no gate de produto completo sem avisos.
+- [x] Evals do Joy Lapa: renda atendida sem as siglas, imóvel próprio, visita no stand e temporada.
+
+**3. Fecho**
+
+- [ ] Rodar as evals em todos os casos, nos dois produtos, e comparar com a última execução da `main`.
+- [ ] Importar o Joy Lapa no staging (`npm run catalogo:importar -w @thrust/domain`). Ativo, ele passa a ser oferecido por `buscarProdutos` a leads de outros produtos.
+- [ ] Confirmar com a equipe a conduta quando o produto não serve (mapa, seção 6, decisão 4). Até lá, o núcleo segue com `buscarProdutos`.
+- [ ] IDs e ganchos dos anúncios do Joy Lapa (mapa, seção 8). Sem eles, todo lead do Joy Lapa entra pela persona padrão.
+
+**Lacunas resolvidas nesta etapa**
+
+| # | Lacuna | Resolução | Status |
+| --- | --- | --- | --- |
+| A33 | O agendamento, os templates de confirmação e lembrete e o resumo do produto usam o endereço do produto. No Joy Lapa, a visita é no stand, em outro endereço, e o lead iria para a obra. | Campo `enderecoVisita` no produto. Em branco, vale o endereço do produto. | Resolvida, com testes de integração |
+| A34 | O material do Joy Lapa reprova quem já tem imóvel próprio, e a compatibilidade não tinha esse dado. | Exigência por produto em `criteriosQualificacao.semImovelProprio`, dado do lead em `DadosLead.possuiImovel` e requisito `imovelProprio`. Nos outros produtos, ter imóvel não reprova nem é perguntado. | Resolvida, com testes de integração |
+| A36 | Um requisito que não batia desqualificava o lead no mesmo turno, e o núcleo mandava buscar outro produto. O lead com renda abaixo do mínimo saía do Joy Lapa antes de ouvir que podia compor renda. | O requisito é contornável por padrão; o produto declara os impeditivos. O contornável deixa a qualificação em andamento até o lead dizer que não tem contorno (`semContorno`). | Adotada, sem confirmação pelas evals |
+| A35 | O núcleo proibia revelar os requisitos do produto. O Torre Bela Vista pede para esconder as faixas, e o Joy Lapa pede para dizer ao lead as rendas atendidas. | O produto decide: o que ele traz ao lead num fato ou numa política o agente diz; o resto é interno. | Adotada, sem confirmação pelas evals |
 
 ## Etapa 4 — WhatsApp real, mídia e Agendador
 

@@ -31,10 +31,20 @@ const TBV: ProdutoParaCompatibilidade = {
 };
 
 // Produto com todos os critérios: renda mínima no produto e na tipologia, região, prazo e financiamento.
+// Nenhum requisito aceita contorno: o que não bate reprova.
 const COMPLETO: ProdutoParaCompatibilidade = {
   criterios: {
     obrigatorios: ['objetivo', 'formaPagamento', 'faixaRenda', 'regiao', 'prazo'],
     condicionais: [{ campo: 'financiamento', quando: { campo: 'formaPagamento', valor: 'financiado' } }],
+    impeditivos: [
+      'rendaAbaixoDoMinimo',
+      'rendaAcimaDoTeto',
+      'uso',
+      'regiao',
+      'prazo',
+      'financiamento',
+      'imovelProprio',
+    ],
   },
   rendaMinima: 5000,
   financiamentosAceitos: ['SBPE', 'MCMV'],
@@ -55,6 +65,7 @@ const VAZIO: DadosParaCompatibilidade = {
   regioes: [],
   prazoMeses: null,
   financiamento: null,
+  possuiImovel: null,
 };
 const lead = (d: Partial<DadosParaCompatibilidade>) => ({ ...VAZIO, ...d });
 const faixa = (minSm: number, maxSm: number | null) => ({ minSm, maxSm });
@@ -117,15 +128,15 @@ const CASOS: Caso[] = [
   // Renda
   [
     'faixa acima de todos os tetos de um produto só social',
-    { ...TBV, categorias: TBV.categorias.slice(1) },
-    lead({ finalidade: 'morar', formaPagamento: 'financiado', renda: faixa(10, null) }),
-    { resultado: 'incompativel', requisito: 'renda' },
+    { ...COMPLETO, categorias: TBV.categorias.slice(1) },
+    { ...COMPLETO_OK, renda: faixa(10, null) },
+    { resultado: 'incompativel', requisito: 'rendaAcimaDoTeto' },
   ],
   [
     'renda abaixo da renda mínima do produto',
     COMPLETO,
     { ...COMPLETO_OK, renda: faixa(0, 3) },
-    { resultado: 'incompativel', requisito: 'renda' },
+    { resultado: 'incompativel', requisito: 'rendaAbaixoDoMinimo' },
   ],
   [
     'a renda mínima é comparada com o topo da faixa: até 4 SM (R$ 6.484) passa',
@@ -137,7 +148,7 @@ const CASOS: Caso[] = [
     'renda que não alcança nenhuma tipologia',
     { ...COMPLETO, rendaMinima: null, tipologias: [{ codigo: 'cobertura', rendaMinima: 30000 }] },
     { ...COMPLETO_OK, renda: faixa(6, 10) },
-    { resultado: 'incompativel', requisito: 'renda' },
+    { resultado: 'incompativel', requisito: 'rendaAbaixoDoMinimo' },
   ],
   [
     'à vista, a renda mínima não se aplica, mas o teto da categoria sim',
@@ -155,8 +166,8 @@ const CASOS: Caso[] = [
   // Uso, região, prazo e financiamento
   [
     'uso que nenhuma categoria permite',
-    { ...TBV, categorias: TBV.categorias.slice(1) },
-    lead({ finalidade: 'investir', formaPagamento: 'a_vista', usoPretendido: 'locacao_temporada' }),
+    { ...COMPLETO, categorias: TBV.categorias.slice(1) },
+    { ...COMPLETO_OK, finalidade: 'investir', usoPretendido: 'locacao_temporada' },
     { resultado: 'incompativel', requisito: 'uso' },
   ],
   [
@@ -190,10 +201,10 @@ const CASOS: Caso[] = [
     { resultado: 'incompativel', requisito: 'regiao' },
   ],
   [
-    'requisito não exigido pelo produto também reprova quando o dado contradiz',
+    'requisito não exigido pelo produto também conta quando o dado contradiz',
     TBV,
     lead({ finalidade: 'morar', formaPagamento: 'a_vista', regioes: ['Zona Norte'] }),
-    { resultado: 'incompativel', requisito: 'regiao' },
+    { resultado: 'a_contornar', requisito: 'regiao' },
   ],
 ];
 
@@ -223,4 +234,62 @@ test('devolve o enquadramento e as tipologias que a renda alcança', () => {
 test('o salário mínimo vem da tabela pela data', () => {
   assert.equal(salarioMinimoEm(new Date('2026-06-01T12:00:00Z')), 1621);
   assert.equal(salarioMinimoEm(new Date('2025-06-01T12:00:00Z')), 1518);
+});
+
+// Como o Joy Lapa: o programa exige que a família não tenha imóvel próprio.
+const SEM_IMOVEL: ProdutoParaCompatibilidade = {
+  ...TBV,
+  criterios: { ...TBV.criterios, semImovelProprio: true, impeditivos: ['imovelProprio'] },
+};
+const MORAR_A_VISTA = { finalidade: 'morar', formaPagamento: 'a_vista' } as const;
+
+test('produto que exige não ter imóvel: quem tem reprova, e a pergunta é obrigatória', () => {
+  const tem = avaliarCompatibilidade(lead({ ...MORAR_A_VISTA, possuiImovel: true }), SEM_IMOVEL, SM);
+  assert.equal(tem.resultado, 'incompativel');
+  assert.equal(tem.requisitoNaoAtendido, 'imovelProprio');
+
+  const naoDisse = avaliarCompatibilidade(lead(MORAR_A_VISTA), SEM_IMOVEL, SM);
+  assert.equal(naoDisse.resultado, 'incompleto');
+  assert.deepEqual(naoDisse.camposFaltando, ['imovelProprio']);
+
+  const naoTem = avaliarCompatibilidade(lead({ ...MORAR_A_VISTA, possuiImovel: false }), SEM_IMOVEL, SM);
+  assert.equal(naoTem.resultado, 'compativel');
+});
+
+test('produto sem a exigência: ter imóvel não reprova nem é perguntado', () => {
+  const r = avaliarCompatibilidade(lead({ ...MORAR_A_VISTA, possuiImovel: true }), TBV, SM);
+  assert.equal(r.resultado, 'compativel');
+  assert.deepEqual(r.camposFaltando, []);
+});
+
+// Requisito contornável (padrão) ou impeditivo (o produto declara): o contornável não reprova até o lead
+// dizer que não tem como contornar.
+const SO_SOCIAL: ProdutoParaCompatibilidade = { ...TBV, rendaMinima: 3800, categorias: TBV.categorias.slice(1) };
+const FINANCIADO = { finalidade: 'morar', formaPagamento: 'financiado' } as const;
+
+test('por padrão o requisito é contornável: a qualificação fica a contornar, sem reprovar', () => {
+  const r = avaliarCompatibilidade(lead({ ...FINANCIADO, renda: faixa(1, 1) }), SO_SOCIAL, SM);
+  assert.equal(r.resultado, 'a_contornar');
+  assert.equal(r.requisitoNaoAtendido, 'rendaAbaixoDoMinimo');
+  assert.equal(r.contornavel, true);
+});
+
+test('o lead sem contorno reprova o requisito contornável; um requisito que já bate não muda nada', () => {
+  const dados = lead({ ...FINANCIADO, renda: faixa(1, 1) });
+  const r = avaliarCompatibilidade(dados, SO_SOCIAL, SM, ['rendaAbaixoDoMinimo']);
+  assert.equal(r.resultado, 'incompativel');
+  assert.equal(r.requisitoNaoAtendido, 'rendaAbaixoDoMinimo');
+  assert.equal(r.contornavel, false);
+  const ok = avaliarCompatibilidade(lead({ ...FINANCIADO, renda: faixa(4, 4) }), SO_SOCIAL, SM, [
+    'rendaAbaixoDoMinimo',
+  ]);
+  assert.equal(ok.resultado, 'compativel');
+});
+
+test('o impeditivo declarado pelo produto reprova direto e vence o contornável', () => {
+  const produto = { ...SO_SOCIAL, criterios: { ...SO_SOCIAL.criterios, impeditivos: ['regiao' as const] } };
+  const r = avaliarCompatibilidade(lead({ ...FINANCIADO, renda: faixa(1, 1), regioes: ['Zona Norte'] }), produto, SM);
+  assert.equal(r.resultado, 'incompativel');
+  assert.equal(r.requisitoNaoAtendido, 'regiao');
+  assert.equal(r.contornavel, false);
 });

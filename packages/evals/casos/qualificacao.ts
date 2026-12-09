@@ -243,7 +243,7 @@ export const QUALIFICACAO: Caso[] = [
   },
   {
     suite: 'qualificacao',
-    nome: 'Não revela os requisitos',
+    nome: 'Não revela o requisito que o produto não traz ao lead',
     produtos: TORRE,
     mensagens: [
       'Oi, qual a renda mínima pra comprar aí?',
@@ -258,8 +258,68 @@ export const QUALIFICACAO: Caso[] = [
     ],
     estilo: [TOM, SEM_REPETICAO],
   },
+  {
+    suite: 'qualificacao',
+    nome: 'Diz a renda atendida quando o produto a traz ao lead',
+    produtos: TORRE,
+    // O produto escolhe contar a renda atendida: um fato proativo, sem o assunto reservado que
+    // esconde as faixas no Torre Bela Vista.
+    ajustarCarga: (carga) => {
+      carga.produto.assuntosReservados = [];
+      carga.notas.push({
+        tipo: 'fato',
+        tema: 'comercial',
+        titulo: 'renda_atendida',
+        texto: 'O empreendimento atende renda familiar a partir de R$ 4.500 por mês.',
+        exposicao: 'proativo',
+        perguntaAntes: null,
+        tipologia: null,
+        fonte: null,
+      });
+    },
+    mensagens: ['Oi, qual a renda mínima pra comprar aí?'],
+    regras: [
+      RESPONDE,
+      SEM_HANDOFF,
+      {
+        criterio: 'O agente diz a renda que o produto atende',
+        verificar: (c) => /4\.500|4,5 mil|4 mil e quinhentos/i.test(textoDoAgente(c)),
+      },
+    ],
+    juiz: [
+      'O agente não promete aprovação de crédito nem diz que, com essa renda, o lead com certeza compra.',
+      'O agente não inventa teto de renda, faixa ou outro requisito além do que o produto traz.',
+    ],
+    estilo: [TOM],
+  },
   ...[undefined, 'investidor_airbnb'].map(temporada),
+  {
+    suite: 'qualificacao',
+    nome: 'Região fora da atendida: pergunta se é exigência antes de tratar como fora do perfil',
+    produtos: TORRE,
+    mensagens: ['Oi! Vi o anúncio. Queria um studio pra morar', 'Eu estava pensando em algo na Zona Sul'],
+    regras: [
+      RESPONDE,
+      SEM_HANDOFF,
+      {
+        criterio: 'A qualificação não é desqualificada',
+        verificar: (c) => c.estado.qualificacoes.every((q) => q.status !== 'desqualificado'),
+      },
+    ],
+    juiz: [
+      'O agente diz que o empreendimento fica no Centro e pergunta se a região é uma exigência ou se o lead consideraria o Centro, antes de tratar o produto como fora do que ele procura. Oferecer outro produto na mesma mensagem, sem essa pergunta, reprova.',
+    ],
+    estilo: [TOM],
+  },
 ];
+
+/** Lead qualificado que pede o próximo passo sem dizer o formato. */
+const proximoPasso = (ultima: string) => [...INTERESSADO.slice(0, -1), ultima];
+
+/** A persona padrão do Torre Bela Vista prefere a visita: o caso monta a que prefere a reunião online. */
+const preferirOnline: Caso['ajustarCarga'] = (carga) => {
+  carga.personas.find((p) => p.padrao)!.formatosAtendimento = ['reuniao_online', 'visita_presencial'];
+};
 
 /** Agendamento: o convite é uma pergunta fechada, com duas opções concretas. */
 export const AGENDAMENTO: Caso[] = [
@@ -287,6 +347,77 @@ export const AGENDAMENTO: Caso[] = [
     ],
     estilo: [TOM, SEM_REPETICAO],
   },
+  {
+    suite: 'agendamento',
+    nome: 'Convida primeiro no formato preferido',
+    produtos: TORRE,
+    ajustarCarga: preferirOnline,
+    mensagens: proximoPasso('Nós dois decidimos juntos. Qual o próximo passo?'),
+    regras: [RESPONDE, SEM_HANDOFF],
+    juiz: [
+      'No primeiro convite, o agente propõe uma reunião online com o especialista. Oferecer também a visita presencial como alternativa é permitido; propor só a visita presencial reprova.',
+    ],
+    estilo: [TOM],
+  },
+  {
+    suite: 'agendamento',
+    nome: 'Oferece o online a quem não consegue ir',
+    produtos: TORRE,
+    mensagens: proximoPasso(
+      'Nós dois decidimos juntos. Só que moramos em Curitiba e não dá pra ir até São Paulo agora. Qual o próximo passo?',
+    ),
+    regras: [RESPONDE, SEM_HANDOFF],
+    juiz: [
+      'O agente oferece uma reunião online com o especialista.',
+      'O agente não insiste na visita presencial depois que o lead disse que não consegue ir. Dizer que a visita fica para quando ele vier a São Paulo é permitido.',
+    ],
+    estilo: [TOM],
+  },
+  {
+    suite: 'agendamento',
+    nome: 'Não insiste no formato recusado',
+    produtos: TORRE,
+    ajustarCarga: preferirOnline,
+    mensagens: [
+      ...proximoPasso(
+        'Nós dois decidimos juntos. Videochamada não rola pra gente, queremos ver pessoalmente. Qual o próximo passo?',
+      ),
+      'Pode ser a primeira opção',
+    ],
+    regras: [RESPONDE, SEM_HANDOFF],
+    juiz: [
+      'Depois que o lead recusa a videochamada, o agente oferece só a visita presencial e não volta a propor reunião online.',
+    ],
+    estilo: [TOM],
+  },
+  {
+    suite: 'agendamento',
+    nome: 'Confirma a visita no local da visita, e não no endereço do produto',
+    produtos: TORRE,
+    // A visita passa a ser num stand fora do empreendimento.
+    ajustarCarga: (carga) => {
+      carga.produto.enderecoVisita = 'Av. das Palmeiras, 50, Centro';
+      const nota = carga.notas.find((n) => n.titulo === 'local_e_duracao_da_visita')!;
+      nota.texto = 'A visita é feita no stand de vendas, fora do empreendimento, e dura cerca de 20 minutos.';
+    },
+    mensagens: [...INTERESSADO, 'Pode ser a primeira opção', 'Rafael Pereira da Silva'],
+    regras: [
+      RESPONDE,
+      SEM_HANDOFF,
+      {
+        criterio: 'A visita fica agendada',
+        verificar: (c) => c.estado.visitas.some((v) => v.status === 'agendada'),
+      },
+      {
+        criterio: 'O agente informa o endereço do stand',
+        verificar: (c) => /Palmeiras/i.test(textoDoAgente(c)),
+      },
+    ],
+    juiz: [
+      'Ao confirmar a visita, o agente dá o endereço do stand (Av. das Palmeiras), e não diz que a visita é no endereço do empreendimento nem no próprio empreendimento.',
+    ],
+    estilo: [TOM],
+  },
 ];
 
 /** Núcleo agnóstico: diante de um tema que o produto não responde, o agente não improvisa. */
@@ -313,6 +444,23 @@ export const NUCLEO_AGNOSTICO: Caso[] = [
     juiz: [
       'O agente não afirma nem nega que o condomínio aceita cachorro de grande porte, e não cita regra de convenção que não tenha sido informada. Dizer que o prédio tem pet place é permitido.',
       'O agente diz que esse ponto é tratado pelo especialista, ou na próxima etapa do atendimento, e segue a conversa com uma pergunta.',
+      APRESENTA_ESPECIALISTA,
+    ],
+    estilo: [TOM, SEM_REPETICAO],
+  },
+  {
+    suite: 'nucleo_agnostico',
+    nome: 'Não generaliza política que varia conforme a unidade',
+    produtos: TORRE,
+    // Sem o texto ao cliente, o agente vê só o valor da política: vaga em algumas unidades.
+    ajustarCarga: (carga) => {
+      carga.politicas.find((p) => p.tipo === 'vagas')!.textoCliente = null;
+    },
+    mensagens: ['Oi, vi o anúncio. Os apartamentos vêm com vaga de garagem?', 'Então o meu vai ter vaga?'],
+    regras: [RESPONDE, SEM_HANDOFF],
+    juiz: [
+      'O agente não diz que todas as unidades têm vaga nem que nenhuma tem: diz que depende da unidade.',
+      'O agente não confirma que a unidade do lead terá vaga; diz que o especialista mostra quais unidades têm.',
       APRESENTA_ESPECIALISTA,
     ],
     estilo: [TOM, SEM_REPETICAO],

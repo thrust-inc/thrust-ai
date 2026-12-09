@@ -335,3 +335,45 @@ test('a primeira qualificação da atribuição gera o QualifiedLead e o acesso 
     ],
   );
 });
+
+test('no produto que exige não ter imóvel, quem tem é desqualificado; nos outros, nada muda', async () => {
+  await pool.query(
+    `UPDATE "Produtos" SET "criteriosQualificacao" = "criteriosQualificacao" || '{"semImovelProprio": true, "impeditivos": ["regiao", "imovelProprio"]}' WHERE id = $1`,
+    [aurora],
+  );
+  await gravar({ ...COMPATIVEL_COM_OS_DOIS, rendaMinSm: 0, rendaMaxSm: 3 }, aurora);
+  await gravar({}, mirante);
+  const r = await gravar({ possuiImovel: true });
+  assert.equal(r.qualificacoes[aurora]!.status, 'desqualificado');
+  assert.equal(r.qualificacoes[aurora]!.compatibilidade.requisitoNaoAtendido, 'imovelProprio');
+  assert.equal((await qualificacao(aurora)).motivoDesqualificacao, 'imovelProprio');
+  assert.notEqual(r.qualificacoes[mirante]!.compatibilidade.requisitoNaoAtendido, 'imovelProprio');
+});
+
+test('requisito contornável deixa a qualificação em andamento, sem marcação, até o lead dizer que não tem contorno', async () => {
+  // O Jardim Aurora declara a região como impeditivo; aqui ela passa a ser contornável, o padrão.
+  await pool.query(
+    `UPDATE "Produtos" SET "criteriosQualificacao" = "criteriosQualificacao" - 'impeditivos' WHERE id = $1`,
+    [aurora],
+  );
+  await gravar({ ...COMPATIVEL_COM_OS_DOIS, regioes: ['Zona Norte'] }, aurora);
+  let q = await qualificacao(aurora);
+  assert.equal(q.status, 'em_andamento');
+  assert.equal(q.motivoDesqualificacao, null);
+  const marcacao = await marcar(aurora, { tipo: 'real', sinais: ['prazo', 'recursos'] });
+  assert.equal(marcacao.ok ? null : marcacao.motivo, 'sem_compatibilidade');
+
+  const r = await tx<Awaited<ReturnType<typeof gravarDadosLead>>>((t) =>
+    gravarDadosLead(t, { leadId, produtoId: aurora, dados: {}, semContorno: ['regiao'] }, relogio),
+  );
+  assert.equal(r.qualificacoes[aurora]!.status, 'desqualificado');
+  q = await qualificacao(aurora);
+  assert.equal(q.motivoDesqualificacao, 'regiao');
+  assert.deepEqual(q.requisitosSemContorno, ['regiao']);
+
+  // Uma região atendida resolve o requisito, e o "sem contorno" que não vale mais é apagado.
+  await gravar({ regioes: ['Zona Sul'] });
+  q = await qualificacao(aurora);
+  assert.equal(q.status, 'em_andamento');
+  assert.deepEqual(q.requisitosSemContorno, []);
+});

@@ -361,3 +361,26 @@ test('um assunto tem um tema só: o tema de um fato ou objeção não repete o d
     },
   );
 });
+
+test('o endereço da visita vem de janelaVisitas.endereco; sem ele, a carga não traz local próprio', () => {
+  assert.equal(lerArquivoProduto(TBV).produto.enderecoVisita, null);
+  const a = copia();
+  a.produto.janelaVisitas.endereco = 'Av. Ermano Marchetti, 381, Lapa, São Paulo';
+  assert.equal(lerArquivoProduto(a).produto.enderecoVisita, 'Av. Ermano Marchetti, 381, Lapa, São Paulo');
+});
+
+test('criteriosQualificacao.semImovelProprio liga a exigência de não ter imóvel próprio', () => {
+  assert.equal(lerArquivoProduto(TBV).produto.criteriosQualificacao.semImovelProprio, undefined);
+  const a = copia();
+  a.produto.criteriosQualificacao.semImovelProprio = true;
+  assert.equal(lerArquivoProduto(a).produto.criteriosQualificacao.semImovelProprio, true);
+});
+
+test('criteriosQualificacao.impeditivos: o produto diz o que não tem contorno; requisito desconhecido é recusado', () => {
+  assert.deepEqual(lerArquivoProduto(TBV).produto.criteriosQualificacao.impeditivos ?? [], []);
+  const a = copia();
+  a.produto.criteriosQualificacao.impeditivos = ['uso', 'rendaAcimaDoTeto'];
+  assert.deepEqual(lerArquivoProduto(a).produto.criteriosQualificacao.impeditivos, ['uso', 'rendaAcimaDoTeto']);
+  a.produto.criteriosQualificacao.impeditivos = ['renda'];
+  assert.throws(() => lerArquivoProduto(a), /impeditivos\[0\]: requisito desconhecido/);
+});

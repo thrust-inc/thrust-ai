@@ -87,7 +87,15 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
     cd /app && npm run catalogo:importar -w @thrust/domain
     ```
 
-    Sem argumentos, o script importa todos os arquivos da pasta, inclusive os dois produtos fictícios usados nos testes e no simulador. Ele mostra os avisos e o que falta em cada produto, e recusa gravar como `ativo` um produto incompleto (A24). O Torre Bela Vista fica em `rascunho` até chegar o preço "a partir de". Para importar só alguns, passe os caminhos dos arquivos depois de `--`.
+    O deploy não roda o import: o job `migrar` (PRE_DEPLOY) só aplica as migrations. Rode de novo sempre que um arquivo do catálogo mudar.
+
+    Sem argumentos, o script importa todos os arquivos da pasta: hoje, o Torre Bela Vista e o Joy Lapa, os dois `ativo`. Os produtos fictícios ficam em `packages/domain/test/catalogo` e não entram. O script lê e confere todos os arquivos antes de gravar, mostra os avisos e o que falta em cada produto, e recusa gravar como `ativo` um produto incompleto (A24). Para importar só alguns, passe os caminhos dos arquivos, relativos a `packages/domain`, depois de `--`:
+
+    ```sh
+    cd /app && npm run catalogo:importar -w @thrust/domain -- catalogo/joy-lapa.json
+    ```
+
+    Um produto ativo passa a ser oferecido por `buscarProdutos` a leads de outros produtos.
 
 11. **Usuário das evals.** O runner das evals grava os resultados no banco do staging com um usuário próprio, `evals`, para a credencial na máquina de quem desenvolve não alcançar os dados de lead. Criar uma vez no painel do banco, em Users & Databases, com o nome `evals`. As permissões vêm da migration `evals_permissoes`, que só concede SELECT, INSERT e UPDATE em ExecucoesEval e ResultadosEval quando o usuário existe. Se o usuário for criado depois dessa migration já ter rodado, conceder à mão, conectado como `doadmin`:
 

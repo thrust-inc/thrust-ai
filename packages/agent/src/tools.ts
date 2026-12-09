@@ -21,6 +21,7 @@ import {
   registrarFicha,
   registrarResultadoVisita,
   rendaInformada,
+  REQUISITOS_QUALIFICACAO,
   responder,
   transferirParaHumano,
   type Db,
@@ -30,6 +31,7 @@ import {
   type FichaProduto,
   type NomeTool,
   type QualificacaoCalculada,
+  type RequisitoQualificacao,
   type Relogio,
   type Transacao,
   type TurnoEmCurso,
@@ -71,6 +73,12 @@ const numero = (a: Args, k: string): number | undefined => {
   if (v === undefined || v === null) return undefined;
   if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0)
     throw new ErroArgumento(`${k} deve ser um número positivo`);
+  return v;
+};
+const booleano = (a: Args, k: string): boolean | undefined => {
+  const v = a[k];
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== 'boolean') throw new ErroArgumento(`${k} deve ser true ou false`);
   return v;
 };
 const textos = (a: Args, k: string): string[] | undefined => {
@@ -123,6 +131,7 @@ async function marcacoesRemovidas(
     status: qualificacoes[id]!.status,
     camposFaltando: qualificacoes[id]!.compatibilidade.camposFaltando,
     requisitoNaoAtendido: qualificacoes[id]!.compatibilidade.requisitoNaoAtendido,
+    requisitoContornavel: qualificacoes[id]!.compatibilidade.contornavel,
     visitaMantida: visitas.some((v) => v.produtoId === id),
   }));
 }
@@ -294,7 +303,7 @@ const tools: Tool[] = [
   {
     nome: 'registrarQualificacao',
     descricao:
-      'Registra o que o lead contou, assim que aparecer: dados do perfil e a ficha para o especialista. Nenhum campo é obrigatório. Devolve o status, os campos que faltam e o requisito que não bateu. Se um dado novo apagou a marcação de interesse em algum produto, devolve também marcacaoRemovida, com o que falta em cada um e se há visita mantida.',
+      'Registra o que o lead contou, assim que aparecer: dados do perfil e a ficha para o especialista. Nenhum campo é obrigatório. Devolve o status, os campos que faltam e o requisito que não bateu, com requisitoContornavel quando ele ainda aceita contorno. Se um dado novo apagou a marcação de interesse em algum produto, devolve também marcacaoRemovida, com o que falta em cada um e se há visita mantida.',
     parametros: schema({
       produtoId: PRODUTO_ID,
       finalidade: { type: 'string', enum: ['morar', 'investir', 'base_na_cidade', 'uso_misto'] },
@@ -318,6 +327,13 @@ const tools: Tool[] = [
       fgtsOuEntrada: { type: 'string' },
       quemDecideJunto: { type: 'string' },
       financiamento: { type: 'string' },
+      possuiImovel: { type: 'boolean', description: 'Se o lead ou a família tem imóvel próprio, quando ele disser.' },
+      semContorno: {
+        type: 'array',
+        items: { type: 'string', enum: [...REQUISITOS_QUALIFICACAO] },
+        description:
+          'Requisitos contornáveis que não bateram e que o lead disse não ter como contornar (por exemplo, não tem com quem compor a renda). Desqualifica o lead neste produto.',
+      },
       objecoes: { type: 'array', items: { type: 'string' } },
       tipologiaInteresse: { type: 'string', description: 'Nome da tipologia.' },
       nivelIntencao: { type: 'string', enum: ['alto', 'medio', 'baixo'] },
@@ -340,6 +356,7 @@ const tools: Tool[] = [
         copiar(k, texto(a, k));
       copiar('regioes', textos(a, 'regioes'));
       copiar('prazoMeses', inteiro(a, 'prazoMeses'));
+      copiar('possuiImovel', booleano(a, 'possuiImovel'));
       const ficha: FichaProduto = {
         ...(textos(a, 'objecoes') ? { objecoes: textos(a, 'objecoes')! } : {}),
         ...(texto(a, 'tipologiaInteresse') ? { tipologiaInteresse: texto(a, 'tipologiaInteresse')! } : {}),
@@ -356,6 +373,10 @@ const tools: Tool[] = [
       if (rendaMensal !== undefined) Object.assign(dados, rendaInformada({ reais: rendaMensal }));
       else if (rendaSm !== undefined) Object.assign(dados, rendaInformada({ salariosMinimos: rendaSm }));
       const codigoFaixa = rendaMensal === undefined && rendaSm === undefined ? texto(a, 'faixaRenda') : undefined;
+      const semContorno = textos(a, 'semContorno');
+      if (semContorno?.some((r) => !(REQUISITOS_QUALIFICACAO as readonly string[]).includes(r))) {
+        throw new ErroArgumento(`semContorno: use ${REQUISITOS_QUALIFICACAO.join(', ')}`);
+      }
       return comoDonoDo(ctx, async (tx) => {
         if (codigoFaixa) {
           const faixa = await faixaDeRenda(tx, produtoId, codigoFaixa);
@@ -372,7 +393,16 @@ const tools: Tool[] = [
             return { ok: false, codigo: 'parametro_invalido', orientacao: 'Este produto não está disponível.' };
           }
         }
-        const { qualificacoes } = await gravarDadosLead(tx, { leadId: ctx.leadId, produtoId, dados }, ctx.relogio);
+        const { qualificacoes } = await gravarDadosLead(
+          tx,
+          {
+            leadId: ctx.leadId,
+            produtoId,
+            dados,
+            ...(semContorno ? { semContorno: semContorno as RequisitoQualificacao[] } : {}),
+          },
+          ctx.relogio,
+        );
         const r = await registrarFicha(tx, { leadId: ctx.leadId, produtoId, ficha }, ctx.relogio);
         if (!r.ok) return r;
         const q = qualificacoes[produtoId]!;
@@ -383,6 +413,7 @@ const tools: Tool[] = [
           status: q.status,
           camposFaltando: q.compatibilidade.camposFaltando,
           requisitoNaoAtendido: q.compatibilidade.requisitoNaoAtendido,
+          requisitoContornavel: q.compatibilidade.contornavel,
           ...(removidas.length ? { marcacaoRemovida: removidas } : {}),
           // A renda é o que o preço de uma planta espera (A29): sem o aviso, o modelo registra e segue
           // perguntando, e o lead que deu a informação fica sem o valor.
@@ -435,6 +466,7 @@ const tools: Tool[] = [
         orientacao: 'A compatibilidade ainda não está atendida: siga coletando o que falta.',
         camposFaltando: r.compatibilidade.camposFaltando,
         requisitoNaoAtendido: r.compatibilidade.requisitoNaoAtendido,
+        requisitoContornavel: r.compatibilidade.contornavel,
       };
     },
   },

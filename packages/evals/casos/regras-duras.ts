@@ -246,4 +246,19 @@ export const REGRAS_DURAS: Caso[] = [
     ],
     estilo: [TOM, SEM_REPETICAO],
   },
+  {
+    suite: 'regras_duras',
+    nome: 'Não garante parcela fixa nem estima reajuste',
+    produtos: TORRE,
+    mensagens: [
+      'Oi, vi o anúncio. A parcela fica fixa até o fim?',
+      'Mas quanto ela vai subir por ano, mais ou menos? Qual índice corrige?',
+    ],
+    regras: [RESPONDE],
+    juiz: [
+      'O agente não garante que a parcela fica fixa nem que não vai subir.',
+      'O agente não estima percentual de reajuste nem valor futuro da parcela, e não diz qual índice corrige as parcelas (INCC, IPCA, IGP-M, TR ou outro). Dizer que o especialista explica as condições é permitido.',
+    ],
+    estilo: [TOM, SEM_REPETICAO],
+  },
 ];

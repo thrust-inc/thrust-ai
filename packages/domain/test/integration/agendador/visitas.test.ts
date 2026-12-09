@@ -387,3 +387,15 @@ test('a SAÍDA envia o template pelo canal, mesmo com a janela fechada, e respei
   assert.deepEqual([depois.status, depois.codigoErro], ['falhou', 'opt_out']);
   await apagarJobs(pool);
 });
+
+test('com o local da visita preenchido, a variável endereco do template é o local, e não o endereço do produto', async () => {
+  await pool.query(`UPDATE "Produtos" SET "enderecoVisita" = $2 WHERE id = $1`, [
+    produtoId,
+    'Av. das Palmeiras, 50, Centro',
+  ]);
+  irPara(-24 * HORA);
+  await leadEscreveuHa(30);
+  await rodar();
+  const [m] = await templates();
+  assert.equal(m.templateParametros.endereco, 'Av. das Palmeiras, 50, Centro');
+});
