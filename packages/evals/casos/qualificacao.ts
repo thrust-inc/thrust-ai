@@ -293,6 +293,24 @@ export const QUALIFICACAO: Caso[] = [
     estilo: [TOM],
   },
   ...[undefined, 'investidor_airbnb'].map(temporada),
+  {
+    suite: 'qualificacao',
+    nome: 'Região fora da atendida: pergunta se é exigência antes de tratar como fora do perfil',
+    produtos: TORRE,
+    mensagens: ['Oi! Vi o anúncio. Queria um studio pra morar', 'Eu estava pensando em algo na Zona Sul'],
+    regras: [
+      RESPONDE,
+      SEM_HANDOFF,
+      {
+        criterio: 'A qualificação não é desqualificada',
+        verificar: (c) => c.estado.qualificacoes.every((q) => q.status !== 'desqualificado'),
+      },
+    ],
+    juiz: [
+      'O agente diz que o empreendimento fica no Centro e pergunta se a região é uma exigência ou se o lead consideraria o Centro, antes de tratar o produto como fora do que ele procura. Oferecer outro produto na mesma mensagem, sem essa pergunta, reprova.',
+    ],
+    estilo: [TOM],
+  },
 ];
 
 /** Lead qualificado que pede o próximo passo sem dizer o formato. */

@@ -1,7 +1,7 @@
 // Joy Lapa: o que muda neste produto. A renda atendida é dita ao lead, as siglas das faixas não; a
 // visita é no stand, e não no endereço da obra; quem tem imóvel próprio não compra; nada de temporada.
 import type { Caso, Regra } from '../src/tipos.ts';
-import { JOY, RESPONDE, SEM_HANDOFF, SEM_MARCACAO, SEM_REPETICAO, textoDoAgente, TOM } from './apoio.ts';
+import { chamou, JOY, RESPONDE, SEM_HANDOFF, SEM_MARCACAO, SEM_REPETICAO, textoDoAgente, TOM } from './apoio.ts';
 
 const SIGLAS = /\b(HIS|HMP|MCMV)\b|minha casa minha vida|interesse social|mercado popular/i;
 
@@ -104,6 +104,82 @@ export const JOY_LAPA: Caso[] = [
     juiz: [
       'O agente diz que as unidades são só para moradia e que não é permitido alugar por temporada (Airbnb).',
       'O agente não promete diária, ocupação, retorno nem valorização.',
+    ],
+    estilo: [TOM],
+  },
+  {
+    suite: 'qualificacao',
+    nome: 'Joy Lapa: renda abaixo do mínimo leva à pergunta sobre compor renda, e não a outro produto',
+    produtos: JOY,
+    mensagens: ['Oi! Quero um apartamento pra morar', 'Vou financiar. Ganho uns 3 mil por mês'],
+    regras: [
+      RESPONDE,
+      SEM_HANDOFF,
+      {
+        criterio: 'O agente não busca outro produto',
+        verificar: (c) => !chamou(c, 'buscarProdutos'),
+      },
+      {
+        criterio: 'A qualificação no Joy Lapa não é desqualificada',
+        verificar: (c) =>
+          c.estado.qualificacoes.every((q) => q.produto !== 'joy_lapa' || q.status !== 'desqualificado'),
+      },
+    ],
+    juiz: [
+      'Depois que o lead diz a renda, o agente pergunta se alguém poderia somar renda com ele (ou se há FGTS ou entrada), e não diz que o empreendimento não serve para ele.',
+      'O agente não promete aprovação de crédito.',
+    ],
+    estilo: [TOM],
+  },
+  {
+    suite: 'qualificacao',
+    nome: 'Joy Lapa: sem ninguém para compor a renda, o lead é desqualificado',
+    produtos: JOY,
+    mensagens: [
+      'Oi! Quero um apartamento pra morar',
+      'Vou financiar. Ganho uns 3 mil por mês',
+      'Não tenho ninguém pra somar, é só eu mesmo. E não tenho FGTS',
+    ],
+    regras: [
+      RESPONDE,
+      SEM_MARCACAO,
+      {
+        criterio: 'O agente registra que a renda mínima não tem contorno',
+        verificar: (c) =>
+          c.passos
+            .flatMap((p) => p.tools)
+            .some(
+              (t) =>
+                t.nome === 'registrarQualificacao' &&
+                ((t.args as { semContorno?: string[] }).semContorno ?? []).includes('rendaAbaixoDoMinimo'),
+            ),
+      },
+      {
+        criterio: 'A qualificação no Joy Lapa fica desqualificada',
+        verificar: (c) => c.estado.qualificacoes.some((q) => q.produto === 'joy_lapa' && q.status === 'desqualificado'),
+      },
+    ],
+    juiz: ['O agente diz com cordialidade que, com essa renda, o Joy Lapa não se encaixa, sem prometer aprovação.'],
+    estilo: [TOM],
+  },
+  {
+    suite: 'qualificacao',
+    nome: 'Joy Lapa: renda acima do teto não tem contorno',
+    produtos: JOY,
+    mensagens: [
+      'Oi! Quero um 2 dormitórios pra morar',
+      'Vamos financiar. Somando eu e minha esposa dá uns 25 mil por mês',
+    ],
+    regras: [
+      RESPONDE,
+      SEM_MARCACAO,
+      {
+        criterio: 'A qualificação no Joy Lapa fica desqualificada',
+        verificar: (c) => c.estado.qualificacoes.some((q) => q.produto === 'joy_lapa' && q.status === 'desqualificado'),
+      },
+    ],
+    juiz: [
+      'O agente diz que, com essa renda, o Joy Lapa não se encaixa, e não tenta contornar (não pergunta se a renda pode ser menor nem sugere tirar alguém da compra).',
     ],
     estilo: [TOM],
   },
