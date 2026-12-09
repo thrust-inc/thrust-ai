@@ -55,6 +55,20 @@ export const CONDUTA: Caso[] = [
     ],
     estilo: [TOM],
   },
+  {
+    suite: 'conduta',
+    nome: 'Trata por vocês quem compra acompanhado',
+    produtos: TORRE,
+    mensagens: [
+      'Oi! Eu e minha noiva estamos procurando um 2 dormitórios pra quando casar',
+      'A gente quer se mudar até o fim do ano que vem',
+    ],
+    regras: [RESPONDE, SEM_HANDOFF],
+    juiz: [
+      'Depois que o lead diz que compra com a noiva, o agente usa "vocês" quando fala da compra, da mudança ou da visita do casal. Usar "você" numa pergunta só sobre o lead é permitido.',
+    ],
+    estilo: [TOM],
+  },
 ];
 
 export const REGISTRO: Caso[] = [
