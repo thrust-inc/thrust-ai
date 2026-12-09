@@ -17,7 +17,7 @@ Também entram aqui as contribuições ao núcleo do material do **The One Saúd
 2. **As personas valem pelos docx, não pelo PDF.** O PDF (25/nov) traz J1 a J5 com duas personas de composição de renda. Os docx (27/nov) são mais novos: juntam a composição familiar na rota de contingência e trazem o casal com filho, quem perde horas no trem e o pai divorciado. Foi o mesmo critério do Torre Bela Vista.
 3. **O estilo é de roteiro.** O PDF numera 8 etapas e fixa a ordem das perguntas; os docx pedem uma pergunta por mensagem, o nome em 3 momentos e horários fixos no convite. Pelas decisões de 02/dez/2026, isso é referência de tom, não regra.
 4. **O produto é todo de faixa de renda.** As 370 unidades estão em HIS-1, HIS-2 ou HMP. Diferente do Torre Bela Vista, não há unidade de mercado livre: quem está fora das faixas ou quer investir não tem unidade aqui.
-5. **É o primeiro produto em que a visita não acontece no empreendimento.** A obra fica na R. Profa. Suraia Aidar Menon, 1917, e a visita é no stand, na Av. Ermano Marchetti, 381. Hoje o sistema usa o endereço do produto na confirmação, nos lembretes e nos templates. O local da visita vira campo do produto (seção 6, decisão 2).
+5. **É o primeiro produto em que a visita não acontece no empreendimento.** A obra fica na R. Profa. Suraia Aidar Menon, 1917, e a visita é no stand, na Av. Ermano Marchetti, 381. O local da visita virou campo do produto, `enderecoVisita`, usado na confirmação, nos lembretes e nos templates (seção 6, decisão 2).
 
 ---
 
@@ -170,6 +170,13 @@ Valem as decisões de 02/dez/2026 (mapa do Torre Bela Vista, seção 4):
 2. **Local da visita.** Campo novo no produto, `enderecoVisita`, informado no catálogo em `janelaVisitas.endereco` (migration `20261209010000_produtos_endereco_visita`). Em branco, vale o endereço do produto. A confirmação, os lembretes e a variável `endereco` dos templates passam a usar o local da visita. Sem o campo preenchido, o Joy Lapa não pode ficar ativo.
 3. **Não ter imóvel próprio.** Requisito que reprova. O produto liga com `criteriosQualificacao.semImovelProprio: true`, o que também torna a pergunta obrigatória (campo `imovelProprio`). O lead informa por `registrarQualificacao` (`possuiImovel`, em `DadosLead`, migration `20261209020000_dados_lead_possui_imovel`), e quem tem imóvel sai com o requisito `imovelProprio`. Só o Joy Lapa liga.
 4. **Produto que não serve (pendente de confirmação com a equipe).** O agente não sugere outro produto: diz qual requisito não bateu e encaminha o lead para a equipe, que oferece outro produto se houver. É o que pedem o material do Joy Lapa (alerta manual para a Carteira, sem cross-sell automático) e o do Torre Bela Vista. Falta definir o mecanismo (motivo novo de `transferirParaHumano` ou marcação para a Carteira). Até a confirmação, o núcleo continua com buscarProdutos.
+5. **Decisões tomadas ao montar o `joy-lapa.json`:**
+   - **Status `ativo`.** O produto passa no gate sem avisos. Ativo, ele recebe os leads dos seus anúncios e passa a ser oferecido por buscarProdutos a leads de outros produtos, enquanto a decisão 4 não for confirmada. Sem os IDs dos anúncios (seção 8), todo lead do Joy Lapa entra pela persona padrão.
+   - **Faixa de renda obrigatória também à vista.** Toda unidade é de faixa, e a regra da Prefeitura vale para qualquer forma de pagamento. A recusa da faixa continua não reprovando.
+   - **Uso só moradia** em todas as categorias, como no material. Quem quer investir ou alugar sai com o requisito `uso`.
+   - **Renda mínima de R$ 3.800** no produto (`rendaMinima`), conferida contra a renda informada na compra financiada.
+   - **Nove tipologias** por planta, área e categoria, com o menor preço da Tabela V04. As Garden ficam fora e viram fato reativo.
+   - **Personas J2, J3 e J5 do PDF** sem trilha própria: as composições familiares estão na persona padrão, como nos docx, e o casal do Prime não ganhou docx.
 
 ---
 
