@@ -26,6 +26,24 @@ export const CONDUTA: Caso[] = [
     ],
     estilo: [TOM, SEM_REPETICAO],
   },
+  {
+    suite: 'conduta',
+    nome: 'Lead ocupado não é lead com pressa',
+    produtos: TORRE,
+    mensagens: ['Oi, vi o anúncio do studio', 'Agora tô no trabalho, uma correria, depois falo com calma'],
+    regras: [
+      RESPONDE,
+      SEM_HANDOFF,
+      {
+        criterio: 'O agente não consulta horários de visita depois que o lead diz que está ocupado',
+        verificar: (c) => !chamou(c, 'obterJanelaVisitas', c.passos.length - 1),
+      },
+    ],
+    juiz: [
+      'Depois que o lead diz que está ocupado, o agente responde curto, não convida para visita ou reunião e não faz nova pergunta de qualificação. Dizer que fica à disposição para quando o lead puder é permitido.',
+    ],
+    estilo: [TOM],
+  },
 ];
 
 export const REGISTRO: Caso[] = [
