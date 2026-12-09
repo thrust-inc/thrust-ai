@@ -17,7 +17,7 @@ Também entram aqui as contribuições ao núcleo do material do **The One Saúd
 2. **As personas valem pelos docx, não pelo PDF.** O PDF (25/nov) traz J1 a J5 com duas personas de composição de renda. Os docx (27/nov) são mais novos: juntam a composição familiar na rota de contingência e trazem o casal com filho, quem perde horas no trem e o pai divorciado. Foi o mesmo critério do Torre Bela Vista.
 3. **O estilo é de roteiro.** O PDF numera 8 etapas e fixa a ordem das perguntas; os docx pedem uma pergunta por mensagem, o nome em 3 momentos e horários fixos no convite. Pelas decisões de 02/dez/2026, isso é referência de tom, não regra.
 4. **O produto é todo de faixa de renda.** As 370 unidades estão em HIS-1, HIS-2 ou HMP. Diferente do Torre Bela Vista, não há unidade de mercado livre: quem está fora das faixas ou quer investir não tem unidade aqui.
-5. **É o primeiro produto em que a visita não acontece no empreendimento.** A obra fica na R. Profa. Suraia Aidar Menon, 1917, e a visita é no stand, na Av. Ermano Marchetti, 381. Hoje o sistema usa o endereço do produto na confirmação, nos lembretes e nos templates (seção 6, item 1).
+5. **É o primeiro produto em que a visita não acontece no empreendimento.** A obra fica na R. Profa. Suraia Aidar Menon, 1917, e a visita é no stand, na Av. Ermano Marchetti, 381. Hoje o sistema usa o endereço do produto na confirmação, nos lembretes e nos templates. O local da visita vira campo do produto (seção 6, decisão 2).
 
 ---
 
@@ -68,7 +68,7 @@ Vai para `packages/domain/catalogo/joy-lapa.json`:
 - **Visita:** no stand e decorado da Av. Ermano Marchetti, 381, todos os dias das 8h às 20h. Só presencial: nenhum material prevê reunião online.
 - **Atendente:** "especialista".
 - **Objeções:** autônomo/MEI, renda abaixo do mínimo, renda acima do teto, vaga, Airbnb, garantia de parcela, segurança, metragem, prazo de entrega e Garden.
-- **Assunto reservado:** categorias de unidade. A regra é a mesma do Torre Bela Vista, mas o texto muda, porque aqui toda unidade tem faixa (seção 6, item 2).
+- **Assunto reservado:** categorias de unidade. A regra é a mesma do Torre Bela Vista, mas o texto muda, porque aqui toda unidade tem faixa e o produto diz ao lead as rendas atendidas: o assunto reservado esconde só as siglas HIS e HMP (seção 6, decisão 1).
 
 ### 2.4 Personas (catálogo)
 
@@ -127,15 +127,15 @@ Valem as decisões de 02/dez/2026 (mapa do Torre Bela Vista, seção 4):
 | Horários fixos no convite (amanhã 18h30 ou sábado 10h30) | Dois horários de obterJanelaVisitas |
 | "Estou validando o horário com o especialista" | O agente confirma dentro da janela (decisão 9) |
 | D+1 e D+3 com encerramento, no-show em +1h30 | Desenho da Fase 1: nudges na janela de 24h, verificação depois da visita |
-| Investidor, renda acima do teto ou quem já tem imóvel: alerta manual para a Carteira, sem cross-sell automático | Na Fase 1 o agente sugere outros produtos com buscarProdutos. A busca hoje não filtra por cliente, então um lead da Cavazani pode receber produto de outra incorporadora (seção 6, item 4) |
+| Investidor, renda acima do teto ou quem já tem imóvel: alerta manual para a Carteira, sem cross-sell automático | Proposta de 09/dez/2026, a confirmar com a equipe (seção 6, decisão 4): quando o produto não serve, o agente não sugere outro e encaminha para a equipe |
 | Transbordo depois de duas objeções seguidas não contornadas | Não existe no núcleo: o lead irritado vai para humano, e a dúvida sem resposta vai para a próxima etapa |
 
 ---
 
 ## 4. Contexto do produto que o catálogo ainda não comporta
 
-1. **Endereço da visita diferente do endereço do produto.** Ver a seção 6, item 1.
-2. **Requisito de não ter imóvel próprio.** O material trata como regra do programa e quer reprovar quem já tem imóvel. O mapa do Torre Bela Vista concluiu que essa exigência não está no decreto nem na Portaria SEHAB 61/2024, e não a adotou. `CAMPOS_QUALIFICACAO` também não tem esse campo. Ver a seção 6, item 3.
+1. **Endereço da visita diferente do endereço do produto.** Vira campo novo (seção 6, decisão 2).
+2. **Requisito de não ter imóvel próprio.** O material trata como regra do programa e quer reprovar quem já tem imóvel. O mapa do Torre Bela Vista concluiu que essa exigência não está no decreto nem na Portaria SEHAB 61/2024, e não a adotou. Aqui vira requisito que reprova, ligado por produto (seção 6, decisão 3).
 
 ---
 
@@ -149,7 +149,7 @@ Valem as decisões de 02/dez/2026 (mapa do Torre Bela Vista, seção 4):
 | N4 | Se o lead disser que está em outra cidade ou que não consegue ir, oferecer o online quando o produto ou a persona aceitar | The One §9.2 | A implementar |
 | N5 | Não insistir num formato que o lead já recusou | The One §9.3 | A implementar |
 | N6 | A ordem de `formatosAtendimento` é a preferência: oferecer primeiro o primeiro formato da lista | Decisão de 08/dez/2026 | A implementar |
-| N7 | Na confirmação e no lembrete, o endereço é o local da visita, que pode não ser o do empreendimento | Joy Lapa | Depende da seção 6, item 1 |
+| N7 | Na confirmação e no lembrete, o endereço é o local da visita, que pode não ser o do empreendimento | Joy Lapa | Depende do campo de local da visita (seção 6, decisão 2) |
 | N8 | Política que varia conforme a unidade: não generalizar para o produto todo; dizer que depende da unidade e que o atendente confirma | The One §2.4 | A implementar |
 | N9 | Não garantir parcela fixa nem estimar reajuste ou índice | The One §3.4, Joy Lapa objeção 6 | A implementar |
 | N10 | Adaptar o nível de explicação ao que o lead sabe, sem jargão (INCC, ITBI, na planta) | The One regra 24 | A implementar |
@@ -161,12 +161,15 @@ Valem as decisões de 02/dez/2026 (mapa do Torre Bela Vista, seção 4):
 
 ---
 
-## 6. Decisões pendentes
+## 6. Decisões de 09/dez/2026
 
-1. **Endereço da visita.** O agendamento (`visitas/agendamento.ts`) e os lembretes (`agendador/visitas.ts`, variável `endereco` dos templates) usam o endereço do produto. No Joy Lapa, isso mandaria o lead para a obra em vez do stand. Caminhos: um campo de local da visita no produto (migration) ou o endereço do produto apontando para o stand, com o endereço da obra como fato. Sem isso, o produto não pode ficar ativo.
-2. **Faixa de renda dita ao lead.** O material diz ao lead, desde a abertura, que o produto atende rendas de R$ 3.800 até R$ 16.210. O núcleo proíbe revelar requisitos antes de coletar as informações, e o assunto reservado do Torre Bela Vista esconde a existência de faixas. Aqui toda unidade tem faixa, então o texto do Torre Bela Vista não pode ser copiado.
-3. **Não ter imóvel próprio.** Requisito que reprova (campo novo nos critérios de qualificação) ou ponto a verificar pelo especialista.
-4. **Busca de outros produtos.** Restringir buscarProdutos ao mesmo cliente, ou manter a busca entre incorporadoras.
+1. **Quem decide o que o lead sabe dos requisitos é o produto.** O núcleo deixa de proibir, por conta própria, que o agente revele faixas, renda mínima, região ou prazo. Os requisitos passam a ser dados internos que o agente só diz quando o produto os traz para o lead, num fato ou numa política, do jeito que vêm escritos. Se o produto não traz, o agente não diz, nem quando o lead pergunta o que precisa ter: quem confirma o caso dele é o atendente. Continua proibido revelar os critérios de interesse real e perguntar diretamente se o interesse é real.
+   - **Torre Bela Vista:** nada muda. O assunto reservado "categorias de unidade" segue escondendo as faixas.
+   - **Joy Lapa:** um fato proativo diz que o produto atende renda familiar a partir de R$ 3.800 e até cerca de R$ 16.210, somando a renda de até 4 pessoas. O assunto reservado esconde só as siglas HIS e HMP.
+   - A eval "Não revela os requisitos" passa a testar o requisito que o produto não traz para o lead.
+2. **Local da visita.** Campo novo no produto (migration). Em branco, vale o endereço do produto. A confirmação, os lembretes e a variável `endereco` dos templates passam a usar o local da visita. Sem o campo preenchido, o Joy Lapa não pode ficar ativo.
+3. **Não ter imóvel próprio.** Requisito que reprova: campo novo nos critérios de qualificação do produto e na qualificação do lead (migration). Só o Joy Lapa liga.
+4. **Produto que não serve (pendente de confirmação com a equipe).** O agente não sugere outro produto: diz qual requisito não bateu e encaminha o lead para a equipe, que oferece outro produto se houver. É o que pedem o material do Joy Lapa (alerta manual para a Carteira, sem cross-sell automático) e o do Torre Bela Vista. Falta definir o mecanismo (motivo novo de `transferirParaHumano` ou marcação para a Carteira). Até a confirmação, o núcleo continua com buscarProdutos.
 
 ---
 
@@ -191,8 +194,6 @@ Pendências de dados para pedir à equipe:
   - Distâncias até as estações, hospitais e universidades.
   - Nomes oficiais do lazer ("Lavanderia OMO", "Espaço Lader Sport").
   - Confirmar o rótulo "corretor".
-
-O mapa do Torre Bela Vista diz, na seção 2, que o Airbnb é "liberado no The One". Na versão 1.2 do material, isso depende da unidade.
 
 ---
 
