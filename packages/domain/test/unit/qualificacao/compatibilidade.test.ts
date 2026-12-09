@@ -55,6 +55,7 @@ const VAZIO: DadosParaCompatibilidade = {
   regioes: [],
   prazoMeses: null,
   financiamento: null,
+  possuiImovel: null,
 };
 const lead = (d: Partial<DadosParaCompatibilidade>) => ({ ...VAZIO, ...d });
 const faixa = (minSm: number, maxSm: number | null) => ({ minSm, maxSm });
@@ -223,4 +224,27 @@ test('devolve o enquadramento e as tipologias que a renda alcança', () => {
 test('o salário mínimo vem da tabela pela data', () => {
   assert.equal(salarioMinimoEm(new Date('2026-06-01T12:00:00Z')), 1621);
   assert.equal(salarioMinimoEm(new Date('2025-06-01T12:00:00Z')), 1518);
+});
+
+// Como o Joy Lapa: o programa exige que a família não tenha imóvel próprio.
+const SEM_IMOVEL: ProdutoParaCompatibilidade = { ...TBV, criterios: { ...TBV.criterios, semImovelProprio: true } };
+const MORAR_A_VISTA = { finalidade: 'morar', formaPagamento: 'a_vista' } as const;
+
+test('produto que exige não ter imóvel: quem tem reprova, e a pergunta é obrigatória', () => {
+  const tem = avaliarCompatibilidade(lead({ ...MORAR_A_VISTA, possuiImovel: true }), SEM_IMOVEL, SM);
+  assert.equal(tem.resultado, 'incompativel');
+  assert.equal(tem.requisitoNaoAtendido, 'imovelProprio');
+
+  const naoDisse = avaliarCompatibilidade(lead(MORAR_A_VISTA), SEM_IMOVEL, SM);
+  assert.equal(naoDisse.resultado, 'incompleto');
+  assert.deepEqual(naoDisse.camposFaltando, ['imovelProprio']);
+
+  const naoTem = avaliarCompatibilidade(lead({ ...MORAR_A_VISTA, possuiImovel: false }), SEM_IMOVEL, SM);
+  assert.equal(naoTem.resultado, 'compativel');
+});
+
+test('produto sem a exigência: ter imóvel não reprova nem é perguntado', () => {
+  const r = avaliarCompatibilidade(lead({ ...MORAR_A_VISTA, possuiImovel: true }), TBV, SM);
+  assert.equal(r.resultado, 'compativel');
+  assert.deepEqual(r.camposFaltando, []);
 });

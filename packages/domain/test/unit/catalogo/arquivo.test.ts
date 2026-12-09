@@ -368,3 +368,10 @@ test('o endereço da visita vem de janelaVisitas.endereco; sem ele, a carga não
   a.produto.janelaVisitas.endereco = 'Av. Ermano Marchetti, 381, Lapa, São Paulo';
   assert.equal(lerArquivoProduto(a).produto.enderecoVisita, 'Av. Ermano Marchetti, 381, Lapa, São Paulo');
 });
+
+test('criteriosQualificacao.semImovelProprio liga a exigência de não ter imóvel próprio', () => {
+  assert.equal(lerArquivoProduto(TBV).produto.criteriosQualificacao.semImovelProprio, undefined);
+  const a = copia();
+  a.produto.criteriosQualificacao.semImovelProprio = true;
+  assert.equal(lerArquivoProduto(a).produto.criteriosQualificacao.semImovelProprio, true);
+});

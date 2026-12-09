@@ -335,3 +335,17 @@ test('a primeira qualificação da atribuição gera o QualifiedLead e o acesso 
     ],
   );
 });
+
+test('no produto que exige não ter imóvel, quem tem é desqualificado; nos outros, nada muda', async () => {
+  await pool.query(
+    `UPDATE "Produtos" SET "criteriosQualificacao" = "criteriosQualificacao" || '{"semImovelProprio": true}' WHERE id = $1`,
+    [aurora],
+  );
+  await gravar({ ...COMPATIVEL_COM_OS_DOIS, rendaMinSm: 0, rendaMaxSm: 3 }, aurora);
+  await gravar({}, mirante);
+  const r = await gravar({ possuiImovel: true });
+  assert.equal(r.qualificacoes[aurora]!.status, 'desqualificado');
+  assert.equal(r.qualificacoes[aurora]!.compatibilidade.requisitoNaoAtendido, 'imovelProprio');
+  assert.equal((await qualificacao(aurora)).motivoDesqualificacao, 'imovelProprio');
+  assert.notEqual(r.qualificacoes[mirante]!.compatibilidade.requisitoNaoAtendido, 'imovelProprio');
+});
