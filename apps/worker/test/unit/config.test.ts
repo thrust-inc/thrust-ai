@@ -47,49 +47,6 @@ test('com só parte das variáveis da Meta, o worker não sobe', () => {
   }
 });
 
-// --- Zapichat (canal provisório) ---
-
-const ZAPICHAT = {
-  ZAPICHAT_API_KEY: 'zpk_test_ab12cd34_segredo',
-  ZAPICHAT_CHANNEL_ID: 'aa665bbb-28d8-4a47-af72-827b188e15e6',
-  ZAPICHAT_BASE_URL: 'https://api.zapichat.test/public-api',
-  META_PHONE_NUMBER_ID: '106540352242922',
-  META_WABA_ID: '102290129340398',
-};
-
-test('sem as variáveis do Zapichat, ele fica desligado', () => {
-  assert.equal(lerConfig(BASE).zapichat, null);
-  assert.equal(lerConfig({ ...BASE, ...META }).zapichat, null);
-});
-
-test('com a chave, o canal e o endereço do Zapichat, o número real sai por ele, com os ids do número', () => {
-  const config = lerConfig({ ...BASE, ...ZAPICHAT });
-  assert.deepEqual(config.zapichat, {
-    apiKey: 'zpk_test_ab12cd34_segredo',
-    channelId: 'aa665bbb-28d8-4a47-af72-827b188e15e6',
-    baseUrl: 'https://api.zapichat.test/public-api',
-    phoneNumberId: '106540352242922',
-    wabaId: '102290129340398',
-  });
-  assert.equal(config.whatsapp, null);
-});
-
-test('com só parte das variáveis do Zapichat, o worker não sobe', () => {
-  for (const falta of Object.keys(ZAPICHAT)) {
-    assert.throws(() => lerConfig({ ...BASE, ...ZAPICHAT, [falta]: '' }), new RegExp(falta), falta);
-  }
-});
-
-test('o token da Meta e o Zapichat juntos não sobem: o número real tem um canal só', () => {
-  assert.throws(() => lerConfig({ ...BASE, ...META, ...ZAPICHAT }), /META_ACCESS_TOKEN/);
-});
-
-test('o endereço do Zapichat tem de ser https', () => {
-  for (const url of ['http://api.zapichat.test', 'api.zapichat.test', 'não é url']) {
-    assert.throws(() => lerConfig({ ...BASE, ...ZAPICHAT, ZAPICHAT_BASE_URL: url }), /ZAPICHAT_BASE_URL/, url);
-  }
-});
-
 test('os modelos de visão e de transcrição vêm da configuração, quando definidos (A15)', () => {
   const config = lerConfig({ ...BASE, OPENAI_MODEL_VISAO: 'visao-x', OPENAI_MODEL_TRANSCRICAO: 'transcricao-x' });
   assert.equal(config.openai.modeloVisao, 'visao-x');

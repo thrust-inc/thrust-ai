@@ -10,11 +10,11 @@ Os alertas por e-mail ficam fora da Fase 1. A equipe fica sabendo de handoffs e 
 
 ## Lacunas da spec
 
-A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela Vista acrescentou mais 7 (A19 a A23, B9 e C11), e a etapa 3 acrescentou a A24 e a A25, as evals, a A26 e a A27, e uma conversa manual com o agente, a A28. A revisão do catálogo e do contexto acrescentou a A29 e a A30, na etapa 3B, e a revisão do papel da persona, a A31. A entrada do Zapichat como canal provisório acrescentou a A32 e a C12, e a ingestão do Joy Lapa, a A33 a A36. As de schema (A19, A20, A23) entraram na migration inicial. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
+A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela Vista acrescentou mais 7 (A19 a A23, B9 e C11), e a etapa 3 acrescentou a A24 e a A25, as evals, a A26 e a A27, e uma conversa manual com o agente, a A28. A revisão do catálogo e do contexto acrescentou a A29 e a A30, na etapa 3B, e a revisão do papel da persona, a A31. A ingestão do Joy Lapa acrescentou a A33 a A36; a A32 e a C12 eram do Zapichat, canal provisório que saiu do código, e os números não foram reaproveitados. As de schema (A19, A20, A23) entraram na migration inicial. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
 
-- **A (32 lacunas): regras técnicas incompletas ou contraditórias.** A resolução está adotada e entra no código. Quem discordar deve avisar antes da etapa.
+- **A (35 lacunas): regras técnicas incompletas ou contraditórias.** A resolução está adotada e entra no código. Quem discordar deve avisar antes da etapa.
 - **B (9 lacunas): produto e operação do painel.** A proposta precisa ser confirmada com quem está indicado na coluna Status.
-- **C (12 lacunas): insumos externos e condições do go-live.** Dependem do grupo, do Zapichat, do time negocial ou do jurídico.
+- **C (11 lacunas): insumos externos e condições do go-live.** Dependem do grupo, do time negocial ou do jurídico.
 
 ## Núcleo, produto e persona
 
@@ -43,55 +43,6 @@ Status das lacunas:
 | Fora da Fase 1 | Sai do escopo e volta numa fase seguinte |
 
 A spec não trava o desenvolvimento: as etapas seguem o plano, o [schema](schema-fase-1.md) e os testes. Ela é atualizada uma vez no fim de cada etapa, com as lacunas resolvidas nela, e antes, só se for enviada a alguém. A primeira atualização também registra a saída dos alertas por e-mail.
-
-## Canal provisório: Zapichat
-
-Base: guia de integração da API do Zapichat para parceiros, versão 1.16.
-
-A verificação da Thrust na Meta demora, e sem ela não há token próprio para a Cloud API. Até lá, o número real entra e sai pelo Zapichat: ele guarda o token da WABA, recebe os webhooks da Meta e repassa cada evento assinado, e nós enviamos por `POST /v1/messages`, com uma chave de API da plataforma. O adaptador da Cloud API continua no código e é o destino final. O Zapichat sai quando o token chegar.
-
-Para a saída ser só apagar arquivos, o Zapichat é mais um adaptador da interface de canal, e três coisas não mudam:
-
-- **Schema.** Nenhuma migration. O id do canal no Zapichat fica em variável de ambiente, e não em WaAccounts.
-- **DOMAIN.** A porta de canal, a ENTRADA, a SAÍDA e a reconciliação ficam como estão.
-- **Painel.** O canal é criado em modo `partner_api`: o histórico, o estado `com_humano` e o CHAT continuam nossos, e a inbox do Zapichat não é usada.
-
-Isso é possível porque o envelope do Zapichat traz a mensagem e o status como os objetos crus da Meta, com o phone number ID. O adaptador desfaz o envelope e entrega o conteúdo ao leitor da Cloud API. O número é o mesmo nos dois caminhos, então conversas, `waMessageId` e templates valem na ida e na volta.
-
-O que muda em relação à Cloud API direta (A32):
-
-| Ponto | Cloud API | Zapichat |
-| --- | --- | --- |
-| Webhook | `POST /webhook`, com `X-Hub-Signature-256` | `POST /webhook/zapichat`, com `X-Zapichat-Signature` (`t=…,v1=…`): HMAC-SHA256 de `t.corpo bruto`, recusada fora de 5 minutos. A rota só existe com o segredo configurado |
-| Evento | Um POST pode trazer vários | Um envelope por entrega. Evento que o adaptador não conhece é gravado e recebe 200 |
-| Eco | Não chega | A mensagem enviada pelo celular do dono do número chega com `echo` e é descartada na leitura |
-| Problema no canal | Erro no campo `errors` do webhook | `channel.disconnected` e `channel.attention` viram erro do canal, em Eventos |
-| Envio | `biz_opaque_callback_data` com o id da Mensagem | `Idempotency-Key` com o id da Mensagem. O `provider_message_id` da resposta é o `waMessageId` |
-| Envio sem resposta | Fica incerta e passa pela reconciliação | Repete com a mesma chave, que devolve a resposta original sem duplicar. O adaptador nunca devolve incerta |
-| Erros | Código numérico da Meta | `code` do Zapichat na resposta do envio. 429, 5xx, `send_failed` e `request_in_progress` repetem, esperando o `Retry-After`. O resto marca falhou, e o `request_id` vai para o log. Os códigos da Meta chegam no status `failed`, como antes |
-| Mídia do lead | Dois GETs com o token da Meta | Um GET no proxy do Zapichat |
-| Templates | Listados na Graph API | Listados em `/v1/channels/{id}/templates`, com os mesmos campos |
-| Digitação | Marca como lida e mostra "digitando" | Não há rota. O indicador não sai |
-
-Limites aceitos enquanto o Zapichat for o canal:
-
-- Pela medição do próprio guia, são cerca de 10 s entre a Meta e o nosso webhook, somados ao debounce de 5 s.
-- O status que chega antes da resposta do envio é ignorado, porque não traz o id da Mensagem. Os status seguintes são aplicados.
-- A URL da mídia do produto é assinada de novo a cada tentativa, então a repetição de uma mídia muda o corpo. Se o envio de uma mídia ficar sem resposta depois de ter chegado ao Zapichat, a repetição é recusada (`idempotency_key_reused`) e a mensagem fica falhou, mesmo tendo saído. Ela nunca sai duas vezes.
-- Lead que só tem BSUID, sem telefone, não recebe: o Zapichat envia só para telefone.
-
-A configuração escolhe o canal do número real: `META_ACCESS_TOKEN` é a Cloud API, e `ZAPICHAT_API_KEY`, `ZAPICHAT_CHANNEL_ID` e `ZAPICHAT_BASE_URL` são o Zapichat. O worker não sobe com as duas credenciais, nem com o conjunto do Zapichat pela metade. `META_PHONE_NUMBER_ID` e `META_WABA_ID` valem nos dois caminhos. A ativação do canal e a virada para a Cloud API estão em [staging.md](../staging.md#canal-provisório-zapichat).
-
-Na saída, depois da virada, apagar:
-
-- `packages/channel/src/zapichat/` e os testes `zapichat*.test.ts` de `packages/channel` e de `apps/worker`;
-- as exportações do Zapichat em `packages/channel/src/index.ts`;
-- a rota `/webhook/zapichat` e as dependências `segredoZapichat` e `agora` de `apps/webhook`, com os testes dela;
-- `lerZapichat` e o ramo do Zapichat em `apps/worker/src/config.ts` e `index.ts`, com os testes da configuração;
-- as variáveis `ZAPICHAT_*` do `.env.example`, do spec do staging e dos secrets do app;
-- esta seção, a de [staging.md](../staging.md#canal-provisório-zapichat), e as linhas A32 e C12.
-
-Depois disso, uma busca por "zapichat" no repositório não encontra nada.
 
 ## Testes primeiro
 
@@ -205,7 +156,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 | A19 | O catálogo da spec não comporta o material real. PerfisComprador fica preso a uma tipologia, mas toda persona trabalha mais de uma planta. O enquadramento e o teto de renda estão na Tipologia, mas no Torre Bela Vista as duas plantas existem nas três categorias. Não há lugar para políticas do produto, para a exposição de um fato nem para a resposta aprovada de uma objeção. | PerfisComprador vira a persona do produto: sai `tipologiaId`, entram `padrao` (uma persona padrão por produto, índice parcial), tom, emojis, ângulo, gancho padrão, `descobrirAntesDoConvite`, `regraRenda`, `perguntasComplementares`, `camposHandoffExtras`, armadilhas, argumentos, exemplos de fala, `tipologiasFoco`, `categoriasElegiveis`, formatos, `instrucoesPorPolitica` e `rotuloAtendente`. Sem cadastro global de persona: o código se repete entre produtos. Tipologias ganha `codigo` e perde `enquadramento` e `rendaMaxima`, que vão para a nova tabela CategoriasUnidade (`codigo` interno, `rotuloCliente`, teto em salários mínimos, usos permitidos, `statusUsos`, preço "a partir de"). Nova tabela PoliticasProduto, uma linha por tipo (locação por temporada, composição de renda, vagas, usos; a permuta saiu em 04/dez/2026, porque nenhum material trata dela), com `valor`, `textoCliente`, status e exposição. Produtos ganha `criteriosQualificacao`, `faixasRenda`, `formatosAtendimento` e `rotuloAtendente`. NotasProduto ganha `tema`, `exposicao` (proativo, reativo, interno, sem padrão) e `perguntaAntes`; nas objeções, o `texto` é a resposta aprovada. O status de nota, política e uso saiu depois (A24): item preenchido vale, item em branco não tem resposta. | Resolvida. Schema e carga prontos (etapa 3) |
 | A20 | O roteamento do anúncio para produto e persona não está definido. AnunciosMeta só tem `sourceId`, e o parser de `utm_content` da equipe não identifica o produto, porque outros produtos terão personas de mesmo nome. | AnunciosMeta ganha `produtoId`, `perfilCompradorId` (FK composta com o produto, então uma persona de outro produto é recusada), `gancho`, `textoAnuncio` e `cta`, cadastrados na carga. Anúncio desconhecido nasce sem produto. `atribuirAnuncio` (etapa 2) passa a resolver produto e persona por essa tabela. Sem persona, vale a persona padrão. Como o ID chega (referral ou código no texto pré-preenchido) depende da decisão 6. | Resolvida. `atribuirAnuncio` grava a atribuição e o produto ativo, e `resolverAnuncio` dá produto, persona e gancho. Quando o lead troca de produto, vale a persona padrão do novo, sem o gancho do anúncio antigo |
 | A23 | A ficha do handoff da equipe tem cinco blocos (identificação, perfil e motivação, qualificação, conversão, contexto humano) e campos extras por persona. DadosLead cobre só parte. | O que é do lead fica em DadosLead: objetivo (Finalidade ganha `base_na_cidade` e `uso_misto`), para quem é, motivação, situação de moradia, forma de pagamento, FGTS ou entrada e a faixa de renda em salários mínimos (`rendaMinSm`, `rendaMaxSm`, `rendaRecusada`). O que é do produto fica em Qualificacoes: persona observada (`perfilCompradorId`, FK composta com o produto), categorias elegíveis e `enquadramentoAConfirmar` (A21), tipologia de interesse, nível de intenção, o que valoriza, pontos a verificar, abordagem sugerida, resumo e `extras` com os `camposHandoffExtras`. Nenhum campo é obrigatório. | Adotada. Schema pronto; o registro pelas tools entra na etapa 3 |
-| C1 | A conta de negócios, os números e o app da Meta são do grupo, que é tech partner. A spec não lista o que precisamos receber dele para staging. | Enviar ao grupo a lista de [Chaves e acessos a pedir ao grupo](#chaves-e-acessos-a-pedir-ao-grupo). Precisa chegar antes da etapa 4. | Recebidos o ID da WABA, o phone number ID, o app ID e o verify token. Faltam o app secret, o token de acesso e a assinatura do webhook, que dependem da verificação da Thrust na Meta: até lá, o canal é o Zapichat (C12). O número configurado no staging não é o de produção; os dois ficam na mesma WABA |
+| C1 | A conta de negócios, os números e o app da Meta são do grupo, que é tech partner. A spec não lista o que precisamos receber dele para staging. | Enviar ao grupo a lista de [Chaves e acessos a pedir ao grupo](#chaves-e-acessos-a-pedir-ao-grupo). Precisa chegar antes da etapa 4. | Recebidos o ID da WABA, o phone number ID, o app ID, o verify token, o app secret e o token de acesso. O número configurado no staging não é o de produção; os dois ficam na mesma WABA |
 | C2 | O mesmo para produção, incluindo a confirmação do limite de mensagens fora da janela do portfólio, que é compartilhado com outros números. | Pedir junto com C1. Precisa chegar antes da etapa 5. | Pedido enviado, aguardando o grupo |
 | C8 | O staging (cerca de US$ 44 por mês) está fora do orçamento. Captura de erros e heartbeat estão "a definir". | Staging desde a etapa 1. Na etapa 5, a observabilidade fica concentrada no Sentry: erros, logs, alertas, uptime check do webhook (no lugar do DigitalOcean Uptime) e heartbeat do worker. Começar no plano gratuito (1 usuário, alertas por e-mail, 1 monitor de uptime e 1 de cron). Os eventos e logs enviados não levam dados pessoais do lead. Falhas de deploy e CPU e memória continuam na DigitalOcean. | Adotada |
 
@@ -420,8 +371,6 @@ O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no 
 - [x] Mídia: download para o Spaces, transcrição e visão, tipos não suportados (A9) e Moderation. A leitura roda no início do turno, antes do agente, e a Moderation entrega as categorias no contexto, sem bloquear. A mídia do produto sai por link assinado do Spaces. O catálogo ainda não carrega mídias de produto, então `enviarMidia` não tem o que enviar.
 - [x] Agendador: confirmação, lembrete e as duas verificações (template fora da janela), mais os nudges com silêncio das 22h às 8h (A2, A12, A13). Fallback de turno falho. O contexto do turno traz o motivo dele, e o núcleo orienta os turnos que o agente inicia; as evals desses turnos ainda não foram escritas.
 - [x] Submeter os templates à aprovação (C3, B8): os quatro de visita foram criados pela API, com parâmetros nomeados, e aguardam a análise da Meta. A tabela Templates acompanha a Meta sozinha: o worker lista os templates da conta na subida e a cada 5 minutos, e o Agendador lê nome, texto e variáveis da linha aprovada ([textos-fixos.md](../textos-fixos.md)). O template de retomada para uso humano (B4) segue em aberto.
-- [x] Adaptador do Zapichat, como canal provisório do número real (A32): leitura do envelope sem o eco, envio com `Idempotency-Key`, recusas classificadas pelo `code`, mídia pelo proxy e templates do canal. Rota `/webhook/zapichat`, com assinatura própria. O worker escolhe o adaptador pela credencial configurada.
-- [ ] Ativar o canal no Zapichat e fazer o aceite pelo número do staging (C12, [staging.md](../staging.md#canal-provisório-zapichat)).
 - [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
 **Lacunas resolvidas nesta etapa**
@@ -436,8 +385,6 @@ O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no 
 | B8 | Templates com botões de resposta rápida ("Confirmo", "Quero remarcar") mudam o tipo de mensagem recebida e o texto dos templates. | Botões **Confirmo** e **Preciso remarcar** só na confirmação, 24 h antes ([textos-fixos.md](../textos-fixos.md)). Lembrete e verificações sem botões, porque a resposta livre traz a impressão do lead. O pipeline trata botão como texto (A9). | Adotada |
 | C3 | A aprovação dos templates (decisão 3) leva tempo e pode ser reprovada. A spec não diz quem submete, já que a WABA é do grupo. | Submeter pela API com o token do grupo, se ele permitir. Senão, o grupo submete. Textos prontos em [textos-fixos.md](../textos-fixos.md). | Resolvida: submetidos pela API, com o token do system user |
 | C9 | A própria spec pede para reconfirmar as regras da janela de 24 h, dos templates e do erro 131049 na documentação do WhatsApp. | Fazer antes do adaptador da Meta e registrar as diferenças na spec. | Reconfirmada na documentação da Graph API v27.0, com o resultado em [O que a documentação da Meta confirma](#o-que-a-documentação-da-meta-confirma-c9). Faltou confirmar o corpo do envio de template e os campos de cada tipo de mensagem recebida |
-| A32 | A spec descreve o canal real contra a Cloud API, com token próprio. A verificação da Thrust na Meta demora, e o caminho provisório não pode virar trabalho na hora de sair. | Zapichat como mais um adaptador de canal, ao lado do da Cloud API, sem migration e sem mudança no DOMAIN nem no painel. As diferenças, os limites aceitos e o que apagar na saída estão em [Canal provisório: Zapichat](#canal-provisório-zapichat). | Resolvida no código, com testes. Falta o aceite no número (C12) |
-| C12 | O pedido ao grupo (C1) é de credenciais da Meta, que o Zapichat não entrega. O que se pede a ele é outra lista. | Do Zapichat: a chave de API com os escopos `channels:manage`, `messages:send`, `media:read` e `templates:manage`; a confirmação de que os parâmetros nomeados do corpo do template passam no envio; de que o phone number ID e a WABA continuam os mesmos quando o número trocar de app; de que o número não está ligado a outra organização dele; como chegam os erros 130429 e 131056 da Meta e como um contato entra na lista de opt-out dele; se a entrega repetida do webhook é assinada de novo, com carimbo novo, como o guia diz do replay (se mantiver o carimbo original, a janela de 5 minutos recusa toda repetição mais velha que isso); e a cota de requisições antes da produção (o padrão é 60 por minuto). O id do canal e o segredo do webhook não se pedem: saem da ativação. De quem administra o número na Meta: abrir o link de ativação, que vale 60 minutos. | Recebida a chave de teste. O restante, a confirmar com o Zapichat |
 
 ### O que a documentação da Meta confirma (C9)
 
@@ -584,7 +531,6 @@ O go-live com leads reais depende de:
 | Templates não aprovados até a produção | Confirmação, lembrete e verificação não saem fora da janela | Aceitar no início do piloto: dentro da janela, o agente escreve essas mensagens. |
 | Parecer de LGPD não sai (decisão 7) | O aviso de repasse à incorporadora pode mudar o prompt | O go-live com leads reais espera o parecer. |
 | O teste real da etapa 4 acontece no número de produção | Um erro no staging fala com um número que depois recebe leads | Nenhum anúncio aponta para o número antes do go-live, e o aceite usa só telefones da equipe. Na etapa 5, o webhook do app passa a apontar para a produção. |
-| O Zapichat fica fora do ar ou atrasa a entrega, enquanto for o canal | Sem WhatsApp, ou respostas mais lentas | O webhook responde 500 quando não grava, e o Zapichat repete por cerca de 8 h 36; depois disso o evento volta por replay. A saída definitiva é o adaptador da Cloud API, que continua no código. |
 | Uma etapa leva mais que o previsto | Atraso em cascata | Cortar primeiro itens da etapa 5, menos a produção e as evals das regras duras. |
 
 ## Chaves e acessos a pedir ao grupo
@@ -610,12 +556,12 @@ Pedir na etapa 1 um conjunto para staging (necessário na etapa 4) e outro para 
 ```
 apps/
   web/        Next.js: painel (DASH e CHAT), API do painel e simulador
-  webhook/    servidor HTTP mínimo que recebe a Meta e, provisoriamente, o Zapichat
+  webhook/    servidor HTTP mínimo que recebe a Meta
   worker/     Graphile Worker: tasks e crontab
 packages/
   domain/     DOMAIN: serviços, GUARD, validação de envio, módulo de fila, Prisma
   agent/      runtime do agente, prompts, tools, cliente OpenAI
-  channel/    interface de canal e adaptadores (simulador, WhatsApp Cloud API e, provisoriamente, Zapichat)
+  channel/    interface de canal e adaptadores (simulador e WhatsApp)
   email/      adaptadores de e-mail (Resend e simulador)
   evals/      runner das evals, casos e relatório
 ```
