@@ -33,6 +33,8 @@ test('toda unidade é de faixa de renda, só para moradia, e quem tem imóvel pr
   );
   assert.ok(c.tipologias.every((t) => t.categoria && t.precoMin));
   assert.equal(c.produto.criteriosQualificacao.semImovelProprio, true);
+  // Regra da Prefeitura não tem contorno; renda mínima, região e prazo têm (composição de renda, por exemplo).
+  assert.deepEqual(c.produto.criteriosQualificacao.impeditivos, ['uso', 'rendaAcimaDoTeto', 'imovelProprio']);
   assert.ok(c.produto.criteriosQualificacao.obrigatorios.includes('faixaRenda'));
   assert.equal(c.produto.rendaMinima, 3800);
 });

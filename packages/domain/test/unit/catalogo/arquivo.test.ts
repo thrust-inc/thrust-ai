@@ -375,3 +375,12 @@ test('criteriosQualificacao.semImovelProprio liga a exigência de não ter imóv
   a.produto.criteriosQualificacao.semImovelProprio = true;
   assert.equal(lerArquivoProduto(a).produto.criteriosQualificacao.semImovelProprio, true);
 });
+
+test('criteriosQualificacao.impeditivos: o produto diz o que não tem contorno; requisito desconhecido é recusado', () => {
+  assert.deepEqual(lerArquivoProduto(TBV).produto.criteriosQualificacao.impeditivos ?? [], []);
+  const a = copia();
+  a.produto.criteriosQualificacao.impeditivos = ['uso', 'rendaAcimaDoTeto'];
+  assert.deepEqual(lerArquivoProduto(a).produto.criteriosQualificacao.impeditivos, ['uso', 'rendaAcimaDoTeto']);
+  a.produto.criteriosQualificacao.impeditivos = ['renda'];
+  assert.throws(() => lerArquivoProduto(a), /impeditivos\[0\]: requisito desconhecido/);
+});
