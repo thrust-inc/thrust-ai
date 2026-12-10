@@ -490,7 +490,7 @@ Consulta à conta, em modo de leitura.
 
 **A verificar antes de começar**
 
-- [ ] `Lead`, `QualifiedLead` e `Schedule` são nomes de evento aceitos para mensagens de WhatsApp? O exemplo da Meta usa `Purchase`, e `QualifiedLead` só apareceu em documentação de terceiros. Testar com `test_event_code`. O nome recusado vira evento personalizado. O teste grava num conjunto de dados real e precisa do token: não foi feito do ambiente de desenvolvimento.
+- [ ] `Lead`, `QualifiedLead` e `Schedule` são nomes de evento aceitos para mensagens de WhatsApp? O exemplo da Meta usa `Purchase`, e `QualifiedLead` só apareceu em documentação de terceiros. Testar com `test_event_code`. O nome recusado vira evento personalizado. Testado em parte: a Meta recusa `Lead` em evento de mensagens e indica `LeadSubmitted`, que passou na validação do nome. Faltam `QualifiedLead` e `Schedule`. O `ctwa_clid` inventado é recusado mesmo com `test_event_code`: o evento só é aceito por inteiro com o identificador de um clique real.
 - [ ] O `source_id` do `referral` é sempre o ID do anúncio, inclusive quando a origem é uma publicação? Não verificado. O código não depende da resposta: o id que a Meta não devolve como anúncio fica sem produto, e o próximo `referral` dele busca de novo.
 - [ ] O conjunto "MCMV - CTW" é o que recebe os eventos de WhatsApp do segmento MCMV? `GET /{WABA_ID}/dataset` mostra qual conjunto está ligado à WABA. Se o conjunto de mensagens for um só por WABA, os eventos de todos os segmentos vão para ele. A consulta à conta mostrou que o conjunto existe, mas não a que WABA ele está ligado.
 - [ ] O token da Dataset Quality API, que já existe, serve para ler a qualidade dos eventos. Confirmar que o envio usa o token do system user.
