@@ -29,6 +29,7 @@ const BASE = `http://localhost:${PORTA}`;
 const ADMIN = { email: 'equipe@thrust.test', nome: 'Júlia da Equipe', senha: 'senha-longa-da-equipe-e2e' };
 const TELEFONE_OUTRO = '5511977776666';
 const RESPOSTA = 'Oi, Marina! Aqui é a Júlia, da equipe. Vamos resolver isso agora.';
+const AVISO_DA_PASSAGEM = 'Vou chamar alguém da equipe para continuar com você por aqui.';
 const raizWeb = fileURLToPath(new URL('../..', import.meta.url));
 
 let db: Db;
@@ -71,7 +72,12 @@ before(async () => {
 
   const pego = await pegarTurnPendente(db, { conversaId, workerId: 'e2e', relogio: daquiAPouco });
   assert.ok(pego, 'o turno da mensagem do lead deveria estar pendente');
-  const r = await transferirParaHumano(db, { turnId: pego.id, workerId: 'e2e' }, { motivo: 'reclamacao' }, daquiAPouco);
+  const r = await transferirParaHumano(
+    db,
+    { turnId: pego.id, workerId: 'e2e' },
+    { motivo: 'reclamacao', mensagem: AVISO_DA_PASSAGEM },
+    daquiAPouco,
+  );
   assert.ok(r.ok);
   await db.pool.query(`UPDATE "Turns" SET status = 'ok', "lockedUntil" = NULL WHERE id = $1`, [pego.id]);
 
@@ -124,6 +130,8 @@ test('o handoff aparece no topo do CHAT, a equipe responde e devolve ao agente',
   await pagina.waitForURL(`${BASE}/atendimento/conversas/${conversaId}`);
   const conversa = pagina.getByRole('region', { name: 'Conversa' });
   await conversa.getByText('quero falar com uma pessoa, isso está demorando demais').waitFor();
+  // O aviso que o agente mandou ao lead na passagem (A39) aparece na conversa.
+  await conversa.getByText(AVISO_DA_PASSAGEM).waitFor();
   await naNavegacao.waitFor({ state: 'detached' });
   const aviso = (await db.pool.query(`SELECT "vistaEm", "vistaPor" FROM "Notificacoes"`)).rows[0];
   assert.ok(aviso.vistaEm);
@@ -135,11 +143,15 @@ test('o handoff aparece no topo do CHAT, a equipe responde e devolve ao agente',
   // A bolha, e não o campo de texto, que guarda o mesmo texto até o envio terminar.
   await conversa.locator('p', { hasText: RESPOSTA }).waitFor();
   const saida = (
-    await db.pool.query(`SELECT origem, texto, status FROM "Mensagens" WHERE "conversaId" = $1 AND direcao = 'saida'`, [
-      conversaId,
-    ])
+    await db.pool.query(
+      `SELECT origem, texto, status FROM "Mensagens" WHERE "conversaId" = $1 AND direcao = 'saida' ORDER BY origem`,
+      [conversaId],
+    )
   ).rows;
-  assert.deepEqual(saida, [{ origem: 'humano', texto: RESPOSTA, status: 'pendente' }]);
+  assert.deepEqual(saida, [
+    { origem: 'agente', texto: AVISO_DA_PASSAGEM, status: 'pendente' },
+    { origem: 'humano', texto: RESPOSTA, status: 'pendente' },
+  ]);
 
   // E devolve ao agente: o campo de resposta sai, e a conversa deixa o topo.
   await conversa.getByRole('button', { name: /Devolver/ }).click();
