@@ -67,7 +67,10 @@ test('se a Meta falha, a task falha e o anúncio fica como estava', async () => 
   const falha = async () => {
     throw new Error('busca do anúncio recusada: HTTP 500');
   };
-  await assert.rejects(tasks({ buscar: falha }).buscarAnuncio!({ anuncioId }, helpersFalsos()), /HTTP 500/);
-  await assert.rejects(tasks({ buscar: falha, listar: falha }).sincronizarAnuncios!({}, helpersFalsos()), /HTTP 500/);
+  await assert.rejects(async () => tasks({ buscar: falha }).buscarAnuncio!({ anuncioId }, helpersFalsos()), /HTTP 500/);
+  await assert.rejects(
+    async () => tasks({ buscar: falha, listar: falha }).sincronizarAnuncios!({}, helpersFalsos()),
+    /HTTP 500/,
+  );
   assert.deepEqual(await linhas(), [{ sourceId: 'ad-1', campanha: null, sincronizadoEm: null }]);
 });

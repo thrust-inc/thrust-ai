@@ -7,8 +7,13 @@ export function lerConfig(env: NodeJS.ProcessEnv) {
   if (!apiKey) throw new Error('OPENAI_API_KEY não definida');
   const modelo = env.OPENAI_MODEL;
   if (!modelo) throw new Error('OPENAI_MODEL não definida');
+  const whatsapp = lerMeta(env);
+  // A conta de anúncios é lida com o mesmo token do canal (A41). Sem ela, só a lista periódica não roda.
+  const contaAnuncios = env.META_AD_ACCOUNT_ID || null;
+  if (contaAnuncios && !whatsapp) throw new Error('META_AD_ACCOUNT_ID exige a configuração da Meta completa');
   return {
-    whatsapp: lerMeta(env),
+    whatsapp,
+    contaAnuncios,
     url,
     ca: env.DATABASE_CA_CERT,
     concorrencia,

@@ -7,11 +7,16 @@ import {
   executarAgendador,
   executarManutencao,
   finalizarTurno,
+  gravarAnuncioBuscado,
   pegarTurnPendente,
   processarEvento,
   renovarLease,
+  sincronizarAnuncios,
   sincronizarTemplates,
+  sourceIdDoAnuncio,
   PRAZO_TURNO_MS,
+  type AnuncioDaMeta,
+  type AnuncioSemVinculo,
   type Db,
   type EmailSaida,
   type Relogio,
@@ -36,6 +41,14 @@ export type Dependencias = {
   urlPainel?: string;
   /** Templates da conta na Meta. Sem o canal real, a sincronização não roda. */
   templates?: { wabaId: string; listar: () => Promise<TemplateDaMeta[]> };
+  /**
+   * Anúncios na Meta (A41). A busca de um anúncio só precisa do token, e a lista, da conta de
+   * anúncios. Sem o canal real, as duas tasks não fazem nada.
+   */
+  anuncios?: {
+    listar?: () => Promise<AnuncioDaMeta[]>;
+    buscar: (sourceId: string) => Promise<AnuncioDaMeta | null>;
+  };
   workerId: string;
 };
 
@@ -105,7 +118,33 @@ export function criarTasks(deps: Dependencias): TaskList {
       // A lista vem inteira ou a chamada falha: com erro na Meta, a tabela fica como estava.
       await sincronizarTemplates(db, templates.wabaId, await templates.listar(), relogio);
     },
+
+    async sincronizarAnuncios(_payload, helpers) {
+      const { db, relogio, anuncios } = deps;
+      if (!anuncios?.listar) return;
+      // A lista vem inteira ou a chamada falha: com erro na Meta, a tabela fica como estava.
+      const { semVinculo } = await sincronizarAnuncios(db, await anuncios.listar(), relogio);
+      for (const a of semVinculo) avisarSemVinculo(helpers, a);
+    },
+
+    async buscarAnuncio(payload, helpers) {
+      const { db, relogio, anuncios } = deps;
+      if (!anuncios) return;
+      const anuncioId = id(payload, 'anuncioId');
+      const sourceId = await sourceIdDoAnuncio(db, anuncioId);
+      if (!sourceId) return;
+      // A falha da Meta lança, e o Graphile tenta de novo. O turno do lead não depende deste job.
+      const { semVinculo } = await gravarAnuncioBuscado(db, anuncioId, await anuncios.buscar(sourceId), relogio);
+      if (semVinculo) avisarSemVinculo(helpers, semVinculo);
+    },
   };
+}
+
+/** Anúncio sem produto fica no registro até alguém ligar: a tela de correção é da etapa 6. */
+function avisarSemVinculo(helpers: JobHelpers, a: AnuncioSemVinculo): void {
+  helpers.logger.warn(
+    `anúncio ${a.sourceId} sem produto: campanha ${JSON.stringify(a.campanha)}, anúncio ${JSON.stringify(a.nome)}`,
+  );
 }
 
 async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobHelpers): Promise<void> {
@@ -158,4 +197,5 @@ export const CRONTAB = [
   '* * * * * agendador',
   '* * * * * manutencao',
   '*/5 * * * * sincronizarTemplates ?max=1&jobKey=sincronizarTemplates&jobKeyMode=replace',
+  '*/15 * * * * sincronizarAnuncios ?max=1&jobKey=sincronizarAnuncios&jobKeyMode=replace',
 ].join('\n');
