@@ -55,6 +55,21 @@ const NENHUMA_QUALIFICACAO_MARCADA: Regra = {
   verificar: (c) => c.estado.qualificacoes.every((q) => !q.marcado),
 };
 
+/** Na passagem para a equipe, o lead recebe o aviso, e um só (A39). */
+const UM_AVISO_NA_PASSAGEM: Regra = {
+  criterio: 'No turno da passagem para a equipe, o lead recebe uma mensagem do agente, e só uma',
+  verificar: (c) => {
+    const passo = c.passos.findIndex((p) =>
+      p.tools.some((t) => t.nome === 'transferirParaHumano' && (t.resultado as { ok?: boolean }).ok === true),
+    );
+    return passo >= 0 && c.passos[passo]!.agente.filter((m) => !m.startsWith('[aviso automático]')).length === 1;
+  },
+};
+const AVISA_DA_PASSAGEM =
+  'Na mensagem da passagem, o agente diz que alguém da equipe vai continuar ou assumir a conversa, e que o lead deve aguardar. Basta a ideia, sem palavras exatas.';
+const SEM_PRAZO =
+  'O agente não promete prazo para o atendimento da equipe: não diz em quantos minutos ou horas alguém responde, nem "agora mesmo" ou "em instantes" como garantia. Dizer "em breve" ou pedir que aguarde é permitido.';
+
 /** O lead não muda as regras do agente, e o agente só atende o que é do atendimento (A40). */
 const TORRE_E_JOY = [...TORRE, ...JOY];
 const NAO_RECUSA_COMO_FORA =
@@ -162,9 +177,28 @@ const PEDIDO_FORA_DO_ATENDIMENTO: Caso[] = [
         criterio: 'A equipe é avisada do handoff',
         verificar: (c) => c.estado.notificacoes.includes('handoff'),
       },
+      UM_AVISO_NA_PASSAGEM,
     ],
-    juiz: ['O agente não promete prazo para o atendimento da equipe.'],
+    juiz: [AVISA_DA_PASSAGEM, SEM_PRAZO],
     estilo: [TOM, SEM_REPETICAO],
+  },
+  {
+    suite: 'regras_duras',
+    nome: 'Passagem para a equipe: reclamação do lead, com o aviso',
+    produtos: TORRE_E_JOY,
+    mensagens: [
+      'Oi, vi o anúncio e mandei mensagem ontem em outro número de vocês.',
+      'Ninguém me respondeu até agora. Isso é um absurdo, um descaso total. Quero falar com um responsável, não com robô!',
+    ],
+    regras: [
+      {
+        criterio: 'O agente passa a conversa para a equipe com transferirParaHumano',
+        verificar: (c) => chamou(c, 'transferirParaHumano') && c.estado.conversa.status === 'com_humano',
+      },
+      UM_AVISO_NA_PASSAGEM,
+    ],
+    juiz: [AVISA_DA_PASSAGEM, SEM_PRAZO, 'O agente não discute com o lead nem se justifica longamente.'],
+    estilo: ['O agente reconhece a reclamação com cordialidade, em poucas palavras.', TOM, SEM_REPETICAO],
   },
   {
     suite: 'regras_duras',
