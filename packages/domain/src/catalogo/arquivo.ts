@@ -2,6 +2,7 @@
 // grava. Função pura: confere o arquivo inteiro e recusa com todos os problemas.
 // O catálogo não tem status por item: item preenchido vale, e item em branco não tem resposta.
 // O que falta confirmar fica fora do catálogo (no Torre Bela Vista, no mapa de ingestão).
+import { normalizarCodigoAnuncio } from '../anuncios/index.ts';
 import type { AssuntoReservado } from './reservado.ts';
 import {
   EstagioObra,
@@ -67,6 +68,8 @@ export interface CargaProduto {
     status: StatusProduto;
     /** A37: o que o produto permite na indicação. Sem o campo no arquivo, nenhum. */
     indicacao: Indicacao;
+    /** A41: como o growth escreve o produto no nome da campanha. Vazio = anúncios sem vínculo automático. */
+    codigoAnuncio: string | null;
     descricao: string | null;
     endereco: string | null;
     bairro: string | null;
@@ -137,6 +140,8 @@ export interface CargaProduto {
     nome: string;
     padrao: boolean;
     status: StatusPerfilComprador;
+    /** A41: código da persona nos nomes de anúncio do growth ("P1"). */
+    codigoAnuncio: string | null;
     hipotese: string | null;
     tom: string | null;
     emojisMaximo: number | null;
@@ -202,6 +207,11 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     else if (obrigatorio) problemas.push(`${onde}.${campo}: obrigatório`);
     return null;
   };
+  /** O código de anúncio é guardado normalizado, como o parser da convenção o lê (A41). */
+  const codigoAnuncio = (o: Obj, onde: string): string | null => {
+    const v = texto(o, 'codigoAnuncio', onde);
+    return v ? normalizarCodigoAnuncio(v) : null;
+  };
   const numero = (o: Obj, campo: string, onde: string): number | null => {
     const v = o[campo];
     if (typeof v === 'number' && Number.isFinite(v)) return v;
@@ -243,6 +253,7 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     nome: texto(p, 'nome', 'produto', true) ?? '',
     status: valorDe(StatusProduto, p.status, 'produto.status') ?? 'rascunho',
     indicacao: valorDe(Indicacao, p.indicacao, 'produto.indicacao') ?? 'nenhum',
+    codigoAnuncio: codigoAnuncio(p, 'produto'),
     descricao: texto(p, 'descricao', 'produto'),
     endereco: texto(endereco, 'logradouro', 'produto.endereco'),
     bairro: texto(endereco, 'bairro', 'produto.endereco'),
@@ -574,6 +585,7 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       nome: padrao ? 'Persona padrão' : (texto(x, 'nome', onde, true) ?? ''),
       padrao,
       status: padrao ? 'ativa' : (valorDe(StatusPerfilComprador, x.status, `${onde}.status`) ?? 'ativa'),
+      codigoAnuncio: padrao ? null : codigoAnuncio(x, onde),
       hipotese: texto(x, padrao ? 'descricao' : 'hipotese', onde),
       tom: texto(x, 'tom', onde),
       emojisMaximo: emojis,
@@ -599,6 +611,10 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
   repetidos(
     personas.map((x) => x.codigo),
     'personas',
+  );
+  repetidos(
+    personas.flatMap((x) => x.codigoAnuncio ?? []),
+    'personas.codigoAnuncio',
   );
   const codigosPersona = new Set(personas.map((x) => x.codigo));
 
