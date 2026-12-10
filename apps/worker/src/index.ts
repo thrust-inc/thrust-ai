@@ -88,13 +88,10 @@ console.log(
 );
 
 // Eventos à Conversions API (A42): só com o canal real e o conjunto de dados configurado.
-const eventosMeta =
-  whatsapp && config.eventosMeta
-    ? criarEnvioEventosMeta({ token: whatsapp.token, testEventCode: config.eventosMeta.testEventCode })
-    : undefined;
+const eventosMeta = whatsapp && config.eventosMeta ? criarEnvioEventosMeta({ token: whatsapp.token }) : undefined;
 console.log(
   config.eventosMeta
-    ? `eventos da Meta: enviados${config.eventosMeta.testEventCode ? ', como eventos de teste' : ''}${config.eventosMeta.offline ? ', com os offline' : ', sem os offline'}`
+    ? `eventos da Meta: enviados${config.eventosMeta.offline ? ', com os offline' : ', sem os offline'}`
     : 'eventos da Meta: desligados, sem conjunto de dados',
 );
 

@@ -11,8 +11,6 @@ import { TIMEOUT_ENVIO_MS, VERSAO_GRAPH_API } from '../whatsapp/canal.ts';
 export type OpcoesEnvioEventosMeta = {
   /** Token do system user, com a permissão whatsapp_business_manage_events. */
   token: string;
-  /** Código da aba "Testar eventos" do conjunto de dados: o evento não conta para as campanhas. */
-  testEventCode?: string | null;
   versao?: string;
   baseUrl?: string;
   timeoutMs?: number;
@@ -32,7 +30,6 @@ export function criarEnvioEventosMeta(opcoes: OpcoesEnvioEventosMeta): EnvioEven
           method: 'POST',
           headers: { authorization: `Bearer ${opcoes.token}`, 'content-type': 'application/json' },
           body: JSON.stringify({
-            ...(opcoes.testEventCode ? { test_event_code: opcoes.testEventCode } : {}),
             data: [
               {
                 event_name: evento.eventName,
