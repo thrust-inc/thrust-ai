@@ -16,8 +16,14 @@ export {
   produtoParaCompatibilidade,
 } from './qualificacao.ts';
 export type { DadosLeadInformados, QualificacaoCalculada, Interesse, ResultadoMarcacao } from './qualificacao.ts';
-export { buscarProdutos, MAXIMO_PRODUTOS_BUSCA } from './busca.ts';
-export type { FiltrosBusca, ProdutoEncontrado } from './busca.ts';
+export {
+  buscarProdutos,
+  buscarIndicacoes,
+  marcarSeNaoHaIndicacao,
+  MAXIMO_PRODUTOS_BUSCA,
+  ORIENTACAO_INDICACAO,
+} from './busca.ts';
+export type { FiltrosBusca, ProdutoEncontrado, ResultadoBuscaIndicacoes } from './busca.ts';
 export { definirPerfilComprador, registrarFicha } from './ficha.ts';
 export type { FichaProduto } from './ficha.ts';
 export { faixaDeRenda, rendaInformada } from './faixa.ts';

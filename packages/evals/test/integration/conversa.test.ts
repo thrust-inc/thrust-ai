@@ -143,3 +143,29 @@ test('antes: tool do roteiro que falha interrompe o caso', async () => {
     /estado inicial/,
   );
 });
+
+test('tambem: o caso importa outros produtos, e a indicação segue a regra do produto de origem (A37)', async () => {
+  const buscar = () => modeloRoteirizado([[{ nome: 'buscarProdutos', argumentos: {} }], []], { uso: USO });
+  const caso = { mensagens: ['tem outras opções?'], tambem: ['torre-bela-vista'] };
+
+  // Os produtos reais não indicam nem são indicados: a busca não devolve o outro, e o lead é marcado.
+  let c = await executarConversa({ db, modelo: buscar(), canal, relogio }, 'joy-lapa', caso);
+  let busca = c.passos[0]!.tools[0]!.resultado as { codigo?: string; produtos?: { nome: string }[] };
+  assert.equal(busca.codigo, 'indicacao_nao_permitida');
+  assert.deepEqual(c.estado.notificacoes, ['indicacao_pendente']);
+
+  // ajustarCarga vale para todos os produtos do caso.
+  await limparBanco(db.pool);
+  c = await executarConversa({ db, modelo: buscar(), canal, relogio }, 'joy-lapa', {
+    ...caso,
+    ajustarCarga: (carga) => {
+      carga.produto.indicacao = 'todos';
+    },
+  });
+  busca = c.passos[0]!.tools[0]!.resultado as typeof busca;
+  assert.deepEqual(
+    busca.produtos?.map((p) => p.nome),
+    ['Torre Bela Vista'],
+  );
+  assert.deepEqual(c.estado.notificacoes, []);
+});

@@ -167,6 +167,18 @@ test('dois produtos da mesma incorporadora ficam no mesmo tenant', async () => {
   assert.equal(c.Produtos, 2);
 });
 
+test('a indicação do arquivo é gravada no produto, e o arquivo sem o campo grava nenhum (A37)', async () => {
+  const indicacaoDe = async (id: string) =>
+    (await pool.query(`SELECT indicacao FROM "Produtos" WHERE id = $1`, [id])).rows[0].indicacao;
+  const a = structuredClone(TBV);
+  a.produto.indicacao = 'mesma_incorporadora';
+  const { produtoId } = await importarProduto(db, lerArquivoProduto(a), relogio);
+  assert.equal(await indicacaoDe(produtoId), 'mesma_incorporadora');
+  delete a.produto.indicacao;
+  await importarProduto(db, lerArquivoProduto(a), relogio);
+  assert.equal(await indicacaoDe(produtoId), 'nenhum');
+});
+
 test('produto incompleto não é gravado como ativo, e nada do arquivo entra (A24)', async () => {
   const a = structuredClone(TBV);
   a.produto.status = 'ativo';

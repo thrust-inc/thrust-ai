@@ -90,6 +90,26 @@ test('a migration aplica do zero num banco vazio', async () => {
       ['"Contas"', '"Sessoes"'],
     );
 
+    // Indicação entre produtos (A37): o campo do produto, com nenhum como padrão, a origem da
+    // conversa e o aviso à equipe.
+    const indicacao = await pool.query(
+      `SELECT column_default, is_nullable FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'Produtos' AND column_name = 'indicacao'`,
+    );
+    assert.match(indicacao.rows[0].column_default, /^'nenhum'/);
+    assert.equal(indicacao.rows[0].is_nullable, 'NO');
+    const valores = await pool.query(`SELECT unnest(enum_range(NULL::"Indicacao"))::text AS v`);
+    assert.deepEqual(
+      valores.rows.map((r) => r.v),
+      ['nenhum', 'mesma_incorporadora', 'todos'],
+    );
+    assert.ok((await colunas('Conversas')).includes('produtoOrigemId'));
+    const avisos = await pool.query(`SELECT unnest(enum_range(NULL::"TipoNotificacao"))::text AS v`);
+    assert.deepEqual(
+      avisos.rows.map((r) => r.v),
+      ['handoff', 'visita_nova', 'indicacao_pendente'],
+    );
+
     const graphile = await pool.query(`SELECT 1 FROM pg_namespace WHERE nspname = 'graphile_worker'`);
     assert.equal(graphile.rowCount, 1);
   } finally {

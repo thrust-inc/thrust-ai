@@ -45,6 +45,8 @@ export interface QualificacaoCalculada {
   compatibilidade: Compatibilidade;
   /** A marcação de interesse do modelo foi apagada neste recálculo. */
   marcacaoRemovida: boolean;
+  /** O lead passou a desqualificado neste recálculo: é quando se olha se há produto a indicar (A37). */
+  desqualificouAgora: boolean;
 }
 
 /**
@@ -110,7 +112,7 @@ export async function recalcularQualificacoes(
       compatibilidade.requisitosNaoAtendidos.includes(r as RequisitoQualificacao),
     );
     if (q.origem === 'manual') {
-      r[q.produtoId] = { status: q.status, compatibilidade, marcacaoRemovida: false };
+      r[q.produtoId] = { status: q.status, compatibilidade, marcacaoRemovida: false, desqualificouAgora: false };
       continue;
     }
     const compativel = compatibilidade.resultado === 'compativel';
@@ -137,7 +139,12 @@ export async function recalcularQualificacoes(
       await alertarVisitasFuturas(tx, { leadId, produtoId: q.produtoId, status, compatibilidade }, relogio);
     }
     const marcacaoRemovida = !compativel && q.dataMarcacaoInteresse !== null;
-    r[q.produtoId] = { status, compatibilidade, marcacaoRemovida };
+    r[q.produtoId] = {
+      status,
+      compatibilidade,
+      marcacaoRemovida,
+      desqualificouAgora: status === 'desqualificado' && q.status !== 'desqualificado',
+    };
   }
   return r;
 }

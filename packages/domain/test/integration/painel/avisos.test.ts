@@ -41,13 +41,16 @@ test('o contador conta só os avisos não vistos, separados por tipo', async () 
   const visto = await inserirAviso(pool, { tenantId: ctx.tenantId, conversaId: base.conversaId, tipo: 'handoff' });
   await pool.query(`UPDATE "Notificacoes" SET "vistaEm" = now(), "vistaPor" = $2 WHERE id = $1`, [visto, ctx.userId]);
 
-  assert.deepEqual(await contarAvisosNaoVistos(db, ctx), { total: 2, handoffs: 1, visitas: 1 });
+  assert.deepEqual(await contarAvisosNaoVistos(db, ctx), { total: 2, handoffs: 1, visitas: 1, indicacoes: 0 });
 });
 
 test('abrir a visita preenche vistaEm e vistaPor do aviso dela, e só dele', async () => {
   const visitaId = await visita();
-  await inserirAviso(pool, { tenantId: ctx.tenantId, conversaId: base.conversaId, tipo: 'visita_nova', visitaId });
-  await inserirAviso(pool, { tenantId: ctx.tenantId, conversaId: base.conversaId, tipo: 'handoff' });
+  // Datas diferentes: a leitura do teste ordena por createdAt, e duas no mesmo milissegundo
+  // saíam em ordem aleatória.
+  const aviso = { tenantId: ctx.tenantId, conversaId: base.conversaId };
+  await inserirAviso(pool, { ...aviso, tipo: 'visita_nova', visitaId, createdAt: T0 });
+  await inserirAviso(pool, { ...aviso, tipo: 'handoff', createdAt: new Date(T0.getTime() + 1000) });
   relogio.avancar(60_000);
 
   assert.equal(await marcarAvisosVistos(db, ctx, { visitaId }, relogio), 1);
@@ -57,7 +60,7 @@ test('abrir a visita preenche vistaEm e vistaPor do aviso dela, e só dele', asy
   assert.equal(daVisita.vistaPor, ctx.userId);
   assert.equal(doHandoff.vistaEm, null);
   assert.equal(doHandoff.vistaPor, null);
-  assert.deepEqual(await contarAvisosNaoVistos(db, ctx), { total: 1, handoffs: 1, visitas: 0 });
+  assert.deepEqual(await contarAvisosNaoVistos(db, ctx), { total: 1, handoffs: 1, visitas: 0, indicacoes: 0 });
 });
 
 test('abrir a conversa marca os avisos de handoff dela, e não os de visita', async () => {
@@ -66,7 +69,24 @@ test('abrir a conversa marca os avisos de handoff dela, e não os de visita', as
   await inserirAviso(pool, { tenantId: ctx.tenantId, conversaId: base.conversaId, tipo: 'visita_nova', visitaId });
 
   assert.equal(await marcarAvisosVistos(db, ctx, { conversaId: base.conversaId }, relogio), 1);
-  assert.deepEqual(await contarAvisosNaoVistos(db, ctx), { total: 1, handoffs: 0, visitas: 1 });
+  assert.deepEqual(await contarAvisosNaoVistos(db, ctx), { total: 1, handoffs: 0, visitas: 1, indicacoes: 0 });
+});
+
+test('o contador conta os leads marcados para indicação (A37)', async () => {
+  const aviso = { tenantId: ctx.tenantId, conversaId: base.conversaId, tipo: 'indicacao_pendente' as const };
+  await inserirAviso(pool, { ...aviso, payload: { motivo: 'pediu_outro_produto', produtoOrigemId: base.produtoId } });
+  await inserirAviso(pool, { tenantId: ctx.tenantId, conversaId: base.conversaId, tipo: 'handoff' });
+  assert.deepEqual(await contarAvisosNaoVistos(db, ctx), { total: 2, handoffs: 1, visitas: 0, indicacoes: 1 });
+});
+
+test('abrir a conversa marca também o aviso de indicação pendente dela (A37)', async () => {
+  const visitaId = await visita();
+  const aviso = { tenantId: ctx.tenantId, conversaId: base.conversaId };
+  await inserirAviso(pool, { ...aviso, tipo: 'indicacao_pendente', payload: { motivo: 'produto_nao_serve' } });
+  await inserirAviso(pool, { ...aviso, tipo: 'visita_nova', visitaId });
+
+  assert.equal(await marcarAvisosVistos(db, ctx, { conversaId: base.conversaId }, relogio), 1);
+  assert.deepEqual(await contarAvisosNaoVistos(db, ctx), { total: 1, handoffs: 0, visitas: 1, indicacoes: 0 });
 });
 
 test('aviso já visto não muda de dono nem de hora quando outra pessoa abre', async () => {
@@ -84,7 +104,7 @@ test('o tenant vem do ctx: avisos de outro tenant não são contados nem marcado
   const visitaId = await visita();
   await inserirAviso(pool, { tenantId: base.tenantId, conversaId: base.conversaId, tipo: 'visita_nova', visitaId });
 
-  assert.deepEqual(await contarAvisosNaoVistos(db, ctx), { total: 0, handoffs: 0, visitas: 0 });
+  assert.deepEqual(await contarAvisosNaoVistos(db, ctx), { total: 0, handoffs: 0, visitas: 0, indicacoes: 0 });
   assert.equal(await marcarAvisosVistos(db, ctx, { visitaId }, relogio), 0);
   assert.equal((await avisos(pool))[0].vistaEm, null);
 });

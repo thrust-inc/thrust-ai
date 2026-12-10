@@ -9,6 +9,7 @@ import {
   FormatoAtendimento,
   RegraRenda,
   StatusPerfilComprador,
+  Indicacao,
   StatusProduto,
   TipoPolitica,
   UsoImovel,
@@ -64,6 +65,8 @@ export interface CargaProduto {
     codigo: string;
     nome: string;
     status: StatusProduto;
+    /** A37: o que o produto permite na indicação. Sem o campo no arquivo, nenhum. */
+    indicacao: Indicacao;
     descricao: string | null;
     endereco: string | null;
     bairro: string | null;
@@ -239,6 +242,7 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     codigo: texto(p, 'codigo', 'produto', true) ?? '',
     nome: texto(p, 'nome', 'produto', true) ?? '',
     status: valorDe(StatusProduto, p.status, 'produto.status') ?? 'rascunho',
+    indicacao: valorDe(Indicacao, p.indicacao, 'produto.indicacao') ?? 'nenhum',
     descricao: texto(p, 'descricao', 'produto'),
     endereco: texto(endereco, 'logradouro', 'produto.endereco'),
     bairro: texto(endereco, 'bairro', 'produto.endereco'),

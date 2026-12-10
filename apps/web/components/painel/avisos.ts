@@ -2,7 +2,7 @@
 // Contador de avisos não vistos, lido pela barra lateral e pelas abas a cada poucos segundos.
 import { useEffect, useState } from 'react';
 
-export type Avisos = { total: number; handoffs: number; visitas: number };
+export type Avisos = { total: number; handoffs: number; visitas: number; indicacoes: number };
 
 /** De quanto em quanto tempo o contador de avisos é lido (A18: polling de 3 a 5 s). */
 const INTERVALO_AVISOS_MS = 5000;

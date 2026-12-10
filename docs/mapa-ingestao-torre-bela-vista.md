@@ -84,7 +84,7 @@ Item preenchido vale, e item em branco não tem resposta: o agente diz que o esp
 | :--- | :--- |
 | Divisão de verba, CPL alvo, teto de custo por SQL, mínimo de 30 leads por persona | Growth e tráfego. No máximo vira metadado da campanha, se quiserem custo por SQL no DASH |
 | Cascata de corretores (2 min por corretor, 4 min gerente, fallback), regra da madrugada até 9h | Na Fase 1 não há agenda nem alocação de corretor |
-| Carteira de Conversão com redirecionamento manual | Na Fase 1 o próprio agente sugere outros produtos; o alerta manual pode ser só um marcador |
+| Carteira de Conversão com redirecionamento manual | O produto entra com a indicação `nenhum`: o agente não sugere outros produtos, e o lead sem produto a indicar fica marcado para a equipe no painel (A37, etapa 3D do plano) |
 | Lembrete com o nome do especialista | A Fase 1 não tem esse dado |
 | Banco de imagens | Os próprios docx (M14) tratam como etapa futura |
 

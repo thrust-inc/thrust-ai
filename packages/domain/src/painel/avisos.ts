@@ -1,9 +1,10 @@
-// Avisos do painel (B5): Notificacoes é o registro de handoffs e visitas novas. O aviso fica
-// não visto até alguém da equipe abrir a conversa ou a visita.
+// Avisos do painel (B5): Notificacoes é o registro de handoffs, visitas novas e leads marcados
+// para indicação (A37). O aviso fica não visto até alguém da equipe abrir a conversa ou a visita.
 import type { CtxUsuario, Db, Relogio } from '../base/index.ts';
+import type { TipoNotificacao } from '../generated/prisma/enums.ts';
 import { exigirPermissao } from './escopo.ts';
 
-export type AvisosNaoVistos = { total: number; handoffs: number; visitas: number };
+export type AvisosNaoVistos = { total: number; handoffs: number; visitas: number; indicacoes: number };
 
 export async function contarAvisosNaoVistos(db: Db, ctx: CtxUsuario): Promise<AvisosNaoVistos> {
   exigirPermissao(ctx, 'alertas.ver');
@@ -15,10 +16,11 @@ export async function contarAvisosNaoVistos(db: Db, ctx: CtxUsuario): Promise<Av
   const de = (tipo: string) => grupos.find((g) => g.tipo === tipo)?._count._all ?? 0;
   const handoffs = de('handoff');
   const visitas = de('visita_nova');
-  return { total: handoffs + visitas, handoffs, visitas };
+  const indicacoes = de('indicacao_pendente');
+  return { total: handoffs + visitas + indicacoes, handoffs, visitas, indicacoes };
 }
 
-/** Abrir a visita marca o aviso dela. Abrir a conversa marca os avisos de handoff dela. */
+/** Abrir a visita marca o aviso dela. Abrir a conversa marca os avisos de handoff e de indicação dela. */
 export type AlvoDoAviso = { visitaId: string } | { conversaId: string };
 
 /**
@@ -36,7 +38,7 @@ export async function marcarAvisosVistos(
   const doAlvo =
     'visitaId' in alvo
       ? { visitaId: alvo.visitaId, tipo: 'visita_nova' as const }
-      : { conversaId: alvo.conversaId, tipo: 'handoff' as const };
+      : { conversaId: alvo.conversaId, tipo: { in: ['handoff', 'indicacao_pendente'] as TipoNotificacao[] } };
   const r = await db.cliente(ctx).notificacoes.updateMany({
     where: { tenantId: ctx.tenantId, vistaEm: null, ...doAlvo },
     data: { vistaEm: agora, vistaPor: ctx.userId, updatedAt: agora },

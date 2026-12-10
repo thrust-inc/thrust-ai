@@ -15,7 +15,9 @@ import {
   relogioFixo,
   listarVisitas,
   listarLeadsQualificados,
+  listarIndicacoesPendentes,
   marcarAvisosVistos,
+  ErroSemPermissao,
   type CtxUsuario,
 } from '../../../src/index.ts';
 
@@ -174,4 +176,60 @@ test('o tenant vem do ctx: a incorporadora vê só os leads e as visitas dos pro
   // A equipe da Thrust, no tenant da plataforma, vê os dois.
   assert.equal((await listarVisitas(db, ctx)).length, 2);
   assert.equal((await listarLeadsQualificados(db, ctx)).length, 2);
+});
+
+// ---------- Leads marcados para indicação (A37) ----------
+
+test('a lista de indicações traz o lead, o produto de origem e o motivo, com as não vistas primeiro', async () => {
+  const outro = await inserirLeadComConversa(pool, base.waAccountId, '5511999990001', 'Paulo');
+  const antiga = await inserirAviso(pool, {
+    tenantId: ctx.tenantId,
+    conversaId: base.conversaId,
+    tipo: 'indicacao_pendente',
+    payload: { motivo: 'produto_nao_serve', produtoOrigemId: base.produtoId },
+    createdAt: new Date(T0.getTime() - 3600_000),
+  });
+  const semOrigem = await inserirAviso(pool, {
+    tenantId: ctx.tenantId,
+    conversaId: outro.conversaId,
+    tipo: 'indicacao_pendente',
+    payload: { motivo: 'sem_produto', produtoOrigemId: null },
+    createdAt: T0,
+  });
+  // Handoff não é indicação.
+  await inserirAviso(pool, { tenantId: ctx.tenantId, conversaId: base.conversaId, tipo: 'handoff' });
+
+  let lista = await listarIndicacoesPendentes(db, ctx);
+  assert.deepEqual(
+    lista.map((i) => [i.id, i.motivo, i.produtoOrigem, i.nova, i.conversaId]),
+    [
+      [semOrigem, 'sem_produto', null, true, outro.conversaId],
+      [antiga, 'produto_nao_serve', 'Residencial Teste', true, base.conversaId],
+    ],
+  );
+  assert.equal(lista[0]?.lead.nome, 'Paulo');
+  assert.equal(lista[0]?.lead.telefone, '5511999990001');
+  assert.deepEqual(lista[0]?.marcadoEm, T0);
+
+  // A equipe abre a conversa do Paulo: o aviso dele deixa de ser novo e vai para o fim.
+  await marcarAvisosVistos(db, ctx, { conversaId: outro.conversaId }, relogio);
+  lista = await listarIndicacoesPendentes(db, ctx);
+  assert.deepEqual(
+    lista.map((i) => [i.id, i.nova]),
+    [
+      [antiga, true],
+      [semOrigem, false],
+    ],
+  );
+});
+
+test('a lista de indicações é da equipe que recebe o aviso: outro tenant não vê, e sem alertas.ver é recusada', async () => {
+  await inserirAviso(pool, {
+    tenantId: ctx.tenantId,
+    conversaId: base.conversaId,
+    tipo: 'indicacao_pendente',
+    payload: { motivo: 'pediu_outro_produto', produtoOrigemId: base.produtoId },
+  });
+  assert.deepEqual(await listarIndicacoesPendentes(db, { ...ctx, tenantId: base.tenantId }), []);
+  await assert.rejects(listarIndicacoesPendentes(db, { ...ctx, permissoes: [] }), ErroSemPermissao);
 });

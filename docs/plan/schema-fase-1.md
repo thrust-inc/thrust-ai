@@ -238,6 +238,7 @@ erDiagram
     datetime dataPedidoOptOut "B7, à espera da confirmação"
     string atribuicaoAtivaId FK
     string produtoAtivoId FK
+    string produtoOrigemId FK "A37, produto do anúncio pelo qual o lead chegou; a regra de indicação é a dele"
     enum motivoParada "sem_resposta, desqualificado, qualificado_sem_visita, visita_sem_avanco, opt_out"
     datetime dataParada
     int nudgesEnviados
@@ -357,14 +358,14 @@ erDiagram
     string tenantId FK
     string conversaId FK
     string visitaId FK "opcional"
-    enum tipo "handoff, visita_nova"
+    enum tipo "handoff, visita_nova, indicacao_pendente"
     json payload
     datetime vistaEm "B5"
     string vistaPor FK "B5, Users"
   }
 ```
 
-Notificacoes é o registro dos avisos no painel, e não mais de e-mails (B5).
+Notificacoes é o registro dos avisos no painel, e não mais de e-mails (B5). O aviso `indicacao_pendente` marca o lead sem produto a indicar (A37): o payload traz o motivo (`produto_nao_serve`, `pediu_outro_produto` ou `sem_produto`) e o produto de origem, e há um só aviso não visto por conversa e motivo.
 
 Templates acompanha a Meta sozinha (B8, C3): o worker lista os templates da conta na subida e a cada 5 minutos, e o Agendador lê nome, corpo e variáveis da linha aprovada. Cada ambiente tem o próprio número, com a própria linha em WaAccounts; os dois ficam na mesma WABA.
 
@@ -390,6 +391,7 @@ erDiagram
     string codigo UK "C7, chave do script de import"
     string nome
     enum status "rascunho, ativo, pausado, encerrado"
+    enum indicacao "A37: nenhum (padrão), mesma_incorporadora, todos; vale nos dois sentidos"
     string descricao "resumo de buscarProdutos"
     string endereco
     string bairro

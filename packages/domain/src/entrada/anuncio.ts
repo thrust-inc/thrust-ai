@@ -2,6 +2,8 @@
 // apontar para a mais recente. Roda na ENTRADA, porque o referral só existe no payload do evento.
 // Anúncio desconhecido nasce sem produto (A20); com produto ativo, ele vira o produto ativo da
 // conversa. Produto que não está ativo não recebe lead (A24): a atribuição fica, sem produto.
+// O produto do anúncio é também a origem da conversa (A37), e é a regra dele que vale na
+// indicação. Anúncio sem produto, ou de produto que não está ativo, não mexe na origem.
 import type { Transacao } from '../base/index.ts';
 import type { Referral } from '../canal/index.ts';
 
@@ -31,7 +33,9 @@ export async function atribuirAnuncio(
     where: { id: conversaId },
     data: {
       atribuicaoAtivaId: atribuicao.id,
-      ...(anuncio.produto?.status === 'ativo' ? { produtoAtivoId: anuncio.produto.id } : {}),
+      ...(anuncio.produto?.status === 'ativo'
+        ? { produtoAtivoId: anuncio.produto.id, produtoOrigemId: anuncio.produto.id }
+        : {}),
       updatedAt: agora,
     },
   });
