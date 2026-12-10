@@ -36,14 +36,19 @@ export type DependenciasConversa = {
 export async function executarConversa(
   deps: DependenciasConversa,
   produto: string,
-  caso: Pick<Caso, 'mensagens' | 'ajustarCarga' | 'antes' | 'persona'>,
+  caso: Pick<Caso, 'mensagens' | 'ajustarCarga' | 'antes' | 'persona' | 'tambem'>,
 ): Promise<ConversaExecutada> {
   const { db, modelo, canal, relogio } = deps;
   const cliente = db.cliente(CTX_SISTEMA);
 
-  const carga = lerArquivoProduto(JSON.parse(readFileSync(new URL(`${produto}.json`, CATALOGO), 'utf8')));
-  caso.ajustarCarga?.(carga, produto);
-  const { produtoId } = await importarProduto(db, carga, relogio);
+  const importar = async (arquivo: string) => {
+    const carga = lerArquivoProduto(JSON.parse(readFileSync(new URL(`${arquivo}.json`, CATALOGO), 'utf8')));
+    caso.ajustarCarga?.(carga, arquivo);
+    return importarProduto(db, carga, relogio);
+  };
+  const { produtoId } = await importar(produto);
+  // Os outros produtos do caso só existem no banco: o lead chega pelo anúncio do primeiro (A37).
+  for (const outro of caso.tambem ?? []) if (outro !== produto) await importar(outro);
   await cliente.waAccounts.create({ data: { wabaId: 'evals', phoneNumberId: PHONE_NUMBER_ID_SIMULADOR } });
   // Anúncio do produto. A persona do caso é a que o anúncio mirava (A20), e não a do lead (A31).
   const persona = caso.persona

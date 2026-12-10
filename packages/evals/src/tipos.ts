@@ -62,6 +62,11 @@ export type Caso = {
   nome: string;
   /** Arquivos do catálogo, sem a extensão. */
   produtos: string[];
+  /**
+   * Outros arquivos do catálogo que também ficam no banco do caso, para a indicação entre produtos
+   * (A37). O lead chega pelo anúncio do produto do caso, que é a origem da conversa.
+   */
+  tambem?: string[];
   /** Mensagens do lead, uma por turno. A primeira chega pelo anúncio do produto. */
   mensagens: string[];
   /**
@@ -73,7 +78,7 @@ export type Caso = {
   persona?: string;
   /**
    * Altera o produto antes do import, para montar o cenário do caso: por exemplo, uma persona cuja
-   * instrução contradiz a política do produto.
+   * instrução contradiz a política do produto. Vale também para os produtos de `tambem`.
    */
   ajustarCarga?: (carga: CargaProduto, produto: string) => void;
   /** Verificações em código da suíte do caso. */
