@@ -64,6 +64,7 @@ test('o worker registra as tasks do pipeline e do crontab', () => {
     'agendador',
     'buscarAnuncio',
     'enviarConvite',
+    'enviarEventoMeta',
     'enviarMensagem',
     'manutencao',
     'ping',

@@ -44,9 +44,9 @@ const eventos = async () =>
 
 test('um evento por atribuição e tipo: o segundo não é gravado', async () => {
   const atribuicaoId = await atribuir('clid-1');
-  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'QualifiedLead', relogio)), true);
-  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'QualifiedLead', relogio)), false);
-  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'InitiateCheckout', relogio)), true);
+  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'qualificacao', relogio)), true);
+  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'qualificacao', relogio)), false);
+  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'visita_agendada', relogio)), true);
   assert.deepEqual(await eventos(), [
     { atribuicaoId, eventName: 'QualifiedLead', eventId: `${atribuicaoId}:QualifiedLead`, status: 'pendente' },
     { atribuicaoId, eventName: 'InitiateCheckout', eventId: `${atribuicaoId}:InitiateCheckout`, status: 'pendente' },
@@ -55,17 +55,17 @@ test('um evento por atribuição e tipo: o segundo não é gravado', async () =>
 
 test('uma atribuição nova gera eventos novos', async () => {
   await atribuir('clid-1');
-  await tx((t) => registrarEventoMeta(t, base.conversaId, 'QualifiedLead', relogio));
+  await tx((t) => registrarEventoMeta(t, base.conversaId, 'qualificacao', relogio));
   await atribuir('clid-2');
-  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'QualifiedLead', relogio)), true);
+  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'qualificacao', relogio)), true);
   assert.equal((await eventos()).length, 2);
 });
 
 test('atribuição sem ctwa_clid fica nao_enviavel; conversa sem atribuição não gera evento', async () => {
-  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'QualifiedLead', relogio)), false);
+  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'qualificacao', relogio)), false);
   assert.equal((await eventos()).length, 0);
   await atribuir(null);
-  await tx((t) => registrarEventoMeta(t, base.conversaId, 'QualifiedLead', relogio));
+  await tx((t) => registrarEventoMeta(t, base.conversaId, 'qualificacao', relogio));
   assert.equal((await eventos())[0].status, 'nao_enviavel');
 });
 

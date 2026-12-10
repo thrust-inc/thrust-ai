@@ -128,3 +128,16 @@ test('a conta de anúncios é opcional e exige a configuração da Meta (A41)', 
   assert.equal(lerConfig({ ...BASE, ...META, META_AD_ACCOUNT_ID: '123' }).contaAnuncios, '123');
   assert.throws(() => lerConfig({ ...BASE, META_AD_ACCOUNT_ID: '123' }), /META_AD_ACCOUNT_ID/);
 });
+
+test('o conjunto de dados dos eventos é opcional e exige a configuração da Meta (A42)', () => {
+  assert.equal(lerConfig({ ...BASE, ...META }).eventosMeta, null);
+  assert.deepEqual(lerConfig({ ...BASE, ...META, META_DATASET_ID: '555' }).eventosMeta, {
+    datasetId: '555',
+    testEventCode: null,
+  });
+  assert.deepEqual(lerConfig({ ...BASE, ...META, META_DATASET_ID: '555', META_TEST_EVENT_CODE: 'TEST1' }).eventosMeta, {
+    datasetId: '555',
+    testEventCode: 'TEST1',
+  });
+  assert.throws(() => lerConfig({ ...BASE, META_DATASET_ID: '555' }), /META_DATASET_ID/);
+});
