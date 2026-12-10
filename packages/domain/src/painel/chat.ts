@@ -112,7 +112,11 @@ export async function obterConversa(
       produtoAtivo: { select: { nome: true } },
       mensagens: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
       turns: { where: { status: 'rodando' }, select: { id: true } },
-      notificacoes: { where: { tenantId: ctx.tenantId, tipo: 'handoff', vistaEm: null }, select: { id: true } },
+      // Os avisos que abrir a conversa marca como vistos: o handoff e a indicação pendente (A37).
+      notificacoes: {
+        where: { tenantId: ctx.tenantId, tipo: { in: ['handoff', 'indicacao_pendente'] }, vistaEm: null },
+        select: { id: true },
+      },
     },
   });
   if (!c) return null;
