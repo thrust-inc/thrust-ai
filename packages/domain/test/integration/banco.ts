@@ -9,8 +9,19 @@ if (!URL_TESTE) throw new Error('DATABASE_URL_TEST não definida (veja .env.exam
 
 const raizDomain = fileURLToPath(new URL('../..', import.meta.url));
 
-/** Apaga tudo e aplica as migrations do Prisma e do Graphile. */
+/** Cria o banco se faltar, apaga tudo e aplica as migrations do Prisma e do Graphile. */
 export async function recriarBanco(): Promise<void> {
+  const nome = new URL(URL_TESTE).pathname.slice(1);
+  const servidor = new URL(URL_TESTE);
+  servidor.pathname = '/postgres';
+  const admin = new pg.Client({ connectionString: servidor.toString() });
+  await admin.connect();
+  try {
+    const existe = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [nome]);
+    if (!existe.rowCount) await admin.query(`CREATE DATABASE "${nome.replaceAll('"', '')}"`);
+  } finally {
+    await admin.end();
+  }
   const c = new pg.Client({ connectionString: URL_TESTE });
   await c.connect();
   await c.query(

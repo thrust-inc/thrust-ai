@@ -42,7 +42,7 @@ Requisitos: Node 24 e Docker.
 ```sh
 cp .env.example .env
 npm install            # também gera o client do Prisma
-npm run db:up          # Postgres 17 na porta 54329, bancos thrust e thrust_test
+npm run db:up          # Postgres 17 na porta 54329, banco thrust
 npm run db:migrate     # migrations do Prisma e do Graphile
 npm run dev -w @thrust/worker
 npm run dev -w @thrust/webhook   # http://localhost:8080/health
@@ -51,7 +51,7 @@ npm run dev -w @thrust/web       # http://localhost:3000/api/health
 
 ## Testes
 
-`node:test` com o TypeScript rodando direto no Node (type stripping). Em cada pacote, os testes ficam fora do `src/`: `test/unit/` para os que não usam banco e rodam em paralelo, e `test/integration/` para os que usam o banco `thrust_test`, recriado a cada arquivo e rodando um arquivo por vez.
+`node:test` com o TypeScript rodando direto no Node (type stripping). Em cada pacote, os testes ficam fora do `src/`: `test/unit/` para os que não usam banco e rodam em paralelo, e `test/integration/` para os que usam o banco `thrust_test`, criado se faltar e recriado a cada arquivo e rodando um arquivo por vez.
 
 ```sh
 npm run test:unit
