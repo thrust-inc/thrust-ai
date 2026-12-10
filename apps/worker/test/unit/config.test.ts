@@ -134,10 +134,18 @@ test('o conjunto de dados dos eventos é opcional e exige a configuração da Me
   assert.deepEqual(lerConfig({ ...BASE, ...META, META_DATASET_ID: '555' }).eventosMeta, {
     datasetId: '555',
     testEventCode: null,
+    offline: false,
   });
   assert.deepEqual(lerConfig({ ...BASE, ...META, META_DATASET_ID: '555', META_TEST_EVENT_CODE: 'TEST1' }).eventosMeta, {
     datasetId: '555',
     testEventCode: 'TEST1',
+    offline: false,
   });
   assert.throws(() => lerConfig({ ...BASE, META_DATASET_ID: '555' }), /META_DATASET_ID/);
+  // O evento offline leva o telefone do lead em hash: só sai com a variável dele ligada (A44).
+  assert.equal(
+    lerConfig({ ...BASE, ...META, META_DATASET_ID: '555', META_EVENTOS_OFFLINE: 'true' }).eventosMeta?.offline,
+    true,
+  );
+  assert.throws(() => lerConfig({ ...BASE, ...META, META_EVENTOS_OFFLINE: 'true' }), /META_EVENTOS_OFFLINE/);
 });
