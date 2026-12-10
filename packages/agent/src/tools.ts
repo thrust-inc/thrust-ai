@@ -432,15 +432,16 @@ const tools: Tool[] = [
           },
           ctx.relogio,
         );
-        const r = await registrarFicha(tx, { leadId: ctx.leadId, produtoId, ficha }, ctx.relogio);
-        if (!r.ok) return r;
         const q = qualificacoes[produtoId]!;
-        const removidas = await marcacoesRemovidas(tx, ctx, qualificacoes);
         // Na passagem para desqualificado, o lead sem produto a indicar já fica marcado para a
-        // equipe, sem depender de o modelo chamar a busca (A37).
+        // equipe, sem depender de o modelo chamar a busca (A37). Vem antes da ficha: os dados do
+        // lead já estão gravados, e a ficha recusada não desfaz a desqualificação.
         const semProdutoAIndicar =
           q.desqualificouAgora &&
           (await marcarSeNaoHaIndicacao(tx, { conversaId: ctx.conversaId, leadId: ctx.leadId }, ctx.relogio));
+        const r = await registrarFicha(tx, { leadId: ctx.leadId, produtoId, ficha }, ctx.relogio);
+        if (!r.ok) return r;
+        const removidas = await marcacoesRemovidas(tx, ctx, qualificacoes);
         // O enquadramento (A21) fica na ficha do especialista: não volta ao modelo.
         return {
           ok: true,
