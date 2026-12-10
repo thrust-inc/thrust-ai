@@ -191,13 +191,36 @@ test('a conversa que já tem produto não é mexida quando o anúncio dela ganha
   assert.equal(depois.produtoOrigemId, canal.produtoId);
 });
 
-test('source_id que a Meta não reconhece como anúncio fica marcado como buscado, sem vínculo', async () => {
+test('source_id que a Meta não devolve como anúncio fica como está, e o próximo referral busca de novo', async () => {
+  // A Meta responde igual para o id que não é anúncio e para o token sem permissão de leitura:
+  // fechar a linha aqui deixaria o anúncio sem vínculo para sempre.
   await criarCanal(pool);
   await receberTexto(db, relogio, 'vi a publicação', { referral: { sourceId: 'post-1' } });
   const { id: anuncioId } = (await pool.query(`SELECT id FROM "AnunciosMeta"`)).rows[0];
+  await pool.query(`DELETE FROM graphile_worker._private_jobs`);
   relogio.avancar(5_000);
-  await gravarAnuncioBuscado(db, anuncioId, null, relogio);
+  const r = await gravarAnuncioBuscado(db, anuncioId, null, relogio);
+  assert.deepEqual(r.semVinculo, { sourceId: 'post-1', campanha: null, nome: null });
   const [a] = await anuncios();
   assert.equal(a.produtoId, null);
-  assert.deepEqual(a.sincronizadoEm, relogio.agora());
+  assert.equal(a.sincronizadoEm, null);
+  assert.deepEqual(a.updatedAt, T0);
+
+  relogio.avancar(60_000);
+  await receberTexto(db, relogio, 'oi de novo', { referral: { sourceId: 'post-1' } });
+  assert.equal((await jobsDa(pool, 'buscarAnuncio')).length, 1);
+});
+
+test('a busca do anúncio entra na fila com a prioridade do lead, para chegar antes do turno', async () => {
+  await criarCanal(pool);
+  await receberTexto(db, relogio, 'vi o anúncio', { referral: { sourceId: 'ad-pix' } });
+  const { rows } = await pool.query(
+    `SELECT t.identifier, j.priority FROM graphile_worker._private_jobs j
+       JOIN graphile_worker._private_tasks t ON t.id = j.task_id
+      WHERE t.identifier IN ('buscarAnuncio', 'rodarTurno') ORDER BY t.identifier`,
+  );
+  assert.deepEqual(rows, [
+    { identifier: 'buscarAnuncio', priority: 0 },
+    { identifier: 'rodarTurno', priority: 0 },
+  ]);
 });
