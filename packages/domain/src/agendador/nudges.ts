@@ -1,6 +1,7 @@
 // Agendador, nudges de conversa parada (spec, "Janela de 24 horas e mensagens iniciadas pela
 // Thrust"): até 3 por janela, o primeiro 2 h depois da última mensagem do lead e cada um 2 h depois
-// do anterior. Só dentro da janela, em conversa ativa, sem opt-out, fora do silêncio das 22h às 8h.
+// do anterior. Só dentro da janela, em conversa ativa, sem opt-out, fora do silêncio das 22h às 8h,
+// e sem visita agendada no produto ativo da conversa (A38).
 // O nudge vira um Turn, e o agente escreve a mensagem a partir do histórico.
 import { CTX_SISTEMA, type Db, type Relogio } from '../base/index.ts';
 import { enfileirarTurno } from '../entrada/index.ts';
@@ -59,6 +60,16 @@ export async function agendarNudges(db: Db, relogio: Relogio): Promise<void> {
         select: { status: true },
       });
       if (qualificacoes.length > 0 && qualificacoes.every((q) => q.status === 'desqualificado')) return;
+
+      // Com visita agendada no produto ativo da conversa, quem fala com o lead são os envios da
+      // visita (A38). A visita em outro produto não bloqueia.
+      if (conversa.produtoAtivoId) {
+        const visita = await tx.visitas.findFirst({
+          where: { leadId: conversa.leadId, produtoId: conversa.produtoAtivoId, status: 'agendada' },
+          select: { id: true },
+        });
+        if (visita) return;
+      }
 
       // Com outro Turn pendente ou rodando, o nudge espera e não conta (A2).
       const emCurso = await tx.turns.findFirst({
