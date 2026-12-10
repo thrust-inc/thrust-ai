@@ -3,6 +3,7 @@ import {
   controlarTurno,
   devolverTurno,
   enviarConvite,
+  enviarEventoMeta,
   enviarMensagem,
   executarAgendador,
   executarManutencao,
@@ -17,6 +18,7 @@ import {
   PRAZO_TURNO_MS,
   type AnuncioDaMeta,
   type AnuncioSemVinculo,
+  type EnvioEventosMeta,
   type Db,
   type EmailSaida,
   type Relogio,
@@ -49,6 +51,8 @@ export type Dependencias = {
     listar?: () => Promise<AnuncioDaMeta[]>;
     buscar: (sourceId: string) => Promise<AnuncioDaMeta | null>;
   };
+  /** Envio dos eventos à Conversions API (A42). Sem o canal real, nenhum evento sai. */
+  eventosMeta?: EnvioEventosMeta;
   workerId: string;
 };
 
@@ -102,6 +106,19 @@ export function criarTasks(deps: Dependencias): TaskList {
         ultimaTentativa,
       });
       if (resultado === 'falhou') helpers.logger.warn(`convite ${id(payload, 'conviteId')}: envio recusado`);
+    },
+
+    async enviarEventoMeta(payload, helpers) {
+      const { db, relogio, eventosMeta } = deps;
+      const job = helpers.job;
+      const ultimaTentativa = job ? job.attempts >= job.max_attempts : false;
+      // A falha passageira lança, e o Graphile tenta de novo com espera crescente.
+      const { resultado } = await enviarEventoMeta(db, id(payload, 'eventoId'), {
+        meta: eventosMeta ?? null,
+        relogio,
+        ultimaTentativa,
+      });
+      if (resultado === 'erro') helpers.logger.warn(`evento ${id(payload, 'eventoId')}: a Meta não aceitou`);
     },
 
     async agendador() {

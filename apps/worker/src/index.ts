@@ -8,6 +8,7 @@ import {
   criarCanalRoteado,
   criarCanalSimulador,
   criarCanalWhatsapp,
+  criarEnvioEventosMeta,
   listarAnunciosMeta,
   listarTemplatesWhatsapp,
 } from '@thrust/channel';
@@ -25,7 +26,9 @@ const modelo = criarModeloOpenAI(config.openai);
 // O simulador sempre atende. O número real entra quando a configuração da Meta está completa.
 if (config.whatsapp) {
   const { wabaId, phoneNumberId } = config.whatsapp;
-  await garantirNumero(db, { wabaId, phoneNumberId }, relogioDoSistema);
+  // O conjunto de dados fica na conta do WhatsApp: é por ele que o envio dos eventos decide se sai.
+  const datasetId = config.eventosMeta?.datasetId ?? null;
+  await garantirNumero(db, { wabaId, phoneNumberId, datasetId }, relogioDoSistema);
 }
 const canal = criarCanalRoteado({
   simulador: criarCanalSimulador(),
@@ -84,6 +87,17 @@ console.log(
   contaAnuncios ? 'anúncios: conta configurada, lista sincronizada' : 'anúncios: sem conta, só a busca por anúncio',
 );
 
+// Eventos à Conversions API (A42): só com o canal real e o conjunto de dados configurado.
+const eventosMeta =
+  whatsapp && config.eventosMeta
+    ? criarEnvioEventosMeta({ token: whatsapp.token, testEventCode: config.eventosMeta.testEventCode })
+    : undefined;
+console.log(
+  config.eventosMeta
+    ? `eventos da Meta: enviados${config.eventosMeta.testEventCode ? ', como eventos de teste' : ''}`
+    : 'eventos da Meta: desligados, sem conjunto de dados',
+);
+
 const workerId = `${hostname()}:${process.pid}:${crypto.randomUUID().slice(0, 8)}`;
 
 const runner = await run({
@@ -100,6 +114,7 @@ const runner = await run({
     urlPainel: config.urlPainel,
     templates,
     anuncios,
+    eventosMeta,
     workerId,
   }),
   crontab: CRONTAB,

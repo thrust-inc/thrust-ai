@@ -11,9 +11,16 @@ export function lerConfig(env: NodeJS.ProcessEnv) {
   // A conta de anúncios é lida com o mesmo token do canal (A41). Sem ela, só a lista periódica não roda.
   const contaAnuncios = env.META_AD_ACCOUNT_ID || null;
   if (contaAnuncios && !whatsapp) throw new Error('META_AD_ACCOUNT_ID exige a configuração da Meta completa');
+  // O conjunto de dados que recebe os eventos da conta do WhatsApp (A42). Sem ele, nenhum evento sai.
+  // Com o código de teste, os eventos saem como eventos de teste e não contam para as campanhas.
+  if (env.META_DATASET_ID && !whatsapp) throw new Error('META_DATASET_ID exige a configuração da Meta completa');
+  const eventosMeta = env.META_DATASET_ID
+    ? { datasetId: env.META_DATASET_ID, testEventCode: env.META_TEST_EVENT_CODE || null }
+    : null;
   return {
     whatsapp,
     contaAnuncios,
+    eventosMeta,
     url,
     ca: env.DATABASE_CA_CERT,
     concorrencia,
