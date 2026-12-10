@@ -118,8 +118,8 @@ const INDICACAO_NAO_PERMITIDA = {
   orientacao: ORIENTACAO_INDICACAO.naoPermitida,
 } as const;
 /**
- * O produto da chamada: o produtoId informado ou o produto ativo. A trava da indicação (A37) é
- * conferida antes de a tool agir: o lead só vai para o produto que a regra da origem permite.
+ * O produto da chamada: o produtoId informado ou o produto ativo. Para outro produto, a trava da
+ * indicação (A37) é conferida antes de a tool agir: o lead só vai para o que a regra da origem permite.
  */
 async function produtoDe(
   a: Args,
@@ -127,6 +127,8 @@ async function produtoDe(
 ): Promise<{ produtoId: string } | { recusa: typeof SEM_PRODUTO | typeof INDICACAO_NAO_PERMITIDA }> {
   const produtoId = texto(a, 'produtoId') ?? ctx.produtoAtivoId;
   if (!produtoId) return { recusa: SEM_PRODUTO };
+  // O produto ativo já é o da conversa: a trava vale para a ida a outro produto.
+  if (produtoId === ctx.produtoAtivoId) return { produtoId };
   const permitido = await podeIrParaProduto(ctx.db.cliente(CTX_AGENTE), {
     conversaId: ctx.conversaId,
     leadId: ctx.leadId,
