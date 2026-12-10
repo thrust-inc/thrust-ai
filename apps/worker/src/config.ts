@@ -14,8 +14,11 @@ export function lerConfig(env: NodeJS.ProcessEnv) {
   // O conjunto de dados que recebe os eventos da conta do WhatsApp (A42). Sem ele, nenhum evento sai.
   // Com o código de teste, os eventos saem como eventos de teste e não contam para as campanhas.
   if (env.META_DATASET_ID && !whatsapp) throw new Error('META_DATASET_ID exige a configuração da Meta completa');
+  // O evento offline leva o telefone do lead em hash (A44): só sai com a variável dele ligada.
+  const offline = env.META_EVENTOS_OFFLINE === 'true';
+  if (offline && !env.META_DATASET_ID) throw new Error('META_EVENTOS_OFFLINE exige META_DATASET_ID');
   const eventosMeta = env.META_DATASET_ID
-    ? { datasetId: env.META_DATASET_ID, testEventCode: env.META_TEST_EVENT_CODE || null }
+    ? { datasetId: env.META_DATASET_ID, testEventCode: env.META_TEST_EVENT_CODE || null, offline }
     : null;
   return {
     whatsapp,

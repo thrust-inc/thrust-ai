@@ -94,7 +94,7 @@ const eventosMeta =
     : undefined;
 console.log(
   config.eventosMeta
-    ? `eventos da Meta: enviados${config.eventosMeta.testEventCode ? ', como eventos de teste' : ''}`
+    ? `eventos da Meta: enviados${config.eventosMeta.testEventCode ? ', como eventos de teste' : ''}${config.eventosMeta.offline ? ', com os offline' : ', sem os offline'}`
     : 'eventos da Meta: desligados, sem conjunto de dados',
 );
 
@@ -115,6 +115,7 @@ const runner = await run({
     templates,
     anuncios,
     eventosMeta,
+    eventosOffline: config.eventosMeta?.offline ?? false,
     workerId,
   }),
   crontab: CRONTAB,

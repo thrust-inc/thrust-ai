@@ -53,6 +53,8 @@ export type Dependencias = {
   };
   /** Envio dos eventos à Conversions API (A42). Sem o canal real, nenhum evento sai. */
   eventosMeta?: EnvioEventosMeta;
+  /** Liga o evento offline, que leva o telefone do lead em hash (A44). */
+  eventosOffline?: boolean;
   workerId: string;
 };
 
@@ -115,6 +117,7 @@ export function criarTasks(deps: Dependencias): TaskList {
       // A falha passageira lança, e o Graphile tenta de novo com espera crescente.
       const { resultado } = await enviarEventoMeta(db, id(payload, 'eventoId'), {
         meta: eventosMeta ?? null,
+        offline: deps.eventosOffline ?? false,
         relogio,
         ultimaTentativa,
       });
