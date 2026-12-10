@@ -526,9 +526,9 @@ As campanhas de site do Joy Lapa serão encerradas, e as novas são click-to-Wha
 - [x] Parser da convenção.
 - [x] DOMAIN: o LeadSubmitted na primeira mensagem de uma atribuição, e o InitiateCheckout no lugar do Purchase no agendamento.
 - [x] Envio dos três eventos de mensagens à Conversions API. O formato foi validado à mão no Events Manager, com um clique real. Falta ver o primeiro evento enviado pelo worker.
-- [ ] Eventos offline por segmento, para os públicos do growth (A44).
-- [ ] Segmento do produto no catálogo, com o conjunto de dados de cada segmento na configuração. Só os eventos offline usam (A44): os de mensagens vão todos para o conjunto da WABA.
-- [ ] Segredos e configuração: permissões do token (`ads_read` e `whatsapp_business_manage_events`), ID da conta de anúncios (`META_AD_ACCOUNT_ID`) e ID do conjunto de dados (`META_DATASET_ID`). No staging, o código de teste (`META_TEST_EVENT_CODE`).
+- [x] Eventos offline, para os públicos do growth (A44): gravados em cada momento e enviados ao mesmo conjunto de dados, com o telefone do lead em hash. O envio fica desligado até `META_EVENTOS_OFFLINE=true`. O formato ainda não foi testado na Meta.
+- Fora da etapa: o segmento do produto no catálogo e um conjunto de dados por segmento. Os dois tipos de evento vão para o conjunto da WABA.
+- [ ] Segredos e configuração: permissões do token (`ads_read` e `whatsapp_business_manage_events`), ID da conta de anúncios (`META_AD_ACCOUNT_ID`) e ID do conjunto de dados (`META_DATASET_ID`). No staging, o código de teste (`META_TEST_EVENT_CODE`). O envio offline liga com `META_EVENTOS_OFFLINE`.
 - [x] Atualizar o schema e o mapa do Joy Lapa.
 - [ ] Atualizar a spec com a A41, a A42 e a A43.
 
@@ -549,6 +549,7 @@ As campanhas de site do Joy Lapa serão encerradas, e as novas são click-to-Wha
 - **Staging.** Com `META_TEST_EVENT_CODE`, os eventos saem como eventos de teste. Sem ele e com o conjunto configurado, o staging mandaria eventos reais ao conjunto das campanhas.
 - **Opt-out.** O evento do lead que pediu para não ser contatado não é enviado. A conferência é na hora do envio.
 - **Envio sem resposta.** Fica como `erro` e não é repetido, porque a Meta não remove evento de mensagens repetido. A falha que a Meta diz ser passageira é repetida, até 10 vezes.
+- **Evento offline.** Sai com a origem `physical_store`, que a documentação da Meta pede para evento offline, e o telefone só com dígitos, em SHA-256. O lead sem telefone, que só tem o identificador do WhatsApp, não tem evento offline. Só o lead de anúncio gera evento, como nos de mensagens: incluir todos os leads nos públicos muda a tabela, porque todo evento é ligado a uma atribuição.
 - **Sem dados do produto no evento.** O evento de mensagens sai só com o que foi validado: o nome, a hora, a WABA e o `ctwa_clid`.
 
 **Lacunas resolvidas nesta etapa**
@@ -558,7 +559,7 @@ As campanhas de site do Joy Lapa serão encerradas, e as novas são click-to-Wha
 | A41 | O produto e a persona de cada anúncio entram por cadastro manual (A20), que não acompanha os anúncios que o growth cria. Sem o cadastro, o lead entra sem origem, pela persona padrão, e a trava da indicação (A37) não vale para ele. | Os anúncios são lidos da conta pela Marketing API, e o vínculo com o produto e a persona sai da convenção de nomes do growth. | Implementada, sem a leitura da conta real. As escolhas estão em "Escolhas da implementação, a confirmar" |
 | A42 | O plano deixava os eventos em EventosMeta como pendentes até a etapa 6. A Meta recusa evento com mais de 7 dias, então o que ficasse pendente por mais tempo se perderia. | O envio entra antes das campanhas, e o evento com mais de 7 dias é marcado `nao_enviavel`. | Adotada |
 | A43 | O Purchase é gravado quando a visita é agendada. Visita não é compra: o evento pede um valor que ninguém sabe dar (decisão 2), a venda do imóvel acontece muito depois do prazo de 7 dias, e o funil que o growth mede termina em Lead. | Os eventos passam a ser LeadSubmitted na primeira mensagem, QualifiedLead na qualificação e InitiateCheckout na visita agendada, sem valor. A decisão 2 deixa de travar o envio. | Os eventos são gravados com os nomes novos, aceitos no teste na Meta. O envio está em aberto |
-| A44 | Evento de mensagens não entra em público personalizado, e o conjunto de dados é um por WABA: não há como separar os segmentos no mesmo número. O growth quer públicos por segmento. | Além do evento de mensagens, que serve à otimização das campanhas, cada momento gera um evento offline, com o telefone do lead em hash, para o conjunto de dados do segmento do produto: ViewContent na primeira mensagem, Lead na qualificação e Schedule na visita agendada. | A fazer. Depende do teste do formato na Meta e do parecer de LGPD (C4), porque envia o telefone do lead |
+| A44 | Evento de mensagens não entra em público personalizado, e o growth quer montar públicos com os leads do agente. O conjunto de dados é um por WABA, então não há como separar segmentos no mesmo número. | Além do evento de mensagens, que serve à otimização das campanhas, cada momento gera um evento offline, com o telefone do lead em hash, para o mesmo conjunto de dados: ViewContent na primeira mensagem, Lead na qualificação e Schedule na visita agendada. | Implementada e desligada. Ligar depende do teste do formato na Meta e do parecer de LGPD (C4), porque envia o telefone do lead |
 | C13 | As campanhas atuais do Joy Lapa são "Leads Site": os 8 conjuntos de anúncios otimizam para o Lead do Pixel, no site. O lead não traz `referral`, e não há como ligar a conversa ao anúncio nem enviar os eventos dele. | O growth cria campanhas click-to-WhatsApp para os produtos atendidos pelo agente, e as de site são encerradas. O código no texto e o pré-registro pelo site ficam descartados. | A pedir ao growth |
 
 ## Etapa 4 — WhatsApp real, mídia e Agendador

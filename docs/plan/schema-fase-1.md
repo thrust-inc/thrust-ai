@@ -349,8 +349,9 @@ erDiagram
     string id PK
     string conversaId FK
     string atribuicaoId FK
-    string eventName "A43, por momento: LeadSubmitted (primeira mensagem), QualifiedLead (qualificação), InitiateCheckout (visita agendada)"
-    string eventId UK "por atribuição e tipo"
+    enum destino "A44: mensagens (otimização das campanhas), offline (públicos)"
+    string eventName "por momento; mensagens: LeadSubmitted, QualifiedLead, InitiateCheckout; offline: ViewContent, Lead, Schedule"
+    string eventId UK "por atribuição, destino e nome"
     datetime eventTime
     enum status "pendente, enviado, erro, nao_enviavel"
     json lastResponse
@@ -683,7 +684,7 @@ Os índices únicos parciais ficam no `schema.prisma`, com `@@unique(..., where:
 | Mensagens | Único em `waMessageId` | Dedupe de evento repetido da Meta |
 | Visitas | Único parcial em (`leadId`, `produtoId`) onde status = `agendada` (A5) | Uma visita ativa por lead e produto |
 | Qualificacoes | Único em (`leadId`, `produtoId`) | Upsert da qualificação |
-| EventosMeta | Único em `eventId` | Um evento por atribuição e tipo |
+| EventosMeta | Único em `eventId` | Um evento por atribuição, destino e nome |
 | Conversas | Único em (`leadId`, `waAccountId`) | Uma conversa por lead e número |
 | Conversas | Único em `atribuicaoAtivaId` | Uma atribuição ativa não é de duas conversas |
 | WaAccounts | Único em `phoneNumberId` | Um registro por número |
