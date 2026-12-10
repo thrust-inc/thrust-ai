@@ -371,7 +371,7 @@ O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no 
 - [x] Mídia: download para o Spaces, transcrição e visão, tipos não suportados (A9) e Moderation. A leitura roda no início do turno, antes do agente, e a Moderation entrega as categorias no contexto, sem bloquear. A mídia do produto sai por link assinado do Spaces. O catálogo ainda não carrega mídias de produto, então `enviarMidia` não tem o que enviar.
 - [x] Agendador: confirmação, lembrete e as duas verificações (template fora da janela), mais os nudges com silêncio das 22h às 8h (A2, A12, A13). Fallback de turno falho. O contexto do turno traz o motivo dele, e o núcleo orienta os turnos que o agente inicia; as evals desses turnos ainda não foram escritas.
 - [x] Submeter os templates à aprovação (C3, B8): os quatro de visita foram criados pela API, com parâmetros nomeados, e aguardam a análise da Meta. A tabela Templates acompanha a Meta sozinha: o worker lista os templates da conta na subida e a cada 5 minutos, e o Agendador lê nome, texto e variáveis da linha aprovada ([textos-fixos.md](../textos-fixos.md)). O template de retomada para uso humano (B4) segue em aberto.
-- [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
+- [x] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
 **Lacunas resolvidas nesta etapa**
 
@@ -393,7 +393,7 @@ Consulta à documentação da WhatsApp Cloud API, na Graph API v27.0.
 | Assunto | O que a documentação diz | Efeito no desenho |
 | --- | --- | --- |
 | Janela de 24 h | Abre e renova a cada mensagem ou ligação do lead. Fora dela, só template aprovado. | Nenhum. As ligações não chegam ao webhook de mensagens, e a janela continua contada pela última mensagem. |
-| Cobrança | Desde outubro de 2026, o template de utilidade enviado dentro da janela é cobrado. | Nenhum: os templates só saem fora da janela. |
+| Cobrança | Desde outubro de 2026, o template de utilidade enviado dentro da janela é cobrado. | Os templates saem fora da janela, sem esse custo. A exceção é o envio de visita numa conversa `com_humano` com a janela aberta: sai como template e é cobrado. |
 | Erro 131049 | A Meta não entregou para preservar o engajamento do usuário. Esperar pelo menos 24 h antes de reenviar, sem garantia de entrega. | Marca falhou e não repete. |
 | Erro 131056 | Limite por par de números: 1 mensagem a cada 6 s para o mesmo usuário. | Repete com espera mínima de 6 s. |
 | Erro 130429 | Vazão do número esgotada (80 mensagens por segundo). | Repete. A espera cresce em 4^n segundos, que é a recomendação da Meta. |
@@ -426,7 +426,7 @@ Não foi possível confirmar na documentação o corpo do envio de template com 
 - [x] Base de frontend: Tailwind v4 com shadcn/ui, na linha visual do site da Thrust ([frontend.md](../frontend.md)).
 - [ ] Evals das regras duras: não negociar, handoff, opt-out, não inventar, pedido de CPF ou documento, fato interno e política do produto (C5).
 - [ ] Produção: deploy e Sentry nos três componentes, com erros, logs e alertas por e-mail, inclusive de job que esgotou as tentativas e de envio que ficou falhou ou incerta. Uptime check do webhook e monitor de cron no job `manutencao`, como heartbeat do worker. Remover dados pessoais antes do envio e testar cada alerta (C8).
-- [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
+- [x] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
 **Lacunas resolvidas nesta etapa**
 
@@ -466,7 +466,7 @@ As pessoas deixam de entrar só por seed. O painel ganha o módulo Usuários, co
 - [x] Página pública `/convite`, com o token no fragmento do endereço, e as rotas `/api/convite/consultar` e `/api/convite/aceitar`, com origem conferida e limite por IP.
 - [x] Módulo Usuários no painel, com as abas Pessoas, Papéis e Clientes, visíveis conforme a permissão.
 - [x] Staging: domínio verificado no Resend e variáveis do e-mail no worker ([staging.md](../staging.md), passo 13).
-- [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
+- [x] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
 **Lacunas resolvidas nesta etapa**
 
@@ -507,7 +507,7 @@ Itens em ordem de prioridade. Cada um pode esperar pelo motivo indicado. No fim 
 O go-live com leads reais depende de:
 
 - [ ] Acessos de produção do grupo recebidos e testados (C2).
-- [ ] Ficha e critérios do produto do piloto carregados (B9).
+- [x] Ficha e critérios do produto do piloto, o Torre Bela Vista, carregados (B9).
 - [x] Pendências de dados do produto do piloto resolvidas, no mínimo o preço "a partir de" (C11).
 - [ ] Templates aprovados (C3). Sem eles, confirmação, lembrete e verificação não saem fora da janela.
 - [ ] Parecer de LGPD aplicado ao prompt e ao fluxo (C4).
