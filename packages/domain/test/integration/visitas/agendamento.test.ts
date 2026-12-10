@@ -84,7 +84,7 @@ test('agendar grava a visita, o aviso, o evento da Meta, o acesso e o nome compl
   assert.equal(aviso.tipo, 'visita_nova');
   assert.equal(aviso.visitaId, v!.id);
   assert.deepEqual(await um(`SELECT "eventName", status FROM "EventosMeta"`), {
-    eventName: 'Schedule',
+    eventName: 'InitiateCheckout',
     status: 'pendente',
   });
   assert.equal((await um(`SELECT motivo FROM "AcessosLead"`)).motivo, 'agendou');
