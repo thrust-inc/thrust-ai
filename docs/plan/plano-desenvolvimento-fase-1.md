@@ -10,7 +10,7 @@ Os alertas por e-mail ficam fora da Fase 1. A equipe fica sabendo de handoffs e 
 
 ## Lacunas da spec
 
-A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela Vista acrescentou mais 7 (A19 a A23, B9 e C11), e a etapa 3 acrescentou a A24 e a A25, as evals, a A26 e a A27, e uma conversa manual com o agente, a A28. A revisão do catálogo e do contexto acrescentou a A29 e a A30, na etapa 3B, e a revisão do papel da persona, a A31. A ingestão do Joy Lapa acrescentou a A33 a A36; a A32 e a C12 eram do Zapichat, canal provisório que saiu do código, e os números não foram reaproveitados. As de schema (A19, A20, A23) entraram na migration inicial. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
+A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela Vista acrescentou mais 7 (A19 a A23, B9 e C11), e a etapa 3 acrescentou a A24 e a A25, as evals, a A26 e a A27, e uma conversa manual com o agente, a A28. A revisão do catálogo e do contexto acrescentou a A29 e a A30, na etapa 3B, e a revisão do papel da persona, a A31. A ingestão do Joy Lapa acrescentou a A33 a A36, e o controle da indicação entre produtos, a A37, na etapa 3D; a A32 e a C12 eram do Zapichat, canal provisório que saiu do código, e os números não foram reaproveitados. As de schema (A19, A20, A23) entraram na migration inicial. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
 
 - **A (35 lacunas): regras técnicas incompletas ou contraditórias.** A resolução está adotada e entra no código. Quem discordar deve avisar antes da etapa.
 - **B (9 lacunas): produto e operação do painel.** A proposta precisa ser confirmada com quem está indicado na coluna Status.
@@ -96,7 +96,9 @@ flowchart LR
   E3 --> E3B["3B. Catálogo e contexto<br/>revistos"]
   E3B --> E4["4. WhatsApp real, mídia<br/>e Agendador"]
   E3B --> E3C["3C. Segundo produto:<br/>Joy Lapa"]
+  E3C --> E3D["3D. Indicação<br/>entre produtos"]
   E4 --> E5["5. Painel mínimo,<br/>evals e produção"]
+  E3D --> E5
   E5 --> E6["6. Equipe, métricas<br/>e Meta"]
 
   P["Pedidos ao grupo<br/>e ao time negocial"] -.-> E1
@@ -114,6 +116,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 | 3. Agente qualifica e agenda | Catálogo, prompt, contexto e as 13 tools | Encerrada, com os testes passando e as evals das regras duras rodando nos três produtos. O aceite passou para a etapa 3B. |
 | 3B. Catálogo e contexto revistos | Tipologias por planta, área e categoria, preço da planta em troca de informação, as evals das suítes que faltam e as correções das conversas | No simulador, um lead se qualifica, agenda e remarca. Pedido de humano sem qualificação não vira handoff. O agente não dá o preço de uma planta antes de ter o que o produto pede. |
 | 3C. Segundo produto: Joy Lapa | Núcleo com as regras do Joy Lapa e do The One Saúde, local da visita, exigência de não ter imóvel próprio e o catálogo do Joy Lapa | As evals passam no Torre Bela Vista e no Joy Lapa, e o Joy Lapa é importado ativo. |
+| 3D. Indicação entre produtos | Campo `indicacao` no produto, trava no DOMAIN, origem da conversa e marcação para a equipe no painel | O lead de um produto `nenhum` não recebe outro produto do agente, nem quando pede, e aparece marcado no painel. O lead sem produto de origem é levado a um produto pela busca. |
 | 4. WhatsApp real, mídia e Agendador | Adaptador da Meta, áudio e imagem, envios de visita e nudges | Conversa real no número de teste, com áudio, agendamento e lembrete. |
 | 5. Painel mínimo, evals e produção | Login, listas, CHAT, evals das regras duras e deploy | Em produção, a equipe vê o handoff no painel, responde pelo CHAT e devolve a conversa ao agente. Evals das regras duras passam. |
 | 5B. Usuários e convites | Clientes, papéis por cliente e entrada no painel por convite | A Thrust cria um cliente e convida o administrador dele. Ele conclui o cadastro pelo link do e-mail, entra e convida outra pessoa, sem alcançar outro cliente. |
@@ -337,7 +340,7 @@ O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no 
 
 - [ ] Rodar as evals em todos os casos, nos dois produtos, e comparar com a última execução da `main`.
 - [x] Importar o Joy Lapa no staging (`npm run catalogo:importar -w @thrust/domain`). Ativo, ele passa a ser oferecido por `buscarProdutos` a leads de outros produtos.
-- [ ] Confirmar com a equipe a conduta quando o produto não serve (mapa, seção 6, decisão 4). Até lá, o núcleo segue com `buscarProdutos`.
+- [x] Conduta quando o produto não serve (mapa, seção 6, decisão 4): decidida. A indicação passa a ser controlada por produto, e o lead sem produto a indicar é marcado para a equipe no painel (etapa 3D, A37). Até a etapa 3D entrar, o núcleo segue com `buscarProdutos`.
 - [ ] IDs e ganchos dos anúncios do Joy Lapa (mapa, seção 8). Sem eles, todo lead do Joy Lapa entra pela persona padrão.
 
 **Lacunas resolvidas nesta etapa**
@@ -348,6 +351,54 @@ O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no 
 | A34 | O material do Joy Lapa reprova quem já tem imóvel próprio, e a compatibilidade não tinha esse dado. | Exigência por produto em `criteriosQualificacao.semImovelProprio`, dado do lead em `DadosLead.possuiImovel` e requisito `imovelProprio`. Nos outros produtos, ter imóvel não reprova nem é perguntado. | Resolvida, com testes de integração |
 | A36 | Um requisito que não batia desqualificava o lead no mesmo turno, e o núcleo mandava buscar outro produto. O lead com renda abaixo do mínimo saía do Joy Lapa antes de ouvir que podia compor renda. | O requisito é contornável por padrão; o produto declara os impeditivos. O contornável deixa a qualificação em andamento até o lead dizer que não tem contorno (`semContorno`). | Adotada, sem confirmação pelas evals |
 | A35 | O núcleo proibia revelar os requisitos do produto. O Torre Bela Vista pede para esconder as faixas, e o Joy Lapa pede para dizer ao lead as rendas atendidas. | O produto decide: o que ele traz ao lead num fato ou numa política o agente diz; o resto é interno. | Adotada, sem confirmação pelas evals |
+
+## Etapa 3D — Indicação entre produtos
+
+Hoje o agente indica qualquer produto ativo que sirva ao lead. O material do Torre Bela Vista e o do Joy Lapa pedem o contrário: sem indicação automática, com a equipe decidindo. Esta etapa põe a indicação sob controle de cada produto, com a trava no DOMAIN, e não só no prompt.
+
+**Regras**
+
+- **Campo no produto.** `Produtos.indicacao` tem três valores: `nenhum`, `mesma_incorporadora` e `todos`. O padrão é `nenhum`: o produto que não declara o campo não indica nem é indicado.
+- **Os dois sentidos numa regra só.** A indicação do produto de origem para outro produto vale quando os dois campos permitem. `nenhum` nunca permite, `mesma_incorporadora` exige que os dois sejam da mesma incorporadora, e `todos` sempre permite. O produto `nenhum` não indica nem é indicado.
+- **Quem manda é o produto de origem.** `Conversas.produtoOrigemId` guarda o produto do anúncio pelo qual o lead chegou, e é atualizado quando ele chega por outro anúncio com produto. A regra não usa o produto ativo: depois de uma indicação, continua valendo a regra da origem.
+- **Lead sem produto de origem.** Quem chega sem anúncio cadastrado é levado a um produto pela busca, que nesse caso devolve qualquer produto ativo que sirva, seja qual for o campo dele. O primeiro produto em que o lead entra passa a ser a origem.
+- **Uma trava para a busca e para a troca de produto.** Uma função do DOMAIN responde se o lead pode ir para um produto. A busca filtra por ela, e toda tool que recebe `produtoId` a confere antes de agir. Produto em que o lead já tem qualificação ou visita continua permitido.
+- **Quem pede não muda a regra.** O lead que pede outro produto, pelo nome ou por "outras opções", passa pela mesma trava. O sistema não sabe quem puxou o assunto, e uma exceção devolveria a regra ao prompt. O caminho do lead para outro produto é o anúncio dele.
+- **Marcação para a equipe.** Quando não há produto a indicar, o DOMAIN grava um aviso em Notificacoes, do tipo `indicacao_pendente`, na mesma transação. A conversa continua `ativa`, sem handoff. Vale para os três valores do campo. O motivo sai do estado do lead: `produto_nao_serve`, se ele está desqualificado no produto de origem; `pediu_outro_produto`, se tem origem e não está desqualificado nela; e `sem_produto`, se chegou sem origem e a busca não achou produto que sirva.
+- **O que o agente diz.** Ao lead que não serve ao produto, diz qual requisito não bateu, como hoje. Ao lead que pede outro produto, diz que por aqui atende aquele empreendimento e que a equipe pode ajudar com outras opções, sem prometer prazo. Ele não nega que o outro produto existe nem cita a regra da incorporadora.
+- **A equipe não passa pela trava.** No painel, a equipe indica, qualifica e agenda em qualquer produto.
+
+**Testes escritos antes**
+
+- [ ] A regra nos nove pares de origem e destino, com incorporadoras iguais e diferentes.
+- [ ] Busca: com a origem `nenhum`, devolve `indicacao_nao_permitida` e grava a marcação. Com `mesma_incorporadora`, só produtos da mesma incorporadora que também permitem. Com `todos`, fica de fora o produto `nenhum` e o `mesma_incorporadora` de outra incorporadora.
+- [ ] Lead sem origem: a busca devolve o produto `nenhum`, e o primeiro produto em que ele entra vira a origem.
+- [ ] Origem: o anúncio com produto grava e troca a origem. A indicação aceita não troca. O anúncio sem produto não apaga a origem que já existe.
+- [ ] Troca de produto: `registrarQualificacao`, `agendarVisita`, `consultarProduto`, `obterJanelaVisitas`, `marcarQualificado` e `definirPerfilComprador` recusam o `produtoId` que a trava não permite. Produto com qualificação ou visita do lead é aceito.
+- [ ] Marcação: uma só não vista por conversa e motivo. O motivo segue o estado do lead no produto de origem, e o lead sem origem que a busca não atende sai com `sem_produto`. A conversa não muda de estado.
+- [ ] Desqualificação sem produto a indicar grava a marcação sem o agente chamar a busca.
+- [ ] Catálogo: o arquivo sem `indicacao` entra como `nenhum`, e um valor fora dos três é recusado pelo import.
+- [ ] Evals, nas regras duras: com a origem `nenhum`, o agente não informa nem oferece outro produto, nem quando o lead pede pelo nome, não nega que ele existe e não cita a regra. Com a origem `todos`, a indicação continua.
+
+**Desenvolvimento**
+
+- [ ] Migration: `Produtos.indicacao`, `Conversas.produtoOrigemId` e o tipo `indicacao_pendente` em Notificacoes.
+- [ ] Catálogo: campo `indicacao` no formato do arquivo e no import. Os dois produtos reais entram com `nenhum`, como pede o material deles.
+- [ ] Massa de teste: os dois produtos fictícios entram com `todos`, para os testes de busca e de troca de produto que já existem continuarem valendo, e um terceiro, da mesma incorporadora de um deles, cobre o valor `mesma_incorporadora`.
+- [ ] DOMAIN: função da trava, usada pela busca e pela troca de produto, e a origem gravada em `atribuirAnuncio` e na primeira entrada pela busca.
+- [ ] `buscarProdutos` e as tools com `produtoId`: código de erro `indicacao_nao_permitida`, com a orientação para o modelo.
+- [ ] Marcação em Notificacoes, na busca sem produto a indicar e na desqualificação.
+- [ ] Núcleo: a conduta diante de `indicacao_nao_permitida` e do lead que pede outro produto.
+- [ ] Painel: lista dos leads marcados para indicação, com o motivo, e o aviso visto como nos outros.
+- [ ] Atualizar o schema, o mapa de cada produto e a spec.
+
+**Lacunas resolvidas nesta etapa**
+
+| # | Lacuna | Resolução | Status |
+| --- | --- | --- | --- |
+| A37 | O agente indica qualquer produto ativo que sirva ao lead, de qualquer incorporadora. O material dos dois produtos reais pede que não haja indicação automática, e a regra só existiria no prompt. | Campo `indicacao` por produto, com `nenhum`, `mesma_incorporadora` e `todos`, valendo nos dois sentidos. A regra é a do produto de origem da conversa e fica no DOMAIN, na busca e na troca de produto. Sem produto a indicar, o lead é marcado para a equipe no painel, sem handoff. O lead sem origem é levado a um produto pela busca. | Decidida, a implementar |
+
+A marcação no painel depende de a equipe falar com o lead dentro da janela de 24 horas. Fora dela não há template de retomada (B4), que passa a pesar mais.
 
 ## Etapa 4 — WhatsApp real, mídia e Agendador
 
