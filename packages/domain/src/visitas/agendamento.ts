@@ -118,7 +118,7 @@ export async function agendarVisita(
     },
     relogio,
   );
-  await registrarEventoMeta(tx, p.conversaId, 'InitiateCheckout', relogio);
+  await registrarEventoMeta(tx, p.conversaId, 'visita_agendada', relogio);
   await concederAcesso(tx, { leadId: p.leadId, produtoId: p.produtoId, motivo: 'agendou' }, relogio);
   await registrarEvento(
     tx,

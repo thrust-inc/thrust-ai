@@ -45,6 +45,6 @@ export async function atribuirAnuncio(
       updatedAt: agora,
     },
   });
-  await registrarEventoMeta(tx, conversaId, 'LeadSubmitted', { agora: () => agora });
+  await registrarEventoMeta(tx, conversaId, 'primeira_mensagem', { agora: () => agora });
   if (!anuncio.produtoId && !anuncio.sincronizadoEm) await enfileirarBuscaDoAnuncio(tx, anuncio);
 }
