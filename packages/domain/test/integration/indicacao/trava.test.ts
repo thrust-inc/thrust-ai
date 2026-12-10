@@ -33,7 +33,7 @@ beforeEach(async () => {
   const canal = await criarCanal(pool);
   await pool.query(`UPDATE "Produtos" SET status = 'rascunho' WHERE id = $1`, [canal.produtoId]);
   ids = {};
-  const importar = async (arquivo: Record<string, any>) => {
+  const importar = async (arquivo: unknown) => {
     const carga = lerArquivoProduto(arquivo);
     ids[carga.produto.codigo] = (await importarProduto(db, carga, relogio)).produtoId;
   };
@@ -177,7 +177,7 @@ test('busca do lead sem origem: devolve qualquer produto ativo que sirva, até o
 
 test('busca que não acha produto que sirva: lista vazia, com orientação e marcação', async () => {
   const c = await chegar('aurora');
-  const r = await buscar(c, { regiao: 'Zona Norte' });
+  const r = await buscar(c, { dormitorios: 9 });
   assert.deepEqual(nomes(r), []);
   assert.ok('orientacao' in r && r.orientacao);
   const [m] = await marcacoes();
@@ -195,7 +195,7 @@ test('o motivo segue o estado do lead no produto de origem', async () => {
 
 test('lead sem origem que a busca não atende sai com sem_produto', async () => {
   const c = await chegar();
-  assert.deepEqual(nomes(await buscar(c, { regiao: 'Zona Norte' })), []);
+  assert.deepEqual(nomes(await buscar(c, { dormitorios: 9 })), []);
   const [m, ...resto] = await marcacoes();
   assert.deepEqual(resto, []);
   assert.deepEqual(m.payload, { motivo: 'sem_produto', produtoOrigemId: null });
