@@ -6,6 +6,7 @@
     "codigo": "ficticio_mirante_do_rio",
     "nome": "Mirante do Rio",
     "status": "ativo",
+    "indicacao": "todos",
     "fusoHorario": "America/Manaus",
     "incorporadora": "Construtora Fictícia Beta",
     "endereco": {

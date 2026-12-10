@@ -19,6 +19,7 @@
     "codigo": "joy_lapa",
     "nome": "Joy Lapa",
     "status": "ativo",
+    "indicacao": "nenhum",
     "fusoHorario": "America/Sao_Paulo",
     "incorporadora": "Cavazani",
     "endereco": {

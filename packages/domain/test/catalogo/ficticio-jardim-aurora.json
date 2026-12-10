@@ -6,6 +6,7 @@
     "codigo": "ficticio_jardim_aurora",
     "nome": "Jardim Aurora",
     "status": "ativo",
+    "indicacao": "todos",
     "fusoHorario": "America/Sao_Paulo",
     "incorporadora": "Incorporadora Fictícia Alfa",
     "endereco": {

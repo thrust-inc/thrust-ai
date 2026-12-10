@@ -116,6 +116,14 @@ enum StatusEventoMeta {
 enum TipoNotificacao {
   handoff
   visita_nova
+  indicacao_pendente // A37: lead sem produto a indicar, à espera da equipe
+}
+
+// A37: o que o produto permite na indicação, valendo nos dois sentidos
+enum Indicacao {
+  nenhum
+  mesma_incorporadora
+  todos
 }
 
 enum StatusProduto {
@@ -515,6 +523,7 @@ model Conversas {
   dataPedidoOptOut  DateTime?      @db.Timestamptz(3) // B7: pedido à espera da confirmação do lead
   atribuicaoAtivaId String?        @unique @db.Uuid
   produtoAtivoId    String?        @db.Uuid
+  produtoOrigemId   String?        @db.Uuid // A37: produto do anúncio pelo qual o lead chegou; a regra de indicação é a dele
   motivoParada      MotivoParada?
   dataParada        DateTime?      @db.Timestamptz(3)
   nudgesEnviados    Int            @default(0)
@@ -525,7 +534,8 @@ model Conversas {
   lead            Leads               @relation(fields: [leadId], references: [id])
   waAccount       WaAccounts          @relation(fields: [waAccountId], references: [id])
   atribuicaoAtiva AtribuicoesAnuncio? @relation("AtribuicaoAtiva", fields: [atribuicaoAtivaId], references: [id])
-  produtoAtivo    Produtos?           @relation(fields: [produtoAtivoId], references: [id])
+  produtoAtivo    Produtos?           @relation("ProdutoAtivo", fields: [produtoAtivoId], references: [id])
+  produtoOrigem   Produtos?           @relation("ProdutoOrigem", fields: [produtoOrigemId], references: [id])
 
   atribuicoes  AtribuicoesAnuncio[] @relation("AtribuicoesDaConversa")
   mensagens    Mensagens[]
@@ -734,6 +744,7 @@ model Produtos {
   codigo                String?              @unique // chave do script de import (C7)
   nome                  String
   status                StatusProduto        @default(rascunho)
+  indicacao             Indicacao            @default(nenhum) // A37: nenhum não indica nem é indicado
   descricao             String?
   endereco              String?
   bairro                String?
@@ -775,7 +786,8 @@ model Produtos {
   qualificacoes   Qualificacoes[]
   midias          Midias[]
   acessosLead     AcessosLead[]
-  conversasAtivas Conversas[]
+  conversasAtivas Conversas[]         @relation("ProdutoAtivo")
+  conversasOrigem Conversas[]         @relation("ProdutoOrigem")
 }
 
 model Tipologias {

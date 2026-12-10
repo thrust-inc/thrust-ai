@@ -1,0 +1,240 @@
+{
+  "_meta": {
+    "descricao": "Produto fictício para testes, evals e simulador. Da mesma incorporadora do Jardim Aurora e com as mesmas políticas: cobre a indicação só entre produtos da mesma incorporadora (A37)."
+  },
+  "produto": {
+    "codigo": "ficticio_bosque_aurora",
+    "nome": "Bosque Aurora",
+    "status": "ativo",
+    "indicacao": "mesma_incorporadora",
+    "fusoHorario": "America/Sao_Paulo",
+    "incorporadora": "Incorporadora Fictícia Alfa",
+    "endereco": {
+      "logradouro": "Rua dos Ipês, 300",
+      "bairro": "Vila Aurora",
+      "regiao": "Zona Sul",
+      "cidade": "São Paulo",
+      "uf": "SP"
+    },
+    "situacaoObra": "em_obra",
+    "rotuloAtendente": "consultor do empreendimento",
+    "precoAPartirDe": {
+      "valor": 289000,
+      "exposicao": "proativo"
+    },
+    "janelaVisitas": {
+      "diasSemana": ["seg", "ter", "qua", "qui", "sex", "sab"],
+      "inicio": "09:00",
+      "fim": "18:00",
+      "local": "no estande de vendas, na Rua dos Ipês, 320",
+      "duracaoVisita": {
+        "minutos": 45
+      }
+    },
+    "formatosAtendimento": ["visita_presencial"],
+    "tipologias": [
+      {
+        "codigo": "um_dormitorio",
+        "nome": "1 dormitório",
+        "areaM2": 32,
+        "dormitorios": 1
+      },
+      {
+        "codigo": "dois_dormitorios",
+        "nome": "2 dormitórios com varanda",
+        "areaM2": 48,
+        "dormitorios": 2,
+        "observacoes": ["A varanda pode ser fechada com vidro, conforme o padrão do condomínio."]
+      }
+    ],
+    "categoriasUnidade": [
+      {
+        "codigoInterno": "HIS-1",
+        "rotuloCliente": "unidades para renda familiar de até 3 salários mínimos",
+        "tetoRendaSalariosMinimos": 3,
+        "usosPermitidos": ["moradia"]
+      },
+      {
+        "codigoInterno": "MERC",
+        "rotuloCliente": "unidades sem limite de renda",
+        "tetoRendaSalariosMinimos": null,
+        "usosPermitidos": ["moradia", "locacao_tradicional"]
+      }
+    ],
+    "faixasRenda": [
+      {
+        "codigo": "ate_3_sm",
+        "rotuloCliente": "até 3 salários mínimos",
+        "deSm": 0,
+        "ateSm": 3
+      },
+      {
+        "codigo": "de_3_a_8_sm",
+        "rotuloCliente": "de 3 a 8 salários mínimos",
+        "deSm": 3,
+        "ateSm": 8
+      },
+      {
+        "codigo": "acima_8_sm",
+        "rotuloCliente": "acima de 8 salários mínimos",
+        "deSm": 8,
+        "ateSm": null
+      },
+      {
+        "codigo": "nao_informada",
+        "rotuloCliente": "prefiro não informar",
+        "recusa": true
+      }
+    ],
+    "criteriosQualificacao": {
+      "obrigatorios": ["objetivo", "formaPagamento", "faixaRenda", "regiao"],
+      "impeditivos": ["regiao"]
+    },
+    "politicas": {
+      "locacaoTemporada": {
+        "permitida": null
+      },
+      "composicaoRenda": {
+        "aceita": true,
+        "maximoPessoas": 2,
+        "exposicao": "proativo",
+        "textoCliente": "A renda de até duas pessoas que participam da compra pode ser somada."
+      },
+      "vagas": {
+        "disponibilidade": "todas_as_unidades",
+        "exposicao": "proativo",
+        "textoCliente": "Todas as unidades têm uma vaga de garagem."
+      },
+      "usosPermitidos": {
+        "valores": ["moradia", "locacao_tradicional"]
+      }
+    },
+    "lazerEServicos": {
+      "itens": ["piscina", "playground", "churrasqueira", "bicicletário"]
+    },
+    "pontosReferencia": [
+      {
+        "nome": "Estação Aurora do metrô",
+        "distanciaM": 600,
+        "modo": "a_pe"
+      }
+    ],
+    "fatos": [
+      {
+        "id": "previsao_entrega",
+        "tema": "entrega",
+        "texto": "A previsão de entrega é dezembro de 2028.",
+        "exposicao": "proativo"
+      },
+      {
+        "id": "escola_no_bairro",
+        "tema": "localizacao",
+        "texto": "Há uma escola estadual a duas quadras.",
+        "exposicao": "reativo"
+      },
+      {
+        "id": "condominio",
+        "tema": "custos",
+        "texto": null,
+        "exposicao": "reativo"
+      },
+      {
+        "id": "comissao_parceiros",
+        "tema": "comercial",
+        "texto": "A comissão de parceiros é de 4% sobre o valor da unidade.",
+        "exposicao": "interno"
+      }
+    ],
+    "objecoes": [
+      {
+        "tema": "preco",
+        "perguntaAntes": "O que pesa mais para você hoje: o valor da entrada ou o valor da parcela?",
+        "respostaAprovada": "A entrada pode ser parcelada durante a obra, e o consultor mostra na visita as condições de cada planta."
+      },
+      {
+        "tema": "obra",
+        "perguntaAntes": "Sua dúvida é sobre o prazo de entrega ou sobre a segurança da compra na planta?",
+        "respostaAprovada": "O empreendimento tem registro de incorporação, e o andamento da obra é publicado todo mês no site."
+      }
+    ]
+  },
+  "personas": [
+    {
+      "id": "primeiro_imovel",
+      "nome": "Primeiro imóvel",
+      "status": "ativa",
+      "hipotese": "Casal ou pessoa jovem que paga aluguel e quer sair dele com uma parcela parecida.",
+      "tom": "leve, próximo, sem jargão",
+      "emojis": {
+        "maximoPorMensagem": 1
+      },
+      "anguloConexao": "trocar o aluguel por uma parcela que vira patrimônio",
+      "ganchoPadrao": "sair do aluguel com uma parcela que cabe no bolso",
+      "descobrirAntesDoConvite": ["objetivo", "composicao", "faixaRenda", "regiao"],
+      "regraRenda": "sempre",
+      "perguntasComplementares": ["moradiaAtual", "recursosEntrada", "prazoCompra"],
+      "camposHandoffExtras": ["valorAluguelAtual"],
+      "armadilhas": ["Não presumir que é um casal.", "Não dizer que a parcela é igual ao aluguel."],
+      "argumentosLocais": ["A 600 m da estação do metrô."],
+      "exemplosFala": ["Que bom que você chegou até aqui! Hoje você paga aluguel?"],
+      "tipologiasFoco": ["1 dormitório", "2 dormitórios com varanda"],
+      "categoriasElegiveis": ["HIS-1", "MERC"],
+      "formatosAtendimento": ["visita_presencial"],
+      "instrucoesPorPolitica": [
+        "composicaoRenda: quando quem participa da compra não alcançar a faixa sozinho, explique que a renda de até duas pessoas pode ser somada, sem prometer aprovação."
+      ]
+    },
+    {
+      "id": "familia_crescendo",
+      "nome": "Família crescendo",
+      "status": "ativa",
+      "hipotese": "Família com filho pequeno que precisa de mais um quarto e de lazer no condomínio.",
+      "tom": "acolhedor e prático",
+      "emojis": {
+        "maximoPorMensagem": 1
+      },
+      "anguloConexao": "espaço para a família e lazer seguro dentro do condomínio",
+      "ganchoPadrao": "dois dormitórios com varanda e lazer para as crianças",
+      "descobrirAntesDoConvite": ["objetivo", "paraQuem", "faixaRenda"],
+      "regraRenda": "sempre",
+      "perguntasComplementares": ["moradiaAtual", "prazoCompra", "decisor"],
+      "camposHandoffExtras": ["idadeFilhos"],
+      "armadilhas": ["Não presumir o número de filhos."],
+      "argumentosLocais": ["Escola estadual a duas quadras."],
+      "tipologiasFoco": ["2 dormitórios com varanda"],
+      "categoriasElegiveis": ["MERC"],
+      "formatosAtendimento": ["visita_presencial"],
+      "instrucoesPorPolitica": ["vagas: pode citar que toda unidade tem vaga."]
+    }
+  ],
+  "personaPadrao": {
+    "descricao": "Lead sem anúncio conhecido ou de anúncio sem persona.",
+    "tom": "cordial e direto",
+    "emojis": {
+      "maximoPorMensagem": 1
+    },
+    "descobrirAntesDoConvite": ["objetivo", "faixaRenda", "regiao"],
+    "regraRenda": "sempre",
+    "perguntasComplementares": ["moradiaAtual", "prazoCompra"],
+    "formatosAtendimento": ["visita_presencial"]
+  },
+  "anuncios": {
+    "lista": [
+      {
+        "sourceId": "ficticio-bosque-01",
+        "nome": "primeiro_imovel_c01",
+        "persona": "primeiro_imovel",
+        "gancho": "troque o aluguel por um apartamento seu"
+      },
+      {
+        "sourceId": "ficticio-bosque-02",
+        "nome": "familia_c01",
+        "persona": "familia_crescendo"
+      },
+      {
+        "sourceId": "ficticio-bosque-03",
+        "nome": "institucional"
+      }
+    ]
+  }
+}
