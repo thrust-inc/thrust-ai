@@ -110,8 +110,10 @@ export async function sourceIdDoAnuncio(db: Db, anuncioId: string): Promise<stri
 }
 
 /**
- * Resultado da busca de um anúncio pelo source_id. Nulo é o id que a Meta não reconhece como
- * anúncio (uma publicação, por exemplo): a linha fica marcada como buscada, para não buscar de novo.
+ * Resultado da busca de um anúncio pelo source_id. Nulo é o id que a Meta não devolveu como
+ * anúncio. A linha fica como está, e o próximo referral busca de novo: a Meta responde do mesmo
+ * jeito para uma publicação e para o token sem permissão de leitura, e fechar a linha aqui
+ * deixaria o anúncio sem vínculo para sempre.
  */
 export async function gravarAnuncioBuscado(
   db: Db,
@@ -124,7 +126,6 @@ export async function gravarAnuncioBuscado(
     const linha = await tx.anunciosMeta.findUnique({ where: { id: anuncioId }, select: { sourceId: true } });
     if (!linha) return { semVinculo: null };
     if (!anuncio || anuncio.id !== linha.sourceId) {
-      await tx.anunciosMeta.update({ where: { id: anuncioId }, data: { sincronizadoEm: agora, updatedAt: agora } });
       return { semVinculo: { sourceId: linha.sourceId, campanha: null, nome: null } };
     }
     return { semVinculo: await gravar(tx, anuncio, await catalogoDeCodigos(tx), agora) };
@@ -133,7 +134,9 @@ export async function gravarAnuncioBuscado(
 
 /**
  * A entrada pede a busca do anúncio que chegou no referral e nunca foi lido na Meta. Um job por
- * anúncio: a falha da Meta fica no job, e o turno do lead não espera por ele.
+ * anúncio: a falha da Meta fica no job, e o turno do lead não espera por ele. A prioridade é a do
+ * lead, para a busca rodar durante o debounce: com o produto do anúncio, o turno já começa com a
+ * origem da conversa e a trava da indicação (A37).
  */
 export async function enfileirarBuscaDoAnuncio(
   tx: Transacao,
@@ -143,6 +146,6 @@ export async function enfileirarBuscaDoAnuncio(
     tx,
     'buscarAnuncio',
     { anuncioId: anuncio.id },
-    { prioridade: PRIORIDADE.segundoPlano, jobKey: `buscarAnuncio:${anuncio.sourceId}`, maxAttempts: 5 },
+    { prioridade: PRIORIDADE.lead, jobKey: `buscarAnuncio:${anuncio.sourceId}`, maxAttempts: 5 },
   );
 }

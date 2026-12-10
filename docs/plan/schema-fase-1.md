@@ -500,7 +500,7 @@ erDiagram
     string nome "A20, ex.: servidor_c03; na sincronização, o criativo da convenção"
     string campanha "A41, nome da campanha na Meta"
     string conjunto "A41, nome do conjunto na Meta"
-    datetime sincronizadoEm "A41, última leitura na Meta; vazio = nunca buscado"
+    datetime sincronizadoEm "A41, primeira leitura na Meta; vazio = nunca lido"
     string produtoId FK "A20, vazio = anúncio desconhecido"
     string perfilCompradorId FK "A20, persona que o anúncio mirava; vazio = sem persona"
     string gancho "A20"
