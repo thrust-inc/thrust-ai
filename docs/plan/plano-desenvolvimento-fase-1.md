@@ -491,7 +491,7 @@ Consulta à conta, em modo de leitura.
 **A verificar antes de começar**
 
 - [ ] `Lead`, `QualifiedLead` e `Schedule` são nomes de evento aceitos para mensagens de WhatsApp? O exemplo da Meta usa `Purchase`, e `QualifiedLead` só apareceu em documentação de terceiros. Testar com `test_event_code`. O nome recusado vira evento personalizado. O teste grava num conjunto de dados real e precisa do token: não foi feito do ambiente de desenvolvimento.
-- [ ] O `source_id` do `referral` é sempre o ID do anúncio, inclusive quando a origem é uma publicação? Não verificado. O código não depende da resposta: o id que a Meta não reconhece como anúncio fica marcado como buscado, sem produto.
+- [ ] O `source_id` do `referral` é sempre o ID do anúncio, inclusive quando a origem é uma publicação? Não verificado. O código não depende da resposta: o id que a Meta não devolve como anúncio fica sem produto, e o próximo `referral` dele busca de novo.
 - [ ] O conjunto "MCMV - CTW" é o que recebe os eventos de WhatsApp do segmento MCMV? `GET /{WABA_ID}/dataset` mostra qual conjunto está ligado à WABA. Se o conjunto de mensagens for um só por WABA, os eventos de todos os segmentos vão para ele. A consulta à conta mostrou que o conjunto existe, mas não a que WABA ele está ligado.
 - [ ] O token da Dataset Quality API, que já existe, serve para ler a qualidade dos eventos. Confirmar que o envio usa o token do system user.
 - [ ] O token do system user tem `ads_read`, para a leitura dos anúncios?
@@ -540,6 +540,9 @@ As campanhas de site do Joy Lapa serão encerradas, e as novas são click-to-Wha
 - **Texto do criativo no contexto do agente.** `textoAnuncio` já ia ao contexto do turno e agora é preenchido pela Meta. Nenhuma eval cobre isso: as evals usam os anúncios do arquivo do catálogo.
 - **Anúncio sem vínculo.** Sai num aviso no registro do worker. Não há lista no painel até a etapa 6.
 - **Cadência.** A lista da conta é lida a cada 15 minutos e na subida do worker. A busca de um anúncio tem até 5 tentativas.
+- **Busca e turno.** A busca do anúncio entra na fila com a prioridade do lead, para rodar durante os 5 segundos do debounce. Se o turno começar antes, o lead entra sem origem naquele turno, e a conversa ganha o produto quando a busca terminar, desde que ainda não tenha entrado em outro.
+- **Token sem permissão.** A Meta responde do mesmo jeito para o id que não é anúncio e para o token sem `ads_read`. Por isso a busca sem resposta não fecha a linha, e sai um aviso no registro do worker.
+- **Campos do criativo.** O adaptador pede o texto principal e o botão do criativo (`body` e `call_to_action_type`). Em criativo de vídeo o texto pode estar em outro campo: só a leitura da conta real mostra.
 - **Eventos antigos.** Os Purchase que já estão gravados no banco de staging ficam como estão. O Lead usa o horário em que a mensagem foi processada.
 
 **Lacunas resolvidas nesta etapa**
