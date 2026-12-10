@@ -5,7 +5,7 @@ import {
   CTX_AGENTE,
   agendarVisita,
   alterarVisita,
-  buscarProdutos,
+  buscarIndicacoes,
   comoDono,
   conferirAssuntosReservados,
   consultarPrecoPlanta,
@@ -17,7 +17,10 @@ import {
   faixaDeRenda,
   gravarDadosLead,
   marcarInteresse,
+  marcarSeNaoHaIndicacao,
   obterJanelaVisitas,
+  ORIENTACAO_INDICACAO,
+  podeIrParaProduto,
   registrarFicha,
   registrarResultadoVisita,
   rendaInformada,
@@ -109,7 +112,28 @@ const SEM_PRODUTO = {
   codigo: 'parametro_invalido',
   orientacao: 'Não há produto ativo na conversa: use buscarProdutos ou informe o produtoId.',
 } as const;
-const produtoDe = (a: Args, ctx: ContextoTool) => texto(a, 'produtoId') ?? ctx.produtoAtivoId;
+const INDICACAO_NAO_PERMITIDA = {
+  ok: false,
+  codigo: 'indicacao_nao_permitida',
+  orientacao: ORIENTACAO_INDICACAO.naoPermitida,
+} as const;
+/**
+ * O produto da chamada: o produtoId informado ou o produto ativo. A trava da indicação (A37) é
+ * conferida antes de a tool agir: o lead só vai para o produto que a regra da origem permite.
+ */
+async function produtoDe(
+  a: Args,
+  ctx: ContextoTool,
+): Promise<{ produtoId: string } | { recusa: typeof SEM_PRODUTO | typeof INDICACAO_NAO_PERMITIDA }> {
+  const produtoId = texto(a, 'produtoId') ?? ctx.produtoAtivoId;
+  if (!produtoId) return { recusa: SEM_PRODUTO };
+  const permitido = await podeIrParaProduto(ctx.db.cliente(CTX_AGENTE), {
+    conversaId: ctx.conversaId,
+    leadId: ctx.leadId,
+    produtoId,
+  });
+  return permitido ? { produtoId } : { recusa: INDICACAO_NAO_PERMITIDA };
+}
 const comoDonoDo = <T>(ctx: ContextoTool, fn: (tx: Transacao) => Promise<T>) =>
   comoDono(ctx.db, ctx.turno, ctx.relogio, (tx) => fn(tx));
 /** Produtos em que o dado novo apagou a marcação de interesse, com o que falta e a visita mantida. */
@@ -135,9 +159,6 @@ async function marcacoesRemovidas(
     visitaMantida: visitas.some((v) => v.produtoId === id),
   }));
 }
-const leitura = <T>(ctx: ContextoTool, fn: (tx: Transacao) => Promise<T>) =>
-  ctx.db.cliente(CTX_AGENTE).$transaction(fn);
-
 const schema = (properties: SchemaParametros['properties'], required: string[] = []): SchemaParametros => ({
   type: 'object',
   properties,
@@ -146,7 +167,7 @@ const schema = (properties: SchemaParametros['properties'], required: string[] =
 });
 const PRODUTO_ID = {
   type: 'string',
-  description: 'Opcional: id do produto. Sem ele, vale o produto ativo da conversa.',
+  description: 'Opcional: id de um produto devolvido por buscarProdutos. Sem ele, vale o produto ativo da conversa.',
 };
 const CATEGORIAS = ['fora_do_escopo', 'negociacao', 'juridico', 'pediu_humano', 'reclamacao'];
 const SINAIS = ['prazo', 'recursos', 'motivacao', 'decisao', 'perguntas_comprador', 'visita'];
@@ -207,8 +228,9 @@ const tools: Tool[] = [
       ['perfil'],
     ),
     executar: async (a, ctx) => {
-      const produtoId = produtoDe(a, ctx);
-      if (!produtoId) return SEM_PRODUTO;
+      const produto = await produtoDe(a, ctx);
+      if ('recusa' in produto) return produto.recusa;
+      const { produtoId } = produto;
       const perfil = texto(a, 'perfil', true)!;
       return comoDonoDo(ctx, (tx) =>
         definirPerfilComprador(tx, { leadId: ctx.leadId, produtoId, perfil }, ctx.relogio),
@@ -231,8 +253,9 @@ const tools: Tool[] = [
       produtoId: PRODUTO_ID,
     }),
     executar: async (a, ctx) => {
-      const produtoId = produtoDe(a, ctx);
-      if (!produtoId) return SEM_PRODUTO;
+      const produto = await produtoDe(a, ctx);
+      if ('recusa' in produto) return produto.recusa;
+      const { produtoId } = produto;
       const planta = texto(a, 'planta');
       if (planta) {
         return consultarPrecoPlanta(ctx.db.cliente(CTX_AGENTE), { produtoId, leadId: ctx.leadId, planta }, ctx.relogio);
@@ -247,7 +270,7 @@ const tools: Tool[] = [
   {
     nome: 'buscarProdutos',
     descricao:
-      'Busca até 3 outros empreendimentos para o lead, só os que ele pode atender. Use quando o produto não servir ou quando ele pedir mais opções.',
+      'Busca até 3 outros empreendimentos para o lead, só os que ele pode atender e que podem ser indicados nesta conversa. Use quando o produto não servir ou quando ele pedir mais opções. Sem produto a indicar, a resposta diz o que fazer.',
     parametros: schema({
       regiao: { type: 'string' },
       finalidade: { type: 'string', enum: ['morar', 'investir', 'base_na_cidade', 'uso_misto'] },
@@ -259,12 +282,9 @@ const tools: Tool[] = [
         ...(texto(a, 'finalidade') ? { finalidade: texto(a, 'finalidade') as 'morar' } : {}),
         ...(inteiro(a, 'dormitorios') !== undefined ? { dormitorios: inteiro(a, 'dormitorios')! } : {}),
       };
-      return leitura(ctx, (tx) =>
-        buscarProdutos(
-          tx,
-          { leadId: ctx.leadId, ...(ctx.produtoAtivoId ? { excluirProdutoId: ctx.produtoAtivoId } : {}), filtros },
-          ctx.relogio,
-        ),
+      // Escreve: sem produto a indicar, o lead fica marcado para a equipe na mesma transação (A37).
+      return comoDonoDo(ctx, (tx) =>
+        buscarIndicacoes(tx, { conversaId: ctx.conversaId, leadId: ctx.leadId, filtros }, ctx.relogio),
       );
     },
   },
@@ -273,8 +293,9 @@ const tools: Tool[] = [
     descricao: 'Horários livres para visita ou reunião, agrupados por dia, no fuso do produto.',
     parametros: schema({ produtoId: PRODUTO_ID }),
     executar: async (a, ctx) => {
-      const produtoId = produtoDe(a, ctx);
-      if (!produtoId) return SEM_PRODUTO;
+      const produto = await produtoDe(a, ctx);
+      if ('recusa' in produto) return produto.recusa;
+      const { produtoId } = produto;
       return obterJanelaVisitas(ctx.db.cliente(CTX_AGENTE), produtoId, ctx.relogio);
     },
   },
@@ -291,8 +312,9 @@ const tools: Tool[] = [
       ['horario', 'nomeCompleto'],
     ),
     executar: async (a, ctx) => {
-      const produtoId = produtoDe(a, ctx);
-      if (!produtoId) return SEM_PRODUTO;
+      const produto = await produtoDe(a, ctx);
+      if ('recusa' in produto) return produto.recusa;
+      const { produtoId } = produto;
       const horario = data(a, 'horario')!;
       const nomeCompleto = texto(a, 'nomeCompleto', true)!;
       return comoDonoDo(ctx, (tx) =>
@@ -348,8 +370,9 @@ const tools: Tool[] = [
       extras: { type: 'object', description: 'Os camposHandoffExtras da persona, como texto.' },
     }),
     executar: async (a, ctx) => {
-      const produtoId = produtoDe(a, ctx);
-      if (!produtoId) return SEM_PRODUTO;
+      const produto = await produtoDe(a, ctx);
+      if ('recusa' in produto) return produto.recusa;
+      const { produtoId } = produto;
       const dados: DadosLeadInformados = {};
       const copiar = (k: keyof DadosLeadInformados, v: unknown) => {
         if (v !== undefined) (dados as Record<string, unknown>)[k] = v;
@@ -411,6 +434,11 @@ const tools: Tool[] = [
         if (!r.ok) return r;
         const q = qualificacoes[produtoId]!;
         const removidas = await marcacoesRemovidas(tx, ctx, qualificacoes);
+        // Na passagem para desqualificado, o lead sem produto a indicar já fica marcado para a
+        // equipe, sem depender de o modelo chamar a busca (A37).
+        const semProdutoAIndicar =
+          q.desqualificouAgora &&
+          (await marcarSeNaoHaIndicacao(tx, { conversaId: ctx.conversaId, leadId: ctx.leadId }, ctx.relogio));
         // O enquadramento (A21) fica na ficha do especialista: não volta ao modelo.
         return {
           ok: true,
@@ -421,12 +449,14 @@ const tools: Tool[] = [
           ...(removidas.length ? { marcacaoRemovida: removidas } : {}),
           // A renda é o que o preço de uma planta espera (A29): sem o aviso, o modelo registra e segue
           // perguntando, e o lead que deu a informação fica sem o valor.
-          ...(rendaMensal !== undefined || rendaSm !== undefined || codigoFaixa
-            ? {
-                orientacao:
-                  'Renda registrada. Se o lead perguntou o preço de uma planta e ainda não recebeu, consulte agora com consultarProduto, informando a planta, e responda.',
-              }
-            : {}),
+          ...(semProdutoAIndicar
+            ? { semProdutoAIndicar: true, orientacao: ORIENTACAO_INDICACAO.desqualificado }
+            : rendaMensal !== undefined || rendaSm !== undefined || codigoFaixa
+              ? {
+                  orientacao:
+                    'Renda registrada. Se o lead perguntou o preço de uma planta e ainda não recebeu, consulte agora com consultarProduto, informando a planta, e responda.',
+                }
+              : {}),
         };
       });
     },
@@ -444,8 +474,9 @@ const tools: Tool[] = [
       ['interesse'],
     ),
     executar: async (a, ctx) => {
-      const produtoId = produtoDe(a, ctx);
-      if (!produtoId) return SEM_PRODUTO;
+      const produto = await produtoDe(a, ctx);
+      if ('recusa' in produto) return produto.recusa;
+      const { produtoId } = produto;
       const tipo = texto(a, 'interesse', true);
       if (tipo !== 'real' && tipo !== 'curiosidade') throw new ErroArgumento('interesse: real ou curiosidade');
       const sinais = (textos(a, 'sinais') ?? []).filter((s) => SINAIS.includes(s)) as never[];
