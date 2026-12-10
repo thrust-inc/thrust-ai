@@ -6,10 +6,13 @@ import type { Prisma } from '../generated/prisma/client.ts';
 import type { MotivoAcesso, TipoNotificacao } from '../generated/prisma/enums.ts';
 
 /**
- * O funil que vai à Meta (A43): Lead na primeira mensagem de uma atribuição, QualifiedLead na
- * primeira qualificação e Schedule na visita agendada. Visita não é compra: não há Purchase.
+ * O funil que vai à Meta (A43): LeadSubmitted na primeira mensagem de uma atribuição, QualifiedLead
+ * na primeira qualificação e Schedule na visita agendada. Visita não é compra: não há Purchase.
+ * Os nomes são os que a Conversions API aceita em evento de mensagens, que tem lista própria: ela
+ * recusa Lead. LeadSubmitted e QualifiedLead foram aceitos no teste. Schedule foi recusado, e o
+ * nome do evento da visita está por decidir.
  */
-export type EventoMeta = 'Lead' | 'QualifiedLead' | 'Schedule';
+export type EventoMeta = 'LeadSubmitted' | 'QualifiedLead' | 'Schedule';
 
 /**
  * Grava o evento da atribuição ativa da conversa, no máximo um por atribuição e tipo (eventId
