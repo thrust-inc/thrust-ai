@@ -425,3 +425,43 @@ test('indicação entre produtos (A37): os produtos reais não indicam nem são 
   assert.ok(bosque.anuncios.length > 0);
   assert.ok(bosque.anuncios.every((x) => !doAurora.has(x.sourceId)));
 });
+
+test('código de anúncio (A41): opcional no produto e na persona, e repetido entre as personas é recusado', () => {
+  const a = copia();
+  const semCodigo = lerArquivoProduto(a);
+  assert.equal(semCodigo.produto.codigoAnuncio, null);
+  assert.ok(semCodigo.personas.every((x) => x.codigoAnuncio === null));
+
+  a.produto.codigoAnuncio = 'TORRE BELA VISTA';
+  a.personas[0].codigoAnuncio = 'P1';
+  a.personas[1].codigoAnuncio = 'P2';
+  const c = lerArquivoProduto(a);
+  assert.equal(c.produto.codigoAnuncio, 'TORRE BELA VISTA');
+  assert.deepEqual(
+    c.personas.slice(0, 2).map((x) => x.codigoAnuncio),
+    ['P1', 'P2'],
+  );
+  assert.equal(c.personas.find((x) => x.padrao)!.codigoAnuncio, null, 'a persona padrão não tem anúncio próprio');
+
+  // Caixa e espaço não distinguem um código do outro, como no parser.
+  a.personas[1].codigoAnuncio = ' p1 ';
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) => e instanceof ErroArquivoProduto && e.problemas.join('\n').includes('codigoAnuncio'),
+  );
+});
+
+test('o Joy Lapa declara o código de anúncio do produto e das três personas que o growth usa (A41)', () => {
+  const joy = lerArquivoProduto(
+    JSON.parse(readFileSync(new URL('../../../catalogo/joy-lapa.json', import.meta.url), 'utf8')),
+  );
+  assert.equal(joy.produto.codigoAnuncio, 'JOY LAPA');
+  assert.deepEqual(
+    joy.personas.flatMap((x) => (x.codigoAnuncio ? [[x.codigoAnuncio, x.codigo]] : [])),
+    [
+      ['P1', 'casal_aluguel'],
+      ['P2', 'jovem_independencia'],
+      ['P3', 'tempo_trajeto'],
+    ],
+  );
+});

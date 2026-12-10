@@ -179,6 +179,29 @@ test('a indicação do arquivo é gravada no produto, e o arquivo sem o campo gr
   assert.equal(await indicacaoDe(produtoId), 'nenhum');
 });
 
+test('o código de anúncio do produto e da persona é gravado, e sai quando some do arquivo (A41)', async () => {
+  const codigos = async () => ({
+    produto: (await pool.query(`SELECT "codigoAnuncio" FROM "Produtos"`)).rows[0].codigoAnuncio,
+    personas: (
+      await pool.query(
+        `SELECT codigo, "codigoAnuncio" FROM "PerfisComprador" WHERE "codigoAnuncio" IS NOT NULL ORDER BY codigo`,
+      )
+    ).rows,
+  });
+  const a = structuredClone(TBV);
+  a.produto.codigoAnuncio = 'TORRE BELA VISTA';
+  a.personas[0].codigoAnuncio = 'P1';
+  await importarProduto(db, lerArquivoProduto(a), relogio);
+  assert.deepEqual(await codigos(), {
+    produto: 'TORRE BELA VISTA',
+    personas: [{ codigo: a.personas[0].id, codigoAnuncio: 'P1' }],
+  });
+  delete a.produto.codigoAnuncio;
+  delete a.personas[0].codigoAnuncio;
+  await importarProduto(db, lerArquivoProduto(a), relogio);
+  assert.deepEqual(await codigos(), { produto: null, personas: [] });
+});
+
 test('produto incompleto não é gravado como ativo, e nada do arquivo entra (A24)', async () => {
   const a = structuredClone(TBV);
   a.produto.status = 'ativo';
