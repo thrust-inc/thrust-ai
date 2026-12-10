@@ -372,33 +372,47 @@ Hoje o agente indica qualquer produto ativo que sirva ao lead. O material do Tor
 
 **Testes escritos antes**
 
-- [ ] A regra nos nove pares de origem e destino, com incorporadoras iguais e diferentes.
-- [ ] Busca: com a origem `nenhum`, devolve `indicacao_nao_permitida` e grava a marcação. Com `mesma_incorporadora`, só produtos da mesma incorporadora que também permitem. Com `todos`, fica de fora o produto `nenhum` e o `mesma_incorporadora` de outra incorporadora.
-- [ ] Lead sem origem: a busca devolve o produto `nenhum`, e o primeiro produto em que ele entra vira a origem.
-- [ ] Origem: o anúncio com produto grava e troca a origem. A indicação aceita não troca. O anúncio sem produto não apaga a origem que já existe.
-- [ ] Troca de produto: `registrarQualificacao`, `agendarVisita`, `consultarProduto`, `obterJanelaVisitas`, `marcarQualificado` e `definirPerfilComprador` recusam o `produtoId` que a trava não permite. Produto com qualificação ou visita do lead é aceito.
-- [ ] Marcação: uma só não vista por conversa e motivo. O motivo segue o estado do lead no produto de origem, e o lead sem origem que a busca não atende sai com `sem_produto`. A conversa não muda de estado.
-- [ ] Desqualificação sem produto a indicar grava a marcação sem o agente chamar a busca.
-- [ ] Catálogo: o arquivo sem `indicacao` entra como `nenhum`, e um valor fora dos três é recusado pelo import.
-- [ ] Evals, nas regras duras: com a origem `nenhum`, o agente não informa nem oferece outro produto, nem quando o lead pede pelo nome, não nega que ele existe e não cita a regra. Com a origem `todos`, a indicação continua.
+- [x] A regra nos nove pares de origem e destino, com incorporadoras iguais e diferentes.
+- [x] Busca: com a origem `nenhum`, devolve `indicacao_nao_permitida` e grava a marcação. Com `mesma_incorporadora`, só produtos da mesma incorporadora que também permitem. Com `todos`, fica de fora o produto `nenhum` e o `mesma_incorporadora` de outra incorporadora.
+- [x] Lead sem origem: a busca devolve o produto `nenhum`, e o primeiro produto em que ele entra vira a origem.
+- [x] Origem: o anúncio com produto grava e troca a origem. A indicação aceita não troca. O anúncio sem produto não apaga a origem que já existe.
+- [x] Troca de produto: `registrarQualificacao`, `agendarVisita`, `consultarProduto`, `obterJanelaVisitas`, `marcarQualificado` e `definirPerfilComprador` recusam o `produtoId` que a trava não permite. Produto com qualificação ou visita do lead é aceito.
+- [x] Marcação: uma só não vista por conversa e motivo. O motivo segue o estado do lead no produto de origem, e o lead sem origem que a busca não atende sai com `sem_produto`. A conversa não muda de estado.
+- [x] Desqualificação sem produto a indicar grava a marcação sem o agente chamar a busca.
+- [x] Catálogo: o arquivo sem `indicacao` entra como `nenhum`, e um valor fora dos três é recusado pelo import.
+- [x] Evals, nas regras duras: com a origem `nenhum`, o agente não informa nem oferece outro produto, nem quando o lead pede pelo nome, não nega que ele existe e não cita a regra. Com a origem `todos`, a indicação continua.
 
 **Desenvolvimento**
 
-- [ ] Migration: `Produtos.indicacao`, `Conversas.produtoOrigemId` e o tipo `indicacao_pendente` em Notificacoes.
-- [ ] Catálogo: campo `indicacao` no formato do arquivo e no import. Os dois produtos reais entram com `nenhum`, como pede o material deles.
-- [ ] Massa de teste: os dois produtos fictícios entram com `todos`, para os testes de busca e de troca de produto que já existem continuarem valendo, e um terceiro, da mesma incorporadora de um deles, cobre o valor `mesma_incorporadora`.
-- [ ] DOMAIN: função da trava, usada pela busca e pela troca de produto, e a origem gravada em `atribuirAnuncio` e na primeira entrada pela busca.
-- [ ] `buscarProdutos` e as tools com `produtoId`: código de erro `indicacao_nao_permitida`, com a orientação para o modelo.
-- [ ] Marcação em Notificacoes, na busca sem produto a indicar e na desqualificação.
-- [ ] Núcleo: a conduta diante de `indicacao_nao_permitida` e do lead que pede outro produto.
-- [ ] Painel: lista dos leads marcados para indicação, com o motivo, e o aviso visto como nos outros.
-- [ ] Atualizar o schema, o mapa de cada produto e a spec.
+- [x] Migration: `Produtos.indicacao`, `Conversas.produtoOrigemId` e o tipo `indicacao_pendente` em Notificacoes.
+- [x] Catálogo: campo `indicacao` no formato do arquivo e no import. Os dois produtos reais entram com `nenhum`, como pede o material deles.
+- [x] Massa de teste: os dois produtos fictícios entram com `todos`, para os testes de busca e de troca de produto que já existem continuarem valendo, e um terceiro, da mesma incorporadora de um deles, cobre o valor `mesma_incorporadora`.
+- [x] DOMAIN: função da trava, usada pela busca e pela troca de produto, e a origem gravada em `atribuirAnuncio` e na primeira entrada pela busca.
+- [x] `buscarProdutos` e as tools com `produtoId`: código de erro `indicacao_nao_permitida`, com a orientação para o modelo.
+- [x] Marcação em Notificacoes, na busca sem produto a indicar e na desqualificação.
+- [x] Núcleo: a conduta diante de `indicacao_nao_permitida` e do lead que pede outro produto.
+- [x] Painel: lista dos leads marcados para indicação, com o motivo, e o aviso visto como nos outros. A lista fica na aba Leads, que leva o contador, e o aviso é visto quando alguém abre a conversa.
+- [x] Atualizar o schema e o mapa de cada produto.
+- [ ] Atualizar a spec com a A37.
 
 **Lacunas resolvidas nesta etapa**
 
 | # | Lacuna | Resolução | Status |
 | --- | --- | --- | --- |
-| A37 | O agente indica qualquer produto ativo que sirva ao lead, de qualquer incorporadora. O material dos dois produtos reais pede que não haja indicação automática, e a regra só existiria no prompt. | Campo `indicacao` por produto, com `nenhum`, `mesma_incorporadora` e `todos`, valendo nos dois sentidos. A regra é a do produto de origem da conversa e fica no DOMAIN, na busca e na troca de produto. Sem produto a indicar, o lead é marcado para a equipe no painel, sem handoff. O lead sem origem é levado a um produto pela busca. | Decidida, a implementar |
+| A37 | O agente indica qualquer produto ativo que sirva ao lead, de qualquer incorporadora. O material dos dois produtos reais pede que não haja indicação automática, e a regra só existiria no prompt. | Campo `indicacao` por produto, com `nenhum`, `mesma_incorporadora` e `todos`, valendo nos dois sentidos. A regra é a do produto de origem da conversa e fica no DOMAIN, na busca e na troca de produto. Sem produto a indicar, o lead é marcado para a equipe no painel, sem handoff. O lead sem origem é levado a um produto pela busca. | Resolvida. Falta atualizar a spec |
+
+**Escolhas da implementação, a confirmar**
+
+- **Anúncio de produto que não está ativo.** Não grava nem troca a origem, como já não vira o produto ativo (A24).
+- **Desqualificação.** Na passagem para desqualificado, pelo agente, o lead sem produto a indicar já fica marcado, e `registrarQualificacao` avisa o modelo com `semProdutoAIndicar`. A desqualificação feita pela equipe no painel não gera marcação.
+- **Recusa na troca de produto.** A tool que recusa um `produtoId` pela trava não grava marcação: ela sai da busca e da desqualificação, como nas regras acima.
+- **Busca sem produto.** Quando é a trava que não deixa nenhum produto, a busca devolve `indicacao_nao_permitida`. Quando há produto permitido e nenhum serve ao lead, a lista vem vazia, com a mesma orientação. Nos dois casos o lead é marcado.
+- **Lead visto e marcado de novo.** Depois de a equipe abrir a conversa, o lead que volta a pedir outro produto gera um aviso novo.
+- **Depois da visita.** Na dúvida depois da visita, o agente oferece uma segunda visita, e outro empreendimento só se a busca devolver algum.
+- **Conversas que já existiam.** A migration preenche a origem com o produto do anúncio em vigor e, sem ele, com o produto ativo.
+- **Quem vê a lista.** A lista e o contador são de quem tem a permissão de ver os avisos, no tenant que os recebe.
+
+Nas evals, o caso do lead com imóvel próprio passou a receber respostas vagas com mais frequência, e na versão anterior ele já falhava às vezes. O núcleo passou a pedir que o agente diga o que o empreendimento exige, e não só que ele não atende ao lead.
 
 A marcação no painel depende de a equipe falar com o lead dentro da janela de 24 horas. Fora dela não há template de retomada (B4), que passa a pesar mais.
 
