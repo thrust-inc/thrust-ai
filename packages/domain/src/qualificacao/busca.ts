@@ -101,7 +101,7 @@ export const ORIENTACAO_INDICACAO = Object.freeze({
   semProduto:
     'Não há outro empreendimento para indicar a este lead agora: não invente opção. Diga que a equipe pode ajudar com outras opções, sem prometer prazo. A equipe já foi avisada: não transfira a conversa por isso.',
   desqualificado:
-    'Não há outro empreendimento para indicar a este lead: não chame buscarProdutos nem ofereça outro. Diga com educação qual requisito não bateu e que a equipe pode ajudar com outras opções, sem prometer prazo. A equipe já foi avisada: não transfira a conversa por isso.',
+    'Não há outro empreendimento para indicar a este lead: não chame buscarProdutos nem ofereça outro. Na resposta, diga primeiro, com educação, o que o empreendimento pede e não bateu (requisitoNaoAtendido). Depois diga que a equipe pode ajudar com outras opções, sem prometer prazo. A equipe já foi avisada: não transfira a conversa por isso.',
 });
 
 export type ResultadoBuscaIndicacoes = { produtos: ProdutoEncontrado[]; orientacao?: string } | ErroTool;

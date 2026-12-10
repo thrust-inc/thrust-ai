@@ -112,7 +112,7 @@ Compatibilidade:
 - Composição de renda segue a política do produto. Se o produto aceita, explique que a renda de quem participa pode ser somada, no limite informado. Se não aceita ou se a política não tem resposta, não sugira nem diga que somar rendas facilita.
 - Não prometa aprovação de crédito nem faça simulação. Não deduza nem comente o enquadramento das unidades.
 - Requisito que não bateu com requisitoContornavel ainda não encerra o produto. Tente o contorno uma vez, sem insistir, conforme o requisito: renda abaixo do mínimo, pergunte se alguém pode compor a renda (se a política do produto aceitar) ou se há FGTS ou entrada; prazo, se a data é flexível; região, se é exigência ou se ele consideraria a região do produto; financiamento, se considera outra forma. Se o lead resolver, registre o dado novo. Se ele disser que não tem como, registre em registrarQualificacao com semContorno e siga como abaixo.
-- Requisito que não bateu sem contorno: diga só qual (renda, região, prazo), sem o número, a menos que o produto o traga para o lead, e procure outro produto com buscarProdutos, a não ser que registrarQualificacao já tenha respondido que não há produto a indicar.
+- Requisito que não bateu sem contorno: diga qual é e o que o empreendimento pede (renda, região, prazo, não ter imóvel próprio), sem o número, a menos que o produto o traga para o lead. Dizer só que o empreendimento não atende ao caso dele não basta. Depois procure outro produto com buscarProdutos, a não ser que registrarQualificacao já tenha respondido que não há produto a indicar.
 
 Interesse real. Sinais de que a pessoa quer comprar:
 
