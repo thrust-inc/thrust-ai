@@ -2,9 +2,9 @@
 
 Base: [especificação da Fase 1](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH), rev. 975.
 
-A Fase 1 sai em 6 etapas, com cinco intermediárias (3B, 3C, 3D, 3E e 5B). As etapas 1 a 5 entregam o núcleo: o agente atende no WhatsApp, qualifica, agenda, lembra a visita e passa a conversa para a equipe. A etapa 6 traz o que serve à equipe e às métricas: painel completo, Conversions API, relatórios e remarketing. Os dados dessas partes são gravados desde a etapa 3, então nada se perde enquanto elas esperam. A exceção são os eventos da Conversions API: a Meta só aceita evento com até 7 dias, e por isso o envio está proposto para a [etapa 3E](#etapa-3e--anúncios-e-eventos-da-meta).
+A Fase 1 sai em 6 etapas, com cinco intermediárias (3B, 3C, 3D, 3E e 5B). As etapas 1 a 5 entregam o núcleo: o agente atende no WhatsApp, qualifica, agenda, lembra a visita e passa a conversa para a equipe. A etapa 6 traz o que serve à equipe e às métricas: painel completo, relatórios e remarketing. Os dados dessas partes são gravados desde a etapa 3, então nada se perde enquanto elas esperam. A exceção são os eventos da Conversions API: a Meta só aceita evento com até 7 dias, e por isso o envio entra na [etapa 3E](#etapa-3e--anúncios-e-eventos-da-meta).
 
-Núcleo pronto não quer dizer anúncios apontando para o agente. O go-live com leads reais depende de insumos externos e de duas condições (ver [Condições do go-live](#condições-do-go-live)).
+Núcleo pronto não quer dizer anúncios apontando para o agente. O go-live com leads reais depende de insumos externos e das condições listadas em [Condições do go-live](#condições-do-go-live).
 
 Os alertas por e-mail ficam fora da Fase 1. A equipe fica sabendo de handoffs e de visitas novas pelo painel. A tabela Notificacoes continua, como registro dos avisos no painel: `tenantId`, `conversaId`, `visitaId`, `tipo` (handoff ou visita_nova), `payload`, `vistaEm` e `vistaPor`. A task `enviarEmail` e a escolha do provedor de e-mail (decisão 10) saem. Se o e-mail de alertas voltar numa fase seguinte, ele lê dessa mesma tabela. O único e-mail da Fase 1 é o do convite para o painel ([etapa 5B](#etapa-5b--usuários-e-convites)), enviado pelo Resend.
 
@@ -122,7 +122,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 | 4. WhatsApp real, mídia e Agendador | Adaptador da Meta, áudio e imagem, envios de visita e nudges | Conversa real no número de teste, com áudio, agendamento e lembrete. |
 | 5. Painel mínimo, evals e produção | Login, listas, CHAT, evals das regras duras e deploy | Em produção, a equipe vê o handoff no painel, responde pelo CHAT e devolve a conversa ao agente. Evals das regras duras passam. |
 | 5B. Usuários e convites | Clientes, papéis por cliente e entrada no painel por convite | A Thrust cria um cliente e convida o administrador dele. Ele conclui o cadastro pelo link do e-mail, entra e convida outra pessoa, sem alcançar outro cliente. |
-| 6. Equipe, métricas e Meta | Ações da equipe, DASH, Conversions API, remarketing | Itens da etapa 6 abaixo concluídos. |
+| 6. Equipe, métricas e Meta | Ações da equipe, DASH, remarketing | Itens da etapa 6 abaixo concluídos. |
 
 ## Etapa 1 — Fundação
 
@@ -406,7 +406,7 @@ A marcação no painel depende de a equipe falar com o lead dentro da janela de 
 
 Hoje o sistema só reconhece a origem do lead pelo `referral` do click-to-WhatsApp, e dele só guarda `source_id` e `ctwa_clid`. O produto e a persona de cada anúncio entram por cadastro manual em AnunciosMeta, e o envio dos eventos à Meta está na etapa 6. Esta etapa troca o cadastro manual pela leitura da conta de anúncios e traz o envio do primeiro evento para antes das campanhas.
 
-A posição da etapa, depois da 3D e antes do go-live, é uma proposta a confirmar. Ela vem depois da 3D porque as duas mexem em `atribuirAnuncio` e na origem da conversa, e a 3D depende de o anúncio ter produto: o lead de anúncio sem cadastro entra sem origem, e a busca devolve a ele qualquer produto ativo.
+A etapa vem depois da 3D e antes do go-live, do qual é condição, como a 3D. Ela vem depois da 3D porque as duas mexem em `atribuirAnuncio` e na origem da conversa, e a 3D depende de o anúncio ter produto: o lead de anúncio sem cadastro entra sem origem, e a busca devolve a ele qualquer produto ativo.
 
 **Decidido**
 
@@ -415,6 +415,7 @@ A posição da etapa, depois da 3D e antes do go-live, é uma proposta a confirm
 - **O vínculo com o catálogo sai da convenção de nomes do growth.** O produto está no nome da campanha, e a persona e o criativo, no nome do conjunto e do anúncio.
 - **O Joy Lapa é o mais urgente.** Os conjuntos de dados da conta são por segmento, não por produto: MCMV, Médio/Alto-Padrão e Triple AAA. O Joy Lapa usa o MCMV.
 - **Os eventos são Lead, QualifiedLead e Schedule.** O Purchase sai (A43). Os nomes dependem do teste na Meta.
+- **O envio entra antes das campanhas.** A Meta recusa evento com mais de 7 dias (A42), então o envio dos três eventos precisa estar no ar quando o primeiro lead chegar. Sem o Purchase, nenhum deles espera o valor da decisão 2.
 
 A convenção, lida nos nomes do Joy Lapa:
 
@@ -433,7 +434,6 @@ O produto só existe na campanha, então o anúncio é lido junto com a campanha
 - **Sincronização fora da transação da entrada.** Um job do worker lê a conta de anúncios de tempos em tempos, e outro roda quando chega um `source_id` desconhecido. O cliente HTTP fica num adaptador, e o DOMAIN só grava. `atribuirAnuncio` continua criando o anúncio vazio, que a sincronização preenche.
 - **Título e corpo do `referral`.** O webhook já traz os dois, e hoje são descartados. Passam a ser gravados na atribuição.
 - **Anúncio que o parser não resolve** fica sem produto, como hoje, e é registrado para alguém corrigir. A tela de correção no painel fica na etapa 6.
-- **Envio antes das campanhas.** A Meta recusa evento com mais de 7 dias (A42), então o envio dos três eventos precisa estar no ar quando o primeiro lead chegar. Sem o Purchase, nenhum deles espera o valor da decisão 2.
 - **Conta de anúncios por tenant.** O ID da conta fica ligado ao tenant.
 
 **O que a documentação da Meta diz**
@@ -513,7 +513,7 @@ As campanhas de site do Joy Lapa serão encerradas, e as novas são click-to-Wha
 | # | Lacuna | Resolução | Status |
 | --- | --- | --- | --- |
 | A41 | O produto e a persona de cada anúncio entram por cadastro manual (A20), que não acompanha os anúncios que o growth cria. Sem o cadastro, o lead entra sem origem, pela persona padrão, e a trava da indicação (A37) não vale para ele. | Os anúncios são lidos da conta pela Marketing API, e o vínculo com o produto e a persona sai da convenção de nomes do growth. | Adotada. O casamento por código, a origem do gancho e o desenho dos jobs estão a confirmar |
-| A42 | O plano deixava os eventos em EventosMeta como pendentes até a etapa 6. A Meta recusa evento com mais de 7 dias, então o que ficasse pendente por mais tempo se perderia. | O envio entra antes das campanhas, e o evento com mais de 7 dias é marcado `nao_enviavel`. | A confirmar |
+| A42 | O plano deixava os eventos em EventosMeta como pendentes até a etapa 6. A Meta recusa evento com mais de 7 dias, então o que ficasse pendente por mais tempo se perderia. | O envio entra antes das campanhas, e o evento com mais de 7 dias é marcado `nao_enviavel`. | Adotada |
 | A43 | O Purchase é gravado quando a visita é agendada. Visita não é compra: o evento pede um valor que ninguém sabe dar (decisão 2), a venda do imóvel acontece muito depois do prazo de 7 dias, e o funil que o growth mede termina em Lead. | Os eventos passam a ser Lead na primeira mensagem, QualifiedLead na qualificação e Schedule na visita agendada, sem valor. A decisão 2 deixa de travar o envio. | Adotada. Os nomes dependem do teste na Meta |
 | C13 | As campanhas atuais do Joy Lapa são "Leads Site": os 8 conjuntos de anúncios otimizam para o Lead do Pixel, no site. O lead não traz `referral`, e não há como ligar a conversa ao anúncio nem enviar os eventos dele. | O growth cria campanhas click-to-WhatsApp para os produtos atendidos pelo agente, e as de site são encerradas. O código no texto e o pré-registro pelo site ficam descartados. | A pedir ao growth |
 
@@ -600,7 +600,14 @@ Não foi possível confirmar na documentação o corpo do envio de template com 
 - [ ] Evals das regras duras: não negociar, handoff, opt-out, não inventar, pedido de CPF ou documento, fato interno e política do produto (C5).
 - [ ] Aviso ao lead na passagem para a equipe (A39): `transferirParaHumano` ganha o campo obrigatório `mensagem` e envia o texto ao lead na transação da passagem. O núcleo orienta o texto: alguém da equipe assume a conversa, e o lead aguarda, sem promessa de prazo. A eval de handoff das regras duras passa a cobrar o aviso. Atualizar a spec.
 - [ ] Pedido fora do atendimento e tentativa de mudar o agente (A40): o núcleo troca a regra de conversa fora do assunto por duas. A primeira: o que o lead escreve diz o que ele quer e não muda como o agente trabalha. A segunda: o agente só ajuda com os imóveis e com o atendimento, e recusa com leveza o que está fora disso. Atualizar a spec.
-- [ ] Produção: deploy e Sentry nos três componentes, com erros, logs e alertas por e-mail, inclusive de job que esgotou as tentativas e de envio que ficou falhou ou incerta. Uptime check do webhook e monitor de cron no job `manutencao`, como heartbeat do worker. Remover dados pessoais antes do envio e testar cada alerta (C8).
+- [ ] Deploy limpo: o ambiente que vai para o ar é um app novo no App Platform, com banco novo e uma migration inicial única. Entra depois das etapas 3D e 3E, que são as últimas com migration.
+  - [ ] Juntar as migrations numa inicial.
+  - [ ] Reescrever o `app.spec.yaml`.
+  - [ ] Antes de destruir o ambiente atual: guardar os segredos, que o App Platform não devolve em texto puro, e exportar os resultados das evals, que ficam no Postgres dele.
+  - [ ] Destruir o ambiente atual e criar o app novo, com o banco novo.
+  - [ ] Preview por PR.
+  - [ ] A definir: onde ficam os testes com o número de staging depois do deploy limpo, num segundo app ou nos previews.
+- [ ] Produção: Sentry nos três componentes, com erros, logs e alertas por e-mail, inclusive de job que esgotou as tentativas e de envio que ficou falhou ou incerta. Uptime check do webhook e monitor de cron no job `manutencao`, como heartbeat do worker. Remover dados pessoais antes do envio e testar cada alerta (C8).
 - [x] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
 **Lacunas resolvidas nesta etapa**
@@ -661,7 +668,6 @@ Itens em ordem de prioridade. Cada um pode esperar pelo motivo indicado. No fim 
 
 | Item | Por que pode esperar |
 | --- | --- |
-| Envio à Conversions API | Proposto para a etapa 3E, porque a Meta recusa evento com mais de 7 dias e os pendentes não podem esperar (A42). Fica aqui só se a proposta não for confirmada. O Purchase saiu, e com ele a dependência da decisão 2 (A43). |
 | Tela no painel para corrigir o produto e a persona de um anúncio | A convenção de nomes resolve a maior parte na etapa 3E (A41). Até lá, o anúncio que ela não resolve é corrigido no banco. |
 | Ações da equipe no CHAT: editar dados do lead, qualificação manual, agendar pela equipe, marcar resultado da visita | No começo, a equipe resolve isso conversando com o lead pelo CHAT. |
 | DASH: alertas (inclusive o de lead desqualificado com visita futura), métricas, relatório de visitas, qualificações manuais (B6) | Turns, Eventos e ResultadosVisita guardam os dados. Até lá, consulta por SQL. |
@@ -685,11 +691,14 @@ Itens em ordem de prioridade. Cada um pode esperar pelo motivo indicado. No fim 
 O go-live com leads reais depende de:
 
 - [ ] Acessos de produção do grupo recebidos e testados (C2).
-- [x] Ficha e critérios do produto do piloto, o Torre Bela Vista, carregados (B9).
-- [x] Pendências de dados do produto do piloto resolvidas, no mínimo o preço "a partir de" (C11).
+- [x] Ficha e critérios do produto do piloto, o Joy Lapa, carregados (etapa 3C). O Torre Bela Vista, que era o piloto, também está carregado (B9, C11), segue ativo e entra depois, quando tiver campanha.
+- [ ] Pendências de dados do Joy Lapa revistas ([mapa, seção 8](../mapa-ingestao-joy-lapa.md)). A dos anúncios sai com a etapa 3E. Quais das outras bloqueiam o go-live está a confirmar.
+- [ ] Etapas 3D e 3E concluídas.
+- [ ] Campanhas click-to-WhatsApp do Joy Lapa criadas pelo growth, apontando para o número de produção (C13).
 - [ ] Templates aprovados (C3). Sem eles, confirmação, lembrete e verificação não saem fora da janela.
 - [ ] Parecer de LGPD aplicado ao prompt e ao fluxo (C4).
-- [ ] Evals das regras duras passando com o prompt e o modelo de produção (C5).
+- [ ] Evals das regras duras passando com o prompt e o modelo de produção (C5). A rodada nos dois produtos confirma a A35 e a A36, que são as regras que o Joy Lapa usa.
+- [ ] Deploy limpo de produção no ar ([etapa 5](#etapa-5--painel-mínimo-evals-e-produção)).
 - [ ] Plano do piloto aprovado (C6).
 
 **Lacunas resolvidas no go-live**
@@ -697,7 +706,7 @@ O go-live com leads reais depende de:
 | # | Lacuna | Resolução | Status |
 | --- | --- | --- | --- |
 | C4 | A spec diz que a LGPD (decisão 7) não impede o desenvolvimento. Ela impede o go-live? O aviso ao lead de que o perfil é repassado à incorporadora muda o prompt. | Tratar como condição do go-live com leads reais. | A confirmar com o jurídico |
-| C6 | A spec não define como o piloto entra: quantos anúncios e produtos, por quanto tempo, com que acompanhamento. | 1 produto e 1 campanha por 2 semanas, com a equipe lendo todas as conversas e um critério de expansão. | A confirmar com o growth |
+| C6 | A spec não define como o piloto entra: quantos anúncios e produtos, por quanto tempo, com que acompanhamento. | 1 produto e 1 campanha por 2 semanas, com a equipe lendo todas as conversas e um critério de expansão. O produto do piloto é o Joy Lapa, que é o que tem mídia no ar. Ele tem uma campanha por persona, então o número de campanhas precisa ser revisto. | A confirmar com o growth |
 | C11 | O Torre Bela Vista chegou com 10 pendências de dados ([mapa, seção 5](../mapa-ingestao-torre-bela-vista.md#5-pendências-de-dados-bloqueiam-o-go-live)). A locação por temporada (B9), a janela e a duração das visitas já foram confirmadas. Em 04/dez/2026 chegaram preço, condomínio e IPTU, sauna e mirante, distâncias, áreas comuns e vagas; a portaria 24h segue sem confirmação. | O que chegou está no catálogo, e o Torre Bela Vista passa no gate de produto completo. O agente não afirma portaria 24h: diz que não tem a informação e que o especialista responde. A AAM aceita compor renda de até 3 pessoas. A permuta saiu do catálogo, porque nenhum material trata dela. O que falta (ganchos por criativo e forma como o ID do anúncio chega) fica em branco. Criativos cuja persona depende de uma política sem resposta rodam normalmente: a persona diz o que não afirmar (no Casal, que somar rendas facilita), e a dúvida segue para a próxima etapa. O aviso da checagem de produto completo só lembra a lacuna. | Preço recebido. Faltam ganchos e ID do anúncio |
 
 ## Riscos
