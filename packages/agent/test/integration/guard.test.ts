@@ -122,6 +122,37 @@ test('assunto_reservado: sem termo vetado, a mensagem sai', async () => {
   assert.equal(resultado.ok, true);
 });
 
+test('assunto_reservado: o aviso da passagem com termo vetado é recusado, e a conversa não vai para a equipe (A39)', async () => {
+  await pool.query(`UPDATE "Produtos" SET "assuntosReservados" = $2::jsonb WHERE id = $1`, [
+    aurora,
+    JSON.stringify([{ assunto: 'lotes', saber: 'x', dizer: 'y', termos: ['lote social'] }]),
+  ]);
+  const { resultado } = await chamar('transferirParaHumano', {
+    motivo: 'reclamacao',
+    mensagem: 'Alguém da equipe continua com você e explica o Lote Social.',
+  });
+  assert.equal(resultado.codigo, 'assunto_reservado');
+  assert.equal((await conversaDoLead(pool)).status, 'ativa');
+});
+
+test('parametro_invalido: transferirParaHumano sem a mensagem ao lead (A39)', async () => {
+  const { resultado } = await chamar('transferirParaHumano', { motivo: 'reclamacao' });
+  assert.equal(resultado.codigo, 'parametro_invalido');
+  assert.equal((await conversaDoLead(pool)).status, 'ativa');
+});
+
+test('transferirParaHumano passa a conversa e envia a mensagem ao lead (A39)', async () => {
+  const { resultado, modelo } = await chamar('transferirParaHumano', {
+    motivo: 'reclamacao',
+    mensagem: 'Vou chamar alguém da equipe para continuar com você por aqui.',
+  });
+  assert.deepEqual([resultado.ok, resultado.mensagemEnviada], [true, true]);
+  assert.match(resultado.orientacao, /não chame responder/i);
+  assert.equal((await conversaDoLead(pool)).status, 'com_humano');
+  const schema = modelo.pedidos[0]!.tools.find((t) => t.nome === 'transferirParaHumano')!.parametros;
+  assert.deepEqual(schema.required, ['motivo', 'mensagem']);
+});
+
 test('opt_out: mensagem iniciada pela Thrust com opt-out', async () => {
   await pool.query(`UPDATE "Turns" SET trigger = 'nudge' WHERE id = $1`, [turno.turnId]);
   await pool.query(`UPDATE "Conversas" SET "dataOptOut" = $2 WHERE id = $1`, [conversaId, T0]);

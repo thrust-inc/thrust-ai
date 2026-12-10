@@ -354,3 +354,53 @@ test('consulta e resposta na mesma ida ao modelo: a consulta roda e a resposta �
   const recusada = rows.find((x) => x.tool === 'responder' && x.result.ok === false);
   assert.equal(recusada.result.codigo, 'fora_de_ordem');
 });
+
+const AVISO = 'Vou chamar alguém da equipe para continuar com você por aqui. Só aguardar um pouco.';
+const passagem = { nome: 'transferirParaHumano', argumentos: { motivo: 'reclamacao', mensagem: AVISO } };
+
+test('depois da passagem para a equipe, responder é recusado: o lead recebe um aviso só (A39)', async () => {
+  const modelo = modeloRoteirizado(
+    [[passagem], [{ nome: 'responder', argumentos: { texto: 'Um atendente já vai falar com você.' } }], []],
+    { nome: 'modelo-falso', uso: USO },
+  );
+  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  assert.equal(r.status, 'ok');
+  assert.deepEqual(
+    (await mensagensDa(pool, conversaId, 'saida')).map((m) => m.texto),
+    [AVISO],
+  );
+  const { rows } = await pool.query(
+    `SELECT tool, result FROM "ToolCalls" WHERE "turnId" = $1 ORDER BY "createdAt", id`,
+    [turno.turnId],
+  );
+  assert.deepEqual(
+    rows.map((x) => [x.tool, x.result.ok]),
+    [
+      ['transferirParaHumano', true],
+      ['responder', false],
+    ],
+  );
+  assert.equal(rows[1].result.codigo, 'fora_de_ordem');
+  assert.match(rows[1].result.orientacao, /já recebeu/);
+});
+
+test('passagem e responder na mesma ida ao modelo: só o aviso da passagem chega ao lead (A39)', async () => {
+  const modelo = modeloRoteirizado(
+    [[passagem, { nome: 'responder', argumentos: { texto: 'Um atendente já vai falar com você.' } }], []],
+    { nome: 'modelo-falso', uso: USO },
+  );
+  await rodarAgente({ db, modelo, relogio }, turno);
+  assert.deepEqual(
+    (await mensagensDa(pool, conversaId, 'saida')).map((m) => m.texto),
+    [AVISO],
+  );
+});
+
+test('o aviso da passagem conta como resposta do turno: texto solto depois dele não volta ao modelo (A39)', async () => {
+  const modelo = modeloRoteirizado([[passagem], { texto: 'Pronto, passei para a equipe.', chamadas: [] }], {
+    uso: USO,
+  });
+  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  assert.equal(r.status, 'ok');
+  assert.equal(modelo.pedidos.length, 2);
+});
