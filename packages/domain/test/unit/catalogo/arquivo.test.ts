@@ -384,3 +384,44 @@ test('criteriosQualificacao.impeditivos: o produto diz o que não tem contorno; 
   a.produto.criteriosQualificacao.impeditivos = ['renda'];
   assert.throws(() => lerArquivoProduto(a), /impeditivos\[0\]: requisito desconhecido/);
 });
+
+test('indicação entre produtos (A37): sem o campo, o produto entra como nenhum; valor fora dos três é recusado', () => {
+  const a = copia();
+  delete a.produto.indicacao;
+  assert.equal(lerArquivoProduto(a).produto.indicacao, 'nenhum');
+  for (const valor of ['nenhum', 'mesma_incorporadora', 'todos']) {
+    a.produto.indicacao = valor;
+    assert.equal(lerArquivoProduto(a).produto.indicacao, valor);
+  }
+  a.produto.indicacao = 'parceiros';
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) => e instanceof ErroArquivoProduto && e.problemas.join('\n').includes('produto.indicacao'),
+  );
+});
+
+test('indicação entre produtos (A37): os produtos reais não indicam nem são indicados, e a massa de teste cobre os outros valores', () => {
+  const ler = (pasta: string, nome: string) => {
+    const bruto = JSON.parse(readFileSync(new URL(`${pasta}${nome}`, import.meta.url), 'utf8'));
+    return { bruto, carga: lerArquivoProduto(bruto) };
+  };
+  // Os reais declaram o campo, para a escolha ficar escrita no arquivo.
+  for (const nome of ['torre-bela-vista.json', 'joy-lapa.json']) {
+    const { bruto, carga } = ler('../../../catalogo/', nome);
+    assert.equal(bruto.produto.indicacao, 'nenhum', nome);
+    assert.equal(carga.produto.indicacao, 'nenhum', nome);
+  }
+  const aurora = ler('../../catalogo/', 'ficticio-jardim-aurora.json').carga;
+  const mirante = ler('../../catalogo/', 'ficticio-mirante-do-rio.json').carga;
+  const bosque = ler('../../catalogo/', 'ficticio-bosque-aurora.json').carga;
+  assert.equal(aurora.produto.indicacao, 'todos');
+  assert.equal(mirante.produto.indicacao, 'todos');
+  assert.equal(bosque.produto.indicacao, 'mesma_incorporadora');
+  assert.equal(bosque.produto.status, 'ativo');
+  assert.equal(bosque.tenant.nome, aurora.tenant.nome);
+  assert.notEqual(bosque.tenant.nome, mirante.tenant.nome);
+  // Códigos de anúncio próprios: o import não pode tomar os anúncios do Jardim Aurora.
+  const doAurora = new Set(aurora.anuncios.map((x) => x.sourceId));
+  assert.ok(bosque.anuncios.length > 0);
+  assert.ok(bosque.anuncios.every((x) => !doAurora.has(x.sourceId)));
+});
