@@ -528,7 +528,7 @@ As campanhas de site do Joy Lapa serão encerradas, e as novas são click-to-Wha
 - [x] Envio dos três eventos de mensagens à Conversions API. O formato foi validado à mão no Events Manager, com um clique real. Falta ver o primeiro evento enviado pelo worker.
 - [x] Eventos offline, para os públicos do growth (A44): gravados em cada momento e enviados ao mesmo conjunto de dados, com o telefone do lead em hash. O envio fica desligado até `META_EVENTOS_OFFLINE=true`. O formato foi aceito pela Meta no teste: os três nomes, com a origem `physical_store` e o telefone em hash, no mesmo conjunto dos eventos de mensagens.
 - Fora da etapa: o segmento do produto no catálogo e um conjunto de dados por segmento. Os dois tipos de evento vão para o conjunto da WABA.
-- [ ] Segredos e configuração: permissões do token (`ads_read` e `whatsapp_business_manage_events`), ID da conta de anúncios (`META_AD_ACCOUNT_ID`) e ID do conjunto de dados (`META_DATASET_ID`). No staging, o código de teste (`META_TEST_EVENT_CODE`). O envio offline liga com `META_EVENTOS_OFFLINE`.
+- [ ] Segredos e configuração: permissões do token (`ads_read` e `whatsapp_business_manage_events`), ID da conta de anúncios (`META_AD_ACCOUNT_ID`) e ID do conjunto de dados (`META_DATASET_ID`). No staging o conjunto de dados fica vazio. O envio offline liga com `META_EVENTOS_OFFLINE`.
 - [x] Atualizar o schema e o mapa do Joy Lapa.
 - [ ] Atualizar a spec com a A41, a A42 e a A43.
 
@@ -546,7 +546,7 @@ As campanhas de site do Joy Lapa serão encerradas, e as novas são click-to-Wha
 - **Campos do criativo.** O adaptador pede o texto principal e o botão do criativo (`body` e `call_to_action_type`). Em criativo de vídeo o texto pode estar em outro campo: só a leitura da conta real mostra.
 - **Eventos antigos.** Os Purchase que já estão gravados no banco de staging ficam como estão, e o envio os marca `nao_enviavel`. O evento da primeira mensagem usa o horário em que ela foi processada. O evento que já estava pendente antes desta etapa não tem job de envio.
 - **Conjunto de dados na conta do WhatsApp.** O ID vem da configuração e é gravado em `WaAccounts.datasetId`. A conta sem conjunto, como a do simulador, não envia nada: conversa de teste não chega à Meta.
-- **Staging.** Com `META_TEST_EVENT_CODE`, os eventos saem como eventos de teste. Sem ele e com o conjunto configurado, o staging mandaria eventos reais ao conjunto das campanhas.
+- **Staging.** O conjunto de dados fica sem configurar, e nenhum evento sai. Com ele, o staging mandaria os eventos das conversas de teste ao conjunto das campanhas. Não há modo de teste no código: o formato dos dois tipos de evento foi validado à mão, com o código de teste do Events Manager.
 - **Opt-out.** O evento do lead que pediu para não ser contatado não é enviado. A conferência é na hora do envio.
 - **Envio sem resposta.** Fica como `erro` e não é repetido, porque a Meta não remove evento de mensagens repetido. A falha que a Meta diz ser passageira é repetida, até 10 vezes.
 - **Evento offline.** Sai com a origem `physical_store`, que a documentação da Meta pede para evento offline, e o telefone só com dígitos, em SHA-256. O lead sem telefone, que só tem o identificador do WhatsApp, não tem evento offline. Só o lead de anúncio gera evento, como nos de mensagens: incluir todos os leads nos públicos muda a tabela, porque todo evento é ligado a uma atribuição.

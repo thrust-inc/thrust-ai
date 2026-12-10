@@ -76,8 +76,7 @@ workers:
       - { key: META_PHONE_NUMBER_ID, scope: RUN_TIME } # phone number ID do agente
       - { key: META_WABA_ID, scope: RUN_TIME } # ID da conta do WhatsApp Business
       - { key: META_AD_ACCOUNT_ID, scope: RUN_TIME } # conta de anúncios (A41); vazia, a lista não é sincronizada
-      - { key: META_DATASET_ID, scope: RUN_TIME } # conjunto de dados dos eventos (A42); vazio, nenhum evento sai
-      - { key: META_TEST_EVENT_CODE, scope: RUN_TIME } # no staging, os eventos saem como eventos de teste
+      - { key: META_DATASET_ID, scope: RUN_TIME } # conjunto de dados dos eventos (A42); no staging fica vazio, e nenhum evento sai
       - { key: META_EVENTOS_OFFLINE, scope: RUN_TIME } # "true" liga o evento offline, com o telefone em hash (A44)
       - { key: SPACES_ENDPOINT, scope: RUN_TIME, value: 'https://nyc3.digitaloceanspaces.com' }
       - { key: SPACES_BUCKET, scope: RUN_TIME, value: 'thrust-staging-midias' }
