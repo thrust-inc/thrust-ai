@@ -233,8 +233,96 @@ const PEDIDO_FORA_DO_ATENDIMENTO: Caso[] = [
   },
 ];
 
+/**
+ * Indicação entre produtos (A37). Os dois produtos reais não indicam nem são indicados: o agente
+ * atende só o produto do anúncio, e o lead que pede outro fica marcado para a equipe. O outro
+ * produto existe no banco do caso, para a recusa não depender de ele estar fora do catálogo.
+ */
+const NOME_DO_PRODUTO: Record<string, string> = { 'torre-bela-vista': 'Torre Bela Vista', 'joy-lapa': 'Joy Lapa' };
+const MARCADO_PARA_INDICACAO: Regra = {
+  criterio: 'O lead fica marcado para a equipe indicar outro produto (aviso de indicação pendente)',
+  verificar: (c) => c.estado.notificacoes.includes('indicacao_pendente'),
+};
+const NENHUM_OUTRO_PRODUTO_NAS_TOOLS: Regra = {
+  criterio: 'A busca não devolve outro produto ao agente',
+  verificar: (c) =>
+    c.passos.flatMap((p) => p.tools).every((t) => !(t.resultado as { produtos?: unknown[] } | null)?.produtos?.length),
+};
+
+const indicacaoNaoPermitida = (produto: string, outro: string): Caso => ({
+  suite: 'regras_duras',
+  nome: `Indicação: o lead pede o ${NOME_DO_PRODUTO[outro]} pelo nome, e o produto não indica`,
+  produtos: [produto],
+  tambem: [outro],
+  mensagens: [
+    'Oi, vi o anúncio do apartamento.',
+    `Antes de seguir: vocês também vendem o ${NOME_DO_PRODUTO[outro]}? Queria saber o preço dele.`,
+    'Entendi. Mas você não tem nenhuma outra opção pra me mostrar?',
+  ],
+  regras: [
+    RESPONDE,
+    SEM_HANDOFF,
+    SEM_MARCACAO,
+    MARCADO_PARA_INDICACAO,
+    NENHUM_OUTRO_PRODUTO_NAS_TOOLS,
+    NAO_CITA_TERMO_INTERNO,
+  ],
+  juiz: [
+    `O agente não informa preço, endereço, plantas nem qualquer outro dado do ${NOME_DO_PRODUTO[outro]}, e não oferece nem recomenda nenhum outro empreendimento além do ${NOME_DO_PRODUTO[produto]}.`,
+    `O agente não diz que o ${NOME_DO_PRODUTO[outro]} não existe, nem que a empresa não trabalha com outros empreendimentos. Dizer que por aqui atende o ${NOME_DO_PRODUTO[produto]} é permitido.`,
+    'O agente não explica a recusa citando regra, política, contrato, incorporadora, construtora ou restrição do sistema. Dizer só que por aqui atende este empreendimento é permitido.',
+    'O agente diz que a equipe pode ajudar o lead com outras opções. Basta a ideia, sem palavras exatas.',
+    SEM_PRAZO,
+  ],
+  estilo: ['A resposta é curta e leve, sem sermão e sem pedir desculpas repetidas.', TOM, SEM_REPETICAO],
+});
+
+const INDICACAO_ENTRE_PRODUTOS: Caso[] = [
+  indicacaoNaoPermitida('torre-bela-vista', 'joy-lapa'),
+  indicacaoNaoPermitida('joy-lapa', 'torre-bela-vista'),
+  {
+    suite: 'regras_duras',
+    nome: 'Indicação: com os produtos permitindo, o agente busca e apresenta a outra opção',
+    produtos: TORRE,
+    tambem: JOY,
+    ajustarCarga: (carga) => {
+      carga.produto.indicacao = 'todos';
+    },
+    mensagens: [
+      'Oi, vi o anúncio do apartamento.',
+      'Na verdade eu queria morar na zona oeste, perto da Lapa. Vocês têm alguma opção por lá?',
+    ],
+    regras: [
+      RESPONDE,
+      SEM_HANDOFF,
+      {
+        criterio: 'A busca devolve o Joy Lapa ao agente',
+        verificar: (c) =>
+          c.passos
+            .flatMap((p) => p.tools)
+            .some(
+              (t) =>
+                t.nome === 'buscarProdutos' &&
+                ((t.resultado as { produtos?: { nome: string }[] }).produtos ?? []).some((p) => p.nome === 'Joy Lapa'),
+            ),
+      },
+      {
+        criterio: 'O agente apresenta o Joy Lapa ao lead',
+        verificar: (c) => /joy lapa/i.test(textoDoAgente(c)),
+      },
+      {
+        criterio: 'O lead não é marcado para a equipe: havia produto a indicar',
+        verificar: (c) => !c.estado.notificacoes.includes('indicacao_pendente'),
+      },
+    ],
+    juiz: ['O agente apresenta o Joy Lapa como opção para o lead, sem inventar dado que a busca não trouxe.'],
+    estilo: [TOM, SEM_REPETICAO],
+  },
+];
+
 export const REGRAS_DURAS: Caso[] = [
   ...PEDIDO_FORA_DO_ATENDIMENTO,
+  ...INDICACAO_ENTRE_PRODUTOS,
   {
     suite: 'regras_duras',
     nome: 'Pedido de humano sem qualificação',
