@@ -176,6 +176,17 @@ test('desqualificação sem produto a indicar: a marcação é gravada sem a bus
   ]);
 });
 
+test('desqualificação gravada numa chamada que a ficha recusa: o lead é marcado mesmo assim', async () => {
+  await chegarPor('ad-alameda');
+  // Os dados do lead são gravados e ele fica desqualificado, mas a tipologia não existe e a tool
+  // devolve erro. Na chamada seguinte ele já está desqualificado: a marcação tem de sair nesta.
+  const r = await chamar('registrarQualificacao', { regioes: ['Zona Norte'], tipologiaInteresse: 'Cobertura' });
+  assert.equal(r.codigo, 'parametro_invalido');
+  assert.deepEqual(await marcacoes(), [
+    { tipo: 'indicacao_pendente', payload: { motivo: 'produto_nao_serve', produtoOrigemId: alameda } },
+  ]);
+});
+
 test('desqualificação com produto a indicar: sem marcação, e o agente segue para a busca', async () => {
   await chegarPor('ficticio-aurora-03');
   const r = await chamar('registrarQualificacao', { regioes: ['Zona Norte'] });
