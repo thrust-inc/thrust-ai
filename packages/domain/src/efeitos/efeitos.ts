@@ -4,26 +4,29 @@
 import type { Relogio, Transacao } from '../base/index.ts';
 import { enfileirar, PRIORIDADE } from '../fila/index.ts';
 import type { Prisma } from '../generated/prisma/client.ts';
-import type { MotivoAcesso, TipoNotificacao } from '../generated/prisma/enums.ts';
+import type { DestinoEventoMeta, MotivoAcesso, TipoNotificacao } from '../generated/prisma/enums.ts';
 
 /**
- * O funil que vai à Meta (A43), por momento da conversa. Quem grava o evento diz o momento, e o
- * nome sai daqui. Os de mensagens são os que a Conversions API aceita com a origem
- * business_messaging, que tem uma lista fechada: ela recusa Lead e Schedule, e não tem nome de
- * agendamento, por isso a visita sai como InitiateCheckout. Os três foram aceitos no teste com um
- * clique real. Visita não é compra: não há Purchase.
+ * O funil que vai à Meta, por momento da conversa. Quem grava o evento diz o momento, e os nomes
+ * saem daqui. Cada momento gera dois eventos:
+ * - o de mensagens (A43), que serve à otimização das campanhas. Os nomes são os que a Conversions
+ *   API aceita com a origem business_messaging, que tem uma lista fechada: ela recusa Lead e
+ *   Schedule e não tem nome de agendamento, por isso a visita sai como InitiateCheckout;
+ * - o offline (A44), que serve aos públicos do growth, porque evento de mensagens não entra em
+ *   público personalizado. Identifica o lead pelo telefone, e não pelo clique.
+ * Visita não é compra: não há Purchase.
  */
 export const MOMENTOS_META = Object.freeze({
-  primeira_mensagem: 'LeadSubmitted',
-  qualificacao: 'QualifiedLead',
-  visita_agendada: 'InitiateCheckout',
+  primeira_mensagem: { mensagens: 'LeadSubmitted', offline: 'ViewContent' },
+  qualificacao: { mensagens: 'QualifiedLead', offline: 'Lead' },
+  visita_agendada: { mensagens: 'InitiateCheckout', offline: 'Schedule' },
 } as const);
 export type MomentoMeta = keyof typeof MOMENTOS_META;
 
 /**
- * Grava o evento da atribuição ativa da conversa, no máximo um por atribuição e momento (eventId
- * único), e enfileira o envio. Sem atribuição, não há evento; sem ctwa_clid, ele fica
- * nao_enviavel. Devolve se gravou.
+ * Grava os eventos da atribuição ativa da conversa, no máximo um por atribuição, momento e destino
+ * (eventId único), e enfileira o envio de cada um. Sem atribuição, não há evento. O de mensagens
+ * sem ctwa_clid e o offline sem telefone ficam nao_enviavel. Devolve se gravou o de mensagens.
  */
 export async function registrarEventoMeta(
   tx: Transacao,
@@ -34,37 +37,41 @@ export async function registrarEventoMeta(
   const agora = relogio.agora();
   const conversa = await tx.conversas.findUniqueOrThrow({
     where: { id: conversaId },
-    select: { atribuicaoAtiva: { select: { id: true, ctwaClid: true } } },
+    select: { atribuicaoAtiva: { select: { id: true, ctwaClid: true } }, lead: { select: { telefone: true } } },
   });
   const atribuicao = conversa.atribuicaoAtiva;
   if (!atribuicao) return false;
-  const eventName = MOMENTOS_META[momento];
-  const eventId = `${atribuicao.id}:${eventName}`;
-  const enviavel = Boolean(atribuicao.ctwaClid);
-  const r = await tx.eventosMeta.createMany({
-    data: {
-      conversaId,
-      atribuicaoId: atribuicao.id,
-      eventName,
-      eventId,
-      eventTime: agora,
-      status: enviavel ? 'pendente' : 'nao_enviavel',
-      createdAt: agora,
-      updatedAt: agora,
-    },
-    skipDuplicates: true,
-  });
-  if (r.count !== 1) return false;
-  if (enviavel) {
-    const { id } = await tx.eventosMeta.findUniqueOrThrow({ where: { eventId }, select: { id: true } });
-    await enfileirar(
-      tx,
-      'enviarEventoMeta',
-      { eventoId: id },
-      { prioridade: PRIORIDADE.segundoPlano, maxAttempts: TENTATIVAS_ENVIO_EVENTO },
-    );
-  }
-  return true;
+  const nomes = MOMENTOS_META[momento];
+  const gravar = async (destino: DestinoEventoMeta, eventId: string, enviavel: boolean): Promise<boolean> => {
+    const r = await tx.eventosMeta.createMany({
+      data: {
+        conversaId,
+        atribuicaoId: atribuicao.id,
+        destino,
+        eventName: nomes[destino],
+        eventId,
+        eventTime: agora,
+        status: enviavel ? 'pendente' : 'nao_enviavel',
+        createdAt: agora,
+        updatedAt: agora,
+      },
+      skipDuplicates: true,
+    });
+    if (r.count !== 1) return false;
+    if (enviavel) {
+      const { id } = await tx.eventosMeta.findUniqueOrThrow({ where: { eventId }, select: { id: true } });
+      await enfileirar(
+        tx,
+        'enviarEventoMeta',
+        { eventoId: id },
+        { prioridade: PRIORIDADE.segundoPlano, maxAttempts: TENTATIVAS_ENVIO_EVENTO },
+      );
+    }
+    return true;
+  };
+  const gravou = await gravar('mensagens', `${atribuicao.id}:${nomes.mensagens}`, Boolean(atribuicao.ctwaClid));
+  await gravar('offline', `${atribuicao.id}:offline:${nomes.offline}`, Boolean(conversa.lead.telefone));
+  return gravou;
 }
 
 /** Tentativas do job de envio. A fila espera cada vez mais entre uma e outra: cerca de 5 horas ao todo. */

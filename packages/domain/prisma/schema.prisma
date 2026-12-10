@@ -106,6 +106,12 @@ enum StatusTurn {
   substituido
 }
 
+// A44: o de mensagens serve à otimização das campanhas; o offline, aos públicos
+enum DestinoEventoMeta {
+  mensagens
+  offline
+}
+
 enum StatusEventoMeta {
   pendente
   enviado
@@ -705,6 +711,7 @@ model EventosMeta {
   id           String           @id @default(uuid(7)) @db.Uuid
   conversaId   String           @db.Uuid
   atribuicaoId String           @db.Uuid
+  destino      DestinoEventoMeta @default(mensagens)
   eventName    String
   eventId      String           @unique
   eventTime    DateTime         @db.Timestamptz(3)

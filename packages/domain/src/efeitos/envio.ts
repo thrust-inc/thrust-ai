@@ -4,14 +4,11 @@ import { CTX_SISTEMA, type Db, type Relogio } from '../base/index.ts';
 import type { Prisma } from '../generated/prisma/client.ts';
 import { MOMENTOS_META } from './efeitos.ts';
 
-/** O que o adaptador precisa para montar o evento de mensagens. */
-export type EventoMetaParaEnvio = {
-  eventName: string;
-  eventTime: Date;
-  ctwaClid: string;
-  wabaId: string;
-  datasetId: string;
-};
+/** O que o adaptador precisa para montar o evento, conforme o destino. */
+export type EventoMetaParaEnvio =
+  | { destino: 'mensagens'; eventName: string; eventTime: Date; ctwaClid: string; wabaId: string; datasetId: string }
+  /** O telefone vai em claro até o adaptador, que o envia em hash. */
+  | { destino: 'offline'; eventName: string; eventTime: Date; telefone: string; datasetId: string };
 
 export type ResultadoEnvioEventoMeta =
   | { status: 'enviado'; resposta: unknown }
@@ -31,6 +28,8 @@ export type MotivoNaoEnviavel =
   | 'envio_desligado'
   | 'nome_fora_do_funil'
   | 'sem_ctwa_clid'
+  | 'offline_desligado'
+  | 'sem_telefone'
   | 'conta_sem_conjunto_de_dados'
   | 'evento_antigo'
   | 'opt_out';
@@ -41,13 +40,21 @@ export type MotivoNaoEnviavel =
  */
 export const IDADE_MAXIMA_EVENTO_MS = 7 * 24 * 3_600_000 - 3_600_000;
 
-const NOMES_DE_MENSAGENS: ReadonlySet<string> = new Set(Object.values(MOMENTOS_META));
+const NOMES: Record<'mensagens' | 'offline', ReadonlySet<string>> = {
+  mensagens: new Set(Object.values(MOMENTOS_META).map((m) => m.mensagens)),
+  offline: new Set(Object.values(MOMENTOS_META).map((m) => m.offline)),
+};
 const json = (v: unknown) => (v ?? null) as Prisma.InputJsonValue;
 
 export type DepsEnvioEventoMeta = {
   /** Nulo quando o worker não tem o canal real: nada sai. */
   meta: EnvioEventosMeta | null;
   relogio: Relogio;
+  /**
+   * O evento offline leva o telefone do lead, em hash, à Meta (A44). Só sai quando o worker o
+   * liga: depende do parecer de LGPD (C4).
+   */
+  offline?: boolean;
   /** A fila não vai tentar de novo: a falha passageira fica gravada como erro em vez de lançar. */
   ultimaTentativa?: boolean;
 };
@@ -56,7 +63,7 @@ export type DepsEnvioEventoMeta = {
  * Envia um evento pendente. O conjunto de dados é o da conta do WhatsApp da conversa: a conta sem
  * conjunto, como a do simulador, não envia nada, e assim conversa de teste não chega à Meta. O
  * opt-out é conferido aqui, na hora do envio. O envio sem resposta não é repetido, porque a Meta
- * não remove evento de mensagens repetido.
+ * não remove evento de mensagens repetido. Os dois destinos usam o mesmo conjunto de dados.
  */
 export async function enviarEventoMeta(
   db: Db,
@@ -70,10 +77,17 @@ export async function enviarEventoMeta(
     select: {
       id: true,
       status: true,
+      destino: true,
       eventName: true,
       eventTime: true,
       atribuicao: { select: { ctwaClid: true } },
-      conversa: { select: { motivoParada: true, waAccount: { select: { wabaId: true, datasetId: true } } } },
+      conversa: {
+        select: {
+          motivoParada: true,
+          waAccount: { select: { wabaId: true, datasetId: true } },
+          lead: { select: { telefone: true } },
+        },
+      },
     },
   });
   if (!evento || evento.status !== 'pendente') return { resultado: 'ignorado' };
@@ -90,20 +104,22 @@ export async function enviarEventoMeta(
 
   const { ctwaClid } = evento.atribuicao;
   const { wabaId, datasetId } = evento.conversa.waAccount;
+  const { telefone } = evento.conversa.lead;
+  const { destino, eventName, eventTime } = evento;
   if (!deps.meta) return naoEnviavel('envio_desligado');
-  if (!NOMES_DE_MENSAGENS.has(evento.eventName)) return naoEnviavel('nome_fora_do_funil');
-  if (!ctwaClid) return naoEnviavel('sem_ctwa_clid');
+  if (destino === 'offline' && !deps.offline) return naoEnviavel('offline_desligado');
+  if (!NOMES[destino].has(eventName)) return naoEnviavel('nome_fora_do_funil');
+  if (destino === 'mensagens' && !ctwaClid) return naoEnviavel('sem_ctwa_clid');
+  if (destino === 'offline' && !telefone) return naoEnviavel('sem_telefone');
   if (!datasetId) return naoEnviavel('conta_sem_conjunto_de_dados');
   if (evento.conversa.motivoParada === 'opt_out') return naoEnviavel('opt_out');
-  if (agora.getTime() - evento.eventTime.getTime() > IDADE_MAXIMA_EVENTO_MS) return naoEnviavel('evento_antigo');
+  if (agora.getTime() - eventTime.getTime() > IDADE_MAXIMA_EVENTO_MS) return naoEnviavel('evento_antigo');
 
-  const r = await deps.meta.enviar({
-    eventName: evento.eventName,
-    eventTime: evento.eventTime,
-    ctwaClid,
-    wabaId,
-    datasetId,
-  });
+  const r = await deps.meta.enviar(
+    destino === 'offline'
+      ? { destino, eventName, eventTime, telefone: telefone!, datasetId }
+      : { destino, eventName, eventTime, ctwaClid: ctwaClid!, wabaId, datasetId },
+  );
   if (r.status === 'enviado') return gravar('enviado', r.resposta);
   if (r.status === 'recusado') return gravar('erro', r.resposta);
   if (r.status === 'incerto') return gravar('erro', { motivo: 'sem_resposta' });
