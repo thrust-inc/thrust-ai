@@ -305,7 +305,7 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 **6. Fecho**
 
 - [x] Aceite: no simulador, um lead se qualifica, agenda e remarca, e o pedido de humano sem qualificação não vira handoff. Conferido pelas evals no Torre Bela Vista, com uma rodada por caso: interesse claro marcado, convite em pergunta fechada com a visita agendada, remarcação da visita já marcada e pedido de humano sem qualificação.
-- [ ] Atualizar a spec com as lacunas resolvidas nas etapas 3 e 3B, incluindo as tools `consultarProduto` e `marcarQualificado` no contrato das tools e na matriz de perfis. O texto da atualização está em [atualizacao-spec-etapas-3-e-3b.md](atualizacao-spec-etapas-3-e-3b.md); falta levá-lo ao documento da spec, que não é editável pelo ambiente de desenvolvimento.
+- [x] Atualizar a spec com as lacunas resolvidas nas etapas 3 e 3B, incluindo as tools `consultarProduto` e `marcarQualificado` no contrato das tools e na matriz de perfis.
 
 **Lacunas resolvidas nesta etapa**
 
@@ -336,7 +336,7 @@ O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no 
 **3. Fecho**
 
 - [ ] Rodar as evals em todos os casos, nos dois produtos, e comparar com a última execução da `main`.
-- [ ] Importar o Joy Lapa no staging (`npm run catalogo:importar -w @thrust/domain`). Ativo, ele passa a ser oferecido por `buscarProdutos` a leads de outros produtos.
+- [x] Importar o Joy Lapa no staging (`npm run catalogo:importar -w @thrust/domain`). Ativo, ele passa a ser oferecido por `buscarProdutos` a leads de outros produtos.
 - [ ] Confirmar com a equipe a conduta quando o produto não serve (mapa, seção 6, decisão 4). Até lá, o núcleo segue com `buscarProdutos`.
 - [ ] IDs e ganchos dos anúncios do Joy Lapa (mapa, seção 8). Sem eles, todo lead do Joy Lapa entra pela persona padrão.
 
@@ -360,7 +360,7 @@ O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no 
 - [x] Agendador, com relógio injetado: confirmação 24 h antes, lembrete 2 h antes, verificação 1 h depois e no dia seguinte às 10h (A13). Com a janela aberta e a conversa ativa vira Turn; senão, template. Nada sai com opt-out ou para visita cancelada. Conflito com Turn pendente segue A2. O envio que perdeu a hora é marcado como feito, sem sair, e a visita sem relato 24 h depois da segunda verificação fica `sem_resultado`.
 - [x] Nudges: o primeiro 2 h depois da última mensagem do lead, no máximo 3, nada entre 22h e 8h no fuso do produto, bloqueio de A12, contagem zerada quando o lead escreve.
 - [x] Fallback: turno de lead com a janela aberta envia o fallback. Turno de nudge deixa só o marcador interno. Mídia que não abre recebe o fallback específico. O do turno sai só quando o turno não gravou nenhuma resposta, e os turnos de visita seguem a regra do nudge. O da mídia vale para qualquer falha no download, na transcrição ou na visão.
-- [ ] Aceite (manual, no número do agente, que já é o de produção): conversa real com áudio, agendamento e lembrete, só com telefones da equipe.
+- [x] Aceite (manual, num número só do staging, na mesma WABA do de produção): conversa real com áudio, agendamento e lembrete, só com telefones da equipe.
 
 **Desenvolvimento**
 
@@ -465,7 +465,7 @@ As pessoas deixam de entrar só por seed. O painel ganha o módulo Usuários, co
 - [x] Pacote `email`, com o adaptador do Resend, o simulador de desenvolvimento e o e-mail desligado. Task `enviarConvite` no worker.
 - [x] Página pública `/convite`, com o token no fragmento do endereço, e as rotas `/api/convite/consultar` e `/api/convite/aceitar`, com origem conferida e limite por IP.
 - [x] Módulo Usuários no painel, com as abas Pessoas, Papéis e Clientes, visíveis conforme a permissão.
-- [ ] Staging: domínio verificado no Resend e variáveis do e-mail no worker ([staging.md](../staging.md), passo 13).
+- [x] Staging: domínio verificado no Resend e variáveis do e-mail no worker ([staging.md](../staging.md), passo 13).
 - [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
 **Lacunas resolvidas nesta etapa**
@@ -530,7 +530,7 @@ O go-live com leads reais depende de:
 | Cada produto novo chega como roteiro próprio, como o Torre Bela Vista | A ingestão vira trabalho manual por produto, e a pressão para pôr regra de produto no prompt volta | Na Fase 1, o desenvolvimento faz a ingestão de cada produto. O cadastro de produtos com a equipe vem numa fase seguinte (C7). Regra que não cabe nos campos vira campo novo no catálogo, nunca texto no núcleo. |
 | Templates não aprovados até a produção | Confirmação, lembrete e verificação não saem fora da janela | Aceitar no início do piloto: dentro da janela, o agente escreve essas mensagens. |
 | Parecer de LGPD não sai (decisão 7) | O aviso de repasse à incorporadora pode mudar o prompt | O go-live com leads reais espera o parecer. |
-| O teste real da etapa 4 acontece no número de produção | Um erro no staging fala com um número que depois recebe leads | Nenhum anúncio aponta para o número antes do go-live, e o aceite usa só telefones da equipe. Na etapa 5, o webhook do app passa a apontar para a produção. |
+| O número do staging e o de produção ficam na mesma WABA | O limite de mensagens fora da janela e os templates são compartilhados, e um erro no staging pesa na conta que atende os leads | O número do staging conversa só com telefones da equipe. Nenhum anúncio aponta para o número de produção antes do go-live. |
 | Uma etapa leva mais que o previsto | Atraso em cascata | Cortar primeiro itens da etapa 5, menos a produção e as evals das regras duras. |
 
 ## Chaves e acessos a pedir ao grupo
@@ -540,7 +540,7 @@ Pedir na etapa 1 um conjunto para staging (necessário na etapa 4) e outro para 
 | Item | Para quê |
 | --- | --- |
 | ID da conta do WhatsApp Business (WABA) | Templates e Conversions API (`whatsapp_business_account_id`) |
-| Phone number ID do número do agente. Não há número de teste: o número é um só, o de produção | Enviar mensagens e o indicador de digitação |
+| Phone number ID do número do agente, um por ambiente: o do staging e o de produção são números diferentes, na mesma WABA | Enviar mensagens e o indicador de digitação |
 | Token de acesso permanente (system user) com permissão de mensagens, de gestão da WABA e da Conversions API | Todas as chamadas à Graph API |
 | App secret do app da Meta | Validar a assinatura `X-Hub-Signature-256` do webhook |
 | Assinatura do webhook: o grupo cadastra a nossa URL de callback e o nosso verify token com o campo `messages` e inscreve o app na WABA | Receber mensagens e status |

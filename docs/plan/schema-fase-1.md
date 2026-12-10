@@ -1,6 +1,6 @@
 # Schema do banco — módulo de atendimento (Fase 1)
 
-As 30 tabelas da [especificação](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH) (rev. 935), mais CategoriasUnidade e PoliticasProduto (A19) e as duas tabelas das evals, com os campos das lacunas resolvidas no [plano](plano-desenvolvimento-fase-1.md). Os campos vindos de lacunas trazem o número delas no comentário (por exemplo, `A5`). O comentário "plano" marca um campo que o plano precisou e que a spec não lista.
+As 30 tabelas da [especificação](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH) (rev. 935), mais CategoriasUnidade e PoliticasProduto (A19), as quatro do login (Sessoes, Contas, Verificacoes e LimitesTaxa, B2), Convites (B10) e as duas tabelas das evals, 39 no total, com os campos das lacunas resolvidas no [plano](plano-desenvolvimento-fase-1.md). Os campos vindos de lacunas trazem o número delas no comentário (por exemplo, `A5`). O comentário "plano" marca um campo que o plano precisou e que a spec não lista.
 
 Convenções da spec:
 - Tabelas em PascalCase. Campos em camelCase, também no banco, sem `@map`. Valores de enum em snake_case.
@@ -209,7 +209,7 @@ erDiagram
   WaAccounts {
     string id PK
     string wabaId "plano"
-    string phoneNumberId "plano"
+    string phoneNumberId UK "plano, um número por ambiente"
     string datasetId "dataset da Conversions API"
   }
   Leads {
@@ -337,7 +337,7 @@ erDiagram
     string nome
     string idioma
     string categoria
-    string corpo
+    string corpo "texto como está na Meta, com as variáveis em {{nome}}"
     json variaveis
     string statusAprovacao
     string finalidade
@@ -365,6 +365,8 @@ erDiagram
 ```
 
 Notificacoes é o registro dos avisos no painel, e não mais de e-mails (B5).
+
+Templates acompanha a Meta sozinha (B8, C3): o worker lista os templates da conta na subida e a cada 5 minutos, e o Agendador lê nome, corpo e variáveis da linha aprovada. Cada ambiente tem o próprio número, com a própria linha em WaAccounts; os dois ficam na mesma WABA.
 
 ## Produto
 
@@ -500,6 +502,8 @@ erDiagram
 
 PerfisComprador é a persona do produto. Não há cadastro global: o mesmo código (por exemplo, `casal`) pode existir em vários produtos, cada um com as próprias regras. A persona não aponta para uma tipologia; `tipologiasFoco` e `categoriasElegiveis` são preferências, validadas na carga.
 
+A persona do anúncio (`AnunciosMeta.perfilCompradorId`) é só um dado sobre a origem do lead. A persona do lead fica em `Qualificacoes.perfilCompradorId` e é definida pelo agente, com `definirPerfilComprador`, a partir do que o lead conta. Enquanto está vazia, vale a persona padrão do produto; se nenhuma persona serve ao lead, fica vazia. Uma persona que sai do ar deixa de valer como persona do lead.
+
 O que é verdade do produto fica em PoliticasProduto, CategoriasUnidade e NotasProduto. Não há status de validação: item preenchido vale, e item em branco (política sem valor, nota sem texto) não tem resposta, e o agente diz que o especialista confirma. A persona só diz como agir diante de cada política (`instrucoesPorPolitica`). A tool de produto não devolve nada `interno` e troca códigos de categoria pelo `rotuloCliente` (A22). `exposicao` não tem padrão: quem carrega a ficha decide. O item `com_renda` fala das categorias de unidade: fica fora do resumo e só sai pela consulta do tema depois que o lead informou a renda; antes disso, a consulta diz que falta a renda. O resumo do produto não lista as categorias.
 
 Os demais campos de AnunciosMeta dependem do uso da Marketing API (decisão 6).
@@ -564,6 +568,7 @@ erDiagram
     string id PK
     string leadId FK "UK"
     enum finalidade "morar, investir, base_na_cidade, uso_misto"
+    enum usoPretendido "A21, moradia, locacao_tradicional, locacao_temporada"
     string paraQuem "A23"
     string motivacao "A23"
     string situacaoMoradia "A23"
@@ -590,6 +595,9 @@ erDiagram
     string perfilCompradorId FK "persona do lead, definida pelo agente (A23, A31)"
     string[] categoriasElegiveis "A21, calculadas pelo DOMAIN"
     boolean enquadramentoAConfirmar "A21"
+    enum[] sinaisInteresse "B9, prazo, recursos, motivacao, decisao, perguntas_comprador, visita"
+    datetime dataMarcacaoInteresse "B9, preenchida enquanto o lead está marcado"
+    enum saidaMarcacao "B9, curiosidade, compatibilidade"
     string tipologiaInteresse "A23, nome da planta (A29)"
     enum nivelIntencao "A23, alto, medio, baixo"
     json objecoes
@@ -603,6 +611,10 @@ erDiagram
     string motivoManual
   }
 ```
+
+A qualificação junta a compatibilidade, calculada pelo DOMAIN, com o interesse real, marcado pelo modelo com `marcarQualificado` (B9). `sinaisInteresse` guarda os últimos sinais da marcação e `dataMarcacaoInteresse` fica preenchida enquanto ela vale. Quando a marcação sai, por um dado novo que quebra a compatibilidade ou por sinal de curiosidade, a data é apagada, os sinais ficam e `saidaMarcacao` diz o motivo. Uma nova marcação pode usar os sinais guardados.
+
+`usoPretendido` (A21) entra no enquadramento com a faixa de renda e as categorias do produto. Um requisito contornável que não bate deixa a qualificação em andamento; quando o lead diz que não tem como contornar, o agente o lista em `requisitosSemContorno` e o lead fica desqualificado no produto (A36). Os requisitos em `criteriosQualificacao.impeditivos` desqualificam na hora.
 
 ## Evals
 
@@ -664,6 +676,10 @@ Os índices únicos parciais ficam no `schema.prisma`, com `@@unique(..., where:
 | Qualificacoes | Único em (`leadId`, `produtoId`) | Upsert da qualificação |
 | EventosMeta | Único em `eventId` | Um evento por atribuição e tipo |
 | Conversas | Único em (`leadId`, `waAccountId`) | Uma conversa por lead e número |
+| Conversas | Único em `atribuicaoAtivaId` | Uma atribuição ativa não é de duas conversas |
+| WaAccounts | Único em `phoneNumberId` | Um registro por número |
+| Templates | Único em (`waAccountId`, `nome`, `idioma`) | Chave da sincronização com a Meta |
+| Permissions | Único em (`roleId`, `chave`) | Uma permissão não se repete no papel |
 | TenantUsers | Único em (`userId`, `tenantId`) | Um papel por usuário em cada tenant |
 | Roles | Único em (`tenantId`, `nome`) | Nome de papel sem repetição no cliente |
 | Roles | Único parcial em `tenantId` onde `administrador` (B11) | Um papel administrador por cliente |
