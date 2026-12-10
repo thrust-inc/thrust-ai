@@ -51,12 +51,14 @@ test('texto vira um evento de mensagem, com telefone, BSUID e nome do perfil', (
   ]);
 });
 
-test('o referral do anúncio vem com o id do anúncio e o ctwa_clid', () => {
+test('o referral do anúncio vem com o id do anúncio, o ctwa_clid, o título e o corpo', () => {
   const [e] = ler(p.textoDeAnuncio);
   assert.equal(e?.tipo, 'mensagem');
   assert.deepEqual(e?.tipo === 'mensagem' && e.referral, {
     sourceId: '120208764839270123',
     ctwaClid: 'ARAkLkA8rmlFeiCktEJQ-QTwRiyYHAFDLMNDBH0CD3qpjd0HR4irJ6LEkR7JwLF4XvnO-E8LAxs',
+    titulo: 'Torre Bela Vista',
+    corpo: 'Conheça o decorado',
   });
 });
 

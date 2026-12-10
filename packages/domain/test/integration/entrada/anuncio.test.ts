@@ -47,6 +47,21 @@ test('referral de anúncio cadastrado grava a atribuição e aponta a conversa p
   assert.equal(c.produtoAtivoId, canal.produtoId);
 });
 
+test('o título e o corpo do referral ficam na atribuição, e o referral sem eles grava vazio', async () => {
+  await receberTexto(db, relogio, 'vi o anúncio', {
+    referral: { sourceId: 'ad-1', titulo: 'Joy Lapa', corpo: 'A 5 minutos da estação' },
+  });
+  relogio.avancar(60_000);
+  await receberTexto(db, relogio, 'vi outro', { referral: { sourceId: 'ad-2' } });
+  assert.deepEqual(
+    (await atribuicoes()).map((a) => ({ titulo: a.titulo, corpo: a.corpo })),
+    [
+      { titulo: 'Joy Lapa', corpo: 'A 5 minutos da estação' },
+      { titulo: null, corpo: null },
+    ],
+  );
+});
+
 test('anúncio desconhecido nasce sem produto, e a conversa fica sem produto ativo', async () => {
   await receberTexto(db, relogio, 'oi', { referral: { sourceId: 'ad-novo' } });
   const { rows } = await pool.query(`SELECT "sourceId", "produtoId" FROM "AnunciosMeta"`);
