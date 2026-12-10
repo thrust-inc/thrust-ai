@@ -46,8 +46,11 @@ test('o contador conta só os avisos não vistos, separados por tipo', async () 
 
 test('abrir a visita preenche vistaEm e vistaPor do aviso dela, e só dele', async () => {
   const visitaId = await visita();
-  await inserirAviso(pool, { tenantId: ctx.tenantId, conversaId: base.conversaId, tipo: 'visita_nova', visitaId });
-  await inserirAviso(pool, { tenantId: ctx.tenantId, conversaId: base.conversaId, tipo: 'handoff' });
+  // Datas diferentes: a leitura do teste ordena por createdAt, e duas no mesmo milissegundo
+  // saíam em ordem aleatória.
+  const aviso = { tenantId: ctx.tenantId, conversaId: base.conversaId };
+  await inserirAviso(pool, { ...aviso, tipo: 'visita_nova', visitaId, createdAt: T0 });
+  await inserirAviso(pool, { ...aviso, tipo: 'handoff', createdAt: new Date(T0.getTime() + 1000) });
   relogio.avancar(60_000);
 
   assert.equal(await marcarAvisosVistos(db, ctx, { visitaId }, relogio), 1);
