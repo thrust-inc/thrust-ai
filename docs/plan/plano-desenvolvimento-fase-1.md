@@ -443,7 +443,7 @@ A convenção, lida nos nomes do Joy Lapa:
 | Conjunto | persona \| criativo \| idade \| praça | `P1 Casal \| V02 PIX de 500 reais \| 25-33 \| SP Capital` |
 | Anúncio | persona \| criativo | `P1 Casal \| V02 PIX de 500 reais` |
 
-O produto só existe na campanha, então o anúncio é lido junto com a campanha dele. Falta ver os nomes do Torre Bela Vista.
+O produto só existe na campanha, então o anúncio é lido junto com a campanha dele. A conta só tem campanhas do Joy Lapa: o Torre Bela Vista ainda não tem campanha, nem código de anúncio no catálogo.
 
 **Proposto, a confirmar**
 
@@ -452,7 +452,7 @@ O produto só existe na campanha, então o anúncio é lido junto com a campanha
 - **Sincronização fora da transação da entrada.** Um job do worker lê a conta de anúncios de tempos em tempos, e outro roda quando chega um `source_id` desconhecido. O cliente HTTP fica num adaptador, e o DOMAIN só grava. `atribuirAnuncio` continua criando o anúncio vazio, que a sincronização preenche.
 - **Título e corpo do `referral`.** O webhook já traz os dois, e hoje são descartados. Passam a ser gravados na atribuição.
 - **Anúncio que o parser não resolve** fica sem produto, como hoje, e é registrado para alguém corrigir. A tela de correção no painel fica na etapa 6.
-- **Conta de anúncios por tenant.** O ID da conta fica ligado ao tenant.
+- **Conta de anúncios na configuração.** Hoje há uma conta só, a da Thrust, que anuncia os produtos de todas as incorporadoras. O ID dela fica na configuração do worker (`META_AD_ACCOUNT_ID`), como o da WABA. A conta por tenant volta quando uma incorporadora anunciar pela própria conta: o adaptador recebe o ID como parâmetro, e a troca mexe só em onde o worker o lê.
 
 **O que a documentação da Meta diz**
 
@@ -476,6 +476,9 @@ Consulta à conta, em modo de leitura.
 | Campanhas do Joy Lapa | Os 8 conjuntos de anúncios otimizam para o evento Lead do Pixel, no site. Nenhum tem destino WhatsApp. | Nenhum lead dessas campanhas chega ao agente com `referral`. Elas serão encerradas e trocadas por campanhas click-to-WhatsApp (C13). |
 | Conjuntos de dados | São três, por segmento. Só o MCMV recebe eventos, e os outros dois nunca receberam. | O conjunto de destino sai do segmento do produto, não do produto. |
 | Eventos do MCMV | PageView e Lead, só pelo navegador (Pixel no site). Nunca recebeu evento de servidor. | A Conversions API ainda não está configurada nele. O funil que o growth mede termina em Lead. |
+| Conjunto "MCMV - CTW" | Um quarto conjunto de dados, criado depois dos outros três, que nunca recebeu evento. | Pelo nome, é o destino dos eventos de click-to-WhatsApp do segmento MCMV. Falta confirmar, e ver se ele está ligado à WABA. |
+| Campanhas | Só as três do Joy Lapa, todas pausadas. Nenhuma do Torre Bela Vista. | O parser foi testado com os oito anúncios do Joy Lapa. |
+| Página dos anúncios | A conta anuncia por uma Página só, que tem um número de WhatsApp ligado. | Falta conferir se esse número é o de produção do agente. |
 
 **Eventos**
 
@@ -487,11 +490,12 @@ Consulta à conta, em modo de leitura.
 
 **A verificar antes de começar**
 
-- [ ] `Lead`, `QualifiedLead` e `Schedule` são nomes de evento aceitos para mensagens de WhatsApp? O exemplo da Meta usa `Purchase`, e `QualifiedLead` só apareceu em documentação de terceiros. Testar com `test_event_code`. O nome recusado vira evento personalizado.
-- [ ] O `source_id` do `referral` é sempre o ID do anúncio, inclusive quando a origem é uma publicação?
-- [ ] O MCMV pode receber eventos de WhatsApp? `GET /{WABA_ID}/dataset` mostra qual conjunto está ligado à WABA. Se o conjunto de mensagens for um só por WABA, os eventos de todos os segmentos vão para ele.
+- [ ] `Lead`, `QualifiedLead` e `Schedule` são nomes de evento aceitos para mensagens de WhatsApp? O exemplo da Meta usa `Purchase`, e `QualifiedLead` só apareceu em documentação de terceiros. Testar com `test_event_code`. O nome recusado vira evento personalizado. O teste grava num conjunto de dados real e precisa do token: não foi feito do ambiente de desenvolvimento.
+- [ ] O `source_id` do `referral` é sempre o ID do anúncio, inclusive quando a origem é uma publicação? Não verificado. O código não depende da resposta: o id que a Meta não reconhece como anúncio fica marcado como buscado, sem produto.
+- [ ] O conjunto "MCMV - CTW" é o que recebe os eventos de WhatsApp do segmento MCMV? `GET /{WABA_ID}/dataset` mostra qual conjunto está ligado à WABA. Se o conjunto de mensagens for um só por WABA, os eventos de todos os segmentos vão para ele. A consulta à conta mostrou que o conjunto existe, mas não a que WABA ele está ligado.
 - [ ] O token da Dataset Quality API, que já existe, serve para ler a qualidade dos eventos. Confirmar que o envio usa o token do system user.
-- [ ] O número de produção do agente está ligado à Página dos anúncios?
+- [ ] O token do system user tem `ads_read`, para a leitura dos anúncios?
+- [ ] O número de WhatsApp ligado à Página dos anúncios é o de produção do agente?
 
 **Fora desta etapa: o lead que não vem do click-to-WhatsApp**
 
@@ -507,32 +511,44 @@ As campanhas de site do Joy Lapa serão encerradas, e as novas são click-to-Wha
 
 **Testes escritos antes**
 
-- [ ] Parser: os nomes do Joy Lapa dão produto, persona e criativo. O sufixo `— Cópia` e os segmentos de objetivo, mês, idade e praça são ignorados. Nome fora do formato, código de produto ou de persona que não existe e persona de outro produto deixam o anúncio sem vínculo, sem erro.
-- [ ] Sincronização: anúncio novo é criado com o vínculo, o anúncio vazio criado por `atribuirAnuncio` é preenchido, e uma segunda rodada não muda nada. O vínculo corrigido à mão não é desfeito.
-- [ ] `source_id` desconhecido enfileira a busca daquele anúncio, e a falha da Meta não impede o turno.
-- [ ] Título e corpo do `referral` gravados na atribuição.
-- [ ] Eventos: a primeira mensagem de uma atribuição grava o Lead, e a segunda não. A visita agendada grava o Schedule, e nenhum evento novo sai como Purchase.
+- [x] Parser: os nomes do Joy Lapa dão produto, persona e criativo. O sufixo `— Cópia` e os segmentos de objetivo, mês, idade e praça são ignorados. Nome fora do formato e código de produto que não existe deixam o anúncio sem vínculo, sem erro. Código de persona que não existe, ou que é de outro produto, vincula só o produto.
+- [x] Sincronização: anúncio novo é criado com o vínculo, o anúncio vazio criado por `atribuirAnuncio` é preenchido, e uma segunda rodada não muda nada. O vínculo corrigido à mão não é desfeito.
+- [x] `source_id` desconhecido enfileira a busca daquele anúncio, e a falha da Meta não impede o turno.
+- [x] Título e corpo do `referral` gravados na atribuição.
+- [x] Eventos: a primeira mensagem de uma atribuição grava o Lead, e a segunda não. A visita agendada grava o Schedule, e nenhum evento novo sai como Purchase.
 - [ ] Envio: campos do evento, conjunto de dados do segmento do produto, `enviado` com a resposta da Meta, repetição em erro, `nao_enviavel` sem `ctwa_clid` e com mais de 7 dias, e o evento já enviado não sai de novo.
 
 **Desenvolvimento**
 
-- [ ] Catálogo: código de anúncio no produto e na persona, no arquivo e no import.
-- [ ] Canal: título e corpo do `referral`.
-- [ ] Adaptador da Marketing API e os dois jobs de sincronização.
-- [ ] Parser da convenção.
-- [ ] DOMAIN: o Lead na primeira mensagem de uma atribuição, e o Schedule no lugar do Purchase no agendamento.
-- [ ] Envio dos três eventos à Conversions API, validado no Events Manager.
-- [ ] Segmento do produto no catálogo, com o conjunto de dados de cada segmento na configuração.
-- [ ] Segredos e configuração: permissões do token, ID da conta de anúncios e ID do conjunto de dados.
-- [ ] Atualizar o schema, o mapa de cada produto e a spec.
+- [x] Catálogo: código de anúncio no produto e na persona, no arquivo e no import. O Joy Lapa tem os dele. O Torre Bela Vista fica sem código até ter campanha.
+- [x] Canal: título e corpo do `referral`.
+- [x] Adaptador da Marketing API e os dois jobs de sincronização. O adaptador foi testado com respostas simuladas: falta a primeira leitura da conta real, com o token do system user.
+- [x] Parser da convenção.
+- [x] DOMAIN: o Lead na primeira mensagem de uma atribuição, e o Schedule no lugar do Purchase no agendamento.
+- [ ] Envio dos três eventos à Conversions API, validado no Events Manager. Espera o teste dos nomes dos eventos e a confirmação do conjunto de dados.
+- [ ] Segmento do produto no catálogo, com o conjunto de dados de cada segmento na configuração. Espera a mesma confirmação.
+- [ ] Segredos e configuração: permissões do token (`ads_read` e `whatsapp_business_manage_events`), ID da conta de anúncios (`META_AD_ACCOUNT_ID`) e ID do conjunto de dados.
+- [x] Atualizar o schema e o mapa do Joy Lapa.
+- [ ] Atualizar a spec com a A41, a A42 e a A43.
+
+**Escolhas da implementação, a confirmar**
+
+- **P1, P2 e P3 do Joy Lapa.** Ficaram em `casal_aluguel`, `jovem_independencia` e `tempo_trajeto`, pela leitura dos nomes dos criativos. "P1 Casal" também serviria a `casal_filho`. A persona do anúncio não define a do lead (A31), mas dá o gancho de abertura quando o anúncio não tem o dele.
+- **Persona que o catálogo não conhece.** O anúncio fica ligado ao produto, sem persona, em vez de ficar sem vínculo: é o produto que dá a origem da conversa e a trava da indicação (A37).
+- **O que a sincronização não sobrescreve.** O que a Meta diz do anúncio entra só onde a linha está em branco, e o produto e a persona só são dados ao anúncio sem produto. O anúncio renomeado na Meta depois da primeira leitura não é relido.
+- **Conversa que chegou antes do vínculo.** Quando o anúncio ganha produto, a conversa que ainda aponta para ele, sem produto ativo e sem origem, ganha os dois. A que já tem produto não é mexida.
+- **Texto do criativo no contexto do agente.** `textoAnuncio` já ia ao contexto do turno e agora é preenchido pela Meta. Nenhuma eval cobre isso: as evals usam os anúncios do arquivo do catálogo.
+- **Anúncio sem vínculo.** Sai num aviso no registro do worker. Não há lista no painel até a etapa 6.
+- **Cadência.** A lista da conta é lida a cada 15 minutos e na subida do worker. A busca de um anúncio tem até 5 tentativas.
+- **Eventos antigos.** Os Purchase que já estão gravados no banco de staging ficam como estão. O Lead usa o horário em que a mensagem foi processada.
 
 **Lacunas resolvidas nesta etapa**
 
 | # | Lacuna | Resolução | Status |
 | --- | --- | --- | --- |
-| A41 | O produto e a persona de cada anúncio entram por cadastro manual (A20), que não acompanha os anúncios que o growth cria. Sem o cadastro, o lead entra sem origem, pela persona padrão, e a trava da indicação (A37) não vale para ele. | Os anúncios são lidos da conta pela Marketing API, e o vínculo com o produto e a persona sai da convenção de nomes do growth. | Adotada. O casamento por código, a origem do gancho e o desenho dos jobs estão a confirmar |
+| A41 | O produto e a persona de cada anúncio entram por cadastro manual (A20), que não acompanha os anúncios que o growth cria. Sem o cadastro, o lead entra sem origem, pela persona padrão, e a trava da indicação (A37) não vale para ele. | Os anúncios são lidos da conta pela Marketing API, e o vínculo com o produto e a persona sai da convenção de nomes do growth. | Implementada, sem a leitura da conta real. As escolhas estão em "Escolhas da implementação, a confirmar" |
 | A42 | O plano deixava os eventos em EventosMeta como pendentes até a etapa 6. A Meta recusa evento com mais de 7 dias, então o que ficasse pendente por mais tempo se perderia. | O envio entra antes das campanhas, e o evento com mais de 7 dias é marcado `nao_enviavel`. | Adotada |
-| A43 | O Purchase é gravado quando a visita é agendada. Visita não é compra: o evento pede um valor que ninguém sabe dar (decisão 2), a venda do imóvel acontece muito depois do prazo de 7 dias, e o funil que o growth mede termina em Lead. | Os eventos passam a ser Lead na primeira mensagem, QualifiedLead na qualificação e Schedule na visita agendada, sem valor. A decisão 2 deixa de travar o envio. | Adotada. Os nomes dependem do teste na Meta |
+| A43 | O Purchase é gravado quando a visita é agendada. Visita não é compra: o evento pede um valor que ninguém sabe dar (decisão 2), a venda do imóvel acontece muito depois do prazo de 7 dias, e o funil que o growth mede termina em Lead. | Os eventos passam a ser Lead na primeira mensagem, QualifiedLead na qualificação e Schedule na visita agendada, sem valor. A decisão 2 deixa de travar o envio. | Os eventos são gravados com os nomes novos. O envio e o teste dos nomes na Meta estão em aberto |
 | C13 | As campanhas atuais do Joy Lapa são "Leads Site": os 8 conjuntos de anúncios otimizam para o Lead do Pixel, no site. O lead não traz `referral`, e não há como ligar a conversa ao anúncio nem enviar os eventos dele. | O growth cria campanhas click-to-WhatsApp para os produtos atendidos pelo agente, e as de site são encerradas. O código no texto e o pré-registro pelo site ficam descartados. | A pedir ao growth |
 
 ## Etapa 4 — WhatsApp real, mídia e Agendador
