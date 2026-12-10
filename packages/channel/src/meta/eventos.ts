@@ -1,7 +1,11 @@
-// Envio de um evento de mensagens à Conversions API (A42, A43). Um evento por requisição: a Meta
-// recusa a requisição inteira quando um evento dela é inválido. O formato é o que ela aceitou no
-// teste com um clique real: origem business_messaging, canal whatsapp, o ID da WABA e o ctwa_clid.
-import type { EnvioEventosMeta, ResultadoEnvioEventoMeta } from '@thrust/domain';
+// Envio de um evento à Conversions API (A42, A43, A44). Um evento por requisição: a Meta recusa a
+// requisição inteira quando um evento dela é inválido.
+// - De mensagens: o formato que a Meta aceitou no teste com um clique real, com a origem
+//   business_messaging, o canal whatsapp, o ID da WABA e o ctwa_clid.
+// - Offline: a origem physical_store, que a documentação pede para evento offline, e o telefone do
+//   lead em SHA-256. Este formato ainda não foi testado na Meta.
+import { createHash } from 'node:crypto';
+import type { EnvioEventosMeta, EventoMetaParaEnvio, ResultadoEnvioEventoMeta } from '@thrust/domain';
 import { TIMEOUT_ENVIO_MS, VERSAO_GRAPH_API } from '../whatsapp/canal.ts';
 
 export type OpcoesEnvioEventosMeta = {
@@ -33,9 +37,7 @@ export function criarEnvioEventosMeta(opcoes: OpcoesEnvioEventosMeta): EnvioEven
               {
                 event_name: evento.eventName,
                 event_time: Math.floor(evento.eventTime.getTime() / 1000),
-                action_source: 'business_messaging',
-                messaging_channel: 'whatsapp',
-                user_data: { whatsapp_business_account_id: evento.wabaId, ctwa_clid: evento.ctwaClid },
+                ...origemEIdentificacao(evento),
               },
             ],
           }),
@@ -52,5 +54,22 @@ export function criarEnvioEventosMeta(opcoes: OpcoesEnvioEventosMeta): EnvioEven
       const passageiro = transitorio || resposta.status >= 500 || resposta.status === 429;
       return { status: passageiro ? 'passageiro' : 'recusado', resposta: corpo };
     },
+  };
+}
+
+/** A Meta pede o telefone só com dígitos, com o código do país e sem zeros à esquerda, antes do hash. */
+function telefoneEmHash(telefone: string): string {
+  const digitos = telefone.replace(/\D/g, '').replace(/^0+/, '');
+  return createHash('sha256').update(digitos).digest('hex');
+}
+
+function origemEIdentificacao(evento: EventoMetaParaEnvio): Record<string, unknown> {
+  if (evento.destino === 'offline') {
+    return { action_source: 'physical_store', user_data: { ph: [telefoneEmHash(evento.telefone)] } };
+  }
+  return {
+    action_source: 'business_messaging',
+    messaging_channel: 'whatsapp',
+    user_data: { whatsapp_business_account_id: evento.wabaId, ctwa_clid: evento.ctwaClid },
   };
 }
