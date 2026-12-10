@@ -14,6 +14,8 @@ import { chromium, type Browser, type Page } from 'playwright';
 import {
   criarDb,
   criarPool,
+  CTX_SISTEMA,
+  marcarIndicacaoPendente,
   pegarTurnPendente,
   relogioDoSistema,
   semearAdmin,
@@ -167,4 +169,35 @@ test('o handoff aparece no topo do CHAT, a equipe responde e devolve ao agente',
     { tipo: 'resposta_humana', userId: adminId },
     { tipo: 'conversa_devolvida', userId: adminId },
   ]);
+});
+
+test('o lead marcado para indicação aparece na aba Leads, e abrir a conversa marca o aviso como visto (A37)', async () => {
+  // O Paulo chegou sem anúncio de produto, e a busca do agente não achou o que indicar: o DOMAIN
+  // grava o aviso pela mesma função que a busca chama.
+  const paulo = await conversaDoLead(db.pool, TELEFONE_OUTRO);
+  await db
+    .cliente(CTX_SISTEMA)
+    .$transaction((tx) =>
+      marcarIndicacaoPendente(tx, { conversaId: paulo.id, leadId: paulo.leadId }, relogioDoSistema),
+    );
+
+  await pagina.goto(`${BASE}/atendimento/leads`, { waitUntil: 'networkidle' });
+  const abaLeads = pagina.getByRole('navigation', { name: 'Atendimento' }).getByRole('link', { name: /Leads/ });
+  await abaLeads.getByLabel('1 aviso não visto').waitFor();
+  const lista = pagina.getByRole('region', { name: 'Para indicação' });
+  const linha = lista.locator('li');
+  assert.equal(await linha.count(), 1);
+  assert.match(await linha.innerText(), /Paulo[\s\S]*Nenhum produto serviu[\s\S]*Chegou sem anúncio de produto/);
+
+  await linha.getByRole('link', { name: 'Abrir conversa' }).click();
+  await pagina.waitForURL(`${BASE}/atendimento/conversas/${paulo.id}`);
+  await pagina.getByRole('region', { name: 'Conversa' }).getByText('qual o valor do condomínio?').waitFor();
+  await abaLeads.getByLabel('1 aviso não visto').waitFor({ state: 'detached' });
+  const aviso = (
+    await db.pool.query(`SELECT "vistaEm", "vistaPor" FROM "Notificacoes" WHERE tipo = 'indicacao_pendente'`)
+  ).rows[0];
+  assert.ok(aviso.vistaEm);
+  assert.equal(aviso.vistaPor, adminId);
+  // A conversa continua com o agente: marcar para indicação não é handoff.
+  assert.equal(paulo.status, 'ativa');
 });
