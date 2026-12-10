@@ -15,11 +15,12 @@ const T0 = new Date('2026-12-01T12:00:00Z');
 let relogio: ReturnType<typeof relogioFixo>;
 let conversaId: string;
 let produtoId: string;
+let tenantId: string;
 
 before(recriarBanco);
 beforeEach(async () => {
   await limparTabelas(pool);
-  ({ produtoId } = await criarCanal(pool));
+  ({ produtoId, tenantId } = await criarCanal(pool));
   relogio = relogioFixo(T0);
   await leadEscreve();
 });
@@ -151,4 +152,96 @@ test('com um Turn pendente na conversa, o nudge espera e não conta (A2)', async
   await rodar();
   assert.equal(await nudges(), 0);
   assert.equal((await conversa()).nudgesEnviados, 0);
+});
+
+// Nudge com visita marcada (A38): vale o produto ativo da conversa.
+const produtoAtivo = (id: string | null) =>
+  pool.query(`UPDATE "Conversas" SET "produtoAtivoId" = $2 WHERE id = $1`, [conversaId, id]);
+async function outroProduto(): Promise<string> {
+  const { rows } = await pool.query(
+    `INSERT INTO "Produtos" (id, "tenantId", nome, status, "financiamentosAceitos", "regioesAtendidas", "updatedAt")
+     VALUES (gen_random_uuid(), $1, 'Residencial Outro', 'ativo', '{}', '{}', now()) RETURNING id`,
+    [tenantId],
+  );
+  return rows[0].id;
+}
+async function marcarVisita(noProduto: string): Promise<string> {
+  const { leadId } = await conversa();
+  const { rows } = await pool.query(
+    `INSERT INTO "Visitas" (id, "leadId", "produtoId", "conversaId", "dataHora", "updatedAt")
+     VALUES (gen_random_uuid(), $1, $2, $3, $4, now()) RETURNING id`,
+    [leadId, noProduto, conversaId, new Date(T0.getTime() + 48 * HORA)],
+  );
+  return rows[0].id;
+}
+const statusDaVisita = (id: string, status: string) =>
+  pool.query(`UPDATE "Visitas" SET status = $2::"StatusVisita" WHERE id = $1`, [id, status]);
+
+test('com visita agendada no produto ativo da conversa, nenhum nudge sai nem conta (A38)', async () => {
+  await produtoAtivo(produtoId);
+  await marcarVisita(produtoId);
+  for (let n = 1; n <= 3; n++) {
+    relogio.avancar(2 * HORA);
+    await rodar();
+    assert.equal(await nudges(), 0, `tentativa ${n}`);
+  }
+  const c = await conversa();
+  assert.deepEqual([c.nudgesEnviados, c.dataUltimoNudge], [0, null]);
+});
+
+test('a visita remarcada continua bloqueando o nudge (A38)', async () => {
+  await produtoAtivo(produtoId);
+  const visitaId = await marcarVisita(produtoId);
+  await pool.query(`UPDATE "Visitas" SET "dataHora" = $2 WHERE id = $1`, [
+    visitaId,
+    new Date(T0.getTime() + 72 * HORA),
+  ]);
+  relogio.avancar(2 * HORA);
+  await rodar();
+  assert.equal(await nudges(), 0);
+});
+
+test('com a visita em outro produto, ou com a conversa sem produto ativo, o nudge sai (A38)', async () => {
+  // A conversa passou do produto da visita para outro.
+  await marcarVisita(produtoId);
+  await produtoAtivo(await outroProduto());
+  relogio.avancar(2 * HORA);
+  await rodar();
+  assert.equal(await nudges(), 1);
+
+  // Sem produto ativo, a visita não bloqueia.
+  await produtoAtivo(null);
+  relogio.avancar(2 * HORA);
+  await encerrarTurns();
+  await rodar();
+  assert.equal(await nudges(), 2);
+});
+
+for (const status of ['realizada', 'nao_compareceu', 'cancelada', 'sem_resultado']) {
+  test(`o nudge volta quando a visita sai de agendada: ${status} (A38)`, async () => {
+    await produtoAtivo(produtoId);
+    const visitaId = await marcarVisita(produtoId);
+    relogio.avancar(2 * HORA);
+    await rodar();
+    assert.equal(await nudges(), 0);
+
+    await statusDaVisita(visitaId, status);
+    await rodar();
+    assert.equal(await nudges(), 1);
+  });
+}
+
+test('a visita de outro lead no mesmo produto não bloqueia o nudge (A38)', async () => {
+  await produtoAtivo(produtoId);
+  const { rows } = await pool.query(
+    `INSERT INTO "Leads" (id, telefone, "updatedAt") VALUES (gen_random_uuid(), '5511900000000', now()) RETURNING id`,
+  );
+  await pool.query(
+    `INSERT INTO "Visitas" (id, "leadId", "produtoId", "conversaId", "dataHora", "updatedAt")
+     VALUES (gen_random_uuid(), $1, $2, $3, $4, now())`,
+    [rows[0].id, produtoId, conversaId, new Date(T0.getTime() + 48 * HORA)],
+  );
+  relogio.avancar(2 * HORA);
+  await rodar();
+  assert.equal(await nudges(), 1);
 });
