@@ -16,3 +16,11 @@ test('a sincronização de templates roda a cada 5 minutos, sem repetir a tentat
   // A mesma chave da subida do worker: uma execução toma o lugar da outra, sem acumular job que falhou.
   assert.equal(item.options.jobKey, 'sincronizarTemplates');
 });
+
+test('a sincronização dos anúncios roda a cada 15 minutos, sem repetir a tentativa que falhou', () => {
+  const item = parseCrontab(CRONTAB).find((i) => i.task === 'sincronizarAnuncios');
+  assert.ok(item);
+  assert.ok(CRONTAB.split('\n').some((linha) => linha.startsWith('*/15 * * * * sincronizarAnuncios')));
+  assert.equal(item.options.maxAttempts, 1);
+  assert.equal(item.options.jobKey, 'sincronizarAnuncios');
+});

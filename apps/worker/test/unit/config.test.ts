@@ -122,3 +122,9 @@ test('o e-mail só é simulado com pedido explícito, e nunca em produção nem 
   assert.throws(() => lerConfig({ ...BASE, ...EMAIL, EMAIL_SIMULADO: 'true' }), /EMAIL_SIMULADO/);
   assert.equal(lerConfig({ ...BASE, ...EMAIL }).emailSimulado, false);
 });
+
+test('a conta de anúncios é opcional e exige a configuração da Meta (A41)', () => {
+  assert.equal(lerConfig({ ...BASE, ...META }).contaAnuncios, null);
+  assert.equal(lerConfig({ ...BASE, ...META, META_AD_ACCOUNT_ID: '123' }).contaAnuncios, '123');
+  assert.throws(() => lerConfig({ ...BASE, META_AD_ACCOUNT_ID: '123' }), /META_AD_ACCOUNT_ID/);
+});
