@@ -46,10 +46,10 @@ test('um evento por atribuição e tipo: o segundo não é gravado', async () =>
   const atribuicaoId = await atribuir('clid-1');
   assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'QualifiedLead', relogio)), true);
   assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'QualifiedLead', relogio)), false);
-  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'Purchase', relogio)), true);
+  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'Schedule', relogio)), true);
   assert.deepEqual(await eventos(), [
     { atribuicaoId, eventName: 'QualifiedLead', eventId: `${atribuicaoId}:QualifiedLead`, status: 'pendente' },
-    { atribuicaoId, eventName: 'Purchase', eventId: `${atribuicaoId}:Purchase`, status: 'pendente' },
+    { atribuicaoId, eventName: 'Schedule', eventId: `${atribuicaoId}:Schedule`, status: 'pendente' },
   ]);
 });
 

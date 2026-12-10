@@ -62,6 +62,31 @@ test('o título e o corpo do referral ficam na atribuição, e o referral sem el
   );
 });
 
+test('a primeira mensagem de uma atribuição grava o Lead; a mensagem seguinte, sem referral, não grava outro', async () => {
+  const eventos = async () =>
+    (
+      await pool.query(
+        `SELECT e."eventName", e.status, e."eventTime", a."sourceId"
+           FROM "EventosMeta" e JOIN "AtribuicoesAnuncio" a ON a.id = e."atribuicaoId" ORDER BY e."createdAt"`,
+      )
+    ).rows;
+  await receberTexto(db, relogio, 'vi o anúncio', { referral: { sourceId: 'ad-1', ctwaClid: 'clid-1' } });
+  relogio.avancar(60_000);
+  await receberTexto(db, relogio, 'ainda tem unidade?');
+  assert.deepEqual(await eventos(), [{ eventName: 'Lead', status: 'pendente', eventTime: T0, sourceId: 'ad-1' }]);
+
+  // Outro anúncio é outra atribuição, com o Lead dela. Sem ctwa_clid, o evento não é enviável.
+  relogio.avancar(60_000);
+  await receberTexto(db, relogio, 'vi outro', { referral: { sourceId: 'ad-2' } });
+  assert.deepEqual(
+    (await eventos()).map((e) => [e.eventName, e.status, e.sourceId]),
+    [
+      ['Lead', 'pendente', 'ad-1'],
+      ['Lead', 'nao_enviavel', 'ad-2'],
+    ],
+  );
+});
+
 test('anúncio desconhecido nasce sem produto, e a conversa fica sem produto ativo', async () => {
   await receberTexto(db, relogio, 'oi', { referral: { sourceId: 'ad-novo' } });
   const { rows } = await pool.query(`SELECT "sourceId", "produtoId" FROM "AnunciosMeta"`);
