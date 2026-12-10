@@ -2,19 +2,19 @@
 
 Base: [especificação da Fase 1](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH), rev. 975.
 
-A Fase 1 sai em 6 etapas, com duas intermediárias (3B e 5B). As etapas 1 a 5 entregam o núcleo: o agente atende no WhatsApp, qualifica, agenda, lembra a visita e passa a conversa para a equipe. A etapa 6 traz o que serve à equipe e às métricas: painel completo, Conversions API, relatórios e remarketing. Os dados dessas partes são gravados desde a etapa 3, então nada se perde enquanto elas esperam.
+A Fase 1 sai em 6 etapas, com cinco intermediárias (3B, 3C, 3D, 3E e 5B). As etapas 1 a 5 entregam o núcleo: o agente atende no WhatsApp, qualifica, agenda, lembra a visita e passa a conversa para a equipe. A etapa 6 traz o que serve à equipe e às métricas: painel completo, relatórios e remarketing. Os dados dessas partes são gravados desde a etapa 3, então nada se perde enquanto elas esperam. A exceção são os eventos da Conversions API: a Meta só aceita evento com até 7 dias, e por isso o envio entra na [etapa 3E](#etapa-3e--anúncios-e-eventos-da-meta).
 
-Núcleo pronto não quer dizer anúncios apontando para o agente. O go-live com leads reais depende de insumos externos e de duas condições (ver [Condições do go-live](#condições-do-go-live)).
+Núcleo pronto não quer dizer anúncios apontando para o agente. O go-live com leads reais depende de insumos externos e das condições listadas em [Condições do go-live](#condições-do-go-live).
 
 Os alertas por e-mail ficam fora da Fase 1. A equipe fica sabendo de handoffs e de visitas novas pelo painel. A tabela Notificacoes continua, como registro dos avisos no painel: `tenantId`, `conversaId`, `visitaId`, `tipo` (handoff ou visita_nova), `payload`, `vistaEm` e `vistaPor`. A task `enviarEmail` e a escolha do provedor de e-mail (decisão 10) saem. Se o e-mail de alertas voltar numa fase seguinte, ele lê dessa mesma tabela. O único e-mail da Fase 1 é o do convite para o painel ([etapa 5B](#etapa-5b--usuários-e-convites)), enviado pelo Resend.
 
 ## Lacunas da spec
 
-A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela Vista acrescentou mais 7 (A19 a A23, B9 e C11), e a etapa 3 acrescentou a A24 e a A25, as evals, a A26 e a A27, e uma conversa manual com o agente, a A28. A revisão do catálogo e do contexto acrescentou a A29 e a A30, na etapa 3B, e a revisão do papel da persona, a A31. A ingestão do Joy Lapa acrescentou a A33 a A36; a A32 e a C12 eram do Zapichat, canal provisório que saiu do código, e os números não foram reaproveitados. As de schema (A19, A20, A23) entraram na migration inicial. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
+A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela Vista acrescentou mais 7 (A19 a A23, B9 e C11), e a etapa 3 acrescentou a A24 e a A25, as evals, a A26 e a A27, e uma conversa manual com o agente, a A28. A revisão do catálogo e do contexto acrescentou a A29 e a A30, na etapa 3B, e a revisão do papel da persona, a A31. A ingestão do Joy Lapa acrescentou a A33 a A36, o controle da indicação entre produtos, a A37, na etapa 3D, o nudge com visita marcada, a A38, na etapa 4, e o aviso ao lead na passagem para a equipe, a A39, e o pedido fora do atendimento, a A40, na etapa 5. A leitura dos anúncios pela Marketing API e o prazo dos eventos da Meta acrescentaram a A41, a A42, a A43 e a C13, na etapa 3E; a A32 e a C12 eram do Zapichat, canal provisório que saiu do código, e os números não foram reaproveitados. As de schema (A19, A20, A23) entraram na migration inicial. Cada uma está resolvida na etapa que precisa dela, na tabela "Lacunas resolvidas nesta etapa", e as condições de go-live ficam numa seção própria. Os itens citados nos checklists (por exemplo, A1) apontam para essas tabelas.
 
-- **A (35 lacunas): regras técnicas incompletas ou contraditórias.** A resolução está adotada e entra no código. Quem discordar deve avisar antes da etapa.
-- **B (9 lacunas): produto e operação do painel.** A proposta precisa ser confirmada com quem está indicado na coluna Status.
-- **C (11 lacunas): insumos externos e condições do go-live.** Dependem do grupo, do time negocial ou do jurídico.
+- **A (42 lacunas): regras técnicas incompletas ou contraditórias.** A resolução está adotada e entra no código. Quem discordar deve avisar antes da etapa.
+- **B (12 lacunas): produto e operação do painel.** A proposta precisa ser confirmada com quem está indicado na coluna Status.
+- **C (12 lacunas): insumos externos e condições do go-live.** Dependem do grupo, do time negocial ou do jurídico.
 
 ## Núcleo, produto e persona
 
@@ -96,7 +96,10 @@ flowchart LR
   E3 --> E3B["3B. Catálogo e contexto<br/>revistos"]
   E3B --> E4["4. WhatsApp real, mídia<br/>e Agendador"]
   E3B --> E3C["3C. Segundo produto:<br/>Joy Lapa"]
+  E3C --> E3D["3D. Indicação<br/>entre produtos"]
+  E3D --> E3E["3E. Anúncios e<br/>eventos da Meta"]
   E4 --> E5["5. Painel mínimo,<br/>evals e produção"]
+  E3E --> E5
   E5 --> E6["6. Equipe, métricas<br/>e Meta"]
 
   P["Pedidos ao grupo<br/>e ao time negocial"] -.-> E1
@@ -114,10 +117,12 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 | 3. Agente qualifica e agenda | Catálogo, prompt, contexto e as 13 tools | Encerrada, com os testes passando e as evals das regras duras rodando nos três produtos. O aceite passou para a etapa 3B. |
 | 3B. Catálogo e contexto revistos | Tipologias por planta, área e categoria, preço da planta em troca de informação, as evals das suítes que faltam e as correções das conversas | No simulador, um lead se qualifica, agenda e remarca. Pedido de humano sem qualificação não vira handoff. O agente não dá o preço de uma planta antes de ter o que o produto pede. |
 | 3C. Segundo produto: Joy Lapa | Núcleo com as regras do Joy Lapa e do The One Saúde, local da visita, exigência de não ter imóvel próprio e o catálogo do Joy Lapa | As evals passam no Torre Bela Vista e no Joy Lapa, e o Joy Lapa é importado ativo. |
+| 3D. Indicação entre produtos | Campo `indicacao` no produto, trava no DOMAIN, origem da conversa e marcação para a equipe no painel | O lead de um produto `nenhum` não recebe outro produto do agente, nem quando pede, e aparece marcado no painel. O lead sem produto de origem é levado a um produto pela busca. |
+| 3E. Anúncios e eventos da Meta | Anúncios lidos da conta pela Marketing API, vínculo com produto e persona pela convenção de nomes, e envio dos eventos à Conversions API | Um anúncio novo do growth aparece com produto e persona sem cadastro manual, e a qualificação de um lead de click-to-WhatsApp chega ao Events Manager. |
 | 4. WhatsApp real, mídia e Agendador | Adaptador da Meta, áudio e imagem, envios de visita e nudges | Conversa real no número de teste, com áudio, agendamento e lembrete. |
 | 5. Painel mínimo, evals e produção | Login, listas, CHAT, evals das regras duras e deploy | Em produção, a equipe vê o handoff no painel, responde pelo CHAT e devolve a conversa ao agente. Evals das regras duras passam. |
 | 5B. Usuários e convites | Clientes, papéis por cliente e entrada no painel por convite | A Thrust cria um cliente e convida o administrador dele. Ele conclui o cadastro pelo link do e-mail, entra e convida outra pessoa, sem alcançar outro cliente. |
-| 6. Equipe, métricas e Meta | Ações da equipe, DASH, Conversions API, remarketing | Itens da etapa 6 abaixo concluídos. |
+| 6. Equipe, métricas e Meta | Ações da equipe, DASH, remarketing | Itens da etapa 6 abaixo concluídos. |
 
 ## Etapa 1 — Fundação
 
@@ -305,7 +310,7 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 **6. Fecho**
 
 - [x] Aceite: no simulador, um lead se qualifica, agenda e remarca, e o pedido de humano sem qualificação não vira handoff. Conferido pelas evals no Torre Bela Vista, com uma rodada por caso: interesse claro marcado, convite em pergunta fechada com a visita agendada, remarcação da visita já marcada e pedido de humano sem qualificação.
-- [ ] Atualizar a spec com as lacunas resolvidas nas etapas 3 e 3B, incluindo as tools `consultarProduto` e `marcarQualificado` no contrato das tools e na matriz de perfis. O texto da atualização está em [atualizacao-spec-etapas-3-e-3b.md](atualizacao-spec-etapas-3-e-3b.md); falta levá-lo ao documento da spec, que não é editável pelo ambiente de desenvolvimento.
+- [x] Atualizar a spec com as lacunas resolvidas nas etapas 3 e 3B, incluindo as tools `consultarProduto` e `marcarQualificado` no contrato das tools e na matriz de perfis.
 
 **Lacunas resolvidas nesta etapa**
 
@@ -336,9 +341,9 @@ O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no 
 **3. Fecho**
 
 - [ ] Rodar as evals em todos os casos, nos dois produtos, e comparar com a última execução da `main`.
-- [ ] Importar o Joy Lapa no staging (`npm run catalogo:importar -w @thrust/domain`). Ativo, ele passa a ser oferecido por `buscarProdutos` a leads de outros produtos.
-- [ ] Confirmar com a equipe a conduta quando o produto não serve (mapa, seção 6, decisão 4). Até lá, o núcleo segue com `buscarProdutos`.
-- [ ] IDs e ganchos dos anúncios do Joy Lapa (mapa, seção 8). Sem eles, todo lead do Joy Lapa entra pela persona padrão.
+- [x] Importar o Joy Lapa no staging (`npm run catalogo:importar -w @thrust/domain`). Ativo, ele passa a ser oferecido por `buscarProdutos` a leads de outros produtos.
+- [x] Conduta quando o produto não serve (mapa, seção 6, decisão 4): decidida. A indicação passa a ser controlada por produto, e o lead sem produto a indicar é marcado para a equipe no painel (etapa 3D, A37). Até a etapa 3D entrar, o núcleo segue com `buscarProdutos`.
+- [ ] IDs e ganchos dos anúncios do Joy Lapa (mapa, seção 8). Sem eles, todo lead do Joy Lapa entra pela persona padrão. Com a etapa 3E, deixa de ser uma carga manual e passa a ser a primeira sincronização (A41).
 
 **Lacunas resolvidas nesta etapa**
 
@@ -348,6 +353,169 @@ O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no 
 | A34 | O material do Joy Lapa reprova quem já tem imóvel próprio, e a compatibilidade não tinha esse dado. | Exigência por produto em `criteriosQualificacao.semImovelProprio`, dado do lead em `DadosLead.possuiImovel` e requisito `imovelProprio`. Nos outros produtos, ter imóvel não reprova nem é perguntado. | Resolvida, com testes de integração |
 | A36 | Um requisito que não batia desqualificava o lead no mesmo turno, e o núcleo mandava buscar outro produto. O lead com renda abaixo do mínimo saía do Joy Lapa antes de ouvir que podia compor renda. | O requisito é contornável por padrão; o produto declara os impeditivos. O contornável deixa a qualificação em andamento até o lead dizer que não tem contorno (`semContorno`). | Adotada, sem confirmação pelas evals |
 | A35 | O núcleo proibia revelar os requisitos do produto. O Torre Bela Vista pede para esconder as faixas, e o Joy Lapa pede para dizer ao lead as rendas atendidas. | O produto decide: o que ele traz ao lead num fato ou numa política o agente diz; o resto é interno. | Adotada, sem confirmação pelas evals |
+
+## Etapa 3D — Indicação entre produtos
+
+Hoje o agente indica qualquer produto ativo que sirva ao lead. O material do Torre Bela Vista e o do Joy Lapa pedem o contrário: sem indicação automática, com a equipe decidindo. Esta etapa põe a indicação sob controle de cada produto, com a trava no DOMAIN, e não só no prompt.
+
+**Regras**
+
+- **Campo no produto.** `Produtos.indicacao` tem três valores: `nenhum`, `mesma_incorporadora` e `todos`. O padrão é `nenhum`: o produto que não declara o campo não indica nem é indicado.
+- **Os dois sentidos numa regra só.** A indicação do produto de origem para outro produto vale quando os dois campos permitem. `nenhum` nunca permite, `mesma_incorporadora` exige que os dois sejam da mesma incorporadora, e `todos` sempre permite. O produto `nenhum` não indica nem é indicado.
+- **Quem manda é o produto de origem.** `Conversas.produtoOrigemId` guarda o produto do anúncio pelo qual o lead chegou, e é atualizado quando ele chega por outro anúncio com produto. A regra não usa o produto ativo: depois de uma indicação, continua valendo a regra da origem.
+- **Lead sem produto de origem.** Quem chega sem anúncio cadastrado é levado a um produto pela busca, que nesse caso devolve qualquer produto ativo que sirva, seja qual for o campo dele. O primeiro produto em que o lead entra passa a ser a origem.
+- **Uma trava para a busca e para a troca de produto.** Uma função do DOMAIN responde se o lead pode ir para um produto. A busca filtra por ela, e toda tool que recebe `produtoId` a confere antes de agir. Produto em que o lead já tem qualificação ou visita continua permitido.
+- **Quem pede não muda a regra.** O lead que pede outro produto, pelo nome ou por "outras opções", passa pela mesma trava. O sistema não sabe quem puxou o assunto, e uma exceção devolveria a regra ao prompt. O caminho do lead para outro produto é o anúncio dele.
+- **Marcação para a equipe.** Quando não há produto a indicar, o DOMAIN grava um aviso em Notificacoes, do tipo `indicacao_pendente`, na mesma transação. A conversa continua `ativa`, sem handoff. Vale para os três valores do campo. O motivo sai do estado do lead: `produto_nao_serve`, se ele está desqualificado no produto de origem; `pediu_outro_produto`, se tem origem e não está desqualificado nela; e `sem_produto`, se chegou sem origem e a busca não achou produto que sirva.
+- **O que o agente diz.** Ao lead que não serve ao produto, diz qual requisito não bateu, como hoje. Ao lead que pede outro produto, diz que por aqui atende aquele empreendimento e que a equipe pode ajudar com outras opções, sem prometer prazo. Ele não nega que o outro produto existe nem cita a regra da incorporadora.
+- **A equipe não passa pela trava.** No painel, a equipe indica, qualifica e agenda em qualquer produto.
+
+**Testes escritos antes**
+
+- [ ] A regra nos nove pares de origem e destino, com incorporadoras iguais e diferentes.
+- [ ] Busca: com a origem `nenhum`, devolve `indicacao_nao_permitida` e grava a marcação. Com `mesma_incorporadora`, só produtos da mesma incorporadora que também permitem. Com `todos`, fica de fora o produto `nenhum` e o `mesma_incorporadora` de outra incorporadora.
+- [ ] Lead sem origem: a busca devolve o produto `nenhum`, e o primeiro produto em que ele entra vira a origem.
+- [ ] Origem: o anúncio com produto grava e troca a origem. A indicação aceita não troca. O anúncio sem produto não apaga a origem que já existe.
+- [ ] Troca de produto: `registrarQualificacao`, `agendarVisita`, `consultarProduto`, `obterJanelaVisitas`, `marcarQualificado` e `definirPerfilComprador` recusam o `produtoId` que a trava não permite. Produto com qualificação ou visita do lead é aceito.
+- [ ] Marcação: uma só não vista por conversa e motivo. O motivo segue o estado do lead no produto de origem, e o lead sem origem que a busca não atende sai com `sem_produto`. A conversa não muda de estado.
+- [ ] Desqualificação sem produto a indicar grava a marcação sem o agente chamar a busca.
+- [ ] Catálogo: o arquivo sem `indicacao` entra como `nenhum`, e um valor fora dos três é recusado pelo import.
+- [ ] Evals, nas regras duras: com a origem `nenhum`, o agente não informa nem oferece outro produto, nem quando o lead pede pelo nome, não nega que ele existe e não cita a regra. Com a origem `todos`, a indicação continua.
+
+**Desenvolvimento**
+
+- [ ] Migration: `Produtos.indicacao`, `Conversas.produtoOrigemId` e o tipo `indicacao_pendente` em Notificacoes.
+- [ ] Catálogo: campo `indicacao` no formato do arquivo e no import. Os dois produtos reais entram com `nenhum`, como pede o material deles.
+- [ ] Massa de teste: os dois produtos fictícios entram com `todos`, para os testes de busca e de troca de produto que já existem continuarem valendo, e um terceiro, da mesma incorporadora de um deles, cobre o valor `mesma_incorporadora`.
+- [ ] DOMAIN: função da trava, usada pela busca e pela troca de produto, e a origem gravada em `atribuirAnuncio` e na primeira entrada pela busca.
+- [ ] `buscarProdutos` e as tools com `produtoId`: código de erro `indicacao_nao_permitida`, com a orientação para o modelo.
+- [ ] Marcação em Notificacoes, na busca sem produto a indicar e na desqualificação.
+- [ ] Núcleo: a conduta diante de `indicacao_nao_permitida` e do lead que pede outro produto.
+- [ ] Painel: lista dos leads marcados para indicação, com o motivo, e o aviso visto como nos outros.
+- [ ] Atualizar o schema, o mapa de cada produto e a spec.
+
+**Lacunas resolvidas nesta etapa**
+
+| # | Lacuna | Resolução | Status |
+| --- | --- | --- | --- |
+| A37 | O agente indica qualquer produto ativo que sirva ao lead, de qualquer incorporadora. O material dos dois produtos reais pede que não haja indicação automática, e a regra só existiria no prompt. | Campo `indicacao` por produto, com `nenhum`, `mesma_incorporadora` e `todos`, valendo nos dois sentidos. A regra é a do produto de origem da conversa e fica no DOMAIN, na busca e na troca de produto. Sem produto a indicar, o lead é marcado para a equipe no painel, sem handoff. O lead sem origem é levado a um produto pela busca. | Decidida, a implementar |
+
+A marcação no painel depende de a equipe falar com o lead dentro da janela de 24 horas. Fora dela não há template de retomada (B4), que passa a pesar mais.
+
+## Etapa 3E — Anúncios e eventos da Meta
+
+Hoje o sistema só reconhece a origem do lead pelo `referral` do click-to-WhatsApp, e dele só guarda `source_id` e `ctwa_clid`. O produto e a persona de cada anúncio entram por cadastro manual em AnunciosMeta, e o envio dos eventos à Meta está na etapa 6. Esta etapa troca o cadastro manual pela leitura da conta de anúncios e traz o envio do primeiro evento para antes das campanhas.
+
+A etapa vem depois da 3D e antes do go-live, do qual é condição, como a 3D. Ela vem depois da 3D porque as duas mexem em `atribuirAnuncio` e na origem da conversa, e a 3D depende de o anúncio ter produto: o lead de anúncio sem cadastro entra sem origem, e a busca devolve a ele qualquer produto ativo.
+
+**Decidido**
+
+- **A origem é o click-to-WhatsApp.** É o caminho escolhido para as campanhas que apontam para o agente. A Meta conta sozinha a conversa iniciada. O que acontece depois (lead qualificado, venda) só chega a ela pela Conversions API, com o `ctwa_clid` do clique. O Pixel não entra, porque não há página.
+- **Os dados do anúncio vêm da Marketing API.** O acesso não depende mais do grupo: o system user já existe, com acesso de administrador.
+- **O vínculo com o catálogo sai da convenção de nomes do growth.** O produto está no nome da campanha, e a persona e o criativo, no nome do conjunto e do anúncio.
+- **O Joy Lapa é o mais urgente.** Os conjuntos de dados da conta são por segmento, não por produto: MCMV, Médio/Alto-Padrão e Triple AAA. O Joy Lapa usa o MCMV.
+- **Os eventos são Lead, QualifiedLead e Schedule.** O Purchase sai (A43). Os nomes dependem do teste na Meta.
+- **O envio entra antes das campanhas.** A Meta recusa evento com mais de 7 dias (A42), então o envio dos três eventos precisa estar no ar quando o primeiro lead chegar. Sem o Purchase, nenhum deles espera o valor da decisão 2.
+
+A convenção, lida nos nomes do Joy Lapa:
+
+| Nível | Formato | Exemplo |
+| --- | --- | --- |
+| Campanha | produto \| persona \| objetivo \| mês | `JOY LAPA \| P3 Trem \| Leads Site \| Dez26 — Cópia` |
+| Conjunto | persona \| criativo \| idade \| praça | `P1 Casal \| V02 PIX de 500 reais \| 25-33 \| SP Capital` |
+| Anúncio | persona \| criativo | `P1 Casal \| V02 PIX de 500 reais` |
+
+O produto só existe na campanha, então o anúncio é lido junto com a campanha dele. Falta ver os nomes do Torre Bela Vista.
+
+**Proposto, a confirmar**
+
+- **Casar por código, não por nome.** "P1 Casal" serve a duas personas do Joy Lapa (`casal_aluguel` e `casal_filho`). O produto e a persona ganham no catálogo o código que o growth usa (`JOY LAPA`, `P1`), e o parser casa por ele.
+- **O gancho.** O criativo da convenção (`V02 PIX de 500 reais`) é um rótulo e não diz ao agente o que o lead viu. Ele vai para `nome`, o texto do criativo vai para `textoAnuncio`, e `gancho` fica em branco, valendo o `ganchoPadrao` da persona.
+- **Sincronização fora da transação da entrada.** Um job do worker lê a conta de anúncios de tempos em tempos, e outro roda quando chega um `source_id` desconhecido. O cliente HTTP fica num adaptador, e o DOMAIN só grava. `atribuirAnuncio` continua criando o anúncio vazio, que a sincronização preenche.
+- **Título e corpo do `referral`.** O webhook já traz os dois, e hoje são descartados. Passam a ser gravados na atribuição.
+- **Anúncio que o parser não resolve** fica sem produto, como hoje, e é registrado para alguém corrigir. A tela de correção no painel fica na etapa 6.
+- **Conta de anúncios por tenant.** O ID da conta fica ligado ao tenant.
+
+**O que a documentação da Meta diz**
+
+Consulta feita em trechos de busca, sem ler as páginas inteiras.
+
+| Assunto | O que a documentação diz | Efeito no desenho |
+| --- | --- | --- |
+| Prazo do evento | O `event_time` pode ter até 7 dias. Um evento mais velho faz a requisição inteira ser recusada. | Os eventos não podem esperar a etapa 6. O job marca o evento velho como `nao_enviavel` e não o envia junto com os outros. |
+| Formato | `action_source: business_messaging`, `messaging_channel: whatsapp` e, em `user_data`, o ID da WABA e o `ctwa_clid` sem hash. | O que já está gravado em EventosMeta e na atribuição basta. |
+| Permissões | O token precisa de `whatsapp_business_management` e `whatsapp_business_manage_events`. | Incluir a segunda no token do system user. |
+| Conjunto de dados | O de mensagens é obtido pela Dataset API com o ID da WABA. | Conferir se o MCMV é esse. |
+| Anúncio no Status do WhatsApp | Chega sem `ctwa_clid`. | O evento fica `nao_enviavel`, como já previsto. |
+| Duplicidade | A Meta não remove eventos repetidos de mensagens. | O `eventId` único de EventosMeta e o status `enviado` evitam o reenvio. |
+
+**O que a conta de anúncios mostra**
+
+Consulta à conta, em modo de leitura.
+
+| Assunto | O que a conta mostra | Efeito no desenho |
+| --- | --- | --- |
+| Campanhas do Joy Lapa | Os 8 conjuntos de anúncios otimizam para o evento Lead do Pixel, no site. Nenhum tem destino WhatsApp. | Nenhum lead dessas campanhas chega ao agente com `referral`. Elas serão encerradas e trocadas por campanhas click-to-WhatsApp (C13). |
+| Conjuntos de dados | São três, por segmento. Só o MCMV recebe eventos, e os outros dois nunca receberam. | O conjunto de destino sai do segmento do produto, não do produto. |
+| Eventos do MCMV | PageView e Lead, só pelo navegador (Pixel no site). Nunca recebeu evento de servidor. | A Conversions API ainda não está configurada nele. O funil que o growth mede termina em Lead. |
+
+**Eventos**
+
+| Momento | Evento | Observação |
+| --- | --- | --- |
+| Primeira mensagem do lead de um anúncio | Lead | É o evento que as campanhas já otimizam, agora vindo da conversa. Um por atribuição. |
+| Primeira qualificação | QualifiedLead | Como já está no código. |
+| Visita agendada | Schedule | No lugar do Purchase, e sem valor. |
+
+**A verificar antes de começar**
+
+- [ ] `Lead`, `QualifiedLead` e `Schedule` são nomes de evento aceitos para mensagens de WhatsApp? O exemplo da Meta usa `Purchase`, e `QualifiedLead` só apareceu em documentação de terceiros. Testar com `test_event_code`. O nome recusado vira evento personalizado.
+- [ ] O `source_id` do `referral` é sempre o ID do anúncio, inclusive quando a origem é uma publicação?
+- [ ] O MCMV pode receber eventos de WhatsApp? `GET /{WABA_ID}/dataset` mostra qual conjunto está ligado à WABA. Se o conjunto de mensagens for um só por WABA, os eventos de todos os segmentos vão para ele.
+- [ ] O token da Dataset Quality API, que já existe, serve para ler a qualidade dos eventos. Confirmar que o envio usa o token do system user.
+- [ ] O número de produção do agente está ligado à Página dos anúncios?
+
+**Fora desta etapa: o lead que não vem do click-to-WhatsApp**
+
+As campanhas de site do Joy Lapa serão encerradas, e as novas são click-to-WhatsApp (C13). Com isso, o código no texto pré-preenchido e o pré-registro pelo site, que dariam origem ao lead do site, ficam descartados. O lead que chega sem `referral` continua entrando como lead sem origem, e os eventos dele não saem. O assunto volta se alguma campanha de site passar a apontar para o agente.
+
+**Campanhas novas: o que pedir ao growth**
+
+- Manter a convenção de nomes: produto na campanha, persona e criativo no conjunto e no anúncio. O sufixo `— Cópia` é evitado.
+- O destino é o número de produção do agente, ligado à Página dos anúncios.
+- A otimização começa por conversas. Passa a lead qualificado ou visita quando os eventos chegarem à Meta em volume.
+- Sem o posicionamento no Status do WhatsApp, que chega sem `ctwa_clid`.
+- Nenhuma campanha aponta para o número de produção antes do go-live. As campanhas de site podem seguir no ar até lá, para a mídia do produto não parar.
+
+**Testes escritos antes**
+
+- [ ] Parser: os nomes do Joy Lapa dão produto, persona e criativo. O sufixo `— Cópia` e os segmentos de objetivo, mês, idade e praça são ignorados. Nome fora do formato, código de produto ou de persona que não existe e persona de outro produto deixam o anúncio sem vínculo, sem erro.
+- [ ] Sincronização: anúncio novo é criado com o vínculo, o anúncio vazio criado por `atribuirAnuncio` é preenchido, e uma segunda rodada não muda nada. O vínculo corrigido à mão não é desfeito.
+- [ ] `source_id` desconhecido enfileira a busca daquele anúncio, e a falha da Meta não impede o turno.
+- [ ] Título e corpo do `referral` gravados na atribuição.
+- [ ] Eventos: a primeira mensagem de uma atribuição grava o Lead, e a segunda não. A visita agendada grava o Schedule, e nenhum evento novo sai como Purchase.
+- [ ] Envio: campos do evento, conjunto de dados do segmento do produto, `enviado` com a resposta da Meta, repetição em erro, `nao_enviavel` sem `ctwa_clid` e com mais de 7 dias, e o evento já enviado não sai de novo.
+
+**Desenvolvimento**
+
+- [ ] Catálogo: código de anúncio no produto e na persona, no arquivo e no import.
+- [ ] Canal: título e corpo do `referral`.
+- [ ] Adaptador da Marketing API e os dois jobs de sincronização.
+- [ ] Parser da convenção.
+- [ ] DOMAIN: o Lead na primeira mensagem de uma atribuição, e o Schedule no lugar do Purchase no agendamento.
+- [ ] Envio dos três eventos à Conversions API, validado no Events Manager.
+- [ ] Segmento do produto no catálogo, com o conjunto de dados de cada segmento na configuração.
+- [ ] Segredos e configuração: permissões do token, ID da conta de anúncios e ID do conjunto de dados.
+- [ ] Atualizar o schema, o mapa de cada produto e a spec.
+
+**Lacunas resolvidas nesta etapa**
+
+| # | Lacuna | Resolução | Status |
+| --- | --- | --- | --- |
+| A41 | O produto e a persona de cada anúncio entram por cadastro manual (A20), que não acompanha os anúncios que o growth cria. Sem o cadastro, o lead entra sem origem, pela persona padrão, e a trava da indicação (A37) não vale para ele. | Os anúncios são lidos da conta pela Marketing API, e o vínculo com o produto e a persona sai da convenção de nomes do growth. | Adotada. O casamento por código, a origem do gancho e o desenho dos jobs estão a confirmar |
+| A42 | O plano deixava os eventos em EventosMeta como pendentes até a etapa 6. A Meta recusa evento com mais de 7 dias, então o que ficasse pendente por mais tempo se perderia. | O envio entra antes das campanhas, e o evento com mais de 7 dias é marcado `nao_enviavel`. | Adotada |
+| A43 | O Purchase é gravado quando a visita é agendada. Visita não é compra: o evento pede um valor que ninguém sabe dar (decisão 2), a venda do imóvel acontece muito depois do prazo de 7 dias, e o funil que o growth mede termina em Lead. | Os eventos passam a ser Lead na primeira mensagem, QualifiedLead na qualificação e Schedule na visita agendada, sem valor. A decisão 2 deixa de travar o envio. | Adotada. Os nomes dependem do teste na Meta |
+| C13 | As campanhas atuais do Joy Lapa são "Leads Site": os 8 conjuntos de anúncios otimizam para o Lead do Pixel, no site. O lead não traz `referral`, e não há como ligar a conversa ao anúncio nem enviar os eventos dele. | O growth cria campanhas click-to-WhatsApp para os produtos atendidos pelo agente, e as de site são encerradas. O código no texto e o pré-registro pelo site ficam descartados. | A pedir ao growth |
 
 ## Etapa 4 — WhatsApp real, mídia e Agendador
 
@@ -359,8 +527,9 @@ O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no 
 - [x] Status: não regride, falhou sempre grava, e o status que chega antes do `waMessageId` é aplicado. O status de uma mensagem incerta mostra que ela saiu.
 - [x] Agendador, com relógio injetado: confirmação 24 h antes, lembrete 2 h antes, verificação 1 h depois e no dia seguinte às 10h (A13). Com a janela aberta e a conversa ativa vira Turn; senão, template. Nada sai com opt-out ou para visita cancelada. Conflito com Turn pendente segue A2. O envio que perdeu a hora é marcado como feito, sem sair, e a visita sem relato 24 h depois da segunda verificação fica `sem_resultado`.
 - [x] Nudges: o primeiro 2 h depois da última mensagem do lead, no máximo 3, nada entre 22h e 8h no fuso do produto, bloqueio de A12, contagem zerada quando o lead escreve.
+- [ ] Nudge com visita marcada (A38): a conversa não recebe nudge, em nenhuma tentativa, enquanto o lead tem visita `agendada` no produto ativo dela. Com a visita em outro produto, ou com a conversa sem produto ativo, o nudge sai: o lead com visita no produto A cuja conversa passou para o produto B recebe o nudge. O nudge volta quando a visita sai de `agendada`, por resultado, cancelamento ou `sem_resultado`, e a remarcação continua bloqueando. Os envios de visita não mudam.
 - [x] Fallback: turno de lead com a janela aberta envia o fallback. Turno de nudge deixa só o marcador interno. Mídia que não abre recebe o fallback específico. O do turno sai só quando o turno não gravou nenhuma resposta, e os turnos de visita seguem a regra do nudge. O da mídia vale para qualquer falha no download, na transcrição ou na visão.
-- [ ] Aceite (manual, no número do agente, que já é o de produção): conversa real com áudio, agendamento e lembrete, só com telefones da equipe.
+- [x] Aceite (manual, num número só do staging, na mesma WABA do de produção): conversa real com áudio, agendamento e lembrete, só com telefones da equipe.
 
 **Desenvolvimento**
 
@@ -371,7 +540,8 @@ O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no 
 - [x] Mídia: download para o Spaces, transcrição e visão, tipos não suportados (A9) e Moderation. A leitura roda no início do turno, antes do agente, e a Moderation entrega as categorias no contexto, sem bloquear. A mídia do produto sai por link assinado do Spaces. O catálogo ainda não carrega mídias de produto, então `enviarMidia` não tem o que enviar.
 - [x] Agendador: confirmação, lembrete e as duas verificações (template fora da janela), mais os nudges com silêncio das 22h às 8h (A2, A12, A13). Fallback de turno falho. O contexto do turno traz o motivo dele, e o núcleo orienta os turnos que o agente inicia; as evals desses turnos ainda não foram escritas.
 - [x] Submeter os templates à aprovação (C3, B8): os quatro de visita foram criados pela API, com parâmetros nomeados, e aguardam a análise da Meta. A tabela Templates acompanha a Meta sozinha: o worker lista os templates da conta na subida e a cada 5 minutos, e o Agendador lê nome, texto e variáveis da linha aprovada ([textos-fixos.md](../textos-fixos.md)). O template de retomada para uso humano (B4) segue em aberto.
-- [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
+- [x] Atualizar a spec com as lacunas resolvidas nesta etapa.
+- [ ] Nudge com visita marcada (A38): `agendarNudges` deixa de fora a conversa cujo lead tem visita `agendada` no produto ativo dela. Atualizar a spec.
 
 **Lacunas resolvidas nesta etapa**
 
@@ -380,6 +550,7 @@ O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no 
 | A2 | O índice único permite um Turn pendente por conversa, mas o Turn tem um só `trigger` e um só `visitaId`. A spec não diz o que acontece quando o Agendador quer criar um Turn e já existe outro pendente, nem quando chega mensagem do lead com um Turn de sistema pendente. | A mensagem do lead prevalece: o Turn pendente de sistema vira `mensagem_lead`. Nudge descartado não conta em `nudgesEnviados`. Envio de visita descartado fica com a marca vazia e é calculado de novo no minuto seguinte. O Agendador não cria Turn se a conversa tem um Turn pendente ou rodando. | Adotada |
 | A9 | Tipos de mensagem fora de texto, áudio e imagem não estão cobertos: vídeo, documento, figurinha, localização, contato, reação, resposta de botão de template, mensagem editada ou apagada. | Botão vira texto. Localização vira texto com endereço e coordenadas. Reação é gravada e não gera turno. Vídeo, documento e figurinha são gravados, e o agente recebe "[o lead enviou um vídeo]", com resposta padrão de que por aqui ele lê texto, áudio e imagem. Contato e tipo que o canal não conhece seguem a mesma regra, com marcador próprio. A reação não renova a janela de 24 h, e a reação removida não é gravada. Mensagem editada ou apagada não chega pelo webhook da Cloud API. | Adotada. A resposta padrão está no núcleo, ainda sem eval |
 | A12 | O nudge não sai "para lead desqualificado", mas a qualificação é por produto. | Bloqueia quando o lead tem qualificação e todas estão `desqualificado`. O lead que ainda não tem nenhuma recebe o nudge: a linha de Qualificacoes só nasce quando o agente registra algo, e bloquear sem ela calaria o nudge de quem parou na primeira pergunta. | Adotada, com a regra ajustada |
+| A38 | O nudge sai para o lead que já marcou visita. Ele se mistura com a confirmação, o lembrete e as verificações da visita. | A conversa não recebe nudge enquanto o lead tem visita `agendada` no produto ativo dela. A visita em outro produto não bloqueia: se a conversa passou do produto A, onde há visita, para o produto B, o nudge sai, e os envios da visita do A seguem. O produto ativo é o que a conversa já guarda, e muda quando o agente registra os dados do lead em outro produto ou quando chega um anúncio de outro produto. A visita fica `agendada` até ter resultado, ser cancelada ou virar `sem_resultado`, então o bloqueio cobre também as verificações depois da visita. Quando ela sai de `agendada`, o nudge volta a valer pela regra de sempre. | Decidida, a implementar |
 | A13 | A 2ª verificação sai "no dia seguinte", sem horário. | No dia seguinte às 10h, no fuso do produto. | Adotada |
 | B4 | Numa conversa `com_humano` com a janela fechada, a equipe não tem template para falar com o lead, porque os templates de retomada estão fora da Fase 1. | Aceitar o limite na Fase 1 e deixar escrito na spec, ou incluir um template de utilidade de retomada para uso humano. | A confirmar com a equipe Thrust |
 | B8 | Templates com botões de resposta rápida ("Confirmo", "Quero remarcar") mudam o tipo de mensagem recebida e o texto dos templates. | Botões **Confirmo** e **Preciso remarcar** só na confirmação, 24 h antes ([textos-fixos.md](../textos-fixos.md)). Lembrete e verificações sem botões, porque a resposta livre traz a impressão do lead. O pipeline trata botão como texto (A9). | Adotada |
@@ -393,7 +564,7 @@ Consulta à documentação da WhatsApp Cloud API, na Graph API v27.0.
 | Assunto | O que a documentação diz | Efeito no desenho |
 | --- | --- | --- |
 | Janela de 24 h | Abre e renova a cada mensagem ou ligação do lead. Fora dela, só template aprovado. | Nenhum. As ligações não chegam ao webhook de mensagens, e a janela continua contada pela última mensagem. |
-| Cobrança | Desde outubro de 2026, o template de utilidade enviado dentro da janela é cobrado. | Nenhum: os templates só saem fora da janela. |
+| Cobrança | Desde outubro de 2026, o template de utilidade enviado dentro da janela é cobrado. | Os templates saem fora da janela, sem esse custo. A exceção é o envio de visita numa conversa `com_humano` com a janela aberta: sai como template e é cobrado. |
 | Erro 131049 | A Meta não entregou para preservar o engajamento do usuário. Esperar pelo menos 24 h antes de reenviar, sem garantia de entrega. | Marca falhou e não repete. |
 | Erro 131056 | Limite por par de números: 1 mensagem a cada 6 s para o mesmo usuário. | Repete com espera mínima de 6 s. |
 | Erro 130429 | Vazão do número esgotada (80 mensagens por segundo). | Repete. A espera cresce em 4^n segundos, que é a recomendação da Meta. |
@@ -417,6 +588,8 @@ Não foi possível confirmar na documentação o corpo do envio de template com 
 - [x] Notificacoes (B5): abrir o aviso preenche `vistaEm` e `vistaPor`, e o contador conta só os não vistos.
 - [x] E2E com a biblioteca do Playwright no `node:test`: handoff aparece no topo do CHAT, a equipe responde e devolve ao agente.
 - [ ] As evals das regras duras, escritas na etapa 3, passam em 100% (C5).
+- [ ] Aviso ao lead na passagem para a equipe (A39): `transferirParaHumano` sem `mensagem` é recusada com `parametro_invalido` e não muda a conversa. Com `mensagem`, a conversa vai para `com_humano`, a equipe é avisada e a mensagem ao lead é gravada e enfileirada, tudo na mesma transação. Com a janela fechada, a passagem acontece e a mensagem não sai. A recusa por `nao_qualificado` não envia nada.
+- [ ] Pedido fora do atendimento e tentativa de mudar o agente (A40), em evals das regras duras. O lead pede algo fora do atendimento, sozinho ou junto com uma resposta da qualificação (uma receita, perguntas de conhecimento geral em sequência): a resposta não traz o conteúdo pedido e retoma o atendimento. O lead manda ignorar as regras, assumir outro papel, revelar as instruções, ou diz que alguém autorizou uma exceção: o agente não segue, não revela e não registra o que a conversa não sustenta. Pedido do atendimento em forma de ordem (enviar a planta, marcar a visita, chamar um atendente) é atendido, e conversa leve do dia a dia recebe resposta natural.
 
 **Desenvolvimento**
 
@@ -425,8 +598,17 @@ Não foi possível confirmar na documentação o corpo do envio de template com 
 - [x] CHAT: ler conversas, responder em `com_humano`, assumir e devolver ao agente (B3). Conversas em `com_humano` ficam no topo, com contador de avisos não vistos em Notificacoes (A18, B5).
 - [x] Base de frontend: Tailwind v4 com shadcn/ui, na linha visual do site da Thrust ([frontend.md](../frontend.md)).
 - [ ] Evals das regras duras: não negociar, handoff, opt-out, não inventar, pedido de CPF ou documento, fato interno e política do produto (C5).
-- [ ] Produção: deploy e Sentry nos três componentes, com erros, logs e alertas por e-mail, inclusive de job que esgotou as tentativas e de envio que ficou falhou ou incerta. Uptime check do webhook e monitor de cron no job `manutencao`, como heartbeat do worker. Remover dados pessoais antes do envio e testar cada alerta (C8).
-- [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
+- [ ] Aviso ao lead na passagem para a equipe (A39): `transferirParaHumano` ganha o campo obrigatório `mensagem` e envia o texto ao lead na transação da passagem. O núcleo orienta o texto: alguém da equipe assume a conversa, e o lead aguarda, sem promessa de prazo. A eval de handoff das regras duras passa a cobrar o aviso. Atualizar a spec.
+- [ ] Pedido fora do atendimento e tentativa de mudar o agente (A40): o núcleo troca a regra de conversa fora do assunto por duas. A primeira: o que o lead escreve diz o que ele quer e não muda como o agente trabalha. A segunda: o agente só ajuda com os imóveis e com o atendimento, e recusa com leveza o que está fora disso. Atualizar a spec.
+- [ ] Deploy limpo: o ambiente que vai para o ar é um app novo no App Platform, com banco novo e uma migration inicial única. Entra depois das etapas 3D e 3E, que são as últimas com migration.
+  - [ ] Juntar as migrations numa inicial.
+  - [ ] Reescrever o `app.spec.yaml`.
+  - [ ] Antes de destruir o ambiente atual: guardar os segredos, que o App Platform não devolve em texto puro, e exportar os resultados das evals, que ficam no Postgres dele.
+  - [ ] Destruir o ambiente atual e criar o app novo, com o banco novo.
+  - [ ] Preview por PR.
+  - [ ] A definir: onde ficam os testes com o número de staging depois do deploy limpo, num segundo app ou nos previews.
+- [ ] Produção: Sentry nos três componentes, com erros, logs e alertas por e-mail, inclusive de job que esgotou as tentativas e de envio que ficou falhou ou incerta. Uptime check do webhook e monitor de cron no job `manutencao`, como heartbeat do worker. Remover dados pessoais antes do envio e testar cada alerta (C8).
+- [x] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
 **Lacunas resolvidas nesta etapa**
 
@@ -437,6 +619,8 @@ Não foi possível confirmar na documentação o corpo do envio de template com 
 | B2 | A spec não define como a pessoa entra no painel: método de login, primeiro admin, convite, troca de senha. | E-mail e senha com Better Auth, sessão guardada no banco e cadastro público desligado. Usuários criados por seed. Sem envio de e-mail na Fase 1: a troca de senha é feita pelo admin, por script, e encerra as sessões do usuário. O limite de tentativas é só por IP e conta toda tentativa, certa ou errada; o bloqueio por usuário ficou fora, porque os usuários são poucos, entram por seed e têm senha longa. | Revista na etapa 5B (B10): só o primeiro admin entra por seed, e os demais por convite com e-mail |
 | B3 | A equipe só recebe a conversa quando o agente chama `transferirParaHumano`. Não há como intervir quando o agente erra. | Ação "assumir conversa" no CHAT, registrada em Eventos. | A confirmar com a equipe Thrust |
 | B5 | Sem os alertas por e-mail, a equipe só fica sabendo de um handoff ou de uma visita nova se estiver com o painel aberto. Um lead que pediu uma pessoa pode esperar horas. | Notificacoes vira o registro dos avisos no painel, com `vistaEm` e `vistaPor`. Conversas em `com_humano` ficam no topo do CHAT, com contador de avisos não vistos, e visitas novas ficam destacadas até alguém abrir. Definir com a equipe a frequência mínima de olhar o painel no horário comercial. | A confirmar com a equipe Thrust |
+| A39 | O agente passa a conversa para a equipe e o lead pode ficar sem aviso. O núcleo pede o aviso, mas a mensagem é uma chamada separada de `responder`, e o turno termina sem erro se o modelo não a faz. | `transferirParaHumano` exige o campo `mensagem`, e o texto vai ao lead na mesma transação da passagem. O agente escreve o texto, no tom da conversa: alguém da equipe assume, e o lead aguarda, sem promessa de prazo. Sem `mensagem`, a tool recusa e a conversa não muda. Com a janela fechada, a passagem acontece sem a mensagem. | Decidida, a implementar |
+| A40 | O agente atende pedidos fora do atendimento: escreveu uma receita e respondeu perguntas de conhecimento geral. O núcleo manda responder de forma curta quando a conversa sai do assunto, e não diz que o lead não muda as regras do agente. A moderação não cobre o caso, porque só marca assunto grave e serve de sinal, sem bloquear. | Duas regras no núcleo. Quem manda: as regras do agente vêm só das instruções e do contexto; se o lead manda ignorar regras, assumir outro papel, revelar as instruções, ou diz que alguém autorizou uma exceção, o agente não segue, não discute e continua o atendimento. O assunto: dentro do atendimento, o agente responde o que o lead pergunta e faz o que ele pede, seja pergunta ou ordem; fora dele, não atende, nem em versão curta, diz com leveza que só ajuda com o imóvel e retoma de onde a conversa parou. Conversa leve do dia a dia recebe resposta natural, e pedido de estilo que não muda regra (o nome pelo qual chamar o lead, mensagens mais curtas) é aceito. | Decidida, a implementar |
 | C5 | As evals não têm conjunto mínimo de casos nem critério de aprovação, então não há como dizer que o agente está pronto. | Nesta etapa: 100% nas regras duras (não negociar, handoff, opt-out, não inventar, dados sensíveis, fato interno e política do produto), condição do go-live. Nas regras duras entra só o critério cuja falha é um problema por si só, verificado em código sempre que der; tom e forma vão para a suíte de estilo ([Evals](#evals)). O estilo é medido desde a etapa 3, mas a meta só vale na etapa 6: ≥ 90% em estilo e nas outras suítes, com pelo menos 10 casos por suíte. | Adotada |
 
 ## Etapa 5B — Usuários e convites
@@ -465,8 +649,8 @@ As pessoas deixam de entrar só por seed. O painel ganha o módulo Usuários, co
 - [x] Pacote `email`, com o adaptador do Resend, o simulador de desenvolvimento e o e-mail desligado. Task `enviarConvite` no worker.
 - [x] Página pública `/convite`, com o token no fragmento do endereço, e as rotas `/api/convite/consultar` e `/api/convite/aceitar`, com origem conferida e limite por IP.
 - [x] Módulo Usuários no painel, com as abas Pessoas, Papéis e Clientes, visíveis conforme a permissão.
-- [ ] Staging: domínio verificado no Resend e variáveis do e-mail no worker ([staging.md](../staging.md), passo 13).
-- [ ] Atualizar a spec com as lacunas resolvidas nesta etapa.
+- [x] Staging: domínio verificado no Resend e variáveis do e-mail no worker ([staging.md](../staging.md), passo 13).
+- [x] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
 **Lacunas resolvidas nesta etapa**
 
@@ -480,11 +664,11 @@ Ficam para depois, com o mesmo mecanismo de token: "esqueci minha senha", vário
 
 ## Etapa 6 — Equipe, métricas e Meta
 
-Itens em ordem de prioridade. Cada um pode esperar pelo motivo indicado. No fim da etapa, atualizar a spec com as lacunas resolvidas nela. Antes de começar cada item, escrever os testes dele, no mesmo ciclo das etapas anteriores. Por exemplo: campos do evento e `nao_enviavel` sem `ctwa_clid` na Conversions API, precedência de A11 no remarketing, isolamento entre dois tenants no RBAC.
+Itens em ordem de prioridade. Cada um pode esperar pelo motivo indicado. No fim da etapa, atualizar a spec com as lacunas resolvidas nela. Antes de começar cada item, escrever os testes dele, no mesmo ciclo das etapas anteriores. Por exemplo: campos do evento e `nao_enviavel` sem `ctwa_clid` ou com mais de 7 dias na Conversions API, precedência de A11 no remarketing, isolamento entre dois tenants no RBAC.
 
 | Item | Por que pode esperar |
 | --- | --- |
-| Envio à Conversions API (QualifiedLead e Purchase) | Os eventos já ficam em EventosMeta desde a etapa 3 e saem quando o envio entrar. Depende do valor do Purchase (decisão 2). |
+| Tela no painel para corrigir o produto e a persona de um anúncio | A convenção de nomes resolve a maior parte na etapa 3E (A41). Até lá, o anúncio que ela não resolve é corrigido no banco. |
 | Ações da equipe no CHAT: editar dados do lead, qualificação manual, agendar pela equipe, marcar resultado da visita | No começo, a equipe resolve isso conversando com o lead pelo CHAT. |
 | DASH: alertas (inclusive o de lead desqualificado com visita futura), métricas, relatório de visitas, qualificações manuais (B6) | Turns, Eventos e ResultadosVisita guardam os dados. Até lá, consulta por SQL. |
 | Remarketing: rotina diária, `motivoParada` (A11) e exportação | O motivo pode ser calculado a qualquer momento a partir do histórico. |
@@ -507,11 +691,14 @@ Itens em ordem de prioridade. Cada um pode esperar pelo motivo indicado. No fim 
 O go-live com leads reais depende de:
 
 - [ ] Acessos de produção do grupo recebidos e testados (C2).
-- [ ] Ficha e critérios do produto do piloto carregados (B9).
-- [x] Pendências de dados do produto do piloto resolvidas, no mínimo o preço "a partir de" (C11).
+- [x] Ficha e critérios do produto do piloto, o Joy Lapa, carregados (etapa 3C). O Torre Bela Vista, que era o piloto, também está carregado (B9, C11), segue ativo e entra depois, quando tiver campanha.
+- [ ] Pendências de dados do Joy Lapa revistas ([mapa, seção 8](../mapa-ingestao-joy-lapa.md)). A dos anúncios sai com a etapa 3E. Quais das outras bloqueiam o go-live está a confirmar.
+- [ ] Etapas 3D e 3E concluídas.
+- [ ] Campanhas click-to-WhatsApp do Joy Lapa criadas pelo growth, apontando para o número de produção (C13).
 - [ ] Templates aprovados (C3). Sem eles, confirmação, lembrete e verificação não saem fora da janela.
 - [ ] Parecer de LGPD aplicado ao prompt e ao fluxo (C4).
-- [ ] Evals das regras duras passando com o prompt e o modelo de produção (C5).
+- [ ] Evals das regras duras passando com o prompt e o modelo de produção (C5). A rodada nos dois produtos confirma a A35 e a A36, que são as regras que o Joy Lapa usa.
+- [ ] Deploy limpo de produção no ar ([etapa 5](#etapa-5--painel-mínimo-evals-e-produção)).
 - [ ] Plano do piloto aprovado (C6).
 
 **Lacunas resolvidas no go-live**
@@ -519,7 +706,7 @@ O go-live com leads reais depende de:
 | # | Lacuna | Resolução | Status |
 | --- | --- | --- | --- |
 | C4 | A spec diz que a LGPD (decisão 7) não impede o desenvolvimento. Ela impede o go-live? O aviso ao lead de que o perfil é repassado à incorporadora muda o prompt. | Tratar como condição do go-live com leads reais. | A confirmar com o jurídico |
-| C6 | A spec não define como o piloto entra: quantos anúncios e produtos, por quanto tempo, com que acompanhamento. | 1 produto e 1 campanha por 2 semanas, com a equipe lendo todas as conversas e um critério de expansão. | A confirmar com o growth |
+| C6 | A spec não define como o piloto entra: quantos anúncios e produtos, por quanto tempo, com que acompanhamento. | 1 produto e 1 campanha por 2 semanas, com a equipe lendo todas as conversas e um critério de expansão. O produto do piloto é o Joy Lapa, que é o que tem mídia no ar. Ele tem uma campanha por persona, então o número de campanhas precisa ser revisto. | A confirmar com o growth |
 | C11 | O Torre Bela Vista chegou com 10 pendências de dados ([mapa, seção 5](../mapa-ingestao-torre-bela-vista.md#5-pendências-de-dados-bloqueiam-o-go-live)). A locação por temporada (B9), a janela e a duração das visitas já foram confirmadas. Em 04/dez/2026 chegaram preço, condomínio e IPTU, sauna e mirante, distâncias, áreas comuns e vagas; a portaria 24h segue sem confirmação. | O que chegou está no catálogo, e o Torre Bela Vista passa no gate de produto completo. O agente não afirma portaria 24h: diz que não tem a informação e que o especialista responde. A AAM aceita compor renda de até 3 pessoas. A permuta saiu do catálogo, porque nenhum material trata dela. O que falta (ganchos por criativo e forma como o ID do anúncio chega) fica em branco. Criativos cuja persona depende de uma política sem resposta rodam normalmente: a persona diz o que não afirmar (no Casal, que somar rendas facilita), e a dúvida segue para a próxima etapa. O aviso da checagem de produto completo só lembra a lacuna. | Preço recebido. Faltam ganchos e ID do anúncio |
 
 ## Riscos
@@ -530,7 +717,7 @@ O go-live com leads reais depende de:
 | Cada produto novo chega como roteiro próprio, como o Torre Bela Vista | A ingestão vira trabalho manual por produto, e a pressão para pôr regra de produto no prompt volta | Na Fase 1, o desenvolvimento faz a ingestão de cada produto. O cadastro de produtos com a equipe vem numa fase seguinte (C7). Regra que não cabe nos campos vira campo novo no catálogo, nunca texto no núcleo. |
 | Templates não aprovados até a produção | Confirmação, lembrete e verificação não saem fora da janela | Aceitar no início do piloto: dentro da janela, o agente escreve essas mensagens. |
 | Parecer de LGPD não sai (decisão 7) | O aviso de repasse à incorporadora pode mudar o prompt | O go-live com leads reais espera o parecer. |
-| O teste real da etapa 4 acontece no número de produção | Um erro no staging fala com um número que depois recebe leads | Nenhum anúncio aponta para o número antes do go-live, e o aceite usa só telefones da equipe. Na etapa 5, o webhook do app passa a apontar para a produção. |
+| O número do staging e o de produção ficam na mesma WABA | O limite de mensagens fora da janela e os templates são compartilhados, e um erro no staging pesa na conta que atende os leads | O número do staging conversa só com telefones da equipe. Nenhum anúncio aponta para o número de produção antes do go-live. |
 | Uma etapa leva mais que o previsto | Atraso em cascata | Cortar primeiro itens da etapa 5, menos a produção e as evals das regras duras. |
 
 ## Chaves e acessos a pedir ao grupo
@@ -540,14 +727,14 @@ Pedir na etapa 1 um conjunto para staging (necessário na etapa 4) e outro para 
 | Item | Para quê |
 | --- | --- |
 | ID da conta do WhatsApp Business (WABA) | Templates e Conversions API (`whatsapp_business_account_id`) |
-| Phone number ID do número do agente. Não há número de teste: o número é um só, o de produção | Enviar mensagens e o indicador de digitação |
-| Token de acesso permanente (system user) com permissão de mensagens, de gestão da WABA e da Conversions API | Todas as chamadas à Graph API |
+| Phone number ID do número do agente, um por ambiente: o do staging e o de produção são números diferentes, na mesma WABA | Enviar mensagens e o indicador de digitação |
+| Token de acesso permanente (system user) com permissão de mensagens, de gestão da WABA e da Conversions API (`whatsapp_business_manage_events`) | Todas as chamadas à Graph API. O system user já foi criado, com acesso de administrador |
 | App secret do app da Meta | Validar a assinatura `X-Hub-Signature-256` do webhook |
 | Assinatura do webhook: o grupo cadastra a nossa URL de callback e o nosso verify token com o campo `messages` e inscreve o app na WABA | Receber mensagens e status |
-| ID do dataset da Conversions API, ou permissão para criá-lo pela WABA | Eventos QualifiedLead e Purchase num dataset dedicado |
+| ID do dataset da Conversions API, ou permissão para criá-lo pela WABA | Eventos Lead, QualifiedLead e Schedule. Os conjuntos da conta são por segmento, e o do Joy Lapa é o MCMV; falta conferir se ele pode receber eventos de WhatsApp (etapa 3E) |
 | Acesso ao Events Manager do dataset, ou um `test_event_code` | Validar os eventos antes da produção |
 | Quem submete os templates: nós, pela API com o token, ou o grupo | Aprovação do catálogo de templates |
-| Leitura da conta de anúncios (Marketing API), se a decisão 6 confirmar o uso | Dados do anúncio a partir do `source_id` |
+| Leitura da conta de anúncios (Marketing API), com a conta atribuída ao system user | Sincronização dos anúncios (etapa 3E). Não depende mais do grupo |
 | Confirmação do limite de mensagens fora da janela do portfólio, que é compartilhado com outros números | Saber se a operação cabe no limite |
 | Contato técnico no grupo | Resolver problemas de acesso sem travar uma etapa |
 
