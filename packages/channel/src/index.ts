@@ -9,3 +9,5 @@ export { classificarErro } from './whatsapp/erros.ts';
 export { listarTemplatesWhatsapp } from './whatsapp/templates.ts';
 export type { OpcoesListarTemplates } from './whatsapp/templates.ts';
 export { criarCanalRoteado } from './roteado.ts';
+export { listarAnunciosMeta, buscarAnuncioMeta } from './meta/anuncios.ts';
+export type { OpcoesListarAnuncios, OpcoesBuscarAnuncio } from './meta/anuncios.ts';
