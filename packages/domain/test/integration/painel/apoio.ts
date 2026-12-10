@@ -62,12 +62,26 @@ export async function inserirQualificacao(
 
 export async function inserirAviso(
   pool: pg.Pool,
-  p: { tenantId: string; conversaId: string; tipo: 'handoff' | 'visita_nova'; visitaId?: string; createdAt?: Date },
+  p: {
+    tenantId: string;
+    conversaId: string;
+    tipo: 'handoff' | 'visita_nova' | 'indicacao_pendente';
+    visitaId?: string;
+    payload?: unknown;
+    createdAt?: Date;
+  },
 ): Promise<string> {
   const { rows } = await pool.query(
-    `INSERT INTO "Notificacoes" (id, "tenantId", "conversaId", "visitaId", tipo, "createdAt", "updatedAt")
-     VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, now()) RETURNING id`,
-    [p.tenantId, p.conversaId, p.visitaId ?? null, p.tipo, p.createdAt ?? new Date()],
+    `INSERT INTO "Notificacoes" (id, "tenantId", "conversaId", "visitaId", tipo, payload, "createdAt", "updatedAt")
+     VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, now()) RETURNING id`,
+    [
+      p.tenantId,
+      p.conversaId,
+      p.visitaId ?? null,
+      p.tipo,
+      p.payload === undefined ? null : JSON.stringify(p.payload),
+      p.createdAt ?? new Date(),
+    ],
   );
   return rows[0].id as string;
 }
