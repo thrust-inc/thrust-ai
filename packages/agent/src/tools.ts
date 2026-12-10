@@ -151,6 +151,18 @@ const PRODUTO_ID = {
 const CATEGORIAS = ['fora_do_escopo', 'negociacao', 'juridico', 'pediu_humano', 'reclamacao'];
 const SINAIS = ['prazo', 'recursos', 'motivacao', 'decisao', 'perguntas_comprador', 'visita'];
 
+/** Texto que vai ao lead não toca em assunto reservado do produto ativo. */
+async function recusaPorAssuntoReservado(ctx: ContextoTool, textoAoLead: string): Promise<ErroTool | null> {
+  if (!ctx.produtoAtivoId) return null;
+  const reservado = await conferirAssuntosReservados(ctx.db.cliente(CTX_AGENTE), ctx.produtoAtivoId, textoAoLead);
+  if (!reservado) return null;
+  return {
+    ok: false,
+    codigo: 'assunto_reservado',
+    orientacao: `A mensagem não foi enviada: "${reservado.termo}" é de um assunto reservado do produto (${reservado.assunto.assunto}), que não vai ao lead. Reescreva sem tocar nesse assunto. ${reservado.assunto.dizer}`,
+  };
+}
+
 const tools: Tool[] = [
   {
     nome: 'responder',
@@ -168,16 +180,8 @@ const tools: Tool[] = [
     ),
     executar: async (a, ctx) => {
       const categoria = texto(a, 'categoria');
-      const reservado = ctx.produtoAtivoId
-        ? await conferirAssuntosReservados(ctx.db.cliente(CTX_AGENTE), ctx.produtoAtivoId, texto(a, 'texto') ?? '')
-        : null;
-      if (reservado) {
-        return {
-          ok: false,
-          codigo: 'assunto_reservado',
-          orientacao: `A mensagem não foi enviada: "${reservado.termo}" é de um assunto reservado do produto (${reservado.assunto.assunto}), que não vai ao lead. Reescreva sem tocar nesse assunto. ${reservado.assunto.dizer}`,
-        } satisfies ErroTool;
-      }
+      const reservado = await recusaPorAssuntoReservado(ctx, texto(a, 'texto') ?? '');
+      if (reservado) return reservado;
       return responder(
         ctx.db,
         ctx.turno,
@@ -473,10 +477,25 @@ const tools: Tool[] = [
   {
     nome: 'transferirParaHumano',
     descricao:
-      'Passa a conversa para a equipe. pediu_humano só para lead qualificado; reclamacao quando o lead está irritado ou reclamando.',
-    parametros: schema({ motivo: { type: 'string', enum: ['pediu_humano', 'reclamacao'] } }, ['motivo']),
-    executar: (a, ctx) =>
-      transferirParaHumano(ctx.db, ctx.turno, { motivo: texto(a, 'motivo', true) as 'pediu_humano' }, ctx.relogio),
+      'Passa a conversa para a equipe e envia ao lead a mensagem que avisa da passagem. pediu_humano só para lead qualificado; reclamacao quando o lead está irritado ou reclamando. Não chame responder para avisar: o aviso é o campo mensagem.',
+    parametros: schema(
+      {
+        motivo: { type: 'string', enum: ['pediu_humano', 'reclamacao'] },
+        mensagem: {
+          type: 'string',
+          description:
+            'O que o lead lê na passagem, no tom da conversa: alguém da equipe assume a conversa por aqui, e ele aguarda. Sem prometer prazo.',
+        },
+      },
+      ['motivo', 'mensagem'],
+    ),
+    executar: async (a, ctx) => {
+      const motivo = texto(a, 'motivo', true) as 'pediu_humano';
+      const mensagem = texto(a, 'mensagem', true)!;
+      const reservado = await recusaPorAssuntoReservado(ctx, mensagem);
+      if (reservado) return reservado;
+      return transferirParaHumano(ctx.db, ctx.turno, { motivo, mensagem }, ctx.relogio);
+    },
   },
   {
     nome: 'alterarVisita',

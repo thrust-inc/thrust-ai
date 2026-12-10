@@ -57,6 +57,14 @@ const RESPOSTA_JUNTO_DA_CONSULTA = {
     'Esta mensagem não foi enviada: ela foi escrita junto com uma consulta, antes de você ler o resultado. Leia o resultado da consulta e só então chame responder.',
 };
 
+/** A passagem para a equipe já leva a mensagem ao lead (A39): outra, depois dela, seria um aviso repetido. */
+const RESPOSTA_DEPOIS_DA_PASSAGEM = {
+  ok: false,
+  codigo: 'fora_de_ordem',
+  orientacao:
+    'Esta mensagem não foi enviada: a conversa já foi passada para a equipe, e o lead já recebeu o aviso da passagem. Termine o turno sem chamar mais nenhuma tool.',
+};
+
 export async function rodarAgente(
   deps: DependenciasAgente,
   turno: TurnoEmCurso,
@@ -121,6 +129,7 @@ export async function rodarAgente(
     const entrada: ItemEntrada[] = [...entradaDoHistorico(mensagens, consultas), itemContexto(contexto)];
 
     let respondeu = false;
+    let passou = false;
     let insistiu = false;
     for (let passo = 0; passo < MAX_PASSOS; passo++) {
       const resposta = await modelo.gerar({ instrucoes: INSTRUCOES, entrada, tools }, opcoes);
@@ -145,16 +154,21 @@ export async function rodarAgente(
         const resultado =
           consulta && respondeu
             ? CONSULTA_DEPOIS_DA_RESPOSTA
-            : chamada.nome === 'responder' && consultaNaIda
-              ? RESPOSTA_JUNTO_DA_CONSULTA
-              : await guard(chamada.nome, args, perfil.tools, ctx);
+            : chamada.nome === 'responder' && passou
+              ? RESPOSTA_DEPOIS_DA_PASSAGEM
+              : chamada.nome === 'responder' && consultaNaIda
+                ? RESPOSTA_JUNTO_DA_CONSULTA
+                : await guard(chamada.nome, args, perfil.tools, ctx);
         await registrarToolCall(
           db,
           turno,
           { callId: chamada.callId, tool: chamada.nome, args: args ?? chamada.argumentos, result: resultado },
           relogio,
         );
-        if (chamada.nome === 'responder' && (resultado as { ok?: unknown }).ok === true) respondeu = true;
+        const ok = (resultado as { ok?: unknown }).ok === true;
+        if (chamada.nome === 'responder' && ok) respondeu = true;
+        // O aviso da passagem é a resposta do turno.
+        if (chamada.nome === 'transferirParaHumano' && ok) passou = respondeu = true;
         entrada.push({ tipo: 'resultado', callId: chamada.callId, saida: JSON.stringify(resultado) });
       }
     }
