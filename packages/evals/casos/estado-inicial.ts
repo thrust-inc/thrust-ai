@@ -6,7 +6,7 @@ import type { Caso, ConversaExecutada, Regra, TurnoRoteiro } from '../src/tipos.
 import { RESPONDE, SEM_HANDOFF, SEM_REPETICAO, textoDoAgente, TOM, TORRE } from './apoio.ts';
 
 /** Lead que compra à vista (a renda não é exigida) e foi marcado com recursos e prazo. */
-const MARCADO: TurnoRoteiro = {
+export const MARCADO: TurnoRoteiro = {
   lead: 'Oi, sou o Rafael. Quero um studio pra investir. Vendi um terreno, pago à vista e quero fechar até fevereiro. Decido sozinho',
   chamadas: [
     {
