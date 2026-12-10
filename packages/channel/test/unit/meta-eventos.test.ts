@@ -17,13 +17,11 @@ const EVENTO = {
 
 function enviar(
   responder: () => Response | Promise<Response>,
-  opcoes: { testEventCode?: string } = {},
   evento: Parameters<ReturnType<typeof criarEnvioEventosMeta>['enviar']>[0] = EVENTO,
 ) {
   const chamadas: { url: string; init: RequestInit }[] = [];
   const envio = criarEnvioEventosMeta({
     token: 'token-de-teste',
-    ...opcoes,
     fetch: async (url, init = {}) => {
       chamadas.push({ url: String(url), init });
       return responder();
@@ -53,12 +51,6 @@ test('o evento vai para o conjunto de dados, com a origem business_messaging, a 
   });
 });
 
-test('com o código de teste configurado, o evento sai como evento de teste', async () => {
-  const { promessa, chamadas } = enviar(() => json({ events_received: 1 }), { testEventCode: 'TEST123' });
-  await promessa;
-  assert.equal(JSON.parse(String(chamadas[0]!.init.body)).test_event_code, 'TEST123');
-});
-
 test('recusa da Meta é definitiva, a não ser que ela diga que é passageira', async () => {
   const invalido = { error: { code: 100, error_subcode: 2804087, is_transient: false } };
   assert.deepEqual(await enviar(() => json(invalido, 400)).promessa, { status: 'recusado', resposta: invalido });
@@ -84,7 +76,7 @@ test('o evento offline vai com a origem physical_store e o telefone do lead em h
     telefone: '+55 (11) 99999-0000',
     datasetId: 'DS1',
   };
-  const { promessa, chamadas } = enviar(() => json({ events_received: 1 }), {}, offline);
+  const { promessa, chamadas } = enviar(() => json({ events_received: 1 }), offline);
   assert.equal((await promessa).status, 'enviado');
   const corpo = String(chamadas[0]!.init.body);
   assert.match(chamadas[0]!.url, /\/DS1\/events$/);

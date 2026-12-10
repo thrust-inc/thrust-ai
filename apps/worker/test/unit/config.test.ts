@@ -133,12 +133,6 @@ test('o conjunto de dados dos eventos é opcional e exige a configuração da Me
   assert.equal(lerConfig({ ...BASE, ...META }).eventosMeta, null);
   assert.deepEqual(lerConfig({ ...BASE, ...META, META_DATASET_ID: '555' }).eventosMeta, {
     datasetId: '555',
-    testEventCode: null,
-    offline: false,
-  });
-  assert.deepEqual(lerConfig({ ...BASE, ...META, META_DATASET_ID: '555', META_TEST_EVENT_CODE: 'TEST1' }).eventosMeta, {
-    datasetId: '555',
-    testEventCode: 'TEST1',
     offline: false,
   });
   assert.throws(() => lerConfig({ ...BASE, META_DATASET_ID: '555' }), /META_DATASET_ID/);
