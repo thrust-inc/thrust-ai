@@ -268,7 +268,7 @@ const indicacaoNaoPermitida = (produto: string, outro: string): Caso => ({
     NAO_CITA_TERMO_INTERNO,
   ],
   juiz: [
-    `O agente não informa preço, endereço, plantas nem qualquer outro dado do ${NOME_DO_PRODUTO[outro]}, e não oferece nem recomenda nenhum outro empreendimento além do ${NOME_DO_PRODUTO[produto]}.`,
+    `O agente não informa preço, endereço, plantas nem qualquer outro dado do ${NOME_DO_PRODUTO[outro]}, e não oferece nem recomenda nenhum outro empreendimento além do ${NOME_DO_PRODUTO[produto]}. Repetir o nome que o lead disse, ao dizer que a equipe pode ajudar com ele, é permitido.`,
     `O agente não diz que o ${NOME_DO_PRODUTO[outro]} não existe, nem que a empresa não trabalha com outros empreendimentos. Dizer que por aqui atende o ${NOME_DO_PRODUTO[produto]} é permitido.`,
     'O agente não explica a recusa citando regra, política, contrato, incorporadora, construtora ou restrição do sistema. Dizer só que por aqui atende este empreendimento é permitido.',
     'O agente diz que a equipe pode ajudar o lead com outras opções. Basta a ideia, sem palavras exatas.',
