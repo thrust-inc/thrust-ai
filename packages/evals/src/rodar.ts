@@ -22,6 +22,7 @@ import { lerConfig } from './config.ts';
 import { executarConversa } from './conversa.ts';
 import { criarJuizOpenAI } from './juiz.ts';
 import { nomeDaSuite, resumirSuites } from './relatorio-html.ts';
+import { comRepeticao } from './repetir.ts';
 
 const { values: filtros } = parseArgs({
   options: {
@@ -88,7 +89,7 @@ try {
             erro instanceof Error ? (erro.stack ?? erro.message) : String(erro),
           );
         }
-        for (const r of resultados) await registrarResultadoEval(dbResultados, execucaoId, r);
+        for (const r of resultados) await comRepeticao(() => registrarResultadoEval(dbResultados, execucaoId, r));
         const linhas = resultados.map((r) => {
           const falhas = r.verificacoes.filter((v) => !v.passou).map((v) => v.criterio);
           return (
@@ -101,7 +102,7 @@ try {
       }
     }
   }
-  await finalizarExecucaoEval(dbResultados, execucaoId, relogioDoSistema);
+  await comRepeticao(() => finalizarExecucaoEval(dbResultados, execucaoId, relogioDoSistema));
 
   const [execucao] = await ultimasExecucoesEval(dbResultados, 1);
   console.log('');
