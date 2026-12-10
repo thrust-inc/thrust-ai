@@ -1,8 +1,9 @@
 // Listas do painel na etapa 5 (B5, B6): visitas e leads qualificados, para o repasse à
-// incorporadora. Só leitura.
+// incorporadora, e os leads marcados para indicação (A37). Só leitura.
 import type { CtxUsuario, Db } from '../base/index.ts';
 import type { NivelIntencao, StatusVisita } from '../generated/prisma/enums.ts';
-import { filtroDeProduto } from './escopo.ts';
+import { MOTIVOS_INDICACAO, type MotivoIndicacao } from '../indicacao/index.ts';
+import { exigirPermissao, filtroDeProduto } from './escopo.ts';
 
 /** Como o lead aparece nas listas: o nome completo, se ele já deu, ou o nome do perfil. */
 export type LeadNaLista = { id: string; nome: string | null; telefone: string | null };
@@ -137,4 +138,58 @@ export async function listarLeadsQualificados(db: Db, ctx: CtxUsuario): Promise<
     visitaEm: q.lead.visitas.find((v) => v.produtoId === q.produtoId)?.dataHora ?? null,
     qualificadoEm: q.updatedAt,
   }));
+}
+
+export type IndicacaoPendente = {
+  /** Id do aviso: o mesmo lead pode ser marcado por mais de um motivo. */
+  id: string;
+  conversaId: string;
+  lead: LeadNaLista;
+  /** Produto do anúncio pelo qual o lead chegou; sem ele, o lead chegou sem origem. */
+  produtoOrigem: string | null;
+  motivo: MotivoIndicacao;
+  /** Ninguém da equipe abriu a conversa depois da marcação. */
+  nova: boolean;
+  marcadoEm: Date;
+};
+
+/**
+ * Leads sem produto a indicar, que a equipe decide para onde levar (A37). O aviso é do tenant que
+ * o recebe. As marcações que ninguém viu vêm primeiro; em cada grupo, da mais recente à mais antiga.
+ */
+export async function listarIndicacoesPendentes(db: Db, ctx: CtxUsuario): Promise<IndicacaoPendente[]> {
+  exigirPermissao(ctx, 'alertas.ver');
+  const cliente = db.cliente(ctx);
+  const avisos = await cliente.notificacoes.findMany({
+    where: { tenantId: ctx.tenantId, tipo: 'indicacao_pendente' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: LIMITE_LISTA_PAINEL,
+    select: {
+      id: true,
+      conversaId: true,
+      payload: true,
+      vistaEm: true,
+      createdAt: true,
+      conversa: { select: { lead: LEAD } },
+    },
+  });
+  const payloadDe = (a: (typeof avisos)[number]) => (a.payload ?? {}) as { motivo?: string; produtoOrigemId?: string };
+  const idsOrigem = [...new Set(avisos.flatMap((a) => payloadDe(a).produtoOrigemId ?? []))];
+  const produtos = idsOrigem.length
+    ? await cliente.produtos.findMany({ where: { id: { in: idsOrigem } }, select: { id: true, nome: true } })
+    : [];
+  const nomeDe = new Map(produtos.map((p) => [p.id, p.nome]));
+  const lista = avisos.map((a): IndicacaoPendente => {
+    const { motivo, produtoOrigemId } = payloadDe(a);
+    return {
+      id: a.id,
+      conversaId: a.conversaId,
+      lead: leadNaLista(a.conversa.lead),
+      produtoOrigem: (produtoOrigemId && nomeDe.get(produtoOrigemId)) || null,
+      motivo: MOTIVOS_INDICACAO.find((m) => m === motivo) ?? 'sem_produto',
+      nova: a.vistaEm === null,
+      marcadoEm: a.createdAt,
+    };
+  });
+  return lista.sort((a, b) => Number(b.nova) - Number(a.nova));
 }
