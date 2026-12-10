@@ -13,6 +13,7 @@ export type {
   EnvioMidia,
   EnvioTemplate,
   TemplateDaMeta,
+  AnuncioDaMeta,
   ResultadoEnvio,
   CanalSaida,
   AlvoDigitando,

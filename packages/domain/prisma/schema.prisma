@@ -932,7 +932,10 @@ model NotasProduto {
 model AnunciosMeta {
   id                String   @id @default(uuid(7)) @db.Uuid
   sourceId          String   @unique
-  nome              String? // ex.: servidor_c03
+  nome              String? // ex.: servidor_c03; na sincronização, o criativo da convenção
+  campanha          String? // nome da campanha na Meta, de onde sai o produto (A41)
+  conjunto          String? // nome do conjunto de anúncios na Meta
+  sincronizadoEm    DateTime? @db.Timestamptz(3) // última leitura na Meta; vazio = nunca buscado
   produtoId         String?  @db.Uuid
   perfilCompradorId String?  @db.Uuid // persona que o anúncio mirava (A31); vazio = sem persona
   gancho            String?

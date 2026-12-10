@@ -125,3 +125,15 @@ export type MidiaBaixada = { bytes: Uint8Array; mime: string | null };
 
 /** Mensagem do lead que o indicador de digitação marca como lida. */
 export type AlvoDigitando = { phoneNumberId: string; waMessageId: string };
+
+/** Um anúncio como a Marketing API o devolve, com os nomes do conjunto e da campanha dele (A41). */
+export type AnuncioDaMeta = {
+  /** ID do anúncio: é o source_id do referral. */
+  id: string;
+  nome: string | null;
+  conjunto: string | null;
+  campanha: string | null;
+  /** Texto principal do criativo. */
+  texto: string | null;
+  cta: string | null;
+};
