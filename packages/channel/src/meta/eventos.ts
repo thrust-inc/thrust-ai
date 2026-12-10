@@ -3,7 +3,7 @@
 // - De mensagens: o formato que a Meta aceitou no teste com um clique real, com a origem
 //   business_messaging, o canal whatsapp, o ID da WABA e o ctwa_clid.
 // - Offline: a origem physical_store, que a documentação pede para evento offline, e o telefone do
-//   lead em SHA-256. Este formato ainda não foi testado na Meta.
+//   lead em SHA-256. A Meta aceitou os três nomes nesse formato, no mesmo conjunto de dados.
 import { createHash } from 'node:crypto';
 import type { EnvioEventosMeta, EventoMetaParaEnvio, ResultadoEnvioEventoMeta } from '@thrust/domain';
 import { TIMEOUT_ENVIO_MS, VERSAO_GRAPH_API } from '../whatsapp/canal.ts';
