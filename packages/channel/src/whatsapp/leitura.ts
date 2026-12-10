@@ -120,7 +120,9 @@ function lerReferral(v: unknown): Referral | null {
   const sourceId = texto(r?.source_id);
   if (!sourceId) return null;
   const ctwaClid = texto(r?.ctwa_clid);
-  return { sourceId, ...(ctwaClid ? { ctwaClid } : {}) };
+  const titulo = texto(r?.headline);
+  const corpo = texto(r?.body);
+  return { sourceId, ...(ctwaClid ? { ctwaClid } : {}), ...(titulo ? { titulo } : {}), ...(corpo ? { corpo } : {}) };
 }
 
 /** A localização vira texto, entre colchetes como os outros marcadores que o agente lê (A9). */

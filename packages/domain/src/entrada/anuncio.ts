@@ -24,6 +24,8 @@ export async function atribuirAnuncio(
       anuncioId: anuncio.id,
       sourceId: referral.sourceId,
       ctwaClid: referral.ctwaClid ?? null,
+      titulo: referral.titulo ?? null,
+      corpo: referral.corpo ?? null,
       dataReferral,
       createdAt: agora,
       updatedAt: agora,

@@ -8,8 +8,8 @@ export type Remetente = {
   nomePerfil: string | null;
 };
 
-/** Click-to-WhatsApp: o anúncio de origem da mensagem. */
-export type Referral = { sourceId: string; ctwaClid?: string };
+/** Click-to-WhatsApp: o anúncio de origem da mensagem, com o título e o corpo que o lead viu. */
+export type Referral = { sourceId: string; ctwaClid?: string; titulo?: string; corpo?: string };
 
 /** Mídia recebida do lead. O arquivo é baixado da Meta pelo `waMediaId`, que vale 7 dias. */
 export type TipoMidia = 'audio' | 'imagem' | 'video' | 'documento' | 'figurinha';
