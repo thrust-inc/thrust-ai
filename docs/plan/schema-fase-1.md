@@ -349,7 +349,7 @@ erDiagram
     string id PK
     string conversaId FK
     string atribuicaoId FK
-    string eventName "A43: LeadSubmitted, QualifiedLead, InitiateCheckout (a visita agendada)"
+    string eventName "A43, por momento: LeadSubmitted (primeira mensagem), QualifiedLead (qualificação), InitiateCheckout (visita agendada)"
     string eventId UK "por atribuição e tipo"
     datetime eventTime
     enum status "pendente, enviado, erro, nao_enviavel"
