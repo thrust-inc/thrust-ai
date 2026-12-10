@@ -13,3 +13,5 @@ apps/web/next-env.d.ts
 packages/evals/relatorios/
 # Certificados (CA do banco) ficam fora do repositório
 *.crt
+# Configuração local de servidores MCP (pode conter credenciais)
+.mcp.json
