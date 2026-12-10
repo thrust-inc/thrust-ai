@@ -4,8 +4,10 @@
 // conversa. Produto que não está ativo não recebe lead (A24): a atribuição fica, sem produto.
 // O produto do anúncio é também a origem da conversa (A37), e é a regra dele que vale na
 // indicação. Anúncio sem produto, ou de produto que não está ativo, não mexe na origem.
+// A mensagem que traz o referral é a primeira da atribuição, e grava o evento Lead dela (A43).
 import type { Transacao } from '../base/index.ts';
 import type { Referral } from '../canal/index.ts';
+import { registrarEventoMeta } from '../efeitos/index.ts';
 
 export async function atribuirAnuncio(
   tx: Transacao,
@@ -41,4 +43,5 @@ export async function atribuirAnuncio(
       updatedAt: agora,
     },
   });
+  await registrarEventoMeta(tx, conversaId, 'Lead', { agora: () => agora });
 }

@@ -1,11 +1,15 @@
-// Efeitos gravados na transação de quem qualifica, agenda ou transfere: evento da Meta, acesso do
-// tenant ao lead e aviso à equipe. Nada aqui envia: o envio à Meta é um job (etapa 6), e o aviso
+// Efeitos gravados na transação de quem recebe, qualifica, agenda ou transfere: evento da Meta,
+// acesso do tenant ao lead e aviso à equipe. Nada aqui envia: o envio à Meta é um job, e o aviso
 // fica no painel (B5).
 import type { Relogio, Transacao } from '../base/index.ts';
 import type { Prisma } from '../generated/prisma/client.ts';
 import type { MotivoAcesso, TipoNotificacao } from '../generated/prisma/enums.ts';
 
-export type EventoMeta = 'QualifiedLead' | 'Purchase';
+/**
+ * O funil que vai à Meta (A43): Lead na primeira mensagem de uma atribuição, QualifiedLead na
+ * primeira qualificação e Schedule na visita agendada. Visita não é compra: não há Purchase.
+ */
+export type EventoMeta = 'Lead' | 'QualifiedLead' | 'Schedule';
 
 /**
  * Grava o evento da atribuição ativa da conversa, no máximo um por atribuição e tipo (eventId
