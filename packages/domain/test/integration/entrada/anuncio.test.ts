@@ -67,7 +67,8 @@ test('a primeira mensagem de uma atribuição grava o LeadSubmitted; a mensagem 
     (
       await pool.query(
         `SELECT e."eventName", e.status, e."eventTime", a."sourceId"
-           FROM "EventosMeta" e JOIN "AtribuicoesAnuncio" a ON a.id = e."atribuicaoId" ORDER BY e."createdAt"`,
+           FROM "EventosMeta" e JOIN "AtribuicoesAnuncio" a ON a.id = e."atribuicaoId"
+          WHERE e.destino = 'mensagens' ORDER BY e."createdAt"`,
       )
     ).rows;
   await receberTexto(db, relogio, 'vi o anúncio', { referral: { sourceId: 'ad-1', ctwaClid: 'clid-1' } });

@@ -1,11 +1,13 @@
 // Envio de um evento de mensagens à Conversions API (A42, A43), no formato que a Meta aceitou no teste.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { criarEnvioEventosMeta } from '../../src/index.ts';
 
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json' } });
 const EVENTO = {
+  destino: 'mensagens' as const,
   eventName: 'QualifiedLead',
   eventTime: new Date('2026-12-01T12:00:00Z'),
   ctwaClid: 'clid-1',
@@ -13,7 +15,11 @@ const EVENTO = {
   datasetId: 'DS1',
 };
 
-function enviar(responder: () => Response | Promise<Response>, opcoes: { testEventCode?: string } = {}) {
+function enviar(
+  responder: () => Response | Promise<Response>,
+  opcoes: { testEventCode?: string } = {},
+  evento: Parameters<ReturnType<typeof criarEnvioEventosMeta>['enviar']>[0] = EVENTO,
+) {
   const chamadas: { url: string; init: RequestInit }[] = [];
   const envio = criarEnvioEventosMeta({
     token: 'token-de-teste',
@@ -23,7 +29,7 @@ function enviar(responder: () => Response | Promise<Response>, opcoes: { testEve
       return responder();
     },
   });
-  return { promessa: envio.enviar(EVENTO), chamadas };
+  return { promessa: envio.enviar(evento), chamadas };
 }
 
 test('o evento vai para o conjunto de dados, com a origem business_messaging, a WABA e o ctwa_clid', async () => {
@@ -68,4 +74,30 @@ test('sem resposta no prazo, o envio é incerto; conexão que não abriu é pass
   assert.deepEqual(await enviar(prazo).promessa, { status: 'incerto' });
   const rede = () => Promise.reject(new TypeError('fetch failed'));
   assert.deepEqual(await enviar(rede).promessa, { status: 'passageiro', resposta: null });
+});
+
+test('o evento offline vai com a origem physical_store e o telefone do lead em hash, sem o número em claro (A44)', async () => {
+  const offline = {
+    destino: 'offline' as const,
+    eventName: 'Schedule',
+    eventTime: new Date('2026-12-01T12:00:00Z'),
+    telefone: '+55 (11) 99999-0000',
+    datasetId: 'DS1',
+  };
+  const { promessa, chamadas } = enviar(() => json({ events_received: 1 }), {}, offline);
+  assert.equal((await promessa).status, 'enviado');
+  const corpo = String(chamadas[0]!.init.body);
+  assert.match(chamadas[0]!.url, /\/DS1\/events$/);
+  assert.deepEqual(JSON.parse(corpo), {
+    data: [
+      {
+        event_name: 'Schedule',
+        event_time: 1796126400,
+        action_source: 'physical_store',
+        // Só dígitos, com o código do país, como a Meta pede antes do SHA-256.
+        user_data: { ph: [createHash('sha256').update('5511999990000').digest('hex')] },
+      },
+    ],
+  });
+  assert.ok(!corpo.includes('99999'), 'o telefone não sai em claro');
 });
