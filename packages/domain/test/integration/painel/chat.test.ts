@@ -217,3 +217,16 @@ test('a lista marca como aguardando só a conversa com a equipe em que a última
   assert.ok((await responderComoHumano(db, ctx, conversaId, 'Oi, Marina!', relogio)).ok);
   assert.deepEqual(await aguardando(), [false]);
 });
+
+test('a conversa aberta conta o aviso de indicação pendente entre os não vistos, e a lista não (A37)', async () => {
+  await inserirAviso(pool, {
+    tenantId: ctx.tenantId,
+    conversaId,
+    tipo: 'indicacao_pendente',
+    payload: { motivo: 'pediu_outro_produto', produtoOrigemId: null },
+  });
+  // É por este número que a tela marca os avisos como vistos quando alguém abre a conversa.
+  assert.equal((await obterConversa(db, ctx, conversaId, relogio))?.avisosNaoVistos, 1);
+  // Na lista do CHAT, o contador continua sendo o dos handoffs: a indicação tem a lista dela.
+  assert.equal((await listarConversas(db, ctx, relogio))[0]?.avisosNaoVistos, 0);
+});
