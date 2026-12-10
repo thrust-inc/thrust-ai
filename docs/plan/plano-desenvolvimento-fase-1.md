@@ -403,6 +403,10 @@ Hoje o agente indica qualquer produto ativo que sirva ao lead. O material do Tor
 
 **Escolhas da implementação, a confirmar**
 
+- **O que o agente diz ao desqualificar.** O núcleo passou a pedir, em toda desqualificação e nos dois produtos, que o agente diga o que o empreendimento exige, e não só que ele não atende ao lead. É mudança de conduta, feita porque as respostas ficaram vagas nas evals.
+- **Citar o nome do produto que o lead pediu.** A eval aceita que o agente repita o nome ao apontar para a equipe ("a equipe pode ajudar com outras opções, como o Joy Lapa"), sem dar nenhum dado dele. Se nem o nome puder ser repetido, o critério e o núcleo mudam.
+- **Busca por iniciativa do agente.** A busca marca o lead mesmo quando ele não pediu outro produto: quando o agente busca porque a política do produto não permite o que o lead quer, o aviso sai com o motivo `pediu_outro_produto`.
+- **Produto ativo.** A trava vale para a ida a outro produto. O produto ativo da conversa não passa por ela, para a conversa que a equipe levou a outro produto não ficar presa.
 - **Anúncio de produto que não está ativo.** Não grava nem troca a origem, como já não vira o produto ativo (A24).
 - **Desqualificação.** Na passagem para desqualificado, pelo agente, o lead sem produto a indicar já fica marcado, e `registrarQualificacao` avisa o modelo com `semProdutoAIndicar`. A desqualificação feita pela equipe no painel não gera marcação.
 - **Recusa na troca de produto.** A tool que recusa um `produtoId` pela trava não grava marcação: ela sai da busca e da desqualificação, como nas regras acima.
@@ -412,7 +416,7 @@ Hoje o agente indica qualquer produto ativo que sirva ao lead. O material do Tor
 - **Conversas que já existiam.** A migration preenche a origem com o produto do anúncio em vigor e, sem ele, com o produto ativo.
 - **Quem vê a lista.** A lista e o contador são de quem tem a permissão de ver os avisos, no tenant que os recebe.
 
-Nas evals, o caso do lead com imóvel próprio passou a receber respostas vagas com mais frequência, e na versão anterior ele já falhava às vezes. O núcleo passou a pedir que o agente diga o que o empreendimento exige, e não só que ele não atende ao lead.
+Nas evals rodaram só os casos novos e os afetados, com poucas repetições: os três de indicação, os três de desqualificação do Joy Lapa, o da locação por temporada e um de persona do Torre Bela Vista. O caso do lead com imóvel próprio é instável: passou em 3 de 4 na versão anterior e em 4 de 4 depois do ajuste do núcleo, com amostra pequena. A rodada completa fica para as evals do go-live.
 
 A marcação no painel depende de a equipe falar com o lead dentro da janela de 24 horas. Fora dela não há template de retomada (B4), que passa a pesar mais.
 
