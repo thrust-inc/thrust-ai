@@ -16,7 +16,7 @@ export default async function LayoutAtendimento({ children }: { children: ReactN
   const abas: Aba[] = [
     { href: '/atendimento/conversas', rotulo: 'Conversas', aviso: 'handoffs' },
     { href: '/atendimento/visitas', rotulo: 'Visitas', aviso: 'visitas' },
-    { href: '/atendimento/leads', rotulo: 'Leads' },
+    { href: '/atendimento/leads', rotulo: 'Leads', aviso: 'indicacoes' },
   ];
   if (simuladorAtivo()) abas.push({ href: '/atendimento/simulador', rotulo: 'Simulador' });
 

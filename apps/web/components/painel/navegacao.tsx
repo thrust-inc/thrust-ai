@@ -4,7 +4,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { useAvisos } from './avisos.ts';
 
-export type Aba = { href: string; rotulo: string; aviso?: 'handoffs' | 'visitas' };
+export type Aba = { href: string; rotulo: string; aviso?: 'handoffs' | 'visitas' | 'indicacoes' };
 
 /**
  * Abas de uma página do painel: a ativa fica sublinhada, e a que tem aviso não visto leva o número.
