@@ -104,6 +104,25 @@ test('as mesmas tools sem produtoId seguem valendo no produto de origem', async 
   assert.equal(await qualificacoesEm(alameda), 1);
 });
 
+test('o produto ativo da conversa não passa pela trava: a equipe pode ter levado o lead para ele', async () => {
+  await receberTexto(db, relogio, 'oi, vi o anúncio', { referral: { sourceId: 'ad-alameda' } });
+  // A equipe troca o produto da conversa pelo painel. A origem continua a Alameda, que não indica.
+  await pool.query(`UPDATE "Conversas" SET "produtoAtivoId" = $1`, [mirante]);
+  const c = await conversaDoLead(pool);
+  conversaId = c.id;
+  leadId = c.leadId;
+  relogio.avancar(5000);
+  const pego = await pegarTurnPendente(db, { conversaId, workerId: 'A', relogio });
+  assert.ok(pego);
+  turno = { turnId: pego.id, workerId: 'A' };
+
+  const r = await chamar('registrarQualificacao', { prazoMeses: 6 });
+  assert.equal(r.ok, true);
+  assert.equal(await qualificacoesEm(mirante), 1);
+  // Outro produto continua barrado pela regra da origem.
+  assert.equal((await conversaDoLead(pool)).produtoOrigemId, alameda);
+});
+
 test('produto em que o lead já tem qualificação é aceito, mesmo com a origem nenhum', async () => {
   await chegarPor('ad-alameda');
   await pool.query(
