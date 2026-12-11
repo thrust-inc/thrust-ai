@@ -45,9 +45,8 @@ const PAINEL_LOCAL = 'http://localhost:3000';
 
 /**
  * E-mail dos convites. Sem a chave do Resend, o e-mail fica desligado: o envio é recusado e o
- * convite registra a falha. Com a chave, o
- * remetente e o endereço do painel são obrigatórios, e o endereço tem de ser https: o link do
- * convite sai dele, nunca do que uma requisição informa.
+ * convite registra a falha. Com a chave, o remetente e o endereço do painel são obrigatórios, e o
+ * endereço tem de ser https: o link do convite sai dele, nunca do que uma requisição informa.
  */
 function lerEmail(env: NodeJS.ProcessEnv) {
   if (!env.RESEND_API_KEY) {
