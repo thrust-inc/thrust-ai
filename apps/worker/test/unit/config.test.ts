@@ -113,14 +113,10 @@ test('com e-mail real, o endereço do painel tem de ser https e sem caminho', ()
   );
 });
 
-test('o e-mail só é simulado com pedido explícito, e nunca em produção nem junto com o Resend', () => {
-  assert.equal(lerConfig(BASE).emailSimulado, false);
-  assert.equal(lerConfig({ ...BASE, NODE_ENV: 'development' }).emailSimulado, false);
-  assert.equal(lerConfig({ ...BASE, EMAIL_SIMULADO: 'true' }).emailSimulado, true);
-  assert.equal(lerConfig({ ...BASE, EMAIL_SIMULADO: '1' }).emailSimulado, false);
-  assert.throws(() => lerConfig({ ...BASE, EMAIL_SIMULADO: 'true', NODE_ENV: 'production' }), /EMAIL_SIMULADO/);
-  assert.throws(() => lerConfig({ ...BASE, ...EMAIL, EMAIL_SIMULADO: 'true' }), /EMAIL_SIMULADO/);
-  assert.equal(lerConfig({ ...BASE, ...EMAIL }).emailSimulado, false);
+test('sem a chave do Resend o e-mail fica desligado, e não há modo simulado no worker', () => {
+  const config = lerConfig({ ...BASE, EMAIL_SIMULADO: 'true' });
+  assert.equal(config.email, null);
+  assert.ok(!('emailSimulado' in config));
 });
 
 test('a conta de anúncios é opcional e exige a configuração da Meta (A41)', () => {
