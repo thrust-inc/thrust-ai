@@ -740,10 +740,10 @@ O go-live com leads reais depende de:
 
 - [ ] Acessos de produção do grupo recebidos e testados (C2).
 - [x] Ficha e critérios do produto do piloto, o Joy Lapa, carregados (etapa 3C). O Torre Bela Vista, que era o piloto, também está carregado (B9, C11), segue ativo e entra depois, quando tiver campanha.
-- [ ] Pendências de dados do Joy Lapa revistas ([mapa, seção 8](../mapa-ingestao-joy-lapa.md)). Condomínio, IPTU, mês da entrega e duração da visita chegaram e estão no catálogo. Dos anúncios, faltam os ganchos por criativo e a confirmação dos códigos de persona (etapa 3E). Seguem abertas as áreas, a lista do lazer, as distâncias do entorno e o aluguel tradicional: quais bloqueiam o go-live está a confirmar.
-- [ ] Etapas 3D e 3E concluídas.
+- [x] Pendências de dados do Joy Lapa revistas ([mapa, seção 8](../mapa-ingestao-joy-lapa.md)). Condomínio, IPTU, mês da entrega e duração da visita chegaram e estão no catálogo. As que seguem abertas não bloqueiam o go-live: os ganchos por criativo e a confirmação dos códigos de persona dos anúncios (etapa 3E), as áreas, a lista do lazer, as distâncias do entorno e o aluguel tradicional.
+- [x] Etapas 3D e 3E concluídas. O código das duas está na `main`. Da 3E, a configuração do worker (conta de anúncios, conjunto de dados e permissões do token) entra no deploy limpo, e a primeira leitura da conta real e o primeiro evento enviado pelo worker são conferidos com ele no ar. A atualização da spec segue em aberto nas duas.
 - [ ] Campanhas click-to-WhatsApp do Joy Lapa criadas pelo growth, apontando para o número de produção (C13).
-- [ ] Templates aprovados (C3). Sem eles, confirmação, lembrete e verificação não saem fora da janela.
+- [x] Templates aprovados na Meta (C3). Sem eles, confirmação, lembrete e verificação não saem fora da janela. Na produção, o worker os lê da conta e grava na tabela Templates: conferir que os quatro aparecem como aprovados.
 - [ ] Parecer de LGPD aplicado ao prompt e ao fluxo (C4). Não há parecer jurídico. As perguntas a levar estão na C4: o repasse do perfil à incorporadora e o envio do telefone do lead à Meta para públicos de anúncio (A44).
 - [ ] Evals das regras duras passando com o prompt e o modelo de produção (C5). A rodada nos dois produtos confirma a A35 e a A36, que são as regras que o Joy Lapa usa.
 - [ ] Deploy limpo de produção no ar ([etapa 5](#etapa-5--painel-mínimo-evals-e-produção)).
