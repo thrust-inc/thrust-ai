@@ -8,8 +8,8 @@ export type Remetente = {
   nomePerfil: string | null;
 };
 
-/** Click-to-WhatsApp: o anúncio de origem da mensagem. */
-export type Referral = { sourceId: string; ctwaClid?: string };
+/** Click-to-WhatsApp: o anúncio de origem da mensagem, com o título e o corpo que o lead viu. */
+export type Referral = { sourceId: string; ctwaClid?: string; titulo?: string; corpo?: string };
 
 /** Mídia recebida do lead. O arquivo é baixado da Meta pelo `waMediaId`, que vale 7 dias. */
 export type TipoMidia = 'audio' | 'imagem' | 'video' | 'documento' | 'figurinha';
@@ -125,3 +125,15 @@ export type MidiaBaixada = { bytes: Uint8Array; mime: string | null };
 
 /** Mensagem do lead que o indicador de digitação marca como lida. */
 export type AlvoDigitando = { phoneNumberId: string; waMessageId: string };
+
+/** Um anúncio como a Marketing API o devolve, com os nomes do conjunto e da campanha dele (A41). */
+export type AnuncioDaMeta = {
+  /** ID do anúncio: é o source_id do referral. */
+  id: string;
+  nome: string | null;
+  conjunto: string | null;
+  campanha: string | null;
+  /** Texto principal do criativo. */
+  texto: string | null;
+  cta: string | null;
+};

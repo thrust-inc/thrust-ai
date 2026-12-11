@@ -39,33 +39,63 @@ async function atribuir(ctwaClid: string | null) {
   return rows[0].id as string;
 }
 const eventos = async () =>
-  (await pool.query(`SELECT "atribuicaoId", "eventName", "eventId", status FROM "EventosMeta" ORDER BY "createdAt"`))
-    .rows;
+  (
+    await pool.query(
+      `SELECT "atribuicaoId", "eventName", "eventId", status FROM "EventosMeta" WHERE destino = 'mensagens' ORDER BY "createdAt"`,
+    )
+  ).rows;
 
 test('um evento por atribuição e tipo: o segundo não é gravado', async () => {
   const atribuicaoId = await atribuir('clid-1');
-  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'QualifiedLead', relogio)), true);
-  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'QualifiedLead', relogio)), false);
-  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'Purchase', relogio)), true);
+  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'qualificacao', relogio)), true);
+  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'qualificacao', relogio)), false);
+  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'visita_agendada', relogio)), true);
   assert.deepEqual(await eventos(), [
     { atribuicaoId, eventName: 'QualifiedLead', eventId: `${atribuicaoId}:QualifiedLead`, status: 'pendente' },
-    { atribuicaoId, eventName: 'Purchase', eventId: `${atribuicaoId}:Purchase`, status: 'pendente' },
+    { atribuicaoId, eventName: 'InitiateCheckout', eventId: `${atribuicaoId}:InitiateCheckout`, status: 'pendente' },
   ]);
+});
+
+test('cada momento grava também o evento offline, com o nome dele; sem telefone, ele não é enviável (A44)', async () => {
+  const offline = async () =>
+    (
+      await pool.query(
+        `SELECT "eventName", "eventId", status FROM "EventosMeta" WHERE destino = 'offline' ORDER BY "eventName"`,
+      )
+    ).rows;
+  const atribuicaoId = await atribuir(null);
+  for (const momento of ['primeira_mensagem', 'qualificacao', 'visita_agendada'] as const) {
+    await tx((t) => registrarEventoMeta(t, base.conversaId, momento, relogio));
+  }
+  // O offline identifica o lead pelo telefone: não depende do ctwa_clid.
+  assert.deepEqual(await offline(), [
+    { eventName: 'Lead', eventId: `${atribuicaoId}:offline:Lead`, status: 'pendente' },
+    { eventName: 'Schedule', eventId: `${atribuicaoId}:offline:Schedule`, status: 'pendente' },
+    { eventName: 'ViewContent', eventId: `${atribuicaoId}:offline:ViewContent`, status: 'pendente' },
+  ]);
+
+  await pool.query(`UPDATE "Leads" SET telefone = NULL, bsuid = 'BR.1'`);
+  await atribuir(null);
+  await tx((t) => registrarEventoMeta(t, base.conversaId, 'qualificacao', relogio));
+  assert.deepEqual(
+    (await offline()).map((e) => e.status),
+    ['pendente', 'nao_enviavel', 'pendente', 'pendente'],
+  );
 });
 
 test('uma atribuição nova gera eventos novos', async () => {
   await atribuir('clid-1');
-  await tx((t) => registrarEventoMeta(t, base.conversaId, 'QualifiedLead', relogio));
+  await tx((t) => registrarEventoMeta(t, base.conversaId, 'qualificacao', relogio));
   await atribuir('clid-2');
-  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'QualifiedLead', relogio)), true);
+  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'qualificacao', relogio)), true);
   assert.equal((await eventos()).length, 2);
 });
 
 test('atribuição sem ctwa_clid fica nao_enviavel; conversa sem atribuição não gera evento', async () => {
-  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'QualifiedLead', relogio)), false);
+  assert.equal(await tx((t) => registrarEventoMeta(t, base.conversaId, 'qualificacao', relogio)), false);
   assert.equal((await eventos()).length, 0);
   await atribuir(null);
-  await tx((t) => registrarEventoMeta(t, base.conversaId, 'QualifiedLead', relogio));
+  await tx((t) => registrarEventoMeta(t, base.conversaId, 'qualificacao', relogio));
   assert.equal((await eventos())[0].status, 'nao_enviavel');
 });
 

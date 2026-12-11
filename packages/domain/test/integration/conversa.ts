@@ -1,7 +1,14 @@
 // Utilitários da etapa 2: canal sem lead, eventos de mensagem e leitura de turnos, mensagens e jobs.
 // Separado de fixtures.ts porque importa o DOMAIN, e os testes de schema não dependem dele.
 import type pg from 'pg';
-import { registrarEventoEntrada, processarEvento, type Db, type EventoCanal, type Relogio } from '../../src/index.ts';
+import {
+  registrarEventoEntrada,
+  processarEvento,
+  type Db,
+  type EventoCanal,
+  type Referral,
+  type Relogio,
+} from '../../src/index.ts';
 
 export const PHONE_NUMBER_ID = 'phone-1';
 export const TELEFONE_LEAD = '5511988887777';
@@ -32,7 +39,7 @@ export function eventoMensagem(o: {
   telefone?: string | null;
   bsuid?: string | null;
   nome?: string;
-  referral?: { sourceId: string; ctwaClid?: string };
+  referral?: Referral;
 }): EventoCanal {
   return {
     tipo: 'mensagem',

@@ -324,7 +324,9 @@ test('a primeira qualificação da atribuição gera o QualifiedLead e o acesso 
   await marcarNa(aurora);
   await marcarNa(mirante);
 
-  const { rows: eventos } = await pool.query(`SELECT "eventName", status FROM "EventosMeta"`);
+  const { rows: eventos } = await pool.query(
+    `SELECT "eventName", status FROM "EventosMeta" WHERE destino = 'mensagens'`,
+  );
   assert.deepEqual(eventos, [{ eventName: 'QualifiedLead', status: 'pendente' }]);
   const { rows: acessos } = await pool.query(`SELECT "produtoId", motivo FROM "AcessosLead" ORDER BY "createdAt"`);
   assert.deepEqual(

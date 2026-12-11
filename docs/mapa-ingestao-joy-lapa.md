@@ -209,7 +209,7 @@ Pendências de dados para pedir à equipe:
 
 Ficam em branco no `joy-lapa.json` até chegarem:
 
-1. **Anúncios:** IDs e ganchos por criativo. Só vieram os prefixos de UTM.
+1. **Anúncios:** os IDs deixam de ser carga manual: o worker lê os anúncios da conta na Meta e liga cada um ao produto e à persona pelo código de anúncio (`JOY LAPA`, `P1`, `P2`, `P3`). Faltam duas coisas. A correspondência de `P1`, `P2` e `P3` com `casal_aluguel`, `jovem_independencia` e `tempo_trajeto` foi deduzida dos nomes dos criativos e precisa ser confirmada pelo growth. E os ganchos por criativo não vieram: sem eles, vale o gancho padrão da persona.
 2. **Condomínio e IPTU:** nenhum valor. O especialista informa no stand.
 3. **Mês da entrega:** só o ano, 2029.
 4. **Duração da visita.**

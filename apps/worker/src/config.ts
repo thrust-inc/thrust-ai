@@ -7,8 +7,21 @@ export function lerConfig(env: NodeJS.ProcessEnv) {
   if (!apiKey) throw new Error('OPENAI_API_KEY não definida');
   const modelo = env.OPENAI_MODEL;
   if (!modelo) throw new Error('OPENAI_MODEL não definida');
+  const whatsapp = lerMeta(env);
+  // A conta de anúncios é lida com o mesmo token do canal (A41). Sem ela, só a lista periódica não roda.
+  const contaAnuncios = env.META_AD_ACCOUNT_ID || null;
+  if (contaAnuncios && !whatsapp) throw new Error('META_AD_ACCOUNT_ID exige a configuração da Meta completa');
+  // O conjunto de dados que recebe os eventos da conta do WhatsApp (A42). Sem ele, nenhum evento sai.
+  // Fora de produção ele fica vazio: evento de conversa de teste não vai ao conjunto das campanhas.
+  if (env.META_DATASET_ID && !whatsapp) throw new Error('META_DATASET_ID exige a configuração da Meta completa');
+  // O evento offline leva o telefone do lead em hash (A44): só sai com a variável dele ligada.
+  const offline = env.META_EVENTOS_OFFLINE === 'true';
+  if (offline && !env.META_DATASET_ID) throw new Error('META_EVENTOS_OFFLINE exige META_DATASET_ID');
+  const eventosMeta = env.META_DATASET_ID ? { datasetId: env.META_DATASET_ID, offline } : null;
   return {
-    whatsapp: lerMeta(env),
+    whatsapp,
+    contaAnuncios,
+    eventosMeta,
     url,
     ca: env.DATABASE_CA_CERT,
     concorrencia,

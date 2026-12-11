@@ -62,12 +62,15 @@ test('o worker registra as tasks do pipeline e do crontab', () => {
   const { tasks } = montar('A', respondeOi());
   assert.deepEqual(Object.keys(tasks).sort(), [
     'agendador',
+    'buscarAnuncio',
     'enviarConvite',
+    'enviarEventoMeta',
     'enviarMensagem',
     'manutencao',
     'ping',
     'processarEvento',
     'rodarTurno',
+    'sincronizarAnuncios',
     'sincronizarTemplates',
   ]);
 });

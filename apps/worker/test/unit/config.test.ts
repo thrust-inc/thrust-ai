@@ -122,3 +122,24 @@ test('o e-mail só é simulado com pedido explícito, e nunca em produção nem 
   assert.throws(() => lerConfig({ ...BASE, ...EMAIL, EMAIL_SIMULADO: 'true' }), /EMAIL_SIMULADO/);
   assert.equal(lerConfig({ ...BASE, ...EMAIL }).emailSimulado, false);
 });
+
+test('a conta de anúncios é opcional e exige a configuração da Meta (A41)', () => {
+  assert.equal(lerConfig({ ...BASE, ...META }).contaAnuncios, null);
+  assert.equal(lerConfig({ ...BASE, ...META, META_AD_ACCOUNT_ID: '123' }).contaAnuncios, '123');
+  assert.throws(() => lerConfig({ ...BASE, META_AD_ACCOUNT_ID: '123' }), /META_AD_ACCOUNT_ID/);
+});
+
+test('o conjunto de dados dos eventos é opcional e exige a configuração da Meta (A42)', () => {
+  assert.equal(lerConfig({ ...BASE, ...META }).eventosMeta, null);
+  assert.deepEqual(lerConfig({ ...BASE, ...META, META_DATASET_ID: '555' }).eventosMeta, {
+    datasetId: '555',
+    offline: false,
+  });
+  assert.throws(() => lerConfig({ ...BASE, META_DATASET_ID: '555' }), /META_DATASET_ID/);
+  // O evento offline leva o telefone do lead em hash: só sai com a variável dele ligada (A44).
+  assert.equal(
+    lerConfig({ ...BASE, ...META, META_DATASET_ID: '555', META_EVENTOS_OFFLINE: 'true' }).eventosMeta?.offline,
+    true,
+  );
+  assert.throws(() => lerConfig({ ...BASE, ...META, META_EVENTOS_OFFLINE: 'true' }), /META_EVENTOS_OFFLINE/);
+});

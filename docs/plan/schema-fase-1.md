@@ -250,6 +250,8 @@ erDiagram
     string anuncioId FK
     string ctwaClid "vazio em Status"
     string sourceId
+    string titulo "A41, headline do referral"
+    string corpo "A41, body do referral"
     datetime dataReferral
   }
   Mensagens {
@@ -347,8 +349,9 @@ erDiagram
     string id PK
     string conversaId FK
     string atribuicaoId FK
-    string eventName "QualifiedLead, Purchase"
-    string eventId UK "por atribuição e tipo"
+    enum destino "A44: mensagens (otimização das campanhas), offline (públicos)"
+    string eventName "por momento; mensagens: LeadSubmitted, QualifiedLead, InitiateCheckout; offline: ViewContent, Lead, Schedule"
+    string eventId UK "por atribuição, destino e nome"
     datetime eventTime
     enum status "pendente, enviado, erro, nao_enviavel"
     json lastResponse
@@ -392,6 +395,7 @@ erDiagram
     string nome
     enum status "rascunho, ativo, pausado, encerrado"
     enum indicacao "A37: nenhum (padrão), mesma_incorporadora, todos; vale nos dois sentidos"
+    string codigoAnuncio UK "A41, o produto no nome da campanha, normalizado"
     string descricao "resumo de buscarProdutos"
     string endereco
     string bairro
@@ -460,6 +464,7 @@ erDiagram
     string nome
     boolean padrao "A19, uma por produto"
     enum status "A19, ativa, pausada, bloqueada"
+    string codigoAnuncio "A41, a persona nos nomes de anúncio (P1); UK por produto"
     string hipotese "A19"
     string tom "A19"
     int emojisMaximo "A19"
@@ -493,7 +498,10 @@ erDiagram
   AnunciosMeta {
     string id PK
     string sourceId UK "plano, id do anúncio no referral"
-    string nome "A20, ex.: servidor_c03"
+    string nome "A20, ex.: servidor_c03; na sincronização, o criativo da convenção"
+    string campanha "A41, nome da campanha na Meta"
+    string conjunto "A41, nome do conjunto na Meta"
+    datetime sincronizadoEm "A41, primeira leitura na Meta; vazio = nunca lido"
     string produtoId FK "A20, vazio = anúncio desconhecido"
     string perfilCompradorId FK "A20, persona que o anúncio mirava; vazio = sem persona"
     string gancho "A20"
@@ -508,7 +516,7 @@ A persona do anúncio (`AnunciosMeta.perfilCompradorId`) é só um dado sobre a 
 
 O que é verdade do produto fica em PoliticasProduto, CategoriasUnidade e NotasProduto. Não há status de validação: item preenchido vale, e item em branco (política sem valor, nota sem texto) não tem resposta, e o agente diz que o especialista confirma. A persona só diz como agir diante de cada política (`instrucoesPorPolitica`). A tool de produto não devolve nada `interno` e troca códigos de categoria pelo `rotuloCliente` (A22). `exposicao` não tem padrão: quem carrega a ficha decide. O item `com_renda` fala das categorias de unidade: fica fora do resumo e só sai pela consulta do tema depois que o lead informou a renda; antes disso, a consulta diz que falta a renda. O resumo do produto não lista as categorias.
 
-Os demais campos de AnunciosMeta dependem do uso da Marketing API (decisão 6).
+AnunciosMeta acompanha a conta de anúncios (A41). O worker lê a lista da conta de tempos em tempos e busca na hora o anúncio que chega num `referral` e ainda não foi lido. O que a Meta diz do anúncio entra onde a linha está em branco. O produto e a persona saem dos nomes da campanha e do anúncio, pelo `codigoAnuncio` do catálogo, e só são dados ao anúncio que ainda não tem produto: o vínculo feito à mão não é desfeito. Anúncio com nome fora da convenção fica sem produto.
 
 ## Visitas e qualificação
 
@@ -676,7 +684,7 @@ Os índices únicos parciais ficam no `schema.prisma`, com `@@unique(..., where:
 | Mensagens | Único em `waMessageId` | Dedupe de evento repetido da Meta |
 | Visitas | Único parcial em (`leadId`, `produtoId`) onde status = `agendada` (A5) | Uma visita ativa por lead e produto |
 | Qualificacoes | Único em (`leadId`, `produtoId`) | Upsert da qualificação |
-| EventosMeta | Único em `eventId` | Um evento por atribuição e tipo |
+| EventosMeta | Único em `eventId` | Um evento por atribuição, destino e nome |
 | Conversas | Único em (`leadId`, `waAccountId`) | Uma conversa por lead e número |
 | Conversas | Único em `atribuicaoAtivaId` | Uma atribuição ativa não é de duas conversas |
 | WaAccounts | Único em `phoneNumberId` | Um registro por número |

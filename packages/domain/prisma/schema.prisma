@@ -106,6 +106,12 @@ enum StatusTurn {
   substituido
 }
 
+// A44: o de mensagens serve à otimização das campanhas; o offline, aos públicos
+enum DestinoEventoMeta {
+  mensagens
+  offline
+}
+
 enum StatusEventoMeta {
   pendente
   enviado
@@ -553,6 +559,8 @@ model AtribuicoesAnuncio {
   anuncioId    String   @db.Uuid
   ctwaClid     String?
   sourceId     String
+  titulo       String? // headline do referral: o que o lead viu no anúncio (A41)
+  corpo        String? // body do referral
   dataReferral DateTime @db.Timestamptz(3)
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
@@ -703,6 +711,7 @@ model EventosMeta {
   id           String           @id @default(uuid(7)) @db.Uuid
   conversaId   String           @db.Uuid
   atribuicaoId String           @db.Uuid
+  destino      DestinoEventoMeta @default(mensagens)
   eventName    String
   eventId      String           @unique
   eventTime    DateTime         @db.Timestamptz(3)
@@ -745,6 +754,7 @@ model Produtos {
   nome                  String
   status                StatusProduto        @default(rascunho)
   indicacao             Indicacao            @default(nenhum) // A37: nenhum não indica nem é indicado
+  codigoAnuncio         String?              @unique // A41: o produto no nome da campanha, normalizado
   descricao             String?
   endereco              String?
   bairro                String?
@@ -870,6 +880,7 @@ model PerfisComprador {
   nome                    String
   padrao                  Boolean               @default(false)
   status                  StatusPerfilComprador @default(ativa)
+  codigoAnuncio           String? // A41: a persona nos nomes de anúncio do growth ("P1"), normalizado
   hipotese                String?
   tom                     String?
   emojisMaximo            Int?
@@ -897,6 +908,7 @@ model PerfisComprador {
   anuncios      AnunciosMeta[]
 
   @@unique([produtoId, codigo])
+  @@unique([produtoId, codigoAnuncio])
   @@unique([produtoId, id])
   @@unique([produtoId], map: "PerfisComprador_produtoId_padrao_key", where: { padrao: true })
 }
@@ -927,7 +939,10 @@ model NotasProduto {
 model AnunciosMeta {
   id                String   @id @default(uuid(7)) @db.Uuid
   sourceId          String   @unique
-  nome              String? // ex.: servidor_c03
+  nome              String? // ex.: servidor_c03; na sincronização, o criativo da convenção
+  campanha          String? // nome da campanha na Meta, de onde sai o produto (A41)
+  conjunto          String? // nome do conjunto de anúncios na Meta
+  sincronizadoEm    DateTime? @db.Timestamptz(3) // primeira leitura na Meta; vazio = nunca lido
   produtoId         String?  @db.Uuid
   perfilCompradorId String?  @db.Uuid // persona que o anúncio mirava (A31); vazio = sem persona
   gancho            String?

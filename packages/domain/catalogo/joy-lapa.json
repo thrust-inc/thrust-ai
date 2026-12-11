@@ -17,6 +17,7 @@
   },
   "produto": {
     "codigo": "joy_lapa",
+    "codigoAnuncio": "JOY LAPA",
     "nome": "Joy Lapa",
     "status": "ativo",
     "indicacao": "nenhum",
@@ -394,6 +395,7 @@
   "personas": [
     {
       "id": "casal_aluguel",
+      "codigoAnuncio": "P1",
       "nome": "Casal saindo do aluguel",
       "status": "ativa",
       "criativos": {
@@ -450,6 +452,7 @@
     },
     {
       "id": "jovem_independencia",
+      "codigoAnuncio": "P2",
       "nome": "Jovem saindo da casa dos pais",
       "status": "ativa",
       "criativos": {
@@ -534,6 +537,7 @@
     },
     {
       "id": "tempo_trajeto",
+      "codigoAnuncio": "P3",
       "nome": "Quem perde horas no trem",
       "status": "ativa",
       "criativos": {

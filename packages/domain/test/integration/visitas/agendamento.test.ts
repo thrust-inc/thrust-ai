@@ -83,8 +83,8 @@ test('agendar grava a visita, o aviso, o evento da Meta, o acesso e o nome compl
   const aviso = await um(`SELECT tipo, "visitaId", payload FROM "Notificacoes"`);
   assert.equal(aviso.tipo, 'visita_nova');
   assert.equal(aviso.visitaId, v!.id);
-  assert.deepEqual(await um(`SELECT "eventName", status FROM "EventosMeta"`), {
-    eventName: 'Purchase',
+  assert.deepEqual(await um(`SELECT "eventName", status FROM "EventosMeta" WHERE destino = 'mensagens'`), {
+    eventName: 'InitiateCheckout',
     status: 'pendente',
   });
   assert.equal((await um(`SELECT motivo FROM "AcessosLead"`)).motivo, 'agendou');
@@ -166,7 +166,7 @@ test('remarcar limpa e recalcula as marcas, registra em Eventos e não gera novo
   const [depois] = await visitas();
   assert.deepEqual(depois!.dataHora, new Date('2026-12-05T14:00:00Z'));
   assert.equal(depois!.dataEnvioConfirmacao, null, 'remarcada para mais de 24 h, a confirmação volta a ser enviada');
-  assert.equal(await contar('EventosMeta'), 1);
+  assert.equal(await contar('EventosMeta'), 2, 'um de mensagens e um offline, e a remarcação não grava outro');
   assert.ok(await um(`SELECT 1 FROM "Eventos" WHERE tipo = 'visita_remarcada'`));
 });
 

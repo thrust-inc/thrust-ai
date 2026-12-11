@@ -242,7 +242,7 @@ export async function marcarInteresse(
   if (status !== q.status) await eventoStatus(tx, q.id, q.status, status, relogio, { sinais });
   if (status === 'qualificado') {
     await concederAcesso(tx, { leadId: p.leadId, produtoId: p.produtoId, motivo: 'qualificado' }, relogio);
-    if (p.conversaId) await registrarEventoMeta(tx, p.conversaId, 'QualifiedLead', relogio);
+    if (p.conversaId) await registrarEventoMeta(tx, p.conversaId, 'qualificacao', relogio);
   }
   return { ok: true, status };
 }
