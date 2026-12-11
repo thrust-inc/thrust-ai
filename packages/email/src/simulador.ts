@@ -1,7 +1,6 @@
-// E-mail sem provedor. O simulador é do desenvolvimento e dos testes: guarda a mensagem e mostra
-// o texto, com o link do convite, no registro. O desligado é o que vale em produção quando o
-// provedor não está configurado: recusa o envio e não registra o conteúdo, porque o link do
-// convite é uma credencial.
+// E-mail sem provedor. O simulador é só dos testes: guarda a mensagem, para o teste ler o link do
+// convite. O worker não o usa. O desligado é o que vale quando o provedor não está configurado:
+// recusa o envio e não registra o conteúdo, porque o link do convite é uma credencial.
 import type { EmailSaida, MensagemEmail } from '@thrust/domain';
 
 export type EmailSimulador = EmailSaida & { readonly enviados: MensagemEmail[] };

@@ -12,7 +12,7 @@ import {
   listarAnunciosMeta,
   listarTemplatesWhatsapp,
 } from '@thrust/channel';
-import { criarEmailDesligado, criarEmailResend, criarEmailSimulador } from '@thrust/email';
+import { criarEmailDesligado, criarEmailResend } from '@thrust/email';
 import { lerConfig } from './config.ts';
 import { armazenamentoDesligado, criarArmazenamentoSpaces } from './spaces.ts';
 import { criarTasks, CRONTAB } from './tasks/index.ts';
@@ -51,18 +51,10 @@ const entrada: ServicosDeEntrada = {
 console.log(config.spaces ? `mídia: bucket ${config.spaces.bucket}` : 'mídia desligada: Spaces não configurado');
 
 // Convites do painel: Resend quando configurado. Sem ele, o envio é recusado e o convite fica
-// com a falha. O simulador, que mostra o link no registro, só liga com EMAIL_SIMULADO=true.
-const email = config.email
-  ? criarEmailResend(config.email)
-  : config.emailSimulado
-    ? criarEmailSimulador({ registrar: (linha) => console.log(linha) })
-    : criarEmailDesligado();
+// com a falha.
+const email = config.email ? criarEmailResend(config.email) : criarEmailDesligado();
 console.log(
-  config.email
-    ? `e-mail: Resend, links para ${config.urlPainel}`
-    : config.emailSimulado
-      ? `e-mail simulado: o link do convite sai aqui no registro, para ${config.urlPainel}`
-      : 'e-mail desligado: Resend não configurado',
+  config.email ? `e-mail: Resend, links para ${config.urlPainel}` : 'e-mail desligado: Resend não configurado',
 );
 
 // A tabela Templates acompanha o que está aprovado na Meta para a conta.

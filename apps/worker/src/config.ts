@@ -45,17 +45,13 @@ const PAINEL_LOCAL = 'http://localhost:3000';
 
 /**
  * E-mail dos convites. Sem a chave do Resend, o e-mail fica desligado: o envio é recusado e o
- * convite registra a falha. O simulador, que mostra o link do convite no registro, só liga com
- * EMAIL_SIMULADO=true e nunca em produção, porque o link é uma credencial. Com a chave, o
+ * convite registra a falha. Com a chave, o
  * remetente e o endereço do painel são obrigatórios, e o endereço tem de ser https: o link do
  * convite sai dele, nunca do que uma requisição informa.
  */
 function lerEmail(env: NodeJS.ProcessEnv) {
-  const emailSimulado = env.EMAIL_SIMULADO === 'true';
-  if (emailSimulado && env.NODE_ENV === 'production') throw new Error('EMAIL_SIMULADO não vale em produção');
-  if (emailSimulado && env.RESEND_API_KEY) throw new Error('EMAIL_SIMULADO e RESEND_API_KEY não valem juntas');
   if (!env.RESEND_API_KEY) {
-    return { email: null, emailSimulado, urlPainel: (env.PAINEL_URL || PAINEL_LOCAL).replace(/\/+$/, '') };
+    return { email: null, urlPainel: (env.PAINEL_URL || PAINEL_LOCAL).replace(/\/+$/, '') };
   }
   if (!env.EMAIL_REMETENTE) throw new Error('configuração do e-mail incompleta: falta EMAIL_REMETENTE');
   if (!env.PAINEL_URL) throw new Error('configuração do e-mail incompleta: falta PAINEL_URL');
@@ -70,7 +66,6 @@ function lerEmail(env: NodeJS.ProcessEnv) {
   }
   return {
     email: { apiKey: env.RESEND_API_KEY, remetente: env.EMAIL_REMETENTE },
-    emailSimulado: false,
     urlPainel: url.origin,
   };
 }
