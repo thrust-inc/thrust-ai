@@ -31,17 +31,15 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
    DB_ID=$(doctl databases list --format ID,Name --no-header | awk '$2=="thrust-staging-db"{print $1}')
    doctl databases pool create $DB_ID web --db defaultdb --mode transaction --size 3 --user doadmin
    doctl databases pool create $DB_ID webhook --db defaultdb --mode transaction --size 3 --user doadmin
-   doctl databases pool get $DB_ID web -o json      # connection.uri
-   doctl databases pool get $DB_ID webhook -o json
    ```
+
+   O web e o webhook recebem a URL do pool pela referência do App Platform, `${db.web.DATABASE_URL}` e `${db.webhook.DATABASE_URL}`, que já está no spec: o nome do pool no cluster tem de ser exatamente esse. Não é preciso copiar a URL nem guardá-la como secret. Se a referência não resolver, o componente não conecta ao banco: nesse caso, a saída é pôr no lugar dela, como secret, o `connection.uri` de `doctl databases pool get $DB_ID web -o json`.
 
    O worker e o job de migration usam a conexão direta (`${db.DATABASE_URL}`), porque o LISTEN do Graphile não funciona num pool em modo transaction.
 
    **TLS.** O banco usa um certificado assinado por uma CA da própria DO. O `pg` trata `sslmode=require` como `verify-full`, então, com a URL como a DO entrega, a conexão falha com `SELF_SIGNED_CERT_IN_CHAIN`. Por isso, todos os componentes recebem `DATABASE_CA_CERT` (`${db.CA_CERT}`) e o `criarPool` verifica o certificado com essa CA. O Prisma (`migrate deploy`) aceita a URL sem a CA.
 4. **Spaces.** Criar o bucket `thrust-staging-midias` em `nyc3`, privado, e uma chave de acesso com escopo nesse bucket.
 5. **Secrets.** Copiar o spec para `.do/app.staging.local.yaml`, que fica fora do git, e preencher o `value` de cada secret:
-   - `DATABASE_URL` do web: `connection.uri` do pool `web`.
-   - `DATABASE_URL` do webhook: `connection.uri` do pool `webhook`.
    - `SPACES_KEY` e `SPACES_SECRET` do worker: a chave do passo 4. Sem as duas, o worker sobe com a leitura de mídia desligada, e o lead que manda áudio ou imagem recebe o aviso de que o arquivo não abriu. Com só uma, ele não sobe.
    - `OPENAI_MODEL_VISAO` e `OPENAI_MODEL_TRANSCRICAO` do worker: já vêm no spec, com `gpt-6-luna` e `gpt-transcribe`. O modelo de conversa descreve imagem, mas não recebe áudio, então a transcrição usa um modelo próprio.
    - `META_APP_SECRET` e `META_VERIFY_TOKEN` do webhook: o app secret do app da Meta e o verify token cadastrado com a URL de callback. Sem o app secret, o webhook recusa todo evento com 401.

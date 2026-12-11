@@ -24,7 +24,7 @@ services:
     health_check:
       http_path: /api/health
     envs:
-      - { key: DATABASE_URL, scope: RUN_TIME, type: SECRET } # URL do connection pool "web"
+      - { key: DATABASE_URL, scope: RUN_TIME, value: '${db.web.DATABASE_URL}' } # connection pool "web"
       - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' } # CA do banco gerenciado (TLS verificado)
       - { key: DB_POOL_MAX, scope: RUN_TIME, value: '3' }
       - { key: SIMULADOR_ATIVO, scope: RUN_TIME, value: 'false' } # 'true' liga a tela /simulador
@@ -46,7 +46,7 @@ services:
     health_check:
       http_path: /health
     envs:
-      - { key: DATABASE_URL, scope: RUN_TIME, type: SECRET } # URL do connection pool "webhook"
+      - { key: DATABASE_URL, scope: RUN_TIME, value: '${db.webhook.DATABASE_URL}' } # connection pool "webhook"
       - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' } # CA do banco gerenciado (TLS verificado)
       - { key: DB_POOL_MAX, scope: RUN_TIME, value: '3' }
       - { key: META_APP_SECRET, scope: RUN_TIME, type: SECRET } # app secret do app da Meta (C1)
