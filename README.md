@@ -13,7 +13,7 @@ packages/
   domain/     DOMAIN: serviços, fila, Prisma (único caminho de escrita)
   agent/      runtime do agente
   channel/    interface de canal e adaptadores
-  email/      adaptadores de e-mail: Resend e simulador
+  email/      adaptadores de e-mail: Resend e o simulador dos testes
 ```
 
 ### Módulos do domain

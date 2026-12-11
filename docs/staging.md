@@ -128,7 +128,7 @@ Os comandos usam o `doctl` (`brew install doctl`), autenticado com um token de A
     - Nas configurações do domínio no Resend, deixar desligados o rastreamento de cliques e o de aberturas, que é como eles vêm. O rastreamento de cliques troca o link do e-mail por um endereço do Resend, e o link do convite precisa chegar como saiu: o token está no fragmento (`#`).
     - Criar uma chave de API com permissão só de envio e gravá-la em `RESEND_API_KEY` do worker (passo 5). Em `EMAIL_REMETENTE`, o remetente nesse domínio, no formato `Thrust <convites@mail.<domínio>>`.
     - `PAINEL_URL` do worker vem no spec com `${APP_URL}`. É dela que sai o link do convite, então tem de ser o endereço https que as pessoas usam, o mesmo de `BETTER_AUTH_URL`. Com um domínio próprio, trocar as duas.
-    - Na subida, o log do worker mostra `e-mail: Resend, links para https://...`. Sem a chave, mostra `e-mail desligado: Resend não configurado`. O simulador de e-mail (`EMAIL_SIMULADO`) é só do desenvolvimento: o worker não sobe com ele em produção.
+    - Na subida, o log do worker mostra `e-mail: Resend, links para https://...`. Sem a chave, mostra `e-mail desligado: Resend não configurado`.
     - Teste: no painel, em Usuários, convidar um e-mail da equipe. O convite aparece como "Enviado", o e-mail chega com o link para `https://<app>/convite#...`, sem passar por endereço de rastreamento, e o link abre a página de concluir cadastro. Depois de criada a senha, o mesmo link deixa de valer.
     - As rotas públicas do convite têm limite por IP (30 consultas e 10 aceites a cada 15 min). Para destravar um IP: `DELETE FROM "LimitesTaxa" WHERE chave LIKE 'convite:%:<ip>'`.
 
