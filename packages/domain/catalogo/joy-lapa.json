@@ -61,7 +61,10 @@
       "inicio": "08:00",
       "fim": "20:00",
       "local": "no stand de vendas, onde ficam o apartamento decorado e a maquete, e não no endereço da obra",
-      "endereco": "Av. Ermano Marchetti, 381, Lapa, São Paulo"
+      "endereco": "Av. Ermano Marchetti, 381, Lapa, São Paulo",
+      "duracaoVisita": {
+        "minutos": 30
+      }
     },
     "formatosAtendimento": ["visita_presencial"],
     "rendaMinima": 3800,
@@ -280,7 +283,7 @@
       {
         "id": "previsao_entrega",
         "tema": "entrega",
-        "texto": "A entrega está prevista para 2029.",
+        "texto": "A entrega está prevista para novembro de 2029.",
         "exposicao": "proativo"
       },
       {
@@ -376,7 +379,7 @@
       },
       {
         "tema": "prazo_entrega",
-        "respostaAprovada": "A entrega está prevista para 2029. Até lá, a entrada de cerca de 20% pode ser parcelada durante a obra, e dá para usar o FGTS."
+        "respostaAprovada": "A entrega está prevista para novembro de 2029. Até lá, a entrada de cerca de 20% pode ser parcelada durante a obra, e dá para usar o FGTS."
       },
       {
         "tema": "garden",
@@ -384,7 +387,7 @@
       },
       {
         "tema": "condominio_iptu",
-        "respostaAprovada": "Os valores estimados de condomínio e IPTU o especialista apresenta na visita."
+        "respostaAprovada": "O condomínio é estimado na faixa de R$ 300 por mês, e esse valor pode mudar até o lançamento. O IPTU tem previsão de ficar abaixo de R$ 100 por mês, mas depende da Prefeitura."
       },
       {
         "tema": "imovel_proprio",

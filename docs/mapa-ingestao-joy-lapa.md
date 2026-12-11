@@ -40,7 +40,7 @@ Também entram aqui as contribuições ao núcleo do material do **The One Saúd
 | Pedido de visita antes da qualificação: fazer só o que falta | docx M7 (retenção de qualificação) | "Convite" |
 | Perguntas complementares depois do agendamento, só o que falta | docx M8 | "Agendamento e perguntas complementares" |
 | Nunca dizer que o bairro é seguro | docx 03 M9, PDF | "Objeções": nunca garantir segurança |
-| Condomínio e IPTU sem dado: não estimar | docx M9 | "Objeções" |
+| Condomínio e IPTU: o docx M9 mandava não estimar, por falta de dado. Os valores estimados chegaram depois (seção 8) e estão na objeção `condominio_iptu`, com a ressalva de que podem mudar | docx M9 | "Objeções" |
 | Pedido de humano, dúvida jurídica ou de crédito, negociação | docx M10 | "Atendimento humano" e "Objeções" |
 | Ficha de handoff em blocos | docx M11 | "Registro e handoff" e camposHandoffExtras da persona |
 | Lembretes D-1 e D-0, verificação depois da visita, nudge | docx M13 | Jobs e "Quando é você que inicia" |
@@ -210,9 +210,9 @@ Pendências de dados para pedir à equipe:
 Ficam em branco no `joy-lapa.json` até chegarem:
 
 1. **Anúncios:** os IDs deixam de ser carga manual: o worker lê os anúncios da conta na Meta e liga cada um ao produto e à persona pelo código de anúncio (`JOY LAPA`, `P1`, `P2`, `P3`). Faltam duas coisas. A correspondência de `P1`, `P2` e `P3` com `casal_aluguel`, `jovem_independencia` e `tempo_trajeto` foi deduzida dos nomes dos criativos e precisa ser confirmada pelo growth. E os ganchos por criativo não vieram: sem eles, vale o gancho padrão da persona.
-2. **Condomínio e IPTU:** nenhum valor. O especialista informa no stand.
-3. **Mês da entrega:** só o ano, 2029.
-4. **Duração da visita.**
+2. **Condomínio e IPTU:** recebidos. Condomínio estimado na faixa de R$ 300 por mês, podendo mudar até o lançamento. IPTU com previsão abaixo de R$ 100 por mês, dependendo da Prefeitura.
+3. **Mês da entrega:** recebido, novembro de 2029.
+4. **Duração da visita:** recebida, 30 minutos.
 5. **Áreas:** as da Tabela V04 (25,83 / 34,11 a 34,55 / 37,76 a 38,10 m²) diferem das do PDF, feito sobre o espelho V3 (25,02 / 34,11 / 38,10 m²). O catálogo usa a V04.
 6. **Lista oficial do lazer:** cada fonte traz uma lista um pouco diferente (quadra infantil gramada, meia quadra, quadra de areia, pista de corrida no rooftop).
 7. **Distâncias do entorno**, além da Estação Lapa.

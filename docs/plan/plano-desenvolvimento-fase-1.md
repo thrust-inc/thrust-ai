@@ -740,7 +740,7 @@ O go-live com leads reais depende de:
 
 - [ ] Acessos de produção do grupo recebidos e testados (C2).
 - [x] Ficha e critérios do produto do piloto, o Joy Lapa, carregados (etapa 3C). O Torre Bela Vista, que era o piloto, também está carregado (B9, C11), segue ativo e entra depois, quando tiver campanha.
-- [ ] Pendências de dados do Joy Lapa revistas ([mapa, seção 8](../mapa-ingestao-joy-lapa.md)). A dos anúncios sai com a etapa 3E. Quais das outras bloqueiam o go-live está a confirmar.
+- [ ] Pendências de dados do Joy Lapa revistas ([mapa, seção 8](../mapa-ingestao-joy-lapa.md)). Condomínio, IPTU, mês da entrega e duração da visita chegaram e estão no catálogo. Dos anúncios, faltam os ganchos por criativo e a confirmação dos códigos de persona (etapa 3E). Seguem abertas as áreas, a lista do lazer, as distâncias do entorno e o aluguel tradicional: quais bloqueiam o go-live está a confirmar.
 - [ ] Etapas 3D e 3E concluídas.
 - [ ] Campanhas click-to-WhatsApp do Joy Lapa criadas pelo growth, apontando para o número de produção (C13).
 - [ ] Templates aprovados (C3). Sem eles, confirmação, lembrete e verificação não saem fora da janela.
