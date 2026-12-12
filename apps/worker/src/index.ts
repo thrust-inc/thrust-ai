@@ -13,8 +13,8 @@ import {
   listarTemplatesWhatsapp,
 } from '@thrust/channel';
 import { criarEmailDesligado, criarEmailResend } from '@thrust/email';
+import { armazenamentoDesligado, criarArmazenamentoSpaces } from '@thrust/storage';
 import { lerConfig } from './config.ts';
-import { armazenamentoDesligado, criarArmazenamentoSpaces } from './spaces.ts';
 import { criarTasks, CRONTAB } from './tasks/index.ts';
 
 const config = lerConfig(process.env);

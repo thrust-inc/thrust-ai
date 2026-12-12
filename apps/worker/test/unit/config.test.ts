@@ -80,6 +80,29 @@ test('com o Spaces completo, o storage fica configurado; com a chave pela metade
   assert.throws(() => lerConfig({ ...BASE, ...SPACES, SPACES_BUCKET: '' }), /SPACES_BUCKET/);
 });
 
+test('com o bucket dentro do SPACES_ENDPOINT, o worker não sobe', () => {
+  // O storage junta o bucket na frente do endpoint: com ele repetido, o endereço não existe.
+  const comBucket = {
+    ...SPACES,
+    SPACES_ENDPOINT: 'https://thrust-midias.nyc3.digitaloceanspaces.com',
+    SPACES_BUCKET: 'thrust-midias',
+  };
+  assert.throws(() => lerConfig({ ...BASE, ...comBucket }), /SPACES_ENDPOINT.*https:\/\/nyc3\.digitaloceanspaces\.com/);
+  assert.throws(
+    () => lerConfig({ ...BASE, ...SPACES, SPACES_ENDPOINT: 'nyc3.digitaloceanspaces.com' }),
+    /SPACES_ENDPOINT/,
+  );
+  assert.throws(
+    () => lerConfig({ ...BASE, ...SPACES, SPACES_ENDPOINT: 'https://nyc3.digitaloceanspaces.com/midias' }),
+    /SPACES_ENDPOINT/,
+  );
+  // A barra no fim não muda o endereço.
+  assert.equal(
+    lerConfig({ ...BASE, ...SPACES, SPACES_ENDPOINT: 'https://nyc3.digitaloceanspaces.com/' }).spaces?.endpoint,
+    'https://nyc3.digitaloceanspaces.com',
+  );
+});
+
 const EMAIL = {
   RESEND_API_KEY: 're_teste',
   EMAIL_REMETENTE: 'Thrust <convites@mail.thrust.test>',

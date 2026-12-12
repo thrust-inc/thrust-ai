@@ -32,6 +32,12 @@ services:
       # no login e o Secure do cookie. Sem as duas, nenhuma página do painel abre.
       - { key: BETTER_AUTH_SECRET, scope: RUN_TIME, type: SECRET } # openssl rand -base64 32
       - { key: BETTER_AUTH_URL, scope: RUN_TIME, value: '${APP_URL}' }
+      # Mídia do lead no CHAT: o web assina o endereço de leitura do arquivo. A mesma chave do worker
+      # serve. Sem a chave e o segredo, a conversa abre, mas a imagem e o áudio não.
+      - { key: SPACES_ENDPOINT, scope: RUN_TIME, value: 'https://nyc3.digitaloceanspaces.com' }
+      - { key: SPACES_BUCKET, scope: RUN_TIME, value: 'thrust-staging-midias' }
+      - { key: SPACES_KEY, scope: RUN_TIME, type: SECRET }
+      - { key: SPACES_SECRET, scope: RUN_TIME, type: SECRET }
 
   - name: webhook
     github: { repo: thrust-inc/thrust-ai, branch: main, deploy_on_push: false }

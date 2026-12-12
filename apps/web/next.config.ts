@@ -11,7 +11,7 @@ const config: NextConfig = {
   output: 'standalone',
   // Monorepo: o rastreamento de arquivos parte da raiz, para levar packages/domain.
   outputFileTracingRoot: raiz,
-  transpilePackages: ['@thrust/domain', '@thrust/channel'],
+  transpilePackages: ['@thrust/domain', '@thrust/channel', '@thrust/storage'],
   // O Prisma e o pg rodam no servidor como pacotes do Node. O Better Auth também: carregado
   // pelo Node, ele usa o scrypt nativo para o hash da senha, e não a versão em JavaScript.
   serverExternalPackages: ['pg', '@prisma/adapter-pg', '@prisma/client', 'better-auth', '@better-auth/utils'],
