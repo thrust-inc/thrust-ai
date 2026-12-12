@@ -33,6 +33,8 @@ let servidor: ChildProcess;
 let navegador: Browser;
 let pagina: Page;
 let conversaId: string;
+/** Arquivos de mídia que a tela pediu. */
+const pedidosDaTela: string[] = [];
 
 /** O runner do node:test marca o processo com NODE_TEST_CONTEXT; o Next não pode herdar a marca. */
 function ambienteSemRunner(): NodeJS.ProcessEnv {
@@ -97,9 +99,10 @@ before(async () => {
   pagina.setDefaultTimeout(30_000);
   // O Playwright não intercepta o pedido que nasce de um redirecionamento: o arquivo de teste
   // entra no endereço da rota do painel. As chamadas de pagina.request não passam por aqui.
-  await pagina.route('**/api/conversas/*/midias/*', (rota) =>
-    rota.fulfill({ status: 200, contentType: 'image/png', body: PNG }),
-  );
+  await pagina.route('**/api/conversas/*/midias/*', (rota) => {
+    pedidosDaTela.push(new URL(rota.request().url()).pathname);
+    return rota.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+  });
 });
 
 after(async () => {
@@ -116,7 +119,7 @@ test('sem sessão, o arquivo da mídia não sai', async () => {
   assert.equal(r.status, 401);
 });
 
-test('a equipe vê a imagem e o áudio do lead na conversa, e o arquivo sai por um endereço assinado do Spaces', async () => {
+test('a equipe abre a imagem com um clique e tem o tocador do áudio, e o arquivo sai por um endereço assinado do Spaces', async () => {
   // No modo dev a página compila no primeiro acesso: espera a rede parar antes de preencher.
   await pagina.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
   await pagina.getByLabel('E-mail').fill(ADMIN.email);
@@ -126,16 +129,20 @@ test('a equipe vê a imagem e o áudio do lead na conversa, e o arquivo sai por 
   await pagina.goto(`${BASE}/atendimento/conversas/${conversaId}`);
   const conversa = pagina.getByRole('region', { name: 'Conversa' });
 
-  // A imagem carrega pela rota do painel, e a legenda do lead segue na bolha.
+  // A conversa abre só com o texto da mensagem: a imagem só é carregada quando a equipe clica.
   const imagemId = await idDaMidia('wa-imagem');
   const imagem = conversa.getByAltText('Imagem enviada pelo lead');
+  await conversa.getByText('É esse o prédio?').waitFor();
+  assert.equal(await imagem.count(), 0);
+  assert.deepEqual(pedidosDaTela, []);
+  await conversa.getByRole('button', { name: 'ver imagem' }).click();
   await imagem.waitFor();
   assert.equal(await imagem.getAttribute('src'), `/api/conversas/${conversaId}/midias/${imagemId}`);
   await pagina.waitForFunction(
     () =>
       (document.querySelector('img[alt="Imagem enviada pelo lead"]') as HTMLImageElement | null)?.naturalWidth === 1,
   );
-  await conversa.getByText('É esse o prédio?').waitFor();
+  assert.deepEqual(pedidosDaTela, [`/api/conversas/${conversaId}/midias/${imagemId}`]);
 
   // O áudio guardado tem o tocador; o que ficou sem arquivo, o aviso.
   const audio = conversa.getByLabel('Áudio enviado pelo lead');
