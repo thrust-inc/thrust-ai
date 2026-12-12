@@ -1,7 +1,12 @@
 // Storage de mídia no Spaces da DigitalOcean, pela API compatível com S3. Os arquivos são privados:
 // quem precisa ler de fora (a Meta, ao enviar uma mídia do produto) recebe uma URL assinada.
 import { AwsClient } from 'aws4fetch';
-import type { Armazenamento } from '@thrust/agent';
+
+/** O mesmo formato que a entrada do agente espera do storage. */
+export type Armazenamento = {
+  gravar(chave: string, bytes: Uint8Array, mime: string | null): Promise<void>;
+  ler(chave: string): Promise<Uint8Array>;
+};
 
 export type ConfigSpaces = {
   /** Por exemplo, https://nyc3.digitaloceanspaces.com. */

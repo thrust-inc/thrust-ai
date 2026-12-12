@@ -1,3 +1,5 @@
+import { lerConfigSpaces } from '@thrust/storage';
+
 export function lerConfig(env: NodeJS.ProcessEnv) {
   const url = env.DATABASE_URL_DIRECT;
   if (!url) throw new Error('DATABASE_URL_DIRECT não definida');
@@ -36,7 +38,8 @@ export function lerConfig(env: NodeJS.ProcessEnv) {
       modeloVisao: env.OPENAI_MODEL_VISAO || 'gpt-6-luna',
       modeloTranscricao: env.OPENAI_MODEL_TRANSCRICAO || 'gpt-transcribe',
     },
-    spaces: lerSpaces(env),
+    // Storage de mídia: sem a chave e o segredo, a leitura de áudio e imagem fica desligada.
+    spaces: lerConfigSpaces(env),
     ...lerEmail(env),
   };
 }
@@ -89,52 +92,4 @@ function lerMeta(env: NodeJS.ProcessEnv) {
     phoneNumberId: variaveis.META_PHONE_NUMBER_ID!,
     wabaId: variaveis.META_WABA_ID!,
   };
-}
-
-/**
- * Storage de mídia. Sem a chave e o segredo, a leitura de áudio e imagem fica desligada. Com um dos
- * dois, o conjunto precisa estar completo: o endpoint e o bucket já vêm no spec do app.
- */
-function lerSpaces(env: NodeJS.ProcessEnv) {
-  if (!env.SPACES_KEY && !env.SPACES_SECRET) return null;
-  const variaveis = {
-    SPACES_ENDPOINT: env.SPACES_ENDPOINT,
-    SPACES_BUCKET: env.SPACES_BUCKET,
-    SPACES_KEY: env.SPACES_KEY,
-    SPACES_SECRET: env.SPACES_SECRET,
-  };
-  const faltam = Object.entries(variaveis)
-    .filter(([, valor]) => !valor)
-    .map(([nome]) => nome);
-  if (faltam.length > 0) throw new Error(`configuração do Spaces incompleta: falta ${faltam.join(', ')}`);
-  return {
-    endpoint: lerEndpointSpaces(variaveis.SPACES_ENDPOINT!, variaveis.SPACES_BUCKET!),
-    bucket: variaveis.SPACES_BUCKET!,
-    chave: variaveis.SPACES_KEY!,
-    segredo: variaveis.SPACES_SECRET!,
-  };
-}
-
-/**
- * O endpoint é o da região, sem o bucket: o storage monta o endereço do arquivo com o bucket na
- * frente. Com o bucket já no endpoint, todo arquivo iria para um endereço que não existe, e o erro
- * só apareceria na primeira mídia de um lead.
- */
-function lerEndpointSpaces(endpoint: string, bucket: string): string {
-  let url: URL;
-  try {
-    url = new URL(endpoint);
-  } catch {
-    throw new Error('SPACES_ENDPOINT não é um endereço válido');
-  }
-  if (url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash) {
-    throw new Error('SPACES_ENDPOINT tem de ser o endereço https da região, sem caminho');
-  }
-  if (url.host.startsWith(`${bucket}.`)) {
-    const regiao = url.host.slice(bucket.length + 1);
-    throw new Error(
-      `SPACES_ENDPOINT tem de ser o endereço da região, sem o bucket: use https://${regiao}, o bucket vai em SPACES_BUCKET`,
-    );
-  }
-  return url.origin;
 }

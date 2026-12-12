@@ -3,9 +3,9 @@
 //   node src/scripts/recuperar-midias.ts --aplicar  baixa na Meta, grava no Spaces e registra na mídia
 import { criarDb, criarPool, gravarMidiaRecuperada, midiasSemArquivo, relogioDoSistema } from '@thrust/domain';
 import { criarCanalRoteado, criarCanalSimulador, criarCanalWhatsapp } from '@thrust/channel';
+import { criarArmazenamentoSpaces } from '@thrust/storage';
 import { lerConfig } from '../config.ts';
 import { recuperarMidias } from '../recuperar-midias.ts';
-import { criarArmazenamentoSpaces } from '../spaces.ts';
 
 const argumentos = process.argv.slice(2);
 const desconhecidos = argumentos.filter((a) => a !== '--aplicar');
