@@ -90,6 +90,17 @@ export async function responder(
       select: { id: true },
     });
     await enfileirarEnvio(tx, mensagem.id);
+    // No nudge e nos envios de visita o lead não disse nada novo: a marca não muda (A45).
+    if (
+      turn.trigger === 'mensagem_lead' &&
+      typeof args.conversaReal === 'boolean' &&
+      args.conversaReal !== conversa.conversaReal
+    ) {
+      await tx.conversas.update({
+        where: { id: conversa.id },
+        data: { conversaReal: args.conversaReal, updatedAt: agora },
+      });
+    }
     return { ok: true, mensagemId: mensagem.id, orientacao: ORIENTACAO_ENVIADA } as const;
   });
   if (r === 'substituido') throw new ErroTurnoSubstituido(turno.turnId);
