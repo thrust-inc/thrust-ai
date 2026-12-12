@@ -75,6 +75,10 @@ before(async () => {
     `UPDATE "Midias" SET "storageKey" = 'recebidas/' || $1 || '/' || id || '.bin' WHERE "waMediaId" <> 'wa-perdido'`,
     [conversaId],
   );
+  // A Moderation marcou o arquivo da imagem.
+  await db.pool.query(
+    `UPDATE "Midias" SET moderacao = '{violence,violence/graphic}', "moderadaEm" = now() WHERE "waMediaId" = 'wa-imagem'`,
+  );
 
   servidor = spawn('npx', ['next', 'dev', '--port', String(PORTA)], {
     cwd: raizWeb,
@@ -135,6 +139,8 @@ test('a equipe abre a imagem com um clique e tem o tocador do áudio, e o arquiv
   await conversa.getByText('É esse o prédio?').waitFor();
   assert.equal(await imagem.count(), 0);
   assert.deepEqual(pedidosDaTela, []);
+  // Ao lado do botão, o aviso do que a Moderation marcou no arquivo.
+  await conversa.getByRole('note').getByText('conteúdo sensível: violência').waitFor();
   await conversa.getByRole('button', { name: 'ver imagem' }).click();
   await imagem.waitFor();
   assert.equal(await imagem.getAttribute('src'), `/api/conversas/${conversaId}/midias/${imagemId}`);
