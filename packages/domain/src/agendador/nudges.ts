@@ -1,7 +1,8 @@
 // Agendador, nudges de conversa parada (spec, "Janela de 24 horas e mensagens iniciadas pela
 // Thrust"): até 3 por janela, o primeiro 2 h depois da última mensagem do lead e cada um 2 h depois
 // do anterior. Só dentro da janela, em conversa ativa, sem opt-out, fora do silêncio das 22h às 8h,
-// e sem visita agendada no produto ativo da conversa (A38).
+// e sem visita agendada no produto ativo da conversa (A38). Só recebe nudge a conversa em que o
+// lead conversou de fato, no julgamento do agente (A45).
 // O nudge vira um Turn, e o agente escreve a mensagem a partir do histórico.
 import { CTX_SISTEMA, type Db, type Relogio } from '../base/index.ts';
 import { enfileirarTurno } from '../entrada/index.ts';
@@ -28,6 +29,7 @@ export async function agendarNudges(db: Db, relogio: Relogio): Promise<void> {
       status: 'ativa',
       dataOptOut: null,
       dataPedidoOptOut: null,
+      conversaReal: true,
       nudgesEnviados: { lt: NUDGES_POR_JANELA },
       dataUltimaEntrada: {
         gt: new Date(agora.getTime() - JANELA_MS),
@@ -44,6 +46,7 @@ export async function agendarNudges(db: Db, relogio: Relogio): Promise<void> {
         include: { produtoAtivo: { select: { fusoHorario: true } } },
       });
       if (conversa.status !== 'ativa' || conversa.nudgesEnviados >= NUDGES_POR_JANELA) return;
+      if (!conversa.conversaReal) return; // o lead não chegou a conversar (A45)
       if (!validarEnvio(conversa, 'thrust', agora).ok) return; // janela fechada ou opt-out
       // O primeiro conta da última mensagem do lead; os seguintes, do nudge anterior.
       const base =
