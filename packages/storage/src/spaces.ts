@@ -39,7 +39,8 @@ export function criarArmazenamentoSpaces(config: ConfigSpaces): ArmazenamentoSpa
       const pedido = await cliente.sign(url(chave), {
         method: 'PUT',
         headers: { 'content-type': mime ?? 'application/octet-stream', 'x-amz-acl': 'private' },
-        body: bytes,
+        // Os tipos do navegador, que o painel usa, só aceitam no corpo o Uint8Array sobre um ArrayBuffer.
+        body: bytes as Uint8Array<ArrayBuffer>,
       });
       const resposta = await buscar(pedido);
       if (!resposta.ok) throw new Error(`Spaces recusou gravar ${chave}: HTTP ${resposta.status}`);
