@@ -57,11 +57,11 @@ export const extensaoDoMime = (mime: string | null): string => EXTENSOES[tipoDoM
  * não é repetida, e quem chama encerra o turno com o fallback específico.
  */
 export async function lerMidiasDoTurno(
-  deps: { db: Db; relogio: Relogio; entrada: ServicosDeEntrada },
+  deps: { db: Db; relogio: Relogio; entrada: ServicosDeEntrada; avisar?: (aviso: string) => void },
   turno: TurnoEmCurso,
   opcoes: Opcoes = {},
 ): Promise<void> {
-  const { db, relogio, entrada } = deps;
+  const { db, relogio, entrada, avisar } = deps;
   for (const midia of await midiasDoTurno(db, turno.turnId)) {
     let bytes: Uint8Array;
     let mime = midia.mime;
@@ -77,7 +77,9 @@ export async function lerMidiasDoTurno(
       await gravarMidia(db, turno, { midiaId: midia.id, storageKey: chave, mime, tamanho: bytes.length }, relogio);
     }
     if (midia.tipo === 'imagem' && !midia.moderada) {
-      const categorias = await moderarImagem(entrada, bytes, mime, opcoes);
+      const categorias = await moderarImagem(entrada, bytes, mime, opcoes, (motivo) =>
+        avisar?.(`Moderation da imagem falhou: mídia ${midia.id}, turno ${turno.turnId}: ${motivo}`),
+      );
       if (categorias) await gravarModeracaoDaMidia(db, turno, { midiaId: midia.id, categorias }, relogio);
     }
     const texto =
@@ -89,17 +91,22 @@ export async function lerMidiasDoTurno(
   }
 }
 
-/** Uma falha da Moderation não segura o turno: a imagem fica sem resultado, e o CHAT avisa disso. */
+/**
+ * Uma falha da Moderation não segura o turno: a imagem fica sem resultado, e o CHAT avisa disso.
+ * O motivo vai para quem roda o turno, que o põe no log.
+ */
 async function moderarImagem(
   entrada: ServicosDeEntrada,
   bytes: Uint8Array,
   mime: string | null,
   opcoes: Opcoes,
+  aoFalhar: (motivo: string) => void,
 ): Promise<string[] | null> {
   try {
     return await entrada.moderarImagem(bytes, mime, opcoes);
   } catch (erro) {
     if (opcoes.signal?.aborted) throw erro;
+    aoFalhar(erro instanceof Error ? erro.message : String(erro));
     return null;
   }
 }

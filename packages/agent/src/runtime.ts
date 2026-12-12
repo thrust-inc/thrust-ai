@@ -39,6 +39,8 @@ export type DependenciasAgente = {
   relogio: Relogio;
   /** Leitura de mídia e Moderation. Sem ela (evals, simulador), o turno vai direto ao agente. */
   entrada?: ServicosDeEntrada;
+  /** Recebe o que deu errado sem derrubar o turno. O worker põe no log do job. */
+  avisar?: (aviso: string) => void;
 };
 
 export type FimAgente = { status: 'ok' | 'falhou' | 'perdido' | 'substituido' };
@@ -70,7 +72,7 @@ export async function rodarAgente(
   turno: TurnoEmCurso,
   opcoes: { signal?: AbortSignal } = {},
 ): Promise<FimAgente> {
-  const { db, modelo, relogio, entrada: servicos } = deps;
+  const { db, modelo, relogio, entrada: servicos, avisar } = deps;
   const fim = (status: 'ok' | 'falhou', lastError?: string) =>
     finalizarTurno(db, turno, { status, ...(lastError ? { lastError } : {}) }, relogio).then((gravou): FimAgente => ({
       status: gravou ? status : 'perdido',
@@ -90,7 +92,7 @@ export async function rodarAgente(
     // Áudio e imagem viram texto antes de tudo: o histórico e o contexto já leem a mensagem completa.
     if (servicos) {
       try {
-        await lerMidiasDoTurno({ db, relogio, entrada: servicos }, turno, opcoes);
+        await lerMidiasDoTurno({ db, relogio, entrada: servicos, avisar }, turno, opcoes);
       } catch (erro) {
         if (erro instanceof ErroTurnoPerdido || erro instanceof ErroTurnoSubstituido || opcoes.signal?.aborted) {
           throw erro;
