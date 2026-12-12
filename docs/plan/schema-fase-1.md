@@ -243,6 +243,7 @@ erDiagram
     datetime dataParada
     int nudgesEnviados
     datetime dataUltimoNudge
+    boolean conversaReal "A45, o lead conversou de fato, no julgamento do agente; sem isso não há nudge"
   }
   AtribuicoesAnuncio {
     string id PK
