@@ -18,6 +18,8 @@ export {
   midiasDoTurno,
   gravarMidia,
   gravarMensagem,
+  gravarModeracaoDaMidia,
+  moderacaoDasMidiasDoTurno,
   textosDoLeadNoTurno,
   midiasSemArquivo,
   gravarMidiaRecuperada,

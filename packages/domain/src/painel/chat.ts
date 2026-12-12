@@ -28,6 +28,10 @@ export type MidiaDoChat = {
   mime: string | null;
   /** O arquivo está guardado e pode ser aberto. Vídeo, documento e figurinha não são guardados. */
   disponivel: boolean;
+  /** O arquivo passou pela Moderation. A mídia recuperada depois do turno não passa. */
+  moderada: boolean;
+  /** Categorias que a Moderation marcou no arquivo. */
+  moderacao: string[];
 };
 
 export type ConversaNaLista = {
@@ -149,7 +153,14 @@ export async function obterConversa(
       status: m.status,
       interna: m.interna,
       data: m.dataWhatsapp ?? m.createdAt,
-      midias: m.midias.map((a) => ({ id: a.id, tipo: a.tipo, mime: a.mime, disponivel: a.storageKey !== null })),
+      midias: m.midias.map((a) => ({
+        id: a.id,
+        tipo: a.tipo,
+        mime: a.mime,
+        disponivel: a.storageKey !== null,
+        moderada: a.moderadaEm !== null,
+        moderacao: a.moderacao,
+      })),
     })),
   };
 }

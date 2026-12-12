@@ -292,6 +292,8 @@ erDiagram
     string storageKey "A8, Spaces"
     string waMediaId "A8"
     string descricao "A8, o que o agente lê"
+    string_array moderacao "categorias que a Moderation marcou na imagem"
+    datetime moderadaEm "vazio = a imagem não passou pela Moderation"
   }
 ```
 

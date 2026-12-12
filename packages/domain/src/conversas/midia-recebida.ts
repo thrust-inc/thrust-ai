@@ -37,6 +37,8 @@ export type MidiaALer = {
   waMediaId: string;
   /** Preenchida se o arquivo já foi baixado numa tentativa anterior do turno. */
   storageKey: string | null;
+  /** O arquivo já passou pela Moderation numa tentativa anterior do turno. */
+  moderada: boolean;
   conversaId: string;
   /** Número que recebeu a mídia: é por ele que o canal a baixa. */
   phoneNumberId: string;
@@ -62,6 +64,7 @@ export async function midiasDoTurno(db: Db, turnId: string): Promise<MidiaALer[]
       mime: m.mime,
       waMediaId: m.waMediaId!,
       storageKey: m.storageKey,
+      moderada: m.moderadaEm !== null,
       conversaId: m.mensagem!.conversa.id,
       phoneNumberId: m.mensagem!.conversa.waAccount.phoneNumberId,
     }));
@@ -134,6 +137,33 @@ export async function gravarMidiaRecuperada(
     },
   });
   return count === 1;
+}
+
+/**
+ * Registra o que a Moderation marcou no arquivo da imagem. Lista vazia é imagem classificada sem
+ * nenhuma categoria. O CHAT usa o resultado para avisar a equipe antes de ela abrir o arquivo.
+ */
+export async function gravarModeracaoDaMidia(
+  db: Db,
+  turno: TurnoEmCurso,
+  p: { midiaId: string; categorias: string[] },
+  relogio: Relogio,
+): Promise<void> {
+  await comoDono(db, turno, relogio, async (tx, _turn, agora) => {
+    await tx.midias.update({
+      where: { id: p.midiaId },
+      data: { moderacao: p.categorias, moderadaEm: agora, updatedAt: agora },
+    });
+  });
+}
+
+/** As categorias que a Moderation marcou nas imagens do turno, sem repetição. */
+export async function moderacaoDasMidiasDoTurno(db: Db, turnId: string): Promise<string[]> {
+  const midias = await db.cliente(CTX_SISTEMA).midias.findMany({
+    where: { direcao: 'recebida', moderadaEm: { not: null }, mensagem: { turnId } },
+    select: { moderacao: true },
+  });
+  return [...new Set(midias.flatMap((m) => m.moderacao))].sort();
 }
 
 /**
