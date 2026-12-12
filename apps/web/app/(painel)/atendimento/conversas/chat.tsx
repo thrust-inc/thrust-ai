@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { formatarDataHora, formatarHora, formatarTelefone, inicial } from '@/lib/formato';
+import { avisoDaModeracao } from '@/lib/moderacao';
 import { cn } from '@/lib/utils';
 import { comFiltro, contarPorFiltro, filtrarConversas, FILTROS, lerFiltro, type Filtro } from './filtros.ts';
 import type { ConversaDaLista, ConversaDaTela, MensagemDaTela } from './tipos.ts';
@@ -402,7 +403,8 @@ const AVISO_MIDIA = 'label-mono rounded-md bg-surface-strong/70 px-2 py-1 text-[
 /**
  * A imagem ou o áudio da mensagem. O endereço é o da rota do painel, que confere o acesso e leva ao
  * arquivo. A imagem não é carregada com a conversa: a mensagem mostra a descrição, e quem quiser ver
- * o arquivo clica. Vídeo, documento e figurinha não são guardados, e a mensagem fica só com o marcador.
+ * o arquivo clica, e ao lado do botão vai o aviso do que a Moderation marcou no arquivo. Vídeo,
+ * documento e figurinha não são guardados, e a mensagem fica só com o marcador.
  */
 function Midia({ conversaId, midia }: { conversaId: string; midia: MensagemDaTela['midias'][number] }) {
   const [falhou, setFalhou] = useState(false);
@@ -418,10 +420,18 @@ function Midia({ conversaId, midia }: { conversaId: string; midia: MensagemDaTel
     );
   }
   if (midia.tipo === 'imagem' && !aberta) {
+    const aviso = avisoDaModeracao(midia);
     return (
-      <button type="button" onClick={() => setAberta(true)} className={cn(AVISO_MIDIA, 'cursor-pointer underline')}>
-        ver imagem
-      </button>
+      <span className="flex flex-wrap items-center gap-1.5">
+        <button type="button" onClick={() => setAberta(true)} className={cn(AVISO_MIDIA, 'cursor-pointer underline')}>
+          ver imagem
+        </button>
+        {aviso && (
+          <span role="note" className={cn(AVISO_MIDIA, aviso.tom === 'alerta' && 'bg-destructive/10 text-destructive')}>
+            {aviso.texto}
+          </span>
+        )}
+      </span>
     );
   }
   if (midia.tipo === 'imagem') {
