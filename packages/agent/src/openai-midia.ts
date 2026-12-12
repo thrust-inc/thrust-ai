@@ -1,4 +1,4 @@
-// Transcrição, Visão e Moderation pela OpenAI, com o mesmo cliente do agente (maxRetries 3 e
+// Transcrição, Visão e Moderation (do texto e do arquivo da imagem) pela OpenAI, com o mesmo cliente do agente (maxRetries 3 e
 // timeout de 30 s). A transcrição usa um modelo de transcrição: os modelos de conversa, como o que
 // descreve a imagem, não recebem áudio. Os dois ficam em configuração (A15).
 import OpenAI, { toFile } from 'openai';
@@ -17,7 +17,7 @@ export const INSTRUCAO_VISAO =
 
 export function criarLeitorDeMidiaOpenAI(
   config: ConfigMidiaOpenAI,
-): Pick<ServicosDeEntrada, 'transcrever' | 'descreverImagem' | 'moderar'> {
+): Pick<ServicosDeEntrada, 'transcrever' | 'descreverImagem' | 'moderar' | 'moderarImagem'> {
   const cliente = new OpenAI({ apiKey: config.apiKey, maxRetries: 3, timeout: 30_000 });
   return {
     async transcrever(bytes, mime, opcoes) {
@@ -56,10 +56,24 @@ export function criarLeitorDeMidiaOpenAI(
 
     async moderar(texto, opcoes) {
       const r = await cliente.moderations.create({ model: MODELO_MODERACAO, input: texto }, { signal: opcoes.signal });
-      const categorias = r.results[0]?.categories ?? {};
-      return Object.entries(categorias)
-        .filter(([, marcada]) => marcada === true)
-        .map(([nome]) => nome);
+      return categoriasMarcadas(r);
+    },
+
+    async moderarImagem(bytes, mime, opcoes) {
+      const dados = Buffer.from(bytes).toString('base64');
+      const url = `data:${tipoDoMime(mime) ?? 'image/jpeg'};base64,${dados}`;
+      const r = await cliente.moderations.create(
+        { model: MODELO_MODERACAO, input: [{ type: 'image_url', image_url: { url } }] },
+        { signal: opcoes.signal },
+      );
+      return categoriasMarcadas(r);
     },
   };
+}
+
+function categoriasMarcadas(r: OpenAI.Moderations.ModerationCreateResponse): string[] {
+  const categorias = r.results[0]?.categories ?? {};
+  return Object.entries(categorias)
+    .filter(([, marcada]) => marcada === true)
+    .map(([nome]) => nome);
 }

@@ -1,11 +1,14 @@
 // Entrada do turno, antes do agente (spec, "Pipeline de entrada"): gravarMidia baixa a mídia do
 // lead para o storage, Transcrição e Visão a transformam em texto, e gravarMensagem completa a
-// mensagem. Depois, a Moderation classifica o texto do lead e entrega as categorias ao agente,
-// sem bloquear nada.
+// mensagem. A Moderation classifica o arquivo da imagem e, depois, o texto do lead, e entrega as
+// categorias ao agente, sem bloquear nada. O que a imagem marcou fica na mídia, para o CHAT avisar
+// a equipe antes de ela abrir o arquivo.
 import {
   gravarMensagem,
   gravarMidia,
+  gravarModeracaoDaMidia,
   midiasDoTurno,
+  moderacaoDasMidiasDoTurno,
   textosDoLeadNoTurno,
   type AlvoMidia,
   type Db,
@@ -29,6 +32,8 @@ export type ServicosDeEntrada = {
   descreverImagem(bytes: Uint8Array, mime: string | null, opcoes: Opcoes): Promise<string>;
   /** Categorias marcadas pela Moderation. Lista vazia quando nada foi marcado. */
   moderar(texto: string, opcoes: Opcoes): Promise<string[]>;
+  /** O mesmo, para o arquivo de uma imagem. */
+  moderarImagem(bytes: Uint8Array, mime: string | null, opcoes: Opcoes): Promise<string[]>;
 };
 
 const EXTENSOES: Record<string, string> = {
@@ -71,6 +76,10 @@ export async function lerMidiasDoTurno(
       await entrada.armazenamento.gravar(chave, bytes, tipoDoMime(mime));
       await gravarMidia(db, turno, { midiaId: midia.id, storageKey: chave, mime, tamanho: bytes.length }, relogio);
     }
+    if (midia.tipo === 'imagem' && !midia.moderada) {
+      const categorias = await moderarImagem(entrada, bytes, mime, opcoes);
+      if (categorias) await gravarModeracaoDaMidia(db, turno, { midiaId: midia.id, categorias }, relogio);
+    }
     const texto =
       midia.tipo === 'audio'
         ? await entrada.transcrever(bytes, mime, opcoes)
@@ -80,18 +89,38 @@ export async function lerMidiasDoTurno(
   }
 }
 
-/** Categorias da Moderation para o que o lead escreveu no turno. Uma falha dela não segura o turno. */
+/** Uma falha da Moderation não segura o turno: a imagem fica sem resultado, e o CHAT avisa disso. */
+async function moderarImagem(
+  entrada: ServicosDeEntrada,
+  bytes: Uint8Array,
+  mime: string | null,
+  opcoes: Opcoes,
+): Promise<string[] | null> {
+  try {
+    return await entrada.moderarImagem(bytes, mime, opcoes);
+  } catch (erro) {
+    if (opcoes.signal?.aborted) throw erro;
+    return null;
+  }
+}
+
+/**
+ * Categorias da Moderation para o turno: o que o lead escreveu, com a transcrição e a descrição das
+ * mídias, mais o que os arquivos das imagens marcaram. Uma falha dela não segura o turno.
+ */
 export async function moderarTurno(
   deps: { db: Db; entrada: ServicosDeEntrada },
   turno: TurnoEmCurso,
   opcoes: Opcoes = {},
 ): Promise<string[]> {
+  const dasImagens = await moderacaoDasMidiasDoTurno(deps.db, turno.turnId);
   const textos = await textosDoLeadNoTurno(deps.db, turno.turnId);
-  if (textos.length === 0) return [];
+  if (textos.length === 0) return dasImagens;
   try {
-    return await deps.entrada.moderar(textos.join('\n'), opcoes);
+    const doTexto = await deps.entrada.moderar(textos.join('\n'), opcoes);
+    return [...new Set([...doTexto, ...dasImagens])];
   } catch (erro) {
     if (opcoes.signal?.aborted) throw erro;
-    return [];
+    return dasImagens;
   }
 }
