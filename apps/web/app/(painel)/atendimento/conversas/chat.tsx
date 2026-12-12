@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { formatarDataHora, formatarHora, formatarTelefone, inicial } from '@/lib/formato';
+import { avisoDaModeracao } from '@/lib/moderacao';
 import { cn } from '@/lib/utils';
 import { comFiltro, contarPorFiltro, filtrarConversas, FILTROS, lerFiltro, type Filtro } from './filtros.ts';
 import type { ConversaDaLista, ConversaDaTela, MensagemDaTela } from './tipos.ts';
@@ -340,7 +341,7 @@ function Conversa({
       <div ref={rolagem} aria-live="polite" className="min-h-0 flex-1 overflow-y-auto bg-surface/60 p-4 md:px-6">
         <div className="flex min-h-full flex-col justify-end gap-2">
           {conversa.mensagens.map((m) => (
-            <Mensagem key={m.id} mensagem={m} />
+            <Mensagem key={m.id} conversaId={conversa.id} mensagem={m} />
           ))}
           {conversa.digitando && <Digitando lado="nosso" />}
         </div>
@@ -370,7 +371,7 @@ function Conversa({
   );
 }
 
-function Mensagem({ mensagem: m }: { mensagem: MensagemDaTela }) {
+function Mensagem({ conversaId, mensagem: m }: { conversaId: string; mensagem: MensagemDaTela }) {
   if (m.interna) {
     return (
       <p className="label-mono self-center rounded-md bg-surface-strong/70 px-2 py-1 text-[10px] text-muted-foreground">
@@ -385,8 +386,78 @@ function Mensagem({ mensagem: m }: { mensagem: MensagemDaTela }) {
         .join(' · ')
     : formatarHora(m.data);
   return (
-    <Bolha lado={nossa ? 'nosso' : 'deles'} rodape={rodape}>
+    <Bolha
+      lado={nossa ? 'nosso' : 'deles'}
+      rodape={rodape}
+      anexo={m.midias.map((midia) => (
+        <Midia key={midia.id} conversaId={conversaId} midia={midia} />
+      ))}
+    >
       {m.texto ?? '[mensagem sem texto]'}
     </Bolha>
   );
+}
+
+const AVISO_MIDIA = 'label-mono rounded-md bg-surface-strong/70 px-2 py-1 text-[10px] text-muted-foreground';
+
+/**
+ * A imagem ou o áudio da mensagem. O endereço é o da rota do painel, que confere o acesso e leva ao
+ * arquivo. A imagem não é carregada com a conversa: a mensagem mostra a descrição, e quem quiser ver
+ * o arquivo clica, e ao lado do botão vai o aviso do que a Moderation marcou no arquivo. Vídeo,
+ * documento e figurinha não são guardados, e a mensagem fica só com o marcador.
+ */
+function Midia({ conversaId, midia }: { conversaId: string; midia: MensagemDaTela['midias'][number] }) {
+  const [falhou, setFalhou] = useState(false);
+  const [aberta, setAberta] = useState(false);
+  const guardada = midia.tipo === 'imagem' || midia.tipo === 'audio';
+  if (!midia.disponivel) return guardada ? <span className={AVISO_MIDIA}>arquivo não guardado</span> : null;
+  const endereco = `/api/conversas/${conversaId}/midias/${midia.id}`;
+  if (falhou) {
+    return (
+      <a href={endereco} target="_blank" rel="noreferrer" className={cn(AVISO_MIDIA, 'underline')}>
+        o arquivo não abriu aqui: abrir em outra aba
+      </a>
+    );
+  }
+  if (midia.tipo === 'imagem' && !aberta) {
+    const aviso = avisoDaModeracao(midia);
+    return (
+      <span className="flex flex-wrap items-center gap-1.5">
+        <button type="button" onClick={() => setAberta(true)} className={cn(AVISO_MIDIA, 'cursor-pointer underline')}>
+          ver imagem
+        </button>
+        {aviso && (
+          <span role="note" className={cn(AVISO_MIDIA, aviso.tom === 'alerta' && 'bg-destructive/10 text-destructive')}>
+            {aviso.texto}
+          </span>
+        )}
+      </span>
+    );
+  }
+  if (midia.tipo === 'imagem') {
+    return (
+      <a href={endereco} target="_blank" rel="noreferrer" aria-label="Abrir a imagem em outra aba">
+        {/* Arquivo privado, atrás de um redirecionamento com sessão: o otimizador de imagem não o alcança. */}
+        <img
+          src={endereco}
+          alt="Imagem enviada pelo lead"
+          onError={() => setFalhou(true)}
+          className="max-h-72 max-w-full rounded-xl border border-border object-contain"
+        />
+      </a>
+    );
+  }
+  if (midia.tipo === 'audio') {
+    return (
+      <audio
+        controls
+        preload="none"
+        src={endereco}
+        onError={() => setFalhou(true)}
+        aria-label="Áudio enviado pelo lead"
+        className="h-10 w-72 max-w-full"
+      />
+    );
+  }
+  return null;
 }

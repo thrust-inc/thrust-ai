@@ -11,6 +11,10 @@ import {
   midiasDoTurno,
   gravarMidia,
   gravarMensagem,
+  gravarModeracaoDaMidia,
+  moderacaoDasMidiasDoTurno,
+  midiasSemArquivo,
+  gravarMidiaRecuperada,
   finalizarTurno,
   textosDoLeadNoTurno,
   TEXTOS_FIXOS,
@@ -134,4 +138,75 @@ test('mídia que não abre encerra o turno em falhou e envia o fallback específ
     [['fallback', TEXTOS_FIXOS.midiaNaoAbre, 'pendente']],
   );
   assert.equal((await jobsDa(pool, 'enviarMensagem')).length, 1);
+});
+
+test('mídia sem arquivo só aparece para a recuperação depois de o turno acabar, e só áudio e imagem', async () => {
+  await receberEPegar(
+    mensagem({ ...AUDIO, waMessageId: 'wamid.1' }),
+    mensagem({ ...IMAGEM, waMessageId: 'wamid.2' }),
+    mensagem({ midia: { tipo: 'video', waMediaId: 'media-video', mime: 'video/mp4' }, waMessageId: 'wamid.3' }),
+  );
+  assert.deepEqual(await midiasSemArquivo(db), [], 'o turno em curso ainda pode gravar o arquivo');
+
+  await finalizarTurno(db, turno, { status: 'falhou', lastError: 'mídia: fetch failed', fallback: 'midia' }, relogio);
+  const midias = await midiasSemArquivo(db);
+  assert.deepEqual(
+    midias.map((m) => [m.tipo, m.waMediaId, m.mime, m.phoneNumberId, m.conversaId]),
+    [
+      ['audio', 'media-audio', 'audio/ogg; codecs=opus', PHONE_NUMBER_ID_TESTE, conversaId],
+      ['imagem', 'media-imagem', 'image/jpeg', PHONE_NUMBER_ID_TESTE, conversaId],
+    ],
+  );
+});
+
+test('a mídia recuperada ganha o arquivo uma vez só, sem mexer na mensagem nem no turno', async () => {
+  await receberEPegar(mensagem({ ...AUDIO, waMessageId: 'wamid.1' }));
+  await finalizarTurno(db, turno, { status: 'falhou', lastError: 'mídia: fetch failed', fallback: 'midia' }, relogio);
+  const [midia] = await midiasSemArquivo(db);
+  const arquivo = { midiaId: midia!.id, storageKey: 'recebidas/c/m.ogg', mime: 'audio/ogg', tamanho: 1234 };
+
+  assert.equal(await gravarMidiaRecuperada(db, arquivo, relogio), true);
+  assert.equal(await gravarMidiaRecuperada(db, { ...arquivo, storageKey: 'recebidas/c/outra.ogg' }, relogio), false);
+
+  const { rows } = await pool.query(`SELECT "storageKey", mime, tamanho, descricao FROM "Midias"`);
+  assert.deepEqual(rows[0], { storageKey: 'recebidas/c/m.ogg', mime: 'audio/ogg', tamanho: 1234, descricao: null });
+  const [m] = await mensagensDa(pool, conversaId, 'entrada');
+  assert.equal(m.texto, '[o lead enviou um áudio]');
+  const turns = await pool.query(`SELECT status FROM "Turns"`);
+  assert.deepEqual(
+    turns.rows.map((t) => t.status),
+    ['falhou'],
+  );
+  assert.deepEqual(await midiasSemArquivo(db), [], 'mídia já recuperada não volta');
+});
+
+test('a Moderation da imagem fica na mídia, e as categorias do turno saem sem repetição', async () => {
+  await receberEPegar(
+    mensagem({ ...IMAGEM, waMessageId: 'wamid.1' }),
+    mensagem({ ...IMAGEM, midia: { ...IMAGEM.midia, waMediaId: 'media-imagem-2' }, waMessageId: 'wamid.2' }),
+    mensagem({ ...IMAGEM, midia: { ...IMAGEM.midia, waMediaId: 'media-imagem-3' }, waMessageId: 'wamid.3' }),
+  );
+  const [a, b, c] = await midiasDoTurno(db, turno.turnId);
+  assert.deepEqual([a!.moderada, b!.moderada, c!.moderada], [false, false, false]);
+  assert.deepEqual(await moderacaoDasMidiasDoTurno(db, turno.turnId), []);
+
+  await gravarModeracaoDaMidia(db, turno, { midiaId: a!.id, categorias: ['violence', 'violence/graphic'] }, relogio);
+  await gravarModeracaoDaMidia(db, turno, { midiaId: b!.id, categorias: ['violence'] }, relogio);
+  // Imagem classificada sem nenhuma categoria: passou pela Moderation, e a lista fica vazia.
+  await gravarModeracaoDaMidia(db, turno, { midiaId: c!.id, categorias: [] }, relogio);
+
+  assert.deepEqual(
+    (await midiasDoTurno(db, turno.turnId)).map((m) => m.moderada),
+    [true, true, true],
+  );
+  assert.deepEqual(await moderacaoDasMidiasDoTurno(db, turno.turnId), ['violence', 'violence/graphic']);
+  const { rows } = await pool.query(`SELECT moderacao, "moderadaEm" FROM "Midias" ORDER BY "createdAt", id`);
+  assert.deepEqual(
+    rows.map((m) => [m.moderacao, m.moderadaEm]),
+    [
+      [['violence', 'violence/graphic'], relogio.agora()],
+      [['violence'], relogio.agora()],
+      [[], relogio.agora()],
+    ],
+  );
 });

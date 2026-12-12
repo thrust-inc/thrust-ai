@@ -9,16 +9,23 @@ import { cn } from '@/lib/utils';
 export function Bolha({
   lado,
   rodape,
+  anexo,
   children,
 }: {
   lado: 'nosso' | 'deles';
   rodape?: ReactNode;
+  /** Imagem ou áudio da mensagem, acima do texto. */
+  anexo?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div
-      className={cn('flex max-w-[88%] animate-feed-in flex-col gap-1', lado === 'nosso' ? 'self-end' : 'self-start')}
+      className={cn(
+        'flex max-w-[88%] animate-feed-in flex-col gap-1',
+        lado === 'nosso' ? 'items-end self-end' : 'items-start self-start',
+      )}
     >
+      {anexo}
       <p
         className={cn(
           'rounded-xl px-3 py-1.5 text-[13px] leading-snug whitespace-pre-wrap',
@@ -27,11 +34,7 @@ export function Bolha({
       >
         {children}
       </p>
-      {rodape && (
-        <span className={cn('label-mono text-[10px] text-muted-foreground', lado === 'nosso' && 'self-end')}>
-          {rodape}
-        </span>
-      )}
+      {rodape && <span className="label-mono text-[10px] text-muted-foreground">{rodape}</span>}
     </div>
   );
 }

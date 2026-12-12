@@ -1,3 +1,5 @@
+import { lerConfigSpaces } from '@thrust/storage';
+
 export function lerConfig(env: NodeJS.ProcessEnv) {
   const url = env.DATABASE_URL_DIRECT;
   if (!url) throw new Error('DATABASE_URL_DIRECT não definida');
@@ -36,7 +38,8 @@ export function lerConfig(env: NodeJS.ProcessEnv) {
       modeloVisao: env.OPENAI_MODEL_VISAO || 'gpt-6-luna',
       modeloTranscricao: env.OPENAI_MODEL_TRANSCRICAO || 'gpt-transcribe',
     },
-    spaces: lerSpaces(env),
+    // Storage de mídia: sem a chave e o segredo, a leitura de áudio e imagem fica desligada.
+    spaces: lerConfigSpaces(env),
     ...lerEmail(env),
   };
 }
@@ -88,29 +91,5 @@ function lerMeta(env: NodeJS.ProcessEnv) {
     token: variaveis.META_ACCESS_TOKEN!,
     phoneNumberId: variaveis.META_PHONE_NUMBER_ID!,
     wabaId: variaveis.META_WABA_ID!,
-  };
-}
-
-/**
- * Storage de mídia. Sem a chave e o segredo, a leitura de áudio e imagem fica desligada. Com um dos
- * dois, o conjunto precisa estar completo: o endpoint e o bucket já vêm no spec do app.
- */
-function lerSpaces(env: NodeJS.ProcessEnv) {
-  if (!env.SPACES_KEY && !env.SPACES_SECRET) return null;
-  const variaveis = {
-    SPACES_ENDPOINT: env.SPACES_ENDPOINT,
-    SPACES_BUCKET: env.SPACES_BUCKET,
-    SPACES_KEY: env.SPACES_KEY,
-    SPACES_SECRET: env.SPACES_SECRET,
-  };
-  const faltam = Object.entries(variaveis)
-    .filter(([, valor]) => !valor)
-    .map(([nome]) => nome);
-  if (faltam.length > 0) throw new Error(`configuração do Spaces incompleta: falta ${faltam.join(', ')}`);
-  return {
-    endpoint: variaveis.SPACES_ENDPOINT!,
-    bucket: variaveis.SPACES_BUCKET!,
-    chave: variaveis.SPACES_KEY!,
-    segredo: variaveis.SPACES_SECRET!,
   };
 }

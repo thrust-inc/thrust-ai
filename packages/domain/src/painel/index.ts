@@ -4,7 +4,14 @@ export { contarAvisosNaoVistos, marcarAvisosVistos } from './avisos.ts';
 export type { AvisosNaoVistos, AlvoDoAviso } from './avisos.ts';
 export { listarVisitas, listarLeadsQualificados, listarIndicacoesPendentes, LIMITE_LISTA_PAINEL } from './listas.ts';
 export type { VisitaNaLista, LeadQualificado, LeadNaLista, IndicacaoPendente } from './listas.ts';
-export { listarConversas, obterConversa, assumirConversa, devolverAoAgente, responderComoHumano } from './chat.ts';
-export type { ConversaNaLista, ConversaAberta, MensagemDoChat, ErroChat } from './chat.ts';
+export {
+  listarConversas,
+  obterConversa,
+  arquivoDaMidia,
+  assumirConversa,
+  devolverAoAgente,
+  responderComoHumano,
+} from './chat.ts';
+export type { ConversaNaLista, ConversaAberta, MensagemDoChat, MidiaDoChat, ErroChat } from './chat.ts';
 export { indicadoresDoAtendimento, inicioDoDia, FUSO_DA_EQUIPE, ESPERA_DESTACADA_MS } from './indicadores.ts';
 export type { IndicadoresDoAtendimento } from './indicadores.ts';

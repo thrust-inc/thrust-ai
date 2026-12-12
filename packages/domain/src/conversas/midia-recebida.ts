@@ -37,6 +37,8 @@ export type MidiaALer = {
   waMediaId: string;
   /** Preenchida se o arquivo já foi baixado numa tentativa anterior do turno. */
   storageKey: string | null;
+  /** O arquivo já passou pela Moderation numa tentativa anterior do turno. */
+  moderada: boolean;
   conversaId: string;
   /** Número que recebeu a mídia: é por ele que o canal a baixa. */
   phoneNumberId: string;
@@ -62,6 +64,7 @@ export async function midiasDoTurno(db: Db, turnId: string): Promise<MidiaALer[]
       mime: m.mime,
       waMediaId: m.waMediaId!,
       storageKey: m.storageKey,
+      moderada: m.moderadaEm !== null,
       conversaId: m.mensagem!.conversa.id,
       phoneNumberId: m.mensagem!.conversa.waAccount.phoneNumberId,
     }));
@@ -80,6 +83,87 @@ export async function gravarMidia(
       data: { storageKey: p.storageKey, tamanho: p.tamanho, ...(p.mime ? { mime: p.mime } : {}), updatedAt: agora },
     });
   });
+}
+
+/** Mídia do lead que devia estar no Spaces e não está: o turno dela acabou sem gravar o arquivo. */
+export type MidiaSemArquivo = Pick<MidiaALer, 'id' | 'tipo' | 'mime' | 'waMediaId' | 'conversaId' | 'phoneNumberId'> & {
+  recebidaEm: Date;
+};
+
+/**
+ * Áudios e imagens recebidos que ficaram sem arquivo, da mais antiga para a mais nova: é a que
+ * perde primeiro o id na Meta. Só entram os de turno já encerrado, para a recuperação não baixar
+ * o mesmo arquivo que um turno em curso.
+ */
+export async function midiasSemArquivo(db: Db): Promise<MidiaSemArquivo[]> {
+  const linhas = await db.cliente(CTX_SISTEMA).midias.findMany({
+    where: {
+      direcao: 'recebida',
+      tipo: { in: [...TIPOS_LIDOS] },
+      storageKey: null,
+      waMediaId: { not: null },
+      mensagem: { turn: { status: { in: ['ok', 'falhou', 'substituido'] } } },
+    },
+    include: { mensagem: { select: { conversa: { select: { id: true, waAccount: true } } } } },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  });
+  return linhas.map((m) => ({
+    id: m.id,
+    tipo: m.tipo as MidiaSemArquivo['tipo'],
+    mime: m.mime,
+    waMediaId: m.waMediaId!,
+    conversaId: m.mensagem!.conversa.id,
+    phoneNumberId: m.mensagem!.conversa.waAccount.phoneNumberId,
+    recebidaEm: m.createdAt,
+  }));
+}
+
+/**
+ * Registra o arquivo de uma mídia recuperada depois do turno. Só a mídia que segue sem arquivo é
+ * alterada: devolve false quando outra gravação chegou antes. A mensagem e o turno ficam como estão.
+ */
+export async function gravarMidiaRecuperada(
+  db: Db,
+  p: { midiaId: string; storageKey: string; mime: string | null; tamanho: number },
+  relogio: Relogio,
+): Promise<boolean> {
+  const { count } = await db.cliente(CTX_SISTEMA).midias.updateMany({
+    where: { id: p.midiaId, direcao: 'recebida', storageKey: null },
+    data: {
+      storageKey: p.storageKey,
+      tamanho: p.tamanho,
+      ...(p.mime ? { mime: p.mime } : {}),
+      updatedAt: relogio.agora(),
+    },
+  });
+  return count === 1;
+}
+
+/**
+ * Registra o que a Moderation marcou no arquivo da imagem. Lista vazia é imagem classificada sem
+ * nenhuma categoria. O CHAT usa o resultado para avisar a equipe antes de ela abrir o arquivo.
+ */
+export async function gravarModeracaoDaMidia(
+  db: Db,
+  turno: TurnoEmCurso,
+  p: { midiaId: string; categorias: string[] },
+  relogio: Relogio,
+): Promise<void> {
+  await comoDono(db, turno, relogio, async (tx, _turn, agora) => {
+    await tx.midias.update({
+      where: { id: p.midiaId },
+      data: { moderacao: p.categorias, moderadaEm: agora, updatedAt: agora },
+    });
+  });
+}
+
+/** As categorias que a Moderation marcou nas imagens do turno, sem repetição. */
+export async function moderacaoDasMidiasDoTurno(db: Db, turnId: string): Promise<string[]> {
+  const midias = await db.cliente(CTX_SISTEMA).midias.findMany({
+    where: { direcao: 'recebida', moderadaEm: { not: null }, mensagem: { turnId } },
+    select: { moderacao: true },
+  });
+  return [...new Set(midias.flatMap((m) => m.moderacao))].sort();
 }
 
 /**

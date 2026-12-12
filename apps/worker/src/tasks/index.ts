@@ -190,7 +190,8 @@ async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobH
   const digitando = setInterval(digitar, RENOVAR_DIGITANDO_MS);
 
   try {
-    const fim = await rodarAgente({ db, modelo, relogio, entrada }, turno, { signal: cancelar.signal });
+    const avisar = (aviso: string) => helpers.logger.warn(aviso);
+    const fim = await rodarAgente({ db, modelo, relogio, entrada, avisar }, turno, { signal: cancelar.signal });
     if (fim.status === 'perdido') helpers.logger.warn(`turno ${turno.turnId} perdido para outro worker`);
   } catch (erro) {
     if (desligando?.aborted) {

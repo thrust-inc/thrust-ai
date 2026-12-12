@@ -8,7 +8,7 @@
     "@thrust/channel": "^0.0.0",
     "@thrust/domain": "^0.0.0",
     "@thrust/email": "^0.0.0",
-    "aws4fetch": "^1.0.20",
+    "@thrust/storage": "^0.0.0",
     "graphile-worker": "^0.18.0"
   },
   "scripts": {

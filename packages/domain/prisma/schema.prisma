@@ -629,6 +629,8 @@ model Midias {
   storageKey  String?
   waMediaId   String?
   descricao   String?
+  moderacao   String[]     @default([]) // categorias que a Moderation marcou no arquivo da imagem
+  moderadaEm  DateTime?    @db.Timestamptz(3) // vazio = o arquivo não passou pela Moderation
   createdAt   DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime     @updatedAt @db.Timestamptz(3)
 
