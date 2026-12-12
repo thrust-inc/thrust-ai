@@ -82,6 +82,60 @@ export async function gravarMidia(
   });
 }
 
+/** Mídia do lead que devia estar no Spaces e não está: o turno dela acabou sem gravar o arquivo. */
+export type MidiaSemArquivo = Pick<MidiaALer, 'id' | 'tipo' | 'mime' | 'waMediaId' | 'conversaId' | 'phoneNumberId'> & {
+  recebidaEm: Date;
+};
+
+/**
+ * Áudios e imagens recebidos que ficaram sem arquivo, da mais antiga para a mais nova: é a que
+ * perde primeiro o id na Meta. Só entram os de turno já encerrado, para a recuperação não baixar
+ * o mesmo arquivo que um turno em curso.
+ */
+export async function midiasSemArquivo(db: Db): Promise<MidiaSemArquivo[]> {
+  const linhas = await db.cliente(CTX_SISTEMA).midias.findMany({
+    where: {
+      direcao: 'recebida',
+      tipo: { in: [...TIPOS_LIDOS] },
+      storageKey: null,
+      waMediaId: { not: null },
+      mensagem: { turn: { status: { in: ['ok', 'falhou', 'substituido'] } } },
+    },
+    include: { mensagem: { select: { conversa: { select: { id: true, waAccount: true } } } } },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  });
+  return linhas.map((m) => ({
+    id: m.id,
+    tipo: m.tipo as MidiaSemArquivo['tipo'],
+    mime: m.mime,
+    waMediaId: m.waMediaId!,
+    conversaId: m.mensagem!.conversa.id,
+    phoneNumberId: m.mensagem!.conversa.waAccount.phoneNumberId,
+    recebidaEm: m.createdAt,
+  }));
+}
+
+/**
+ * Registra o arquivo de uma mídia recuperada depois do turno. Só a mídia que segue sem arquivo é
+ * alterada: devolve false quando outra gravação chegou antes. A mensagem e o turno ficam como estão.
+ */
+export async function gravarMidiaRecuperada(
+  db: Db,
+  p: { midiaId: string; storageKey: string; mime: string | null; tamanho: number },
+  relogio: Relogio,
+): Promise<boolean> {
+  const { count } = await db.cliente(CTX_SISTEMA).midias.updateMany({
+    where: { id: p.midiaId, direcao: 'recebida', storageKey: null },
+    data: {
+      storageKey: p.storageKey,
+      tamanho: p.tamanho,
+      ...(p.mime ? { mime: p.mime } : {}),
+      updatedAt: relogio.agora(),
+    },
+  });
+  return count === 1;
+}
+
 /**
  * gravarMensagem: completa a mensagem do lead com o texto que veio da transcrição ou da visão.
  * No áudio, o texto é o que o lead disse. Na imagem, é a descrição, e a legenda dele é mantida.

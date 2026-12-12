@@ -13,5 +13,13 @@ export { transferirParaHumano } from './handoff.ts';
 export type { ArgsTransferir } from './handoff.ts';
 export { definirProdutoAtivo } from './produto-ativo.ts';
 export { enviarMidia } from './midia.ts';
-export { textoParaOAgente, midiasDoTurno, gravarMidia, gravarMensagem, textosDoLeadNoTurno } from './midia-recebida.ts';
-export type { MidiaALer } from './midia-recebida.ts';
+export {
+  textoParaOAgente,
+  midiasDoTurno,
+  gravarMidia,
+  gravarMensagem,
+  textosDoLeadNoTurno,
+  midiasSemArquivo,
+  gravarMidiaRecuperada,
+} from './midia-recebida.ts';
+export type { MidiaALer, MidiaSemArquivo } from './midia-recebida.ts';
