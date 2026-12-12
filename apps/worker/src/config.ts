@@ -108,9 +108,33 @@ function lerSpaces(env: NodeJS.ProcessEnv) {
     .map(([nome]) => nome);
   if (faltam.length > 0) throw new Error(`configuração do Spaces incompleta: falta ${faltam.join(', ')}`);
   return {
-    endpoint: variaveis.SPACES_ENDPOINT!,
+    endpoint: lerEndpointSpaces(variaveis.SPACES_ENDPOINT!, variaveis.SPACES_BUCKET!),
     bucket: variaveis.SPACES_BUCKET!,
     chave: variaveis.SPACES_KEY!,
     segredo: variaveis.SPACES_SECRET!,
   };
+}
+
+/**
+ * O endpoint é o da região, sem o bucket: o storage monta o endereço do arquivo com o bucket na
+ * frente. Com o bucket já no endpoint, todo arquivo iria para um endereço que não existe, e o erro
+ * só apareceria na primeira mídia de um lead.
+ */
+function lerEndpointSpaces(endpoint: string, bucket: string): string {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    throw new Error('SPACES_ENDPOINT não é um endereço válido');
+  }
+  if (url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash) {
+    throw new Error('SPACES_ENDPOINT tem de ser o endereço https da região, sem caminho');
+  }
+  if (url.host.startsWith(`${bucket}.`)) {
+    const regiao = url.host.slice(bucket.length + 1);
+    throw new Error(
+      `SPACES_ENDPOINT tem de ser o endereço da região, sem o bucket: use https://${regiao}, o bucket vai em SPACES_BUCKET`,
+    );
+  }
+  return url.origin;
 }
