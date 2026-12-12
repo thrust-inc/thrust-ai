@@ -401,10 +401,12 @@ const AVISO_MIDIA = 'label-mono rounded-md bg-surface-strong/70 px-2 py-1 text-[
 
 /**
  * A imagem ou o áudio da mensagem. O endereço é o da rota do painel, que confere o acesso e leva ao
- * arquivo. Vídeo, documento e figurinha não são guardados, e a mensagem fica só com o marcador.
+ * arquivo. A imagem não é carregada com a conversa: a mensagem mostra a descrição, e quem quiser ver
+ * o arquivo clica. Vídeo, documento e figurinha não são guardados, e a mensagem fica só com o marcador.
  */
 function Midia({ conversaId, midia }: { conversaId: string; midia: MensagemDaTela['midias'][number] }) {
   const [falhou, setFalhou] = useState(false);
+  const [aberta, setAberta] = useState(false);
   const guardada = midia.tipo === 'imagem' || midia.tipo === 'audio';
   if (!midia.disponivel) return guardada ? <span className={AVISO_MIDIA}>arquivo não guardado</span> : null;
   const endereco = `/api/conversas/${conversaId}/midias/${midia.id}`;
@@ -415,6 +417,13 @@ function Midia({ conversaId, midia }: { conversaId: string; midia: MensagemDaTel
       </a>
     );
   }
+  if (midia.tipo === 'imagem' && !aberta) {
+    return (
+      <button type="button" onClick={() => setAberta(true)} className={cn(AVISO_MIDIA, 'cursor-pointer underline')}>
+        ver imagem
+      </button>
+    );
+  }
   if (midia.tipo === 'imagem') {
     return (
       <a href={endereco} target="_blank" rel="noreferrer" aria-label="Abrir a imagem em outra aba">
@@ -422,7 +431,6 @@ function Midia({ conversaId, midia }: { conversaId: string; midia: MensagemDaTel
         <img
           src={endereco}
           alt="Imagem enviada pelo lead"
-          loading="lazy"
           onError={() => setFalhou(true)}
           className="max-h-72 max-w-full rounded-xl border border-border object-contain"
         />
