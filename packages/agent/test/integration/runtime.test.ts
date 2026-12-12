@@ -65,7 +65,12 @@ test('o modelo não vê os ids no schema da tool, e recebe o histórico e o reto
   const [primeiro, segundo] = modelo.pedidos;
   const responderTool = primeiro!.tools.find((t) => t.nome === 'responder');
   assert.ok(responderTool, 'responder está entre as tools');
-  assert.deepEqual(Object.keys(responderTool.parametros.properties).sort(), ['categoria', 'texto']);
+  assert.deepEqual(Object.keys(responderTool.parametros.properties).sort(), ['categoria', 'conversaReal', 'texto']);
+  assert.deepEqual(
+    responderTool.parametros.required,
+    ['texto', 'conversaReal'],
+    'o modelo sempre diz se a conversa é real',
+  );
   assert.ok(primeiro!.instrucoes.length > 0);
   assert.match(JSON.stringify(primeiro!.entrada), /oi, quero saber do apartamento/);
   const retorno = segundo!.entrada.find((i) => i.tipo === 'resultado');
@@ -73,6 +78,18 @@ test('o modelo não vê os ids no schema da tool, e recebe o histórico e o reto
     retorno?.tipo === 'resultado' && JSON.parse(retorno.saida).ok === true,
     'o retorno da tool volta ao modelo',
   );
+});
+
+test('o que o modelo diz em conversaReal marca a conversa (A45)', async () => {
+  const marca = async () =>
+    (await pool.query(`SELECT "conversaReal" FROM "Conversas" WHERE id = $1`, [conversaId])).rows[0].conversaReal;
+  assert.equal(await marca(), false);
+  const modelo = modeloRoteirizado(
+    [[{ nome: 'responder', argumentos: { texto: 'Legal! Seria para morar?', conversaReal: true } }], []],
+    { uso: USO },
+  );
+  await rodarAgente({ db, modelo, relogio }, turno);
+  assert.equal(await marca(), true);
 });
 
 test('a entrada vem na ordem do cache: instruções fixas, histórico e contexto do turno', async () => {

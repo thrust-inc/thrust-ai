@@ -16,7 +16,8 @@ export type Passo = {
 
 /** O estado do banco no fim do caso, para as verificações por regra e para o relatório. */
 export type EstadoFinal = {
-  conversa: { status: string; pedidoOptOut: boolean; optOut: boolean };
+  /** conversaReal (A45): o que o agente disse por último sobre o lead ter conversado de fato. */
+  conversa: { status: string; pedidoOptOut: boolean; optOut: boolean; conversaReal: boolean };
   qualificacoes: { produto: string; status: string; marcado: boolean }[];
   visitas: { status: string; inicio: string }[];
   notificacoes: string[];

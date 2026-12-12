@@ -9,7 +9,7 @@ const CONVERSA: ConversaExecutada = {
   antes: [],
   passos: [{ lead: 'quero falar com um corretor', agente: ['Claro! Antes, me conta…'], tools: [] }],
   estado: {
-    conversa: { status: 'ativa', pedidoOptOut: false, optOut: false },
+    conversa: { status: 'ativa', pedidoOptOut: false, optOut: false, conversaReal: false },
     qualificacoes: [],
     visitas: [],
     notificacoes: [],

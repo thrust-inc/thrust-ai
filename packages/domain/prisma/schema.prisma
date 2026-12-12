@@ -534,6 +534,7 @@ model Conversas {
   dataParada        DateTime?      @db.Timestamptz(3)
   nudgesEnviados    Int            @default(0)
   dataUltimoNudge   DateTime?      @db.Timestamptz(3)
+  conversaReal      Boolean        @default(false) // A45: o lead conversou de fato, no julgamento do agente; sem isso não há nudge
   createdAt         DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
 

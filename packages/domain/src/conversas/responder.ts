@@ -27,7 +27,11 @@ const ORIENTACAO: Record<'janela_fechada' | 'opt_out', string> = {
   opt_out: 'O lead pediu para não receber mensagens iniciadas pela Thrust.',
 };
 
-export type ArgsResponder = { texto: string; categoria?: string };
+/**
+ * conversaReal (A45): o julgamento do agente sobre a conversa até aqui. Só vale no turno em que o
+ * lead escreveu; sem ele, a marca da conversa fica como está.
+ */
+export type ArgsResponder = { texto: string; categoria?: string; conversaReal?: boolean };
 
 /**
  * Sem essa orientação, o modelo não sabia que a mensagem já tinha chegado ao lead: mandava outra
@@ -86,6 +90,17 @@ export async function responder(
       select: { id: true },
     });
     await enfileirarEnvio(tx, mensagem.id);
+    // No nudge e nos envios de visita o lead não disse nada novo: a marca não muda (A45).
+    if (
+      turn.trigger === 'mensagem_lead' &&
+      typeof args.conversaReal === 'boolean' &&
+      args.conversaReal !== conversa.conversaReal
+    ) {
+      await tx.conversas.update({
+        where: { id: conversa.id },
+        data: { conversaReal: args.conversaReal, updatedAt: agora },
+      });
+    }
     return { ok: true, mensagemId: mensagem.id, orientacao: ORIENTACAO_ENVIADA } as const;
   });
   if (r === 'substituido') throw new ErroTurnoSubstituido(turno.turnId);
