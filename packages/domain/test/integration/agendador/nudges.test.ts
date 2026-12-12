@@ -1,6 +1,6 @@
 // Agendador, nudges (spec, "Janela de 24 horas e mensagens iniciadas pela Thrust"): até 3 por
 // janela, o primeiro 2 h depois da última mensagem do lead e cada um 2 h depois do anterior, com
-// silêncio das 22h às 8h no fuso do produto.
+// silêncio das 22h às 8h no fuso do produto. Só para a conversa que o agente marcou como real (A45).
 import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
@@ -29,10 +29,13 @@ after(async () => {
 });
 
 const encerrarTurns = () => pool.query(`UPDATE "Turns" SET status = 'ok' WHERE "conversaId" = $1`, [conversaId]);
-/** O lead escreve agora, e o turno dele termina. */
+const conversaReal = (real: boolean) =>
+  pool.query(`UPDATE "Conversas" SET "conversaReal" = $2 WHERE id = $1`, [conversaId, real]);
+/** O lead escreve agora, e o turno dele termina com a conversa marcada como real (A45). */
 async function leadEscreve() {
   await receberTexto(db, relogio, 'oi');
   conversaId = (await conversaDoLead(pool)).id;
+  await conversaReal(true);
   await encerrarTurns();
   await apagarJobs(pool);
 }
@@ -142,6 +145,21 @@ test('lead desqualificado não recebe nudge; em andamento, qualificado ou ainda 
   assert.equal(await nudges(), 0);
 
   await qualificar('em_andamento');
+  await rodar();
+  assert.equal(await nudges(), 1);
+});
+
+test('a conversa que o agente não marcou como real não recebe nudge, com ou sem qualificação (A45)', async () => {
+  await conversaReal(false);
+  relogio.avancar(2 * HORA);
+  await rodar();
+  assert.equal(await nudges(), 0);
+  await qualificar('em_andamento');
+  await rodar();
+  assert.equal(await nudges(), 0);
+  assert.equal((await conversa()).nudgesEnviados, 0);
+
+  await conversaReal(true);
   await rodar();
   assert.equal(await nudges(), 1);
 });
