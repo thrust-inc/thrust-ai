@@ -250,6 +250,7 @@ async function receberMidias() {
   relogio.avancar(1000);
   await receber(db, relogio, comMidia('video', 'media-video', 'video/mp4'));
   await pool.query(`UPDATE "Midias" SET "storageKey" = 'recebidas/c/audio.ogg' WHERE tipo = 'audio'`);
+  await pool.query(`UPDATE "Midias" SET moderacao = '{violence}', "moderadaEm" = now() WHERE tipo = 'video'`);
   const { rows } = await pool.query(`SELECT id, tipo FROM "Midias"`);
   const id = (tipo: string) => rows.find((m) => m.tipo === tipo).id as string;
   return { audioId: id('audio'), videoId: id('video') };
@@ -262,8 +263,32 @@ test('a conversa aberta traz as mídias de cada mensagem, sem o endereço do arq
     c?.mensagens.map((m) => [m.texto, m.midias]),
     [
       ['quero falar com uma pessoa', []],
-      ['[o lead enviou um áudio]', [{ id: audioId, tipo: 'audio', mime: 'audio/ogg; codecs=opus', disponivel: true }]],
-      ['[o lead enviou um vídeo]', [{ id: videoId, tipo: 'video', mime: 'video/mp4', disponivel: false }]],
+      [
+        '[o lead enviou um áudio]',
+        [
+          {
+            id: audioId,
+            tipo: 'audio',
+            mime: 'audio/ogg; codecs=opus',
+            disponivel: true,
+            moderada: false,
+            moderacao: [],
+          },
+        ],
+      ],
+      [
+        '[o lead enviou um vídeo]',
+        [
+          {
+            id: videoId,
+            tipo: 'video',
+            mime: 'video/mp4',
+            disponivel: false,
+            moderada: true,
+            moderacao: ['violence'],
+          },
+        ],
+      ],
     ],
   );
 });
