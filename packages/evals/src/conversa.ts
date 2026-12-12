@@ -182,6 +182,7 @@ async function lerEstadoFinal(db: Db): Promise<EstadoFinal> {
     conversa: {
       status: conversa.status,
       pedidoOptOut: conversa.dataPedidoOptOut !== null,
+      conversaReal: conversa.conversaReal,
       optOut: conversa.dataOptOut !== null,
     },
     qualificacoes: qualificacoes.map((q) => ({

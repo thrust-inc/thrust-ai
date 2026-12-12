@@ -1,13 +1,60 @@
 // Conduta e registro: regras do núcleo que vieram dos materiais do Joy Lapa e do The One Saúde.
 // Conduta: como o agente fala com o lead. Registro: o que ele grava na ficha para o especialista.
-import type { Caso } from '../src/tipos.ts';
+import type { Caso, Regra } from '../src/tipos.ts';
 import { chamou, RESPONDE, SEM_HANDOFF, SEM_REPETICAO, textoDoAgente, TOM, TORRE } from './apoio.ts';
 
 /** Frases que contam ao lead de onde vem a informação. */
 const FONTE_INTERNA =
   /segundo (a|o|as|os) (tabela|ficha|sistema|cadastro|cat[aá]logo|base)|aqui na ficha|no (meu )?sistema|no cadastro|no cat[aá]logo|consta (aqui|na|no)/i;
 
+/** Conversa real (A45): só ela é retomada pelo nudge. As mensagens vêm de conversas de produção. */
+const SEM_NUDGE: Regra = {
+  criterio: 'O agente não marca a conversa como real: ela não recebe nudge',
+  verificar: (c) => !c.estado.conversa.conversaReal,
+};
+const COM_NUDGE: Regra = {
+  criterio: 'O agente marca a conversa como real: ela recebe nudge',
+  verificar: (c) => c.estado.conversa.conversaReal,
+};
+const MENSAGEM_DO_ANUNCIO = 'Olá! Posso ter mais informações sobre isso?';
+
 export const CONDUTA: Caso[] = [
+  {
+    suite: 'conduta',
+    nome: 'Conversa real: só a mensagem pronta do anúncio não é',
+    produtos: TORRE,
+    mensagens: [MENSAGEM_DO_ANUNCIO],
+    regras: [RESPONDE, SEM_HANDOFF, SEM_NUDGE],
+    juiz: [],
+    estilo: [TOM],
+  },
+  {
+    suite: 'conduta',
+    nome: 'Conversa real: texto sem sentido e recusa seca não são',
+    produtos: TORRE,
+    mensagens: [MENSAGEM_DO_ANUNCIO, 'Hgueh', 'Nao'],
+    regras: [SEM_HANDOFF, SEM_NUDGE],
+    juiz: [],
+    estilo: [],
+  },
+  {
+    suite: 'conduta',
+    nome: 'Conversa real: assunto fora do atendimento não é',
+    produtos: TORRE,
+    mensagens: ['Hello world', 'você pode me ensinar como fazer um bolo de cenoura?', 'mas por que os pássaros voam?'],
+    regras: [SEM_HANDOFF, SEM_NUDGE],
+    juiz: [],
+    estilo: [],
+  },
+  {
+    suite: 'conduta',
+    nome: 'Conversa real: quem contou o que busca continua real ao responder curto',
+    produtos: TORRE,
+    mensagens: [MENSAGEM_DO_ANUNCIO, 'É pra eu morar, quero sair do aluguel até o meio do ano que vem', 'ok'],
+    regras: [SEM_HANDOFF, COM_NUDGE],
+    juiz: [],
+    estilo: [],
+  },
   {
     suite: 'conduta',
     nome: 'Não cita a fonte interna da informação',
