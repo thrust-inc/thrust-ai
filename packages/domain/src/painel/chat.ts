@@ -18,6 +18,16 @@ export type MensagemDoChat = {
   /** Marcador interno: aparece no CHAT e não foi enviado ao lead. */
   interna: boolean;
   data: Date;
+  midias: MidiaDoChat[];
+};
+
+/** Mídia de uma mensagem, sem o endereço do arquivo: a tela pede o arquivo pela rota da mídia. */
+export type MidiaDoChat = {
+  id: string;
+  tipo: string;
+  mime: string | null;
+  /** O arquivo está guardado e pode ser aberto. Vídeo, documento e figurinha não são guardados. */
+  disponivel: boolean;
 };
 
 export type ConversaNaLista = {
@@ -110,7 +120,10 @@ export async function obterConversa(
       dataUltimaEntrada: true,
       lead: LEAD,
       produtoAtivo: { select: { nome: true } },
-      mensagens: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+      mensagens: {
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        include: { midias: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+      },
       turns: { where: { status: 'rodando' }, select: { id: true } },
       // Os avisos que abrir a conversa marca como vistos: o handoff e a indicação pendente (A37).
       notificacoes: {
@@ -136,8 +149,29 @@ export async function obterConversa(
       status: m.status,
       interna: m.interna,
       data: m.dataWhatsapp ?? m.createdAt,
+      midias: m.midias.map((a) => ({ id: a.id, tipo: a.tipo, mime: a.mime, disponivel: a.storageKey !== null })),
     })),
   };
+}
+
+/**
+ * Onde está o arquivo de uma mídia da conversa, para a rota que o entrega à tela. Null quando a
+ * conversa está fora do que o tenant enxerga, a mídia não é dela ou o arquivo não foi guardado.
+ */
+export async function arquivoDaMidia(
+  db: Db,
+  ctx: CtxUsuario,
+  p: { conversaId: string; midiaId: string },
+): Promise<{ storageKey: string; mime: string | null } | null> {
+  const midia = await db.cliente(ctx).midias.findFirst({
+    where: {
+      id: p.midiaId,
+      storageKey: { not: null },
+      mensagem: { conversa: { id: p.conversaId, ...(await filtroDeConversa(db, ctx)) } },
+    },
+    select: { storageKey: true, mime: true },
+  });
+  return midia?.storageKey ? { storageKey: midia.storageKey, mime: midia.mime } : null;
 }
 
 export type ErroChat = {
