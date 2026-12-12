@@ -137,6 +137,26 @@ for (const resultado of [
   });
 }
 
+test('responder grava se a conversa é real no turno do lead, e sem o campo a marca fica como está (A45)', async () => {
+  const marca = async () => (await conversaDoLead(pool)).conversaReal;
+  assert.equal(await marca(), false);
+  assert.ok((await responder(db, turno, { texto: 'Como posso te chamar?' }, relogio)).ok);
+  assert.equal(await marca(), false);
+  assert.ok((await responder(db, turno, { texto: 'Legal!', conversaReal: true }, relogio)).ok);
+  assert.equal(await marca(), true);
+  assert.ok((await responder(db, turno, { texto: 'Certo.' }, relogio)).ok);
+  assert.equal(await marca(), true);
+  assert.ok((await responder(db, turno, { texto: 'Entendi.', conversaReal: false }, relogio)).ok);
+  assert.equal(await marca(), false);
+});
+
+test('no turno de nudge, responder não muda a marca de conversa real (A45)', async () => {
+  await pool.query(`UPDATE "Conversas" SET "conversaReal" = true WHERE id = $1`, [conversaId]);
+  await pool.query(`UPDATE "Turns" SET trigger = 'nudge' WHERE id = $1`, [turno.turnId]);
+  assert.ok((await responder(db, turno, { texto: 'Oi! Ainda procura?', conversaReal: false }, relogio)).ok);
+  assert.equal((await conversaDoLead(pool)).conversaReal, true);
+});
+
 test('janela fechada bloqueia o envio: a mensagem fica falhou, sem chamar o canal', async () => {
   const [primeira] = await duasRespostas();
   relogio.avancar(24 * 3600_000);

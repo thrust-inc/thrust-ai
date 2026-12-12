@@ -27,7 +27,11 @@ const ORIENTACAO: Record<'janela_fechada' | 'opt_out', string> = {
   opt_out: 'O lead pediu para não receber mensagens iniciadas pela Thrust.',
 };
 
-export type ArgsResponder = { texto: string; categoria?: string };
+/**
+ * conversaReal (A45): o julgamento do agente sobre a conversa até aqui. Só vale no turno em que o
+ * lead escreveu; sem ele, a marca da conversa fica como está.
+ */
+export type ArgsResponder = { texto: string; categoria?: string; conversaReal?: boolean };
 
 /**
  * Sem essa orientação, o modelo não sabia que a mensagem já tinha chegado ao lead: mandava outra
