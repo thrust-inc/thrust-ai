@@ -1,7 +1,16 @@
 import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
-import { apagarJobs, criarCanal, conversaDoLead, jobsDa, mensagensDa, receberTexto } from '../conversa.ts';
+import {
+  apagarJobs,
+  criarCanal,
+  conversaDoLead,
+  eventoMensagem,
+  jobsDa,
+  mensagensDa,
+  receber,
+  receberTexto,
+} from '../conversa.ts';
 import { ctxAdmin, inserirAviso, inserirLeadComConversa } from './apoio.ts';
 import {
   criarDb,
@@ -11,10 +20,12 @@ import {
   responderComoHumano,
   listarConversas,
   obterConversa,
+  arquivoDaMidia,
   ErroSemPermissao,
   JANELA_MS,
   LIMITE_TEXTO_RESPOSTA,
   type CtxUsuario,
+  type EventoCanal,
 } from '../../../src/index.ts';
 
 const db = criarDb(novoPool());
@@ -229,4 +240,43 @@ test('a conversa aberta conta o aviso de indicação pendente entre os não vist
   assert.equal((await obterConversa(db, ctx, conversaId, relogio))?.avisosNaoVistos, 1);
   // Na lista do CHAT, o contador continua sendo o dos handoffs: a indicação tem a lista dela.
   assert.equal((await listarConversas(db, ctx, relogio))[0]?.avisosNaoVistos, 0);
+});
+
+/** O lead manda um áudio, que foi guardado, e um vídeo, que não é. Devolve os ids das duas mídias. */
+async function receberMidias() {
+  const comMidia = (tipo: string, waMediaId: string, mime: string): EventoCanal =>
+    ({ ...eventoMensagem({ texto: '', data: relogio.agora() }), midia: { tipo, waMediaId, mime } }) as EventoCanal;
+  await receber(db, relogio, comMidia('audio', 'media-audio', 'audio/ogg; codecs=opus'));
+  relogio.avancar(1000);
+  await receber(db, relogio, comMidia('video', 'media-video', 'video/mp4'));
+  await pool.query(`UPDATE "Midias" SET "storageKey" = 'recebidas/c/audio.ogg' WHERE tipo = 'audio'`);
+  const { rows } = await pool.query(`SELECT id, tipo FROM "Midias"`);
+  const id = (tipo: string) => rows.find((m) => m.tipo === tipo).id as string;
+  return { audioId: id('audio'), videoId: id('video') };
+}
+
+test('a conversa aberta traz as mídias de cada mensagem, sem o endereço do arquivo', async () => {
+  const { audioId, videoId } = await receberMidias();
+  const c = await obterConversa(db, ctx, conversaId, relogio);
+  assert.deepEqual(
+    c?.mensagens.map((m) => [m.texto, m.midias]),
+    [
+      ['quero falar com uma pessoa', []],
+      ['[o lead enviou um áudio]', [{ id: audioId, tipo: 'audio', mime: 'audio/ogg; codecs=opus', disponivel: true }]],
+      ['[o lead enviou um vídeo]', [{ id: videoId, tipo: 'video', mime: 'video/mp4', disponivel: false }]],
+    ],
+  );
+});
+
+test('o arquivo da mídia só sai para quem enxerga a conversa, e só da mídia que é dela e foi guardada', async () => {
+  const { audioId, videoId } = await receberMidias();
+  assert.deepEqual(await arquivoDaMidia(db, ctx, { conversaId, midiaId: audioId }), {
+    storageKey: 'recebidas/c/audio.ogg',
+    mime: 'audio/ogg; codecs=opus',
+  });
+  assert.equal(await arquivoDaMidia(db, ctx, { conversaId, midiaId: videoId }), null, 'vídeo não é guardado');
+  assert.equal(await arquivoDaMidia(db, ctx, { conversaId: crypto.randomUUID(), midiaId: audioId }), null);
+
+  const daIncorporadora: CtxUsuario = { ...ctx, tenantId: canal.tenantId };
+  assert.equal(await arquivoDaMidia(db, daIncorporadora, { conversaId, midiaId: audioId }), null);
 });
