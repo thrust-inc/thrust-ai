@@ -198,17 +198,27 @@ const tools: Tool[] = [
           enum: CATEGORIAS,
           description: 'Opcional: o assunto quando ele foge do atendimento.',
         },
+        conversaReal: {
+          type: 'boolean',
+          description:
+            'Se o lead, na conversa até aqui, conversou de fato sobre o imóvel que procura. Só a conversa real é retomada pelo nudge.',
+        },
       },
-      ['texto'],
+      ['texto', 'conversaReal'],
     ),
     executar: async (a, ctx) => {
       const categoria = texto(a, 'categoria');
+      const conversaReal = booleano(a, 'conversaReal');
       const reservado = await recusaPorAssuntoReservado(ctx, texto(a, 'texto') ?? '');
       if (reservado) return reservado;
       return responder(
         ctx.db,
         ctx.turno,
-        { texto: texto(a, 'texto') ?? '', ...(categoria && CATEGORIAS.includes(categoria) ? { categoria } : {}) },
+        {
+          texto: texto(a, 'texto') ?? '',
+          ...(categoria && CATEGORIAS.includes(categoria) ? { categoria } : {}),
+          ...(conversaReal !== undefined ? { conversaReal } : {}),
+        },
         ctx.relogio,
       );
     },
