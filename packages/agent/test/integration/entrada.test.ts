@@ -204,3 +204,19 @@ test('se a Moderation da imagem falha, o turno segue e a mídia fica sem resulta
   const [m] = await mensagensDa(pool, conversaId, 'entrada');
   assert.equal(m.texto, '[imagem do lead: Fachada de um prédio residencial] olha');
 });
+
+test('a falha da Moderation da imagem vira aviso, com a mídia, o turno e o motivo', async () => {
+  await receberEPegar(mensagem(IMAGEM));
+  const { s } = servicos({ moderarImagem: async () => Promise.reject(new Error('fora do ar')) });
+  const avisos: string[] = [];
+  await rodarAgente({ db, modelo: responde(), relogio, entrada: s, avisar: (a) => avisos.push(a) }, turno);
+  const { id } = (await pool.query(`SELECT id FROM "Midias"`)).rows[0] as { id: string };
+  assert.deepEqual(avisos, [`Moderation da imagem falhou: mídia ${id}, turno ${turno.turnId}: fora do ar`]);
+});
+
+test('sem falha da Moderation, o turno não gera aviso', async () => {
+  await receberEPegar(mensagem(IMAGEM));
+  const avisos: string[] = [];
+  await rodarAgente({ db, modelo: responde(), relogio, entrada: servicos().s, avisar: (a) => avisos.push(a) }, turno);
+  assert.deepEqual(avisos, []);
+});
