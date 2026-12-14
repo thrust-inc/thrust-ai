@@ -1,10 +1,11 @@
 'use client';
 // CHAT da equipe: a lista à esquerda, com as conversas que esperam a equipe no topo, e a
 // conversa aberta à direita. As duas são lidas de novo a cada poucos segundos (A18).
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+// A mesma tela serve às abas Conversas e Triagem (A48): mudam a lista e o que fica acima dela.
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
-import { ArrowLeft, ArrowUp } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { ArrowLeft, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Bolha, Digitando } from '@/components/painel/bolha';
 import { CabecalhoPainel } from '@/components/painel/cabecalho-painel';
@@ -17,10 +18,28 @@ import { formatarDataHora, formatarHora, formatarTelefone, inicial } from '@/lib
 import { avisoDaModeracao } from '@/lib/moderacao';
 import { cn } from '@/lib/utils';
 import { comFiltro, contarPorFiltro, filtrarConversas, FILTROS, lerFiltro, type Filtro } from './filtros.ts';
-import type { ConversaDaLista, ConversaDaTela, MensagemDaTela } from './tipos.ts';
+import { comPagina } from './paginas.ts';
+import type { ListaDaAba, ConversaDaLista, ConversaDaTela, MensagemDaTela } from './tipos.ts';
 
 const INTERVALO_LISTA_MS = 5000;
 const INTERVALO_CONVERSA_MS = 3000;
+
+const ABAS = {
+  conversas: {
+    titulo: 'Conversas',
+    caminho: '/atendimento/conversas',
+    api: '/api/conversas',
+    vazia: 'Nenhuma conversa ainda.',
+    dica: 'As que estão com a equipe ficam no topo da lista, com o número de avisos que ninguém abriu.',
+  },
+  triagem: {
+    titulo: 'Triagem',
+    caminho: '/atendimento/triagem',
+    api: '/api/triagem',
+    vazia: 'Nenhuma conversa na triagem.',
+    dica: 'Aqui ficam os leads que ainda não conversaram de fato. Quando a conversa vira real, ela passa para a aba Conversas.',
+  },
+} as const;
 
 const ROTULO_STATUS: Record<ConversaDaLista['status'], string> = {
   ativa: 'Com o agente',
@@ -77,21 +96,26 @@ function usePolling<T>(url: string | null, intervaloMs: number, inicialValor: T,
 }
 
 export function Chat({
+  aba,
   listaInicial,
   conversaInicial,
   permissoes,
 }: {
-  listaInicial: ConversaDaLista[];
+  aba: keyof typeof ABAS;
+  listaInicial: ListaDaAba;
   conversaInicial: ConversaDaTela | null;
   permissoes: string[];
 }) {
   const id = conversaInicial?.id ?? null;
-  const [lista, lerLista] = usePolling(
-    '/api/conversas',
+  const { titulo, caminho: raiz, api, vazia, dica } = ABAS[aba];
+  const naTriagem = aba === 'triagem';
+  const [dados, lerLista] = usePolling(
+    comPagina(api, listaInicial.pagina ?? 1),
     INTERVALO_LISTA_MS,
     listaInicial,
-    (c) => (c as { conversas: ConversaDaLista[] }).conversas,
+    (c) => c as ListaDaAba,
   );
+  const lista = dados.conversas;
   const [conversa, lerConversa] = usePolling(
     id ? `/api/conversas/${id}` : null,
     INTERVALO_CONVERSA_MS,
@@ -116,7 +140,17 @@ export function Chat({
   const filtro = lerFiltro(useSearchParams().get('filtro'));
   const filtrar = (f: Filtro) => window.history.replaceState(null, '', comFiltro(caminho, f));
   const contagem = contarPorFiltro(lista);
-  const visiveis = filtrarConversas(lista, filtro);
+  const visiveis = naTriagem ? lista : filtrarConversas(lista, filtro);
+  const pagina = dados.pagina ?? 1;
+  const paginas = dados.paginas ?? 1;
+  // O filtro ou a página seguem no endereço de quem abre uma conversa e volta para a lista.
+  const endereco = (c: string) => (naTriagem ? comPagina(c, pagina) : comFiltro(c, filtro));
+
+  // Assumida, a conversa deixa a Triagem: a tela vai com ela para a aba Conversas.
+  const router = useRouter();
+  const aoAssumir = () => {
+    if (naTriagem && id) router.push(`${ABAS.conversas.caminho}/${id}`);
+  };
 
   return (
     <div className="grid h-[min(42rem,calc(100dvh-7rem))] min-h-[30rem] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-border bg-card shadow-soft md:grid-cols-[20rem_minmax(0,1fr)]">
@@ -125,74 +159,112 @@ export function Chat({
         className={cn('flex min-h-0 min-w-0 flex-col border-border md:border-r', conversa && 'max-md:hidden')}
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <h2 className="text-xl leading-tight">Conversas</h2>
-          {contagem.humano > 0 && (
+          <h2 className="text-xl leading-tight">{titulo}</h2>
+          {naTriagem && <span className="label-mono tabular-nums">{dados.total ?? 0}</span>}
+          {!naTriagem && contagem.humano > 0 && (
             <span className="label-mono flex items-center gap-1.5">
               <Ponto tom="atencao" />
               {contagem.humano} com a equipe
             </span>
           )}
         </div>
-        <div
-          role="group"
-          aria-label="Filtrar conversas"
-          className="flex gap-1 overflow-x-auto border-b border-border px-3 py-2.5"
-        >
-          {FILTROS.map((f) => {
-            const ativo = f.id === filtro;
-            return (
-              <button
-                key={f.id}
-                type="button"
-                aria-pressed={ativo}
-                onClick={() => filtrar(f.id)}
-                className={cn(
-                  'flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-xs tracking-tight transition-colors',
-                  ativo
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border text-foreground/70 hover:bg-surface hover:text-foreground',
-                )}
-              >
-                {f.rotulo}
-                <span className={cn('tabular-nums', ativo ? 'text-primary-foreground/70' : 'text-muted-foreground')}>
-                  {contagem[f.id]}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        {!naTriagem && (
+          <div
+            role="group"
+            aria-label="Filtrar conversas"
+            className="flex gap-1 overflow-x-auto border-b border-border px-3 py-2.5"
+          >
+            {FILTROS.map((f) => {
+              const ativo = f.id === filtro;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={ativo}
+                  onClick={() => filtrar(f.id)}
+                  className={cn(
+                    'flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-xs tracking-tight transition-colors',
+                    ativo
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border text-foreground/70 hover:bg-surface hover:text-foreground',
+                  )}
+                >
+                  {f.rotulo}
+                  <span className={cn('tabular-nums', ativo ? 'text-primary-foreground/70' : 'text-muted-foreground')}>
+                    {contagem[f.id]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         <ul className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
           {visiveis.length === 0 && (
             <li className="px-5 py-14 text-center text-sm text-muted-foreground">
-              {lista.length === 0 ? 'Nenhuma conversa ainda.' : 'Nenhuma conversa neste filtro.'}
+              {lista.length === 0 ? vazia : 'Nenhuma conversa neste filtro.'}
             </li>
           )}
           {visiveis.map((c) => (
-            <ItemDaLista key={c.id} conversa={c} aberta={c.id === id} filtro={filtro} />
+            <ItemDaLista key={c.id} conversa={c} aberta={c.id === id} href={endereco(`${raiz}/${c.id}`)} />
           ))}
         </ul>
+        {paginas > 1 && (
+          <nav
+            aria-label="Páginas da triagem"
+            className="flex items-center justify-between border-t border-border px-3 py-2"
+          >
+            <Seta href={pagina > 1 ? comPagina(raiz, pagina - 1) : null} rotulo="Página anterior">
+              <ChevronLeft strokeWidth={1.5} />
+            </Seta>
+            <span className="label-mono tabular-nums">
+              {pagina} de {paginas}
+            </span>
+            <Seta href={pagina < paginas ? comPagina(raiz, pagina + 1) : null} rotulo="Próxima página">
+              <ChevronRight strokeWidth={1.5} />
+            </Seta>
+          </nav>
+        )}
       </aside>
 
       {conversa ? (
-        <Conversa conversa={conversa} permissoes={permissoes} filtro={filtro} aoMudar={atualizar} />
+        <Conversa
+          conversa={conversa}
+          permissoes={permissoes}
+          voltar={endereco(raiz)}
+          aoMudar={atualizar}
+          aoAssumir={aoAssumir}
+        />
       ) : (
         <div className="hidden flex-col items-center justify-center gap-2 bg-surface/60 px-8 text-center md:flex">
           <p className="font-display text-2xl">Escolha uma conversa.</p>
-          <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
-            As que estão com a equipe ficam no topo da lista, com o número de avisos que ninguém abriu.
-          </p>
+          <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{dica}</p>
         </div>
       )}
     </div>
   );
 }
 
-function ItemDaLista({ conversa: c, aberta, filtro }: { conversa: ConversaDaLista; aberta: boolean; filtro: Filtro }) {
+/** Seta de uma página para a outra. Sem endereço, não há para onde ir. */
+function Seta({ href, rotulo, children }: { href: string | null; rotulo: string; children: ReactNode }) {
+  return href ? (
+    <Button asChild variant="ghost" size="icon-sm">
+      <Link href={href} aria-label={rotulo}>
+        {children}
+      </Link>
+    </Button>
+  ) : (
+    <Button variant="ghost" size="icon-sm" disabled aria-label={rotulo}>
+      {children}
+    </Button>
+  );
+}
+
+function ItemDaLista({ conversa: c, aberta, href }: { conversa: ConversaDaLista; aberta: boolean; href: string }) {
   const comEquipe = c.status === 'com_humano';
   return (
     <li>
       <Link
-        href={comFiltro(`/atendimento/conversas/${c.id}`, filtro)}
+        href={href}
         aria-current={aberta ? 'page' : undefined}
         className={cn(
           'flex items-start gap-3 px-5 py-3.5 transition-colors hover:bg-surface/60',
@@ -234,13 +306,16 @@ function ItemDaLista({ conversa: c, aberta, filtro }: { conversa: ConversaDaList
 function Conversa({
   conversa,
   permissoes,
-  filtro,
+  voltar,
   aoMudar,
+  aoAssumir,
 }: {
   conversa: ConversaDaTela;
   permissoes: string[];
-  filtro: Filtro;
+  /** Endereço da lista de onde a conversa foi aberta. */
+  voltar: string;
   aoMudar: () => Promise<unknown>;
+  aoAssumir: () => void;
 }) {
   const [texto, setTexto] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -322,12 +397,12 @@ function Conversa({
         className="max-md:px-3"
       >
         <Button asChild variant="ghost" size="icon-sm" className="order-first md:hidden">
-          <Link href={comFiltro('/atendimento/conversas', filtro)} aria-label="Voltar para a lista">
+          <Link href={voltar} aria-label="Voltar para a lista">
             <ArrowLeft strokeWidth={1.5} />
           </Link>
         </Button>
         {podeAssumir && conversa.status === 'ativa' && (
-          <Button size="sm" disabled={ocupado} onClick={() => acao('assumir')}>
+          <Button size="sm" disabled={ocupado} onClick={async () => (await acao('assumir')) && aoAssumir()}>
             Assumir
           </Button>
         )}

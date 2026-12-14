@@ -20,7 +20,8 @@ export default async function PaginaConversa({ params }: { params: Promise<{ id:
   if (!conversa) notFound();
   return (
     <Chat
-      listaInicial={comoJson(conversas)}
+      aba="conversas"
+      listaInicial={{ conversas: comoJson(conversas) }}
       conversaInicial={comoJson(conversa)}
       permissoes={[...sessao.ctx.permissoes]}
     />

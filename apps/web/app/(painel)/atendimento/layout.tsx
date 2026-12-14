@@ -14,6 +14,7 @@ export default async function LayoutAtendimento({ children }: { children: ReactN
   const sessao = await exigirSessao();
   const indicadores = await indicadoresDoAtendimento(db(), sessao.ctx, relogioDoSistema);
   const abas: Aba[] = [
+    { href: '/atendimento/triagem', rotulo: 'Triagem' },
     { href: '/atendimento/conversas', rotulo: 'Conversas', aviso: 'handoffs' },
     { href: '/atendimento/visitas', rotulo: 'Visitas', aviso: 'visitas' },
     { href: '/atendimento/leads', rotulo: 'Leads', aviso: 'indicacoes' },
