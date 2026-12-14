@@ -154,7 +154,7 @@ A regra roda em cada mensagem do turno. Com "oi" e "quanto é a entrada?" no mes
 
 **A mensagem pronta vem do próprio anúncio.** O growth define esse texto no modelo de conversa do anúncio. Hoje é "Olá! Posso ter mais informações sobre isso?", e o lead pode alterá-lo antes de enviar. A sincronização (A41) passa a ler o texto e a gravá-lo em `AnunciosMeta.mensagemPronta`. Esse campo acompanha a Meta a cada leitura, e não só quando está em branco, porque o growth pode trocar o modelo. A comparação ignora caixa, acento e pontuação.
 
-A documentação da Meta mostra a mensagem em `page_welcome_message`, dentro de `object_story_spec`. Falta testar com um anúncio real, inclusive com modelo salvo. Se a leitura não funcionar, o texto é cadastrado por produto.
+A Meta devolve a configuração da conversa no campo `page_welcome_message`, o que já foi testado. O cadastro por produto fica como reserva, para o anúncio que vier sem o texto.
 
 O portão não depende dessa leitura para funcionar. Sem ela, ou quando o lead altera o texto, a mensagem vai ao verificador, e o interesse genérico recebe a pergunta do produto do mesmo jeito. A leitura economiza essa chamada e cobre a mensagem pronta em forma de pergunta concreta ("Qual o valor?"), que sem ela abriria o portão.
 
