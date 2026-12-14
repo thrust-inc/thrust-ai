@@ -2,7 +2,12 @@
 import { hostname } from 'node:os';
 import { run } from 'graphile-worker';
 import { criarDb, criarPool, garantirNumero, relogioDoSistema } from '@thrust/domain';
-import { criarLeitorDeMidiaOpenAI, criarModeloOpenAI, type ServicosDeEntrada } from '@thrust/agent';
+import {
+  criarLeitorDeMidiaOpenAI,
+  criarModeloOpenAI,
+  criarVerificadorOpenAI,
+  type ServicosDeEntrada,
+} from '@thrust/agent';
 import {
   buscarAnuncioMeta,
   criarCanalRoteado,
@@ -22,6 +27,7 @@ const pool = criarPool(config.url, config.poolMax, config.ca);
 const db = criarDb(pool);
 
 const modelo = criarModeloOpenAI(config.openai);
+const verificador = criarVerificadorOpenAI({ apiKey: config.openai.apiKey, modelo: config.openai.modeloPortao });
 
 // O simulador sempre atende. O número real entra quando a configuração da Meta está completa.
 if (config.whatsapp) {
@@ -97,6 +103,7 @@ const runner = await run({
     relogio: relogioDoSistema,
     canal,
     modelo,
+    verificador,
     entrada,
     urlDaMidia,
     email,

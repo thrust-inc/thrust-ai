@@ -35,6 +35,8 @@ export function lerConfig(env: NodeJS.ProcessEnv) {
     openai: {
       apiKey,
       modelo,
+      // O que lê as respostas do portão de triagem (A46): pequeno, porque roda em quase toda conversa nova.
+      modeloPortao: env.OPENAI_MODEL_PORTAO || 'gpt-6-luna',
       modeloVisao: env.OPENAI_MODEL_VISAO || 'gpt-6-luna',
       modeloTranscricao: env.OPENAI_MODEL_TRANSCRICAO || 'gpt-transcribe',
     },
