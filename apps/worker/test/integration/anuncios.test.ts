@@ -17,6 +17,7 @@ const SOLTO: AnuncioDaMeta = {
   campanha: 'Campanha 1',
   texto: 'Texto',
   cta: null,
+  mensagemPronta: null,
 };
 
 before(recriarBanco);
