@@ -75,6 +75,8 @@ export type Caso = {
    * qualificação com ou sem marcação, sinais guardados, visita, histórico longo).
    */
   antes?: TurnoRoteiro[];
+  /** O lead passa antes pelo portão de triagem (A46), com o verificador de verdade. Sem o campo, desligado. */
+  portao?: boolean;
   /** Código da persona que o anúncio de origem mirava. Sem ele, o anúncio não tem persona. */
   persona?: string;
   /**
