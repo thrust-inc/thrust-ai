@@ -18,7 +18,7 @@ test('com a chave e o modelo, a configuração da OpenAI vem completa', () => {
   assert.deepEqual(config.openai, {
     apiKey: 'sk-teste',
     modelo: 'modelo-x',
-    modeloPortao: 'gpt-6-luna',
+    modeloPortao: 'gpt-6.1-terra',
     modeloVisao: 'gpt-6-luna',
     modeloTranscricao: 'gpt-transcribe',
   });

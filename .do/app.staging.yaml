@@ -75,7 +75,7 @@ workers:
       - { key: OPENAI_API_KEY, scope: RUN_TIME, type: SECRET }
       - { key: OPENAI_MODEL, scope: RUN_TIME }
       # Modelos da mídia (A15): visão num modelo de conversa, transcrição num modelo de transcrição.
-      - { key: OPENAI_MODEL_PORTAO, scope: RUN_TIME, value: 'gpt-6-luna' }
+      - { key: OPENAI_MODEL_PORTAO, scope: RUN_TIME, value: 'gpt-6.1-terra' }
       - { key: OPENAI_MODEL_VISAO, scope: RUN_TIME, value: 'gpt-6-luna' }
       - { key: OPENAI_MODEL_TRANSCRICAO, scope: RUN_TIME, value: 'gpt-transcribe' }
       # Canal real (C1). Com as três vazias, o worker atende só o simulador; com só algumas, não sobe.

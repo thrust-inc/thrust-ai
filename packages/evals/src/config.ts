@@ -23,7 +23,7 @@ export function lerConfig(env: NodeJS.ProcessEnv) {
     urlResultados,
     caResultados: env.EVALS_RESULTADOS_CA_CERT || undefined,
     openai: { apiKey: exigir('OPENAI_API_KEY'), modelo: exigir('OPENAI_MODEL') },
-    modeloPortao: env.OPENAI_MODEL_PORTAO || 'gpt-6-luna',
+    modeloPortao: env.OPENAI_MODEL_PORTAO || 'gpt-6.1-terra',
     // O juiz é um modelo diferente do agente, e mais forte.
     modeloJuiz: exigir('EVALS_MODELO_JUIZ'),
   };

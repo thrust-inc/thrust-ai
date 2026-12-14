@@ -1,6 +1,6 @@
 // Evals do verificador do portão de triagem (A46): cada caso vai ao modelo de verdade, N vezes, e o
 // que se compara é a decisão do portão. Sem banco: a leitura passa pelas mesmas funções do DOMAIN.
-// Uso: npm run evals:portao [-- --repeticoes 3] [--modelo gpt-6-luna]
+// Uso: npm run evals:portao [-- --repeticoes 3] [--modelo gpt-6.1-terra]
 import { parseArgs } from 'node:util';
 import { decidirPortao, nomeConferido, type DecisaoPortao } from '@thrust/domain';
 import { criarVerificadorOpenAI, PRAZO_VERIFICADOR_MS } from '@thrust/agent';
@@ -18,7 +18,7 @@ const apiKey = process.env.OPENAI_API_KEY;
 if (!apiKey) throw new Error('OPENAI_API_KEY não definida (veja .env.example)');
 const verificador = criarVerificadorOpenAI({
   apiKey,
-  modelo: values.modelo || process.env.OPENAI_MODEL_PORTAO || 'gpt-6-luna',
+  modelo: values.modelo || process.env.OPENAI_MODEL_PORTAO || 'gpt-6.1-terra',
 });
 
 function comoEsperado(d: DecisaoPortao): EsperadoPortao | 'abre: verificador falhou' {

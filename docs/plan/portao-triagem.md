@@ -154,7 +154,7 @@ A regra roda em cada mensagem do turno. Com "oi" e "quanto é a entrada?" no mes
 
 **A mensagem pronta vem do próprio anúncio.** O growth define esse texto no modelo de conversa do anúncio. Hoje é "Olá! Posso ter mais informações sobre isso?", e o lead pode alterá-lo antes de enviar. A sincronização (A41) passa a ler o texto e a gravá-lo em `AnunciosMeta.mensagemPronta`. Esse campo acompanha a Meta a cada leitura, e não só quando está em branco, porque o growth pode trocar o modelo. A comparação ignora caixa, acento e pontuação.
 
-A Meta devolve a configuração da conversa no campo `page_welcome_message`, o que já foi testado. O cadastro por produto fica como reserva, para o anúncio que vier sem o texto.
+A Meta devolve a configuração da conversa no campo `page_welcome_message`, o que já foi testado. O cadastro por produto fica como reserva, para o anúncio que vier sem o texto. Nem todo anúncio tem mensagem pronta: o testado abre um formulário do WhatsApp (`whatsapp_flow`), e nele o campo fica vazio.
 
 O portão não depende dessa leitura para funcionar. Sem ela, ou quando o lead altera o texto, a mensagem vai ao verificador, e o interesse genérico recebe a pergunta do produto do mesmo jeito. A leitura economiza essa chamada e cobre a mensagem pronta em forma de pergunta concreta ("Qual o valor?"), que sem ela abriria o portão.
 
@@ -241,7 +241,7 @@ O nome que o verificador devolve só vale se tem de 1 a 3 palavras, só letras, 
 
 ### O verificador
 
-É uma chamada curta a um modelo pequeno (`OPENAI_MODEL_PORTAO`), com um prompt de poucas linhas, sem catálogo nem histórico. A resposta à pergunta do produto sempre passa por ele, exceto a mensagem vazia.
+É uma chamada curta, com modelo próprio (`OPENAI_MODEL_PORTAO`, padrão `gpt-6.1-terra`), com um prompt de poucas linhas, sem catálogo nem histórico. A resposta à pergunta do produto sempre passa por ele, exceto a mensagem vazia.
 
 Recebe a etapa, a pergunta enviada, o nome oferecido e as mensagens do lead. Devolve JSON com schema:
 
@@ -279,7 +279,7 @@ Para o primeiro caso, o verificador devolve também `respondeuTambem`, verdadeir
 | `gpt-6-luna` | 7,1 s | 42,7 s | 30 de 148 |
 | `gpt-6.1-terra`, o do agente | 1,8 s | 4,4 s | 0 de 148 |
 
-A demora do `gpt-6-luna` variou muito ao longo do dia, e vale medir de novo antes de ligar a chave: ele respondeu em cerca de 1 s numa medição curta e em cerca de 7 s em outra, com uma chamada a cada 10 s. O verificador roda sem raciocínio, que só aumentava a demora. O modelo fica em `OPENAI_MODEL_PORTAO`.
+A demora do `gpt-6-luna` variou muito ao longo do dia, por isso o verificador ficou com o `gpt-6.1-terra`: o `gpt-6-luna` respondeu em cerca de 1 s numa medição curta e em cerca de 7 s em outra, com uma chamada a cada 10 s. O verificador roda sem raciocínio, que só aumentava a demora. O modelo fica em `OPENAI_MODEL_PORTAO`.
 
 ### O que o agente recebe
 
