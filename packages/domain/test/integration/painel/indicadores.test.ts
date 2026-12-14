@@ -50,6 +50,8 @@ test('sem conversa nenhuma, os contadores são zero e os indicadores de resposta
     agendadosHoje: 0,
     primeiraRespostaSeg: null,
     taxaResposta: null,
+    naTriagemHoje: 0,
+    passaramPeloPortaoHoje: 0,
   });
 });
 
@@ -118,6 +120,32 @@ test('a 1ª resposta é a mediana do tempo entre a primeira mensagem do lead hoj
   assert.equal(i.chatsHoje, 4);
   assert.equal(i.primeiraRespostaSeg, 30);
   assert.equal(i.taxaResposta, 0.75);
+});
+
+test('o portão não conta como resposta, e o tempo é o da mensagem que o abriu (A46)', async () => {
+  const noPortao = await inserirLeadComConversa(pool, base.waAccountId, '5511999990001');
+  await pool.query(`UPDATE "Conversas" SET "etapaPortao" = 'pergunta' WHERE id = $1`, [noPortao.conversaId]);
+  await mensagem(noPortao.conversaId, 'entrada', min(30));
+  await mensagem(noPortao.conversaId, 'saida', min(30), 'sistema');
+
+  // Perguntado aos 60 min, respondeu aos 20, e o agente respondeu 15 s depois.
+  await mensagem(base.conversaId, 'entrada', min(60));
+  await mensagem(base.conversaId, 'saida', min(59), 'sistema');
+  await mensagem(base.conversaId, 'entrada', min(20));
+  await mensagem(base.conversaId, 'saida', new Date(min(20).getTime() + 15_000));
+  await pool.query(
+    `UPDATE "Conversas" SET "etapaPortao" = 'aberto', "motivoAberturaPortao" = 'respondeu', "dataAberturaPortao" = $2, "dataConversaReal" = $2 WHERE id = $1`,
+    [base.conversaId, new Date(min(20).getTime() + 8_000)],
+  );
+
+  const i = await indicadoresDoAtendimento(db, ctx, relogio);
+  assert.deepEqual(
+    [i.chatsHoje, i.primeiraRespostaSeg, i.taxaResposta, i.naTriagemHoje, i.passaramPeloPortaoHoje],
+    [2, 15, 1, 1, 1],
+  );
+  // Quem a equipe liberou não passou pelo portão por conta própria.
+  await pool.query(`UPDATE "Conversas" SET "motivoAberturaPortao" = 'equipe' WHERE id = $1`, [base.conversaId]);
+  assert.equal((await indicadoresDoAtendimento(db, ctx, relogio)).passaramPeloPortaoHoje, 0);
 });
 
 test('resposta gravada antes da primeira mensagem de hoje não conta como resposta a ela', async () => {
