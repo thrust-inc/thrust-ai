@@ -66,8 +66,8 @@ before(async () => {
   await criarCanal(db.pool);
   adminId = (await semearAdmin(db, ADMIN, relogioDoSistema)).userId;
 
-  // Uma conversa comum, com o agente, e depois a que vai para a equipe: a segunda é mais
-  // antiga na lista por atividade, e mesmo assim tem de aparecer no topo.
+  // A conversa que vai para a equipe e outra em que o lead só escreveu uma vez: sem virar real, ela
+  // fica na Triagem (A48).
   await receberTexto(db, relogioDoSistema, 'quero falar com uma pessoa, isso está demorando demais');
   conversaId = (await conversaDoLead(db.pool)).id;
   await receberTexto(db, relogioDoSistema, 'qual o valor do condomínio?', { telefone: TELEFONE_OUTRO, nome: 'Paulo' });
@@ -109,7 +109,7 @@ after(async () => {
   await db?.fechar();
 });
 
-test('o handoff aparece no topo do CHAT, a equipe responde e devolve ao agente', async () => {
+test('o handoff aparece no CHAT, a equipe responde e devolve ao agente', async () => {
   // No modo dev a página compila no primeiro acesso: espera a rede parar antes de preencher.
   await pagina.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
   await pagina.getByLabel('E-mail').fill(ADMIN.email);
@@ -120,9 +120,8 @@ test('o handoff aparece no topo do CHAT, a equipe responde e devolve ao agente',
   // No topo, a conversa que espera a equipe, com o aviso que ninguém abriu.
   const itens = pagina.getByRole('complementary', { name: 'Lista de conversas' }).locator('li');
   await itens.first().getByText('Marina').waitFor();
-  assert.equal(await itens.count(), 2);
+  assert.equal(await itens.count(), 1);
   assert.match(await itens.nth(0).innerText(), /Marina[\s\S]*Com a equipe/i);
-  assert.match(await itens.nth(1).innerText(), /Paulo[\s\S]*Com o agente/i);
   await itens.nth(0).getByLabel('1 aviso não visto').waitFor();
   const naNavegacao = pagina.getByRole('navigation', { name: 'Atendimento' }).getByLabel('1 aviso não visto');
   await naNavegacao.waitFor();
@@ -155,11 +154,12 @@ test('o handoff aparece no topo do CHAT, a equipe responde e devolve ao agente',
     { origem: 'humano', texto: RESPOSTA, status: 'pendente' },
   ]);
 
-  // E devolve ao agente: o campo de resposta sai, e a conversa deixa o topo.
+  // E devolve ao agente: o campo de resposta sai, e a conversa continua na aba (A48).
   await conversa.getByRole('button', { name: /Devolver/ }).click();
   await conversa.getByRole('button', { name: 'Assumir' }).waitFor();
   await conversa.getByText('O agente está respondendo esta conversa').waitFor();
   assert.equal((await conversaDoLead(db.pool)).status, 'ativa');
+  await itens.first().getByText('Com o agente').waitFor();
   const eventos = (
     await db.pool.query(
       `SELECT tipo, "userId" FROM "Eventos" WHERE entidade = 'Conversas' AND ator = 'usuario' ORDER BY "createdAt", id`,
@@ -200,4 +200,29 @@ test('o lead marcado para indicação aparece na aba Leads, e abrir a conversa m
   assert.equal(aviso.vistaPor, adminId);
   // A conversa continua com o agente: marcar para indicação não é handoff.
   assert.equal(paulo.status, 'ativa');
+});
+
+test('a conversa que não virou real fica na Triagem, e assumir a leva para Conversas (A48)', async () => {
+  const paulo = await conversaDoLead(db.pool, TELEFONE_OUTRO);
+  await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
+  const abas = pagina.getByRole('navigation', { name: 'Atendimento' });
+  assert.match((await abas.getByRole('link').allInnerTexts())[0] ?? '', /^Triagem/);
+  await abas.getByRole('link', { name: 'Triagem' }).click();
+  await pagina.waitForURL(`${BASE}/atendimento/triagem`);
+  const itens = pagina.getByRole('complementary', { name: 'Lista de conversas' }).locator('li');
+  await itens.first().getByText('Paulo').waitFor();
+  assert.equal(await itens.count(), 1);
+
+  await itens.first().getByRole('link').click();
+  await pagina.waitForURL(`${BASE}/atendimento/triagem/${paulo.id}`);
+  const conversa = pagina.getByRole('region', { name: 'Conversa' });
+  await conversa.getByText('qual o valor do condomínio?').waitFor();
+  await conversa.getByRole('button', { name: 'Assumir' }).click();
+  await pagina.waitForURL(`${BASE}/atendimento/conversas/${paulo.id}`);
+  await conversa.getByLabel('Resposta ao lead').waitFor();
+  assert.equal(await itens.count(), 2);
+
+  await abas.getByRole('link', { name: 'Triagem' }).click();
+  await pagina.waitForURL(`${BASE}/atendimento/triagem`);
+  await pagina.getByText('Nenhuma conversa na triagem.').waitFor();
 });

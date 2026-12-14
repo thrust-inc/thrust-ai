@@ -10,5 +10,12 @@ export const metadata = { title: 'Conversas — Thrust' };
 export default async function PaginaConversas() {
   const sessao = await exigirSessao();
   const conversas = await listarConversas(db(), sessao.ctx, relogioDoSistema);
-  return <Chat listaInicial={comoJson(conversas)} conversaInicial={null} permissoes={[...sessao.ctx.permissoes]} />;
+  return (
+    <Chat
+      aba="conversas"
+      listaInicial={{ conversas: comoJson(conversas) }}
+      conversaInicial={null}
+      permissoes={[...sessao.ctx.permissoes]}
+    />
+  );
 }

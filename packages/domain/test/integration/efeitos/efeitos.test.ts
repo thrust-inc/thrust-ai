@@ -64,7 +64,7 @@ test('cada momento grava também o evento offline, com o nome dele; sem telefone
       )
     ).rows;
   const atribuicaoId = await atribuir(null);
-  for (const momento of ['primeira_mensagem', 'qualificacao', 'visita_agendada'] as const) {
+  for (const momento of ['conversa_real', 'qualificacao', 'visita_agendada'] as const) {
     await tx((t) => registrarEventoMeta(t, base.conversaId, momento, relogio));
   }
   // O offline identifica o lead pelo telefone: não depende do ctwa_clid.

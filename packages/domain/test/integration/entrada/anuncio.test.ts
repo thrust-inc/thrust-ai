@@ -62,32 +62,29 @@ test('o título e o corpo do referral ficam na atribuição, e o referral sem el
   );
 });
 
-test('a primeira mensagem de uma atribuição grava o LeadSubmitted; a mensagem seguinte, sem referral, não grava outro', async () => {
+test('a primeira mensagem de um anúncio não grava evento; o anúncio novo de quem já conversou grava (A47)', async () => {
   const eventos = async () =>
     (
       await pool.query(
-        `SELECT e."eventName", e.status, e."eventTime", a."sourceId"
+        `SELECT e."eventName", e.status, a."sourceId"
            FROM "EventosMeta" e JOIN "AtribuicoesAnuncio" a ON a.id = e."atribuicaoId"
-          WHERE e.destino = 'mensagens' ORDER BY e."createdAt"`,
+          ORDER BY e.destino, e."createdAt"`,
       )
-    ).rows;
+    ).rows.map((e) => [e.eventName, e.status, e.sourceId]);
   await receberTexto(db, relogio, 'vi o anúncio', { referral: { sourceId: 'ad-1', ctwaClid: 'clid-1' } });
   relogio.avancar(60_000);
-  await receberTexto(db, relogio, 'ainda tem unidade?');
-  assert.deepEqual(await eventos(), [
-    { eventName: 'LeadSubmitted', status: 'pendente', eventTime: T0, sourceId: 'ad-1' },
-  ]);
+  await receberTexto(db, relogio, 'vi outro', { referral: { sourceId: 'ad-2', ctwaClid: 'clid-2' } });
+  assert.deepEqual(await eventos(), []);
 
-  // Outro anúncio é outra atribuição, com o Lead dela. Sem ctwa_clid, o evento não é enviável.
+  // A data basta: a marca pode ter voltado a falso depois.
+  await pool.query(`UPDATE "Conversas" SET "dataConversaReal" = now(), "conversaReal" = false`);
   relogio.avancar(60_000);
-  await receberTexto(db, relogio, 'vi outro', { referral: { sourceId: 'ad-2' } });
-  assert.deepEqual(
-    (await eventos()).map((e) => [e.eventName, e.status, e.sourceId]),
-    [
-      ['LeadSubmitted', 'pendente', 'ad-1'],
-      ['LeadSubmitted', 'nao_enviavel', 'ad-2'],
-    ],
-  );
+  await receberTexto(db, relogio, 'e esse?', { referral: { sourceId: 'ad-3' } });
+  assert.deepEqual(await eventos(), [
+    // Sem ctwa_clid, o de mensagens não é enviável.
+    ['LeadSubmitted', 'nao_enviavel', 'ad-3'],
+    ['ViewContent', 'pendente', 'ad-3'],
+  ]);
 });
 
 test('anúncio desconhecido nasce sem produto, e a conversa fica sem produto ativo', async () => {

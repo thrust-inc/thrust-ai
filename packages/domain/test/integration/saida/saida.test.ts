@@ -146,7 +146,11 @@ test('responder grava se a conversa é real no turno do lead, e sem o campo a ma
   assert.equal(await marca(), true);
   assert.ok((await responder(db, turno, { texto: 'Certo.' }, relogio)).ok);
   assert.equal(await marca(), true);
+  // O false não apaga a marca que o próprio turno gravou (A47); no turno seguinte, apaga.
   assert.ok((await responder(db, turno, { texto: 'Entendi.', conversaReal: false }, relogio)).ok);
+  assert.equal(await marca(), true);
+  await pool.query(`UPDATE "Conversas" SET "turnoConversaReal" = gen_random_uuid()`);
+  assert.ok((await responder(db, turno, { texto: 'Até mais.', conversaReal: false }, relogio)).ok);
   assert.equal(await marca(), false);
 });
 

@@ -5,6 +5,7 @@ import { registrarEvento } from '../auditoria/index.ts';
 import { LIMITE_TEXTO_RESPOSTA } from '../conversas/index.ts';
 import { travarConversa } from '../fila/index.ts';
 import { enfileirarEnvio, JANELA_MS, validarEnvio } from '../saida/index.ts';
+import type { Prisma } from '../generated/prisma/client.ts';
 import type { DirecaoMensagem, OrigemMensagem, StatusConversa, StatusMensagem } from '../generated/prisma/enums.ts';
 import { exigirPermissao, filtroDeConversa } from './escopo.ts';
 import { LIMITE_LISTA_PAINEL, type LeadNaLista } from './listas.ts';
@@ -65,13 +66,69 @@ function janela(dataUltimaEntrada: Date | null, agora: Date) {
   return { janelaFechaEm: fechaEm, janelaAberta: !!fechaEm && agora < fechaEm };
 }
 
+/**
+ * As duas abas do Atendimento (A48), uma o contrário da outra. Em Conversas fica a que virou real
+ * alguma vez, a que está ou já esteve com a equipe e a que tem visita, em qualquer status. O resto é
+ * Triagem. O status entra além da data: uma conversa que espera a equipe não pode sumir da aba.
+ */
+const NA_ABA = {
+  conversas: {
+    OR: [
+      { dataConversaReal: { not: null } },
+      { dataPrimeiraPassagem: { not: null } },
+      { status: 'com_humano' },
+      { visitas: { some: {} } },
+    ],
+  },
+  triagem: {
+    dataConversaReal: null,
+    dataPrimeiraPassagem: null,
+    status: { not: 'com_humano' },
+    visitas: { none: {} },
+  },
+} satisfies Record<string, Prisma.ConversasWhereInput>;
+
 /** Conversas com a equipe no topo; dentro de cada grupo, a de atividade mais recente primeiro. */
 export async function listarConversas(db: Db, ctx: CtxUsuario, relogio: Relogio): Promise<ConversaNaLista[]> {
+  const where = { ...(await filtroDeConversa(db, ctx)), ...NA_ABA.conversas };
+  const lista = await lerConversas(db, ctx, relogio, { where, take: LIMITE_LISTA_PAINEL });
+  const peso = (c: ConversaNaLista) => (c.status === 'com_humano' ? 0 : 1);
+  return lista.sort((a, b) => peso(a) - peso(b) || b.ultimaAtividade.getTime() - a.ultimaAtividade.getTime());
+}
+
+/** Conversas da Triagem em cada página. */
+export const CONVERSAS_POR_PAGINA = 50;
+
+export type PaginaDaTriagem = { conversas: ConversaNaLista[]; pagina: number; paginas: number; total: number };
+
+/**
+ * As conversas que ainda não viraram reais, pela última mensagem do lead, da mais recente para a mais
+ * antiga. É onde fica o volume, por isso vem em páginas. Página que não existe vira a mais próxima.
+ */
+export async function listarTriagem(db: Db, ctx: CtxUsuario, relogio: Relogio, pagina = 1): Promise<PaginaDaTriagem> {
+  const where = { ...(await filtroDeConversa(db, ctx)), ...NA_ABA.triagem };
+  const total = await db.cliente(ctx).conversas.count({ where });
+  const paginas = Math.max(1, Math.ceil(total / CONVERSAS_POR_PAGINA));
+  const atual = Number.isInteger(pagina) ? Math.min(Math.max(pagina, 1), paginas) : 1;
+  const conversas = await lerConversas(db, ctx, relogio, {
+    where,
+    take: CONVERSAS_POR_PAGINA,
+    skip: (atual - 1) * CONVERSAS_POR_PAGINA,
+  });
+  return { conversas, pagina: atual, paginas, total };
+}
+
+/** Linhas da lista, pela última mensagem do lead. Quem só reagiu não tem essa data e fica no fim. */
+async function lerConversas(
+  db: Db,
+  ctx: CtxUsuario,
+  relogio: Relogio,
+  recorte: { where: Prisma.ConversasWhereInput; take: number; skip?: number },
+): Promise<ConversaNaLista[]> {
   const agora = relogio.agora();
   const conversas = await db.cliente(ctx).conversas.findMany({
-    where: await filtroDeConversa(db, ctx),
+    ...recorte,
     orderBy: [{ dataUltimaEntrada: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],
-    take: LIMITE_LISTA_PAINEL,
     select: {
       id: true,
       status: true,
@@ -88,7 +145,7 @@ export async function listarConversas(db: Db, ctx: CtxUsuario, relogio: Relogio)
       notificacoes: { where: { tenantId: ctx.tenantId, tipo: 'handoff', vistaEm: null }, select: { id: true } },
     },
   });
-  const lista = conversas.map((c) => {
+  return conversas.map((c) => {
     const ultima = c.mensagens[0];
     const dataUltima = ultima ? (ultima.dataWhatsapp ?? ultima.createdAt) : null;
     return {
@@ -105,8 +162,6 @@ export async function listarConversas(db: Db, ctx: CtxUsuario, relogio: Relogio)
       ultimaAtividade: dataUltima ?? c.dataUltimaEntrada ?? c.createdAt,
     };
   });
-  const peso = (c: ConversaNaLista) => (c.status === 'com_humano' ? 0 : 1);
-  return lista.sort((a, b) => peso(a) - peso(b) || b.ultimaAtividade.getTime() - a.ultimaAtividade.getTime());
 }
 
 /** A conversa com todas as mensagens. Fora do que o tenant enxerga, devolve null. */
@@ -206,6 +261,7 @@ async function comConversa<T>(
       dataUltimaEntrada: Date | null;
       dataOptOut: Date | null;
       dataPedidoOptOut: Date | null;
+      dataPrimeiraPassagem: Date | null;
     },
   ) => Promise<T>,
 ): Promise<T | ErroChat> {
@@ -214,7 +270,14 @@ async function comConversa<T>(
     await travarConversa(tx, conversaId);
     const conversa = await tx.conversas.findFirst({
       where: { id: conversaId, ...filtro },
-      select: { id: true, status: true, dataUltimaEntrada: true, dataOptOut: true, dataPedidoOptOut: true },
+      select: {
+        id: true,
+        status: true,
+        dataUltimaEntrada: true,
+        dataOptOut: true,
+        dataPedidoOptOut: true,
+        dataPrimeiraPassagem: true,
+      },
     });
     if (!conversa) return erro('nao_encontrada');
     return fn(tx, conversa);
@@ -232,7 +295,15 @@ async function mudarEstado(
   return comConversa(db, ctx, conversaId, async (tx, conversa) => {
     if (conversa.status !== p.de) return erro('estado_invalido');
     const agora = relogio.agora();
-    await tx.conversas.update({ where: { id: conversa.id }, data: { status: p.para, updatedAt: agora } });
+    await tx.conversas.update({
+      where: { id: conversa.id },
+      data: {
+        status: p.para,
+        // É o que mantém a conversa na aba Conversas depois que a equipe a devolve (A48).
+        ...(p.para === 'com_humano' && !conversa.dataPrimeiraPassagem ? { dataPrimeiraPassagem: agora } : {}),
+        updatedAt: agora,
+      },
+    });
     await registrarEvento(
       tx,
       { tipo: p.evento, entidade: 'Conversas', entidadeId: conversa.id, ator: 'usuario', userId: ctx.userId },

@@ -38,10 +38,7 @@ after(async () => {
 const tx = <T>(fn: (t: Parameters<Parameters<ReturnType<typeof db.cliente>['$transaction']>[0]>[0]) => Promise<T>) =>
   db.cliente(CTX_AGENTE).$transaction(fn);
 
-async function gravar(
-  ctwaClid: string | null = 'clid-1',
-  momento: 'primeira_mensagem' | 'qualificacao' = 'qualificacao',
-) {
+async function gravar(ctwaClid: string | null = 'clid-1', momento: 'conversa_real' | 'qualificacao' = 'qualificacao') {
   const { rows } = await pool.query(
     `WITH a AS (INSERT INTO "AnunciosMeta" (id, "sourceId", "updatedAt") VALUES (gen_random_uuid(), gen_random_uuid()::text, now()) RETURNING id, "sourceId")
      INSERT INTO "AtribuicoesAnuncio" (id, "conversaId", "anuncioId", "sourceId", "ctwaClid", "dataReferral", "updatedAt")
@@ -82,7 +79,7 @@ test('gravar o evento enfileira o envio, em segundo plano; o evento que não é 
 
 test('cada momento sai com o nome que a Meta aceita em evento de mensagens', async () => {
   const nomes: string[] = [];
-  for (const momento of ['primeira_mensagem', 'qualificacao', 'visita_agendada'] as const) {
+  for (const momento of ['conversa_real', 'qualificacao', 'visita_agendada'] as const) {
     await gravar('clid-1');
     await tx((t) => registrarEventoMeta(t, base.conversaId, momento, relogio));
   }

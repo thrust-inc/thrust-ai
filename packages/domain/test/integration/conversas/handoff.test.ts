@@ -69,6 +69,7 @@ test('lead qualificado que pede humano vai para com_humano, com o aviso e o Even
   const aviso = (await pool.query(`SELECT tipo, payload FROM "Notificacoes"`)).rows[0];
   assert.deepEqual(aviso, { tipo: 'handoff', payload: { motivo: 'pediu_humano' } });
   assert.ok((await pool.query(`SELECT 1 FROM "Eventos" WHERE tipo = 'handoff'`)).rowCount);
+  assert.deepEqual((await conversaDoLead(pool)).dataPrimeiraPassagem, relogio.agora());
 });
 
 test('irritação ou reclamação passa sem qualificação', async () => {

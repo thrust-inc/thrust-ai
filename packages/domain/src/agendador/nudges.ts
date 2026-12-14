@@ -2,7 +2,7 @@
 // Thrust"): até 3 por janela, o primeiro 2 h depois da última mensagem do lead e cada um 2 h depois
 // do anterior. Só dentro da janela, em conversa ativa, sem opt-out, fora do silêncio das 22h às 8h,
 // e sem visita agendada no produto ativo da conversa (A38). Só recebe nudge a conversa em que o
-// lead conversou de fato, no julgamento do agente (A45).
+// lead conversou de fato, no julgamento do agente (A45), ou em que qualificou ou agendou (A47).
 // O nudge vira um Turn, e o agente escreve a mensagem a partir do histórico.
 import { CTX_SISTEMA, type Db, type Relogio } from '../base/index.ts';
 import { enfileirarTurno } from '../entrada/index.ts';

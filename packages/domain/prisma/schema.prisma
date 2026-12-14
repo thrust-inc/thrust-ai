@@ -520,23 +520,26 @@ model AcessosLead {
 }
 
 model Conversas {
-  id                String         @id @default(uuid(7)) @db.Uuid
-  leadId            String         @db.Uuid
-  waAccountId       String         @db.Uuid
-  status            StatusConversa @default(ativa)
-  dataUltimaEntrada DateTime?      @db.Timestamptz(3)
-  dataOptOut        DateTime?      @db.Timestamptz(3)
-  dataPedidoOptOut  DateTime?      @db.Timestamptz(3) // B7: pedido à espera da confirmação do lead
-  atribuicaoAtivaId String?        @unique @db.Uuid
-  produtoAtivoId    String?        @db.Uuid
-  produtoOrigemId   String?        @db.Uuid // A37: produto do anúncio pelo qual o lead chegou; a regra de indicação é a dele
-  motivoParada      MotivoParada?
-  dataParada        DateTime?      @db.Timestamptz(3)
-  nudgesEnviados    Int            @default(0)
-  dataUltimoNudge   DateTime?      @db.Timestamptz(3)
-  conversaReal      Boolean        @default(false) // A45: o lead conversou de fato, no julgamento do agente; sem isso não há nudge
-  createdAt         DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
+  id                   String         @id @default(uuid(7)) @db.Uuid
+  leadId               String         @db.Uuid
+  waAccountId          String         @db.Uuid
+  status               StatusConversa @default(ativa)
+  dataUltimaEntrada    DateTime?      @db.Timestamptz(3)
+  dataOptOut           DateTime?      @db.Timestamptz(3)
+  dataPedidoOptOut     DateTime?      @db.Timestamptz(3) // B7: pedido à espera da confirmação do lead
+  atribuicaoAtivaId    String?        @unique @db.Uuid
+  produtoAtivoId       String?        @db.Uuid
+  produtoOrigemId      String?        @db.Uuid // A37: produto do anúncio pelo qual o lead chegou; a regra de indicação é a dele
+  motivoParada         MotivoParada?
+  dataParada           DateTime?      @db.Timestamptz(3)
+  nudgesEnviados       Int            @default(0)
+  dataUltimoNudge      DateTime?      @db.Timestamptz(3)
+  conversaReal         Boolean        @default(false) // A45: o lead conversou de fato, no julgamento do agente, ou qualificou ou agendou (A47); sem isso não há nudge
+  dataConversaReal     DateTime?      @db.Timestamptz(3) // A47: a primeira vez em que a marca ficou verdadeira; não volta a vazio
+  turnoConversaReal    String?        @db.Uuid // turno que marcou por último: nele, o false do agente não apaga a marca
+  dataPrimeiraPassagem DateTime?      @db.Timestamptz(3) // A48: a primeira vez em que a conversa foi para a equipe
+  createdAt            DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime       @updatedAt @db.Timestamptz(3)
 
   lead            Leads               @relation(fields: [leadId], references: [id])
   waAccount       WaAccounts          @relation(fields: [waAccountId], references: [id])
@@ -711,17 +714,17 @@ model Templates {
 }
 
 model EventosMeta {
-  id           String           @id @default(uuid(7)) @db.Uuid
-  conversaId   String           @db.Uuid
-  atribuicaoId String           @db.Uuid
+  id           String            @id @default(uuid(7)) @db.Uuid
+  conversaId   String            @db.Uuid
+  atribuicaoId String            @db.Uuid
   destino      DestinoEventoMeta @default(mensagens)
   eventName    String
-  eventId      String           @unique
-  eventTime    DateTime         @db.Timestamptz(3)
-  status       StatusEventoMeta @default(pendente)
+  eventId      String            @unique
+  eventTime    DateTime          @db.Timestamptz(3)
+  status       StatusEventoMeta  @default(pendente)
   lastResponse Json?
-  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime         @updatedAt @db.Timestamptz(3)
+  createdAt    DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime          @updatedAt @db.Timestamptz(3)
 
   conversa   Conversas          @relation(fields: [conversaId], references: [id])
   atribuicao AtribuicoesAnuncio @relation(fields: [atribuicaoId], references: [id])
@@ -940,19 +943,19 @@ model NotasProduto {
 
 // A20: roteia o anúncio para produto e persona. Anúncio desconhecido nasce sem produto.
 model AnunciosMeta {
-  id                String   @id @default(uuid(7)) @db.Uuid
-  sourceId          String   @unique
+  id                String    @id @default(uuid(7)) @db.Uuid
+  sourceId          String    @unique
   nome              String? // ex.: servidor_c03; na sincronização, o criativo da convenção
   campanha          String? // nome da campanha na Meta, de onde sai o produto (A41)
   conjunto          String? // nome do conjunto de anúncios na Meta
   sincronizadoEm    DateTime? @db.Timestamptz(3) // primeira leitura na Meta; vazio = nunca lido
-  produtoId         String?  @db.Uuid
-  perfilCompradorId String?  @db.Uuid // persona que o anúncio mirava (A31); vazio = sem persona
+  produtoId         String?   @db.Uuid
+  perfilCompradorId String?   @db.Uuid // persona que o anúncio mirava (A31); vazio = sem persona
   gancho            String?
   textoAnuncio      String?
   cta               String?
-  createdAt         DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
 
   produto         Produtos?            @relation(fields: [produtoId], references: [id])
   perfilComprador PerfisComprador?     @relation(fields: [produtoId, perfilCompradorId], references: [produtoId, id], onDelete: Restrict, onUpdate: Restrict)

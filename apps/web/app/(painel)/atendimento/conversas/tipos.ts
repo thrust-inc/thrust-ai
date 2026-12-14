@@ -14,6 +14,9 @@ export type ConversaDaLista = ComoJson<ConversaNaLista>;
 export type ConversaDaTela = ComoJson<ConversaAberta>;
 export type MensagemDaTela = ConversaDaTela['mensagens'][number];
 
+/** A lista de uma aba. Só a da Triagem vem em páginas. */
+export type ListaDaAba = { conversas: ConversaDaLista[]; pagina?: number; paginas?: number; total?: number };
+
 /** Do servidor para o componente de cliente: as datas viram texto, como na API. */
 export function comoJson<T>(valor: T): ComoJson<T> {
   return JSON.parse(JSON.stringify(valor)) as ComoJson<T>;

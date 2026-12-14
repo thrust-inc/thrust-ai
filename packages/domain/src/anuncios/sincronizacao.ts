@@ -30,9 +30,9 @@ async function gravar(
   agora: Date,
 ): Promise<AnuncioSemVinculo | null> {
   const leitura = lerConvencao({ campanha: anuncio.campanha, conjunto: anuncio.conjunto, anuncio: anuncio.nome });
-  const vinculo = resolverVinculo(leitura, catalogo);
+  const { criativo, ...vinculo } = resolverVinculo(leitura, catalogo);
   const daMeta = {
-    nome: leitura.criativo ?? anuncio.nome,
+    nome: criativo ?? anuncio.nome,
     campanha: anuncio.campanha,
     conjunto: anuncio.conjunto,
     textoAnuncio: anuncio.texto,

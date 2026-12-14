@@ -325,9 +325,15 @@ test('a primeira qualificação da atribuição gera o QualifiedLead e o acesso 
   await marcarNa(mirante);
 
   const { rows: eventos } = await pool.query(
-    `SELECT "eventName", status FROM "EventosMeta" WHERE destino = 'mensagens'`,
+    `SELECT "eventName", status FROM "EventosMeta" WHERE destino = 'mensagens' ORDER BY id`,
   );
-  assert.deepEqual(eventos, [{ eventName: 'QualifiedLead', status: 'pendente' }]);
+  // Quem qualificou conversou de fato: o LeadSubmitted sai junto, e antes (A47).
+  assert.deepEqual(eventos, [
+    { eventName: 'LeadSubmitted', status: 'pendente' },
+    { eventName: 'QualifiedLead', status: 'pendente' },
+  ]);
+  const marcada = await um(`SELECT "conversaReal", "dataConversaReal" FROM "Conversas" WHERE id = $1`, [conversa.id]);
+  assert.deepEqual(marcada, { conversaReal: true, dataConversaReal: relogio.agora() });
   const { rows: acessos } = await pool.query(`SELECT "produtoId", motivo FROM "AcessosLead" ORDER BY "createdAt"`);
   assert.deepEqual(
     acessos.map((a) => [a.produtoId, a.motivo]),

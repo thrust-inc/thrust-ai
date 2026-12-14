@@ -6,12 +6,21 @@ export { listarVisitas, listarLeadsQualificados, listarIndicacoesPendentes, LIMI
 export type { VisitaNaLista, LeadQualificado, LeadNaLista, IndicacaoPendente } from './listas.ts';
 export {
   listarConversas,
+  listarTriagem,
+  CONVERSAS_POR_PAGINA,
   obterConversa,
   arquivoDaMidia,
   assumirConversa,
   devolverAoAgente,
   responderComoHumano,
 } from './chat.ts';
-export type { ConversaNaLista, ConversaAberta, MensagemDoChat, MidiaDoChat, ErroChat } from './chat.ts';
+export type {
+  PaginaDaTriagem,
+  ConversaNaLista,
+  ConversaAberta,
+  MensagemDoChat,
+  MidiaDoChat,
+  ErroChat,
+} from './chat.ts';
 export { indicadoresDoAtendimento, inicioDoDia, FUSO_DA_EQUIPE, ESPERA_DESTACADA_MS } from './indicadores.ts';
 export type { IndicadoresDoAtendimento } from './indicadores.ts';
