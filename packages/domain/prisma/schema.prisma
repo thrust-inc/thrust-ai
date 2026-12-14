@@ -534,7 +534,7 @@ model Conversas {
   dataParada           DateTime?      @db.Timestamptz(3)
   nudgesEnviados       Int            @default(0)
   dataUltimoNudge      DateTime?      @db.Timestamptz(3)
-  conversaReal         Boolean        @default(false) // A45: o lead conversou de fato, no julgamento do agente; sem isso não há nudge
+  conversaReal         Boolean        @default(false) // A45: o lead conversou de fato, no julgamento do agente, ou qualificou ou agendou (A47); sem isso não há nudge
   dataConversaReal     DateTime?      @db.Timestamptz(3) // A47: a primeira vez em que a marca ficou verdadeira; não volta a vazio
   turnoConversaReal    String?        @db.Uuid // turno que marcou por último: nele, o false do agente não apaga a marca
   dataPrimeiraPassagem DateTime?      @db.Timestamptz(3) // A48: a primeira vez em que a conversa foi para a equipe

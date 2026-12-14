@@ -94,7 +94,7 @@ export async function responder(
     await enfileirarEnvio(tx, mensagem.id);
     // No nudge e nos envios de visita o lead não disse nada novo: a marca não muda (A45).
     if (turn.trigger === 'mensagem_lead' && args.conversaReal === true) {
-      if (!conversa.conversaReal) await marcarConversaReal(tx, conversa.id, relogio);
+      if (!conversa.conversaReal || !conversa.dataConversaReal) await marcarConversaReal(tx, conversa.id, relogio);
     } else if (turn.trigger === 'mensagem_lead' && args.conversaReal === false) {
       if (conversa.conversaReal && conversa.turnoConversaReal !== turn.id) {
         await tx.conversas.update({ where: { id: conversa.id }, data: { conversaReal: false, updatedAt: agora } });

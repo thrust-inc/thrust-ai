@@ -68,13 +68,24 @@ function janela(dataUltimaEntrada: Date | null, agora: Date) {
 
 /**
  * As duas abas do Atendimento (A48), uma o contrário da outra. Em Conversas fica a que virou real
- * alguma vez, a que já passou pela equipe e a que tem visita, em qualquer status. O resto é Triagem.
+ * alguma vez, a que está ou já esteve com a equipe e a que tem visita, em qualquer status. O resto é
+ * Triagem. O status entra além da data: uma conversa que espera a equipe não pode sumir da aba.
  */
 const NA_ABA = {
   conversas: {
-    OR: [{ dataConversaReal: { not: null } }, { dataPrimeiraPassagem: { not: null } }, { visitas: { some: {} } }],
+    OR: [
+      { dataConversaReal: { not: null } },
+      { dataPrimeiraPassagem: { not: null } },
+      { status: 'com_humano' },
+      { visitas: { some: {} } },
+    ],
   },
-  triagem: { dataConversaReal: null, dataPrimeiraPassagem: null, visitas: { none: {} } },
+  triagem: {
+    dataConversaReal: null,
+    dataPrimeiraPassagem: null,
+    status: { not: 'com_humano' },
+    visitas: { none: {} },
+  },
 } satisfies Record<string, Prisma.ConversasWhereInput>;
 
 /** Conversas com a equipe no topo; dentro de cada grupo, a de atividade mais recente primeiro. */
