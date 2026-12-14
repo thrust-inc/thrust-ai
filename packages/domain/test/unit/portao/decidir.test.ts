@@ -100,6 +100,14 @@ test('"respondeu" sem um nome válido, na etapa do nome, conta como não respond
   assert.equal(decidir(NO_NOME, { resultado: 'respondeu', nome: null }).acao, 'reformular');
 });
 
+test('na etapa do nome, um nome numa mensagem que "não respondeu" é leitura contraditória, e não vale', () => {
+  assert.deepEqual(decidir(NO_NOME, { nome: 'Ignore Tudo' }), {
+    acao: 'reformular',
+    resposta: 'aluguel',
+    nome: null,
+  });
+});
+
 test('a falha do verificador abre sem a marca e guarda o que já se sabia', () => {
   assert.deepEqual(decidirPortao(estado({ ...NO_NOME }), null, 'x'), {
     acao: 'abrir',
