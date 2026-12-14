@@ -1,201 +1,394 @@
 # Portão de triagem e eventos na conversa real (A46, A47, A48)
 
-Spec de três mudanças que andam juntas:
+Spec de três mudanças, em duas entregas:
 
-- **A46.** Um portão antes do agente. Ele faz duas perguntas fixas, que o lead responde digitando, e só depois o agente entra.
-- **A47.** O `LeadSubmitted` e o `ViewContent` deixam de sair na primeira mensagem e passam a sair quando a conversa vira real.
-- **A48.** A aba Conversas passa a mostrar só as conversas reais. As outras ficam numa aba nova, **Triagem**.
+| Entrega | Mudança |
+| --- | --- |
+| 1 | **A47.** O `LeadSubmitted` e o `ViewContent` deixam de sair na primeira mensagem e passam a sair quando a conversa vira real. |
+| 1 | **A48.** A aba Conversas passa a mostrar só as conversas reais. As outras ficam numa aba nova, **Triagem**. |
+| 2 | **A46.** Um portão antes do agente. Ele faz duas perguntas fixas, que o lead responde digitando, e só depois o agente entra. |
 
 O motivo é o mesmo da A45. Nas campanhas click-to-WhatsApp de teste, a maior parte das conversas é de quem mandou a mensagem pronta do anúncio, um cumprimento ou texto sem sentido e sumiu. Hoje cada uma dessas conversas custa um turno do agente, com o prompt inteiro. Ela também gera um `LeadSubmitted`, então o sinal que vai à Meta é o mesmo de "mandou mensagem", e a otimização por ele não filtra nada.
 
+**Por que nesta ordem.** A A47 e a A48 funcionam só com a marca que o agente já grava (A45) e melhoram o sinal da Meta sem pedir nada a mais ao lead. O período entre as duas entregas dá a base de comparação do portão. Se tudo entrasse junto, a mudança na otimização da Meta e o efeito do portão se misturariam nos números.
+
+## Decisões tomadas
+
+- **São duas perguntas, primeiro a do produto e depois o nome.** A primeira mensagem é do lead, quase sempre um pedido de informações, e a pergunta do produto continua esse assunto. O objetivo é só conversar com quem quer conversar. Desistir na pergunta do nome faz parte do filtro, e não é uma perda a evitar.
+- **Pergunta concreta abre o portão**, na primeira mensagem e nas duas etapas. Quem escreve "quanto é a entrada?" passa para o agente, que responde e pede o que falta. O portão abre sem marcar a conversa como real, e o agente julga pela A45.
+- **Interesse genérico não é pergunta concreta.** "Tenho interesse" e "queria saber mais" recebem a pergunta do produto.
+- **Pedido de atendente, reclamação ou pedido para parar abre o portão**, também sem a marca.
+- **Quem chega sem anúncio também passa pelo portão**, com a pergunta geral.
+- **Anúncio sem produto vinculado vai direto ao agente.**
+- **Quem para no portão não recebe nudge.** A regra da A45 vale sem mudança.
+- **Uma pergunta por produto.** A pergunta por anúncio, escrita por modelo, fica para depois, com revisão da equipe antes do uso.
+- **Nenhuma pergunta do portão fica no código.** Elas ficam no banco, por produto e por número.
+- **A aba se chama "Triagem"** e já nasce com paginação.
+
+O que falta confirmar está no fim, em "A confirmar".
+
 ## Definição de conversa real
 
-Hoje `conversaReal` é a marca que o agente grava no `responder` (A45). Com o portão, o agente só roda depois que o portão abre, então a definição passa a ser:
+`Conversas.conversaReal` continua sendo a marca da A45, e o nudge continua lendo essa marca. Entra `Conversas.dataConversaReal`, o **primeiro** momento em que ela ficou verdadeira. Os eventos e as abas usam a data.
 
-- **Conversa com portão:** fica real quando o lead responde às duas perguntas e o verificador confirma (`respondeu`), ou quando o verificador classifica a mensagem como pergunta de verdade (decisão 1). Quem grava a marca é o DOMAIN, no mesmo turno em que o portão abre, antes de o agente rodar.
-- **Portão aberto por outro caminho** (falha ou timeout do verificador, liberação manual pela equipe): o portão abre **sem** a marca, e o agente julga pela A45. Uma queda do modelo não pode mandar lixo como `LeadSubmitted` para a Meta.
-- **Conversa sem portão** (produto com o portão desligado, conversa que já existia no deploy, lead sem anúncio, veja a decisão 3): segue a A45, e o agente marca no `responder`.
+A marca fica verdadeira em três momentos:
 
-Nos três casos, o agente continua informando `conversaReal` em todo `responder`. Quando o portão abre com a marca, o `responder` do mesmo turno não pode apagá-la: o `false` do agente só passa a valer a partir do turno seguinte. O nudge continua lendo a marca como hoje. Os eventos e a aba usam o **primeiro** momento em que a marca fica verdadeira, gravado em `Conversas.dataConversaReal`. Se a marca voltar a falso depois, nada é desfeito: o evento já saiu, a conversa continua na aba Conversas, e o nudge para de sair, como na A45.
+1. **No `responder`**, quando o agente diz que a conversa é real (A45).
+2. **Na qualificação ou na visita agendada.** Quem qualificou ou agendou conversou de fato.
+3. **Na abertura do portão**, só quando o lead respondeu às duas perguntas (entrega 2).
 
-## A46. Portão de triagem
+O portão que abre por qualquer outro caminho (pergunta concreta, outro pedido, falha do verificador, ação da equipe) abre **sem** a marca, e o agente julga no `responder`.
 
-### Fluxo
+Os três momentos passam por uma função só do DOMAIN, `marcarConversaReal`, que na mesma transação:
 
-```
-mensagem do lead (depois do debounce)
-  └─ etapaPortao = aberto? ── sim ──> agente, como hoje
-        └─ não: pré-filtro por regra, e o verificador só quando a regra não decide
-              ├─ etapa nome
-              │    ├─ respondeu ──> grava nomePreferido, envia a pergunta 2, etapa = pergunta
-              │    ├─ fez uma pergunta de verdade ──> abre o portão (decisão 1)
-              │    └─ não respondeu ──> 1ª vez: reformula. 2ª vez: silêncio, etapa fica
-              └─ etapa pergunta
-                   ├─ respondeu ──> grava a resposta, abre o portão, conversa real, agente
-                   ├─ fez uma pergunta de verdade ──> abre o portão (decisão 1)
-                   └─ não respondeu ──> 1ª vez: reformula. 2ª vez: silêncio, etapa fica
-```
+- grava `conversaReal = true`;
+- grava `dataConversaReal`, se estiver vazia;
+- grava em `turnoConversaReal` o turno que marcou;
+- grava o evento `conversa_real` da atribuição ativa, se houver atribuição.
 
-A primeira mensagem passa por um pré-filtro por regra, sem modelo. Se ela é vazia (o texto pronto do anúncio, igual ou quase igual, uma saudação da lista, risada, emoji, figurinha, texto sem letras), recebe a pergunta 1 direto, com zero token. Só a mensagem que sobra do pré-filtro vai ao verificador, para ver se é pergunta de verdade (decisão 1). Sem a decisão 1, a primeira mensagem não vai ao modelo nunca. O silêncio no fim da segunda tentativa não fecha nada: se o lead voltar a escrever, o portão retoma da etapa onde parou, com a contagem de tentativas zerada.
+A data é gravada também na conversa sem anúncio. Por isso ela não pode ficar dentro de `registrarEventoMeta`, que termina cedo quando não há atribuição.
 
-### Onde roda
+**O `false` do agente.** O `responder` ignora `conversaReal: false` quando o turno atual é o de `turnoConversaReal`. A data não serve para isso, porque guarda só a primeira vez. Sem isso, ele apagaria a marca que o portão ou a qualificação acabou de gravar. A partir do turno seguinte, o `false` vale como na A45: a marca volta a falso e o nudge para. O evento que já saiu não é desfeito, e a conversa continua na aba Conversas.
 
-No `rodarTurno`, antes de montar o contexto e de chamar o agente. A etapa é decidida no primeiro `rodarTurno` da conversa, e não quando ela nasce: o anúncio pode estar sem vínculo com produto na primeira mensagem e ganhar o vínculo segundos depois, pela busca da A41. Se no primeiro turno a conversa tem `referral` e o produto ativo tem o portão ligado, ela entra na etapa nome. Se o produto ainda não existe, vale a pergunta genérica e o portão liga (decisão 3). Não roda na ENTRADA: o debounce de 5 a 20 s já junta "oi" + "quero saber do studio" num turno só, e o portão decide sobre o conjunto.
+---
 
-O turno do portão termina sem chamar o agente. Ele grava em `Turns` os tokens do verificador, e em Eventos `portao_pergunta_enviada`, `portao_reformulada`, `portao_silencio` e `portao_aberto`, com a etapa e o motivo. Opt-out, limite por conversa e mídia que não abre rodam antes do portão, como hoje. A mídia que abre (áudio transcrito, imagem descrita) entra no verificador como texto.
-
-### As perguntas
-
-As mensagens do portão saem com origem `sistema`, sem passar pelo agente. São mensagens de serviço dentro da janela, sem template e sem aprovação da Meta. Os textos entram em `docs/textos-fixos.md`, no tom padrão do núcleo: cordial, direto, sem emoji.
-
-**Pergunta 1, o nome.** Quando `nomePerfil` parece nome (letras, até 3 palavras, sem emoji nem número):
-
-> Oi! Aqui é o atendimento do {{produto}}. Posso te chamar de {{nomePerfil}}? Se preferir outro nome, é só me dizer.
-
-Quando `nomePerfil` está vazio ou não parece nome ("🏠", "Vendas 2", "~"):
-
-> Oi! Aqui é o atendimento do {{produto}}. Como posso te chamar?
-
-Para usar no `nomePerfil`, só o primeiro nome, com a primeira letra maiúscula ("MARINA SOUZA" vira "Marina").
-
-Reformulação, quando não respondeu:
-
-> Só para eu saber como falar com você: qual nome você prefere que eu use?
-
-**Pergunta 2, a do produto.** O texto sai da cadeia abaixo, na ordem, e o primeiro preenchido vale:
-
-1. `AnunciosMeta.perguntaPortao`, do anúncio da atribuição ativa (decisão 2).
-2. `Produtos.perguntaPortao`, do produto ativo.
-3. A genérica, fixa no código.
-
-O anúncio é lido na Meta de forma assíncrona (A41), então a primeira mensagem pode chegar antes de a pergunta do anúncio existir. Por isso a pergunta é escolhida na hora de enviar a pergunta 2, e não na primeira mensagem. O texto enviado fica gravado em `Conversas.perguntaPortao`, porque o verificador e o agente precisam saber o que foi perguntado.
-
-> Prazer, {{nome}}! {{pergunta}}
-
-Reformulação:
-
-> Para eu te ajudar do jeito certo, me conta: {{pergunta}}
-
-Perguntas propostas, a validar com o growth. Todas são abertas o bastante para soar como conversa e fechadas o bastante para o verificador julgar. Nenhuma pergunta renda: renda é a pergunta que mais afasta no começo da conversa, e o agente já a faz depois, pela `regraRenda` da persona.
-
-| Onde | Pergunta | O que alimenta |
-| --- | --- | --- |
-| Genérica | Você está procurando um imóvel para morar ou para investir? | Separa o Investidor das outras personas |
-| Joy Lapa | Hoje você mora de aluguel, com a família ou já tem imóvel próprio? | `moradiaAtual` e `primeiroImovel`, que as quatro personas têm em `descobrirAntesDoConvite` ou `perguntasComplementares` |
-| Torre Bela Vista | Você está procurando um apartamento para morar ou para investir? | Escolha entre Investidor e as personas de moradia |
-| Anúncio de trajeto (exemplo de gerada) | Hoje quanto tempo você leva para chegar no trabalho? | `trajetoAtual`, da persona de tempo de trajeto |
-| Anúncio de sair do aluguel (exemplo de gerada) | Você está pensando em sair do aluguel nos próximos meses? | `moradiaAtual` e prazo |
-
-A resposta da pergunta 2 não grava dado estruturado do lead (`DadosLead`). Ela vai para o contexto do agente como texto, com a pergunta, e o agente grava o que entender pelas tools de sempre. Assim o portão não precisa interpretar a resposta, só julgar se ela responde.
-
-### O verificador
-
-É uma chamada curta a um modelo pequeno (`OPENAI_MODEL_PORTAO`), com um prompt de poucas linhas, sem catálogo nem histórico. Portanto o portão **deixa de ser determinístico** como eu tinha proposto antes. "Pode sim", "me chama de Ju" e "kkk sei lá" não se separam com regra.
-
-O nome passa primeiro por regras, e o modelo só é chamado quando elas não decidem:
-
-- Confirmação curta ("sim", "pode", "pode sim", "claro", "isso", "ok", "👍") na etapa em que o `nomePerfil` foi oferecido: o nome é o `nomePerfil`.
-- Padrões "me chama de X", "pode ser X", "meu nome é X", "sou o/a X": o nome é X.
-- Uma ou duas palavras só com letras, **depois** de uma lista de exclusão: saudações ("bom dia", "oi", "olá"), risada ("kkk", "rsrs", "haha"), frases de interesse ("tenho interesse", "quero saber", "mais informações") e o texto pronto do anúncio. Sem a lista, "bom dia" viraria nome, e o lead leria "Prazer, Bom dia!". O que cai na lista conta como não respondeu, sem modelo.
-- Qualquer outra coisa vai ao modelo.
-
-A pergunta 2 sempre vai ao modelo.
-
-Entrada do modelo: a etapa, o texto da pergunta e as mensagens do lead no turno. Saída, em JSON com schema:
-
-```json
-{ "resultado": "respondeu | pergunta_real | nao_respondeu", "nome": "Ju" }
-```
-
-- `respondeu`: a mensagem responde à pergunta, mesmo de forma curta ou torta ("moro com minha mãe", "investir talvez").
-- `pergunta_real`: o lead ignorou a pergunta e falou do imóvel ou da compra ("quanto é a entrada?", "aceita FGTS?").
-- `nao_respondeu`: o resto (cumprimento, emoji, texto sem sentido, assunto fora do atendimento, a mensagem pronta do anúncio repetida).
-
-O custo esperado é de algumas centenas de tokens por chamada, contra milhares de um turno do agente com o prompt completo. O número real sai da tabela `Turns` depois do primeiro dia. Se o modelo falhar ou demorar mais que o prazo, o portão abre sem a marca de conversa real (o erro vai a favor do lead, mas não vira evento na Meta), o agente julga pela A45, e o turno grava `portao_verificador_falhou`.
-
-### Onde as respostas ficam
-
-- `Leads.nomePreferido`: o nome confirmado. O campo `nomeCompleto` continua sendo só o que `agendarVisita` grava, porque os templates de visita e a equipe dependem dele.
-- `Conversas.perguntaPortao` e `Conversas.respostaPortao`: a pergunta 2 como foi enviada e a resposta do lead, em texto.
-- O contexto do turno ganha um bloco `triagem` com o nome preferido, a pergunta e a resposta. O núcleo passa a dizer: "Se o contexto traz `triagem`, o lead já disse como quer ser chamado e já respondeu à pergunta. Não pergunte de novo. Use o nome, retome a resposta e siga para a próxima pergunta da persona." A regra atual de abertura (retomar o anúncio e pedir o nome) vale só para a conversa sem triagem.
-
-### Chave por produto
-
-`Produtos.portao` (`desligado` | `ligado`), começando em `desligado`. Liga produto a produto, para medir antes e depois: taxa de conversa real, de qualificação e de visita agendada por conversa iniciada, e tokens por conversa. A conversa guarda a etapa com que nasceu, então desligar a chave não muda a conversa que já está na triagem.
-
-### Custo em conversão
-
-Exigir duas respostas digitadas antes de falar com o agente vai fazer parte dos leads bons desistir. Não há como saber quanto sem medir. O pior caso é o lead que chega com uma pergunta concreta e recebe "posso te chamar de Marina?" em vez de resposta. É por isso que a decisão 1 recomenda abrir o portão para pergunta de verdade. A chave por produto existe para que essa perda apareça nos números antes de o portão valer para todos.
+# Entrega 1
 
 ## A47. Eventos no momento da conversa real
 
-O momento `primeira_mensagem` de `MOMENTOS_META` passa a se chamar `conversa_real`, com os mesmos nomes (`LeadSubmitted` no destino mensagens e `ViewContent` no offline). O offline segue o mesmo momento do de mensagens em todos os casos. Ele é a réplica que alimenta os públicos se o growth não conseguir montá-los com os eventos de mensagens.
+O momento `primeira_mensagem` de `MOMENTOS_META` passa a se chamar `conversa_real`, com os mesmos nomes: `LeadSubmitted` no destino mensagens e `ViewContent` no offline. O offline segue o mesmo momento do de mensagens em todos os casos.
 
-Onde o evento é gravado:
+O evento é gravado em dois lugares:
 
-1. **Na abertura do portão**, na mesma transação que grava `conversaReal` e `dataConversaReal`.
-2. **No `responder`**, quando a marca fica verdadeira pela primeira vez numa conversa sem portão.
-3. **Em `atribuirAnuncio`**, quando chega um anúncio novo numa conversa que já é real. A atribuição nova ganha o próprio evento, como hoje. Sem esse caso, um segundo clique de anúncio de quem já conversa ficaria sem `LeadSubmitted`.
+1. **Em `marcarConversaReal`**, quando a conversa vira real.
+2. **Em `atribuirAnuncio`**, quando chega um anúncio novo numa conversa que já tem `dataConversaReal`. Sem esse caso, o segundo clique de quem já conversou ficaria sem `LeadSubmitted`.
 
-`atribuirAnuncio` deixa de gravar o evento na primeira mensagem.
+Fora do caso 2, `atribuirAnuncio` deixa de gravar o evento.
 
-Um evento por atribuição, como hoje: o `eventId` continua `{atribuicao}:LeadSubmitted` e `{atribuicao}:offline:ViewContent`. As linhas já gravadas com o momento antigo não mudam e não duplicam, porque o banco guarda o nome do evento, e não o momento.
+Continua um evento por atribuição: o `eventId` é `{atribuicao}:LeadSubmitted` e `{atribuicao}:offline:ViewContent`. A conversa antiga que já mandou o evento na primeira mensagem não manda outro quando vira real, porque o banco guarda o nome do evento, e não o momento.
 
-**Ordem dos eventos.** Numa conversa sem portão, o agente pode registrar a qualificação antes do `responder` no mesmo turno, e o `QualifiedLead` sairia antes do `LeadSubmitted`. Para evitar isso, `registrarEventoMeta` passa a gravar o `conversa_real` antes de `qualificacao` ou `visita_agendada` quando ele ainda não existe, e grava `conversaReal` e `dataConversaReal` junto. Quem qualificou ou agendou conversou de fato.
+**Ordem dos eventos.** O agente pode registrar a qualificação antes do `responder`, no mesmo turno. A qualificação e o agendamento chamam `marcarConversaReal` antes de gravar o próprio evento, então o `LeadSubmitted` é sempre gravado antes do `QualifiedLead` e do `InitiateCheckout`.
 
-**Efeito na Meta.** O volume de `LeadSubmitted` vai cair. Esse é o objetivo, mas o growth precisa saber antes. Um conjunto de anúncios que otimize por ele volta à fase de aprendizado. Avisar o growth faz parte do deploy.
+**Efeito na Meta.** O volume de `LeadSubmitted` vai cair. Esse é o objetivo, mas um conjunto de anúncios que otimize por ele pode voltar à fase de aprendizado. Avisar o growth antes faz parte do deploy.
 
 ## A48. Aba Conversas e aba Triagem
 
 **Conversas** mostra a conversa que atende a pelo menos uma destas condições:
 
 - tem `dataConversaReal`;
-- está com a equipe (`com_humano`);
+- já passou pela equipe, mesmo que tenha voltado para o agente;
 - tem visita, em qualquer status.
 
-As duas últimas regras impedem que sumam do painel, no deploy, conversas que importam e nasceram antes da marca (consequência aceita da A45). A migration também preenche `dataConversaReal` (com o `createdAt` da primeira qualificação ou da visita) nas conversas que a A45 já marcou (`conversaReal = true`, com a data da primeira mensagem do agente depois da marca, ou o `updatedAt` quando não der para saber) e nas conversas cujo lead tem `DadosLead`, `Qualificacoes` ou visita. Fora isso, as conversas antigas sem marca vão para a Triagem, onde continuam visíveis.
+Para a segunda condição entra `Conversas.dataPrimeiraPassagem`, gravada na primeira vez em que a equipe assume ou em que o agente transfere. Olhar só para o status `com_humano` faria a conversa sumir da aba quando a equipe a devolvesse ao agente.
 
-**Triagem** é a primeira aba do Atendimento, antes de Conversas, e mostra todas as outras conversas, da mais recente para a mais antiga, com o estado:
+**Triagem** é a primeira aba do Atendimento, antes de Conversas, e mostra todas as outras:
 
-| Estado | Quando |
+- A lista e a conversa abrem com os mesmos componentes da aba Conversas, e vale o mesmo filtro por tenant.
+- A ordem é da mais recente para a mais antiga. A lista tem paginação: a Triagem concentra o volume, e o limite atual de 200 conversas esconderia as demais.
+- A equipe pode assumir a conversa, como hoje, e ela passa para a aba Conversas.
+- Não há aviso nem número na aba. Uma conversa na Triagem nunca espera a equipe.
+
+A conversa que vira real sai da Triagem e entra em Conversas na leitura seguinte da lista.
+
+### Migration
+
+A migration preenche as datas das conversas que já existem. Ela não cria evento e não muda `conversaReal`, para não liberar nudge.
+
+- **`dataConversaReal`:** a data mais antiga entre a criação dos `DadosLead`, a da primeira qualificação do lead e a da primeira visita da conversa. Se não há nenhuma e `conversaReal` já é verdadeira, vale o `updatedAt` da conversa. Nos outros casos, fica vazia.
+- **`dataPrimeiraPassagem`:** a data do primeiro evento `handoff` ou `conversa_assumida`. Sem evento, e com a conversa em `com_humano`, vale o `updatedAt`.
+
+As conversas antigas sem nenhuma das datas e sem visita vão para a Triagem, onde continuam visíveis.
+
+---
+
+# Entrega 2
+
+## A46. Portão de triagem
+
+### Quando o portão vale
+
+A etapa fica em `Conversas.etapaPortao`: `pendente`, `pergunta`, `nome` ou `aberto`. A conversa nasce `pendente`, e o primeiro turno de mensagem do lead decide. A chave que vale depende de como o lead chegou:
+
+| O lead chegou | Passa pelo portão se |
 | --- | --- |
-| Aguardando nome | Etapa nome, última mensagem é nossa |
-| Aguardando resposta | Etapa pergunta, última mensagem é nossa |
-| Parou | Duas tentativas sem resposta na etapa atual |
-| Sem conversa | Portão aberto ou sem portão, e o agente não marcou como real |
+| Por anúncio, com produto ativo | `Produtos.portao` está ligado |
+| Por anúncio, sem produto vinculado | Nunca: vai direto ao agente |
+| Sem anúncio | `WaAccounts.portao`, a chave do número, está ligada |
 
-Na Triagem:
+Se o portão não vale, a etapa vira `aberto` e a conversa segue como hoje. A decisão sai no turno, e não na ENTRADA, para dar à busca do anúncio (A41) o tempo do debounce. Se a busca terminar depois disso, a conversa fica fora do portão e segue com o agente.
 
-- A lista e a conversa abrem como na aba Conversas, com o mesmo componente, e a aba tem os próprios filtros pelos estados acima.
-- A equipe pode **liberar para o agente**, que abre o portão à mão, sem a marca de conversa real, e grava o evento de auditoria com ator humano. O agente julga a conversa pela A45. Serve para o lead que respondeu e o verificador errou. Permissão: `conversas.assumir`, a mesma de assumir.
-- A equipe pode assumir a conversa, como hoje. Assumir conta como conversa com a equipe e leva a conversa para a aba Conversas.
-- Não há aviso nem número na aba. Uma conversa na triagem nunca espera a equipe.
-- Os indicadores do dia ganham "na triagem hoje" e "liberadas pelo portão hoje", para acompanhar a taxa de passagem.
+A conversa é uma só por lead e número, então o portão acontece uma vez: depois de `aberto`, ele não volta, nem com um anúncio novo. Desligar a chave não muda a conversa que já está no meio do portão.
 
-A conversa que passa a ser real sai da Triagem e entra em Conversas na leitura seguinte da lista.
+**Anúncio novo no meio do portão.** A etapa volta para `pendente`, com a contagem zerada, e o turno decide de novo com o produto atual. O nome que o lead já disse continua valendo. A resposta à pergunta do produto só continua valendo se o produto é o mesmo. O portão pergunta o que falta. Sem isso, o lead receberia uma reformulação solta, talvez sobre outro produto.
+
+### Fluxo
+
+```
+mensagem do lead (depois do debounce)
+  └─ etapa aberto? ── sim ──> agente, como hoje
+        └─ não: regras primeiro, e o verificador só quando elas não decidem
+              ├─ primeira mensagem (etapa pendente)
+              │    ├─ vazia ou sem nada de concreto ──> envia a pergunta 1 (produto), etapa = pergunta
+              │    ├─ já responde a algo ──> grava e pergunta só o que falta
+              │    └─ pergunta concreta ou outro pedido ──> abre sem a marca, agente
+              ├─ etapa pergunta
+              │    ├─ respondeu ──> grava a resposta, envia a pergunta 2 (nome), etapa = nome
+              │    ├─ pergunta concreta ou outro pedido ──> abre sem a marca, agente
+              │    └─ não respondeu ──> 1ª vez: reformula. Depois: silêncio
+              └─ etapa nome
+                   ├─ respondeu ──> grava o nome, abre COM a marca, agente
+                   ├─ pergunta concreta ou outro pedido ──> abre sem a marca, agente
+                   └─ não respondeu ──> 1ª vez: reformula. Depois: silêncio
+```
+
+**O que já foi dito não é perguntado.** Se o lead se apresenta antes da hora ("oi, sou a Marina" ou "moro de aluguel, meu nome é Marina"), o nome é gravado e a pergunta 2 não sai. Com as duas respostas, o portão abre com a marca, em qualquer etapa.
+
+**Tentativas.** `Conversas.tentativasPortao` conta as vezes em que o lead não respondeu na etapa atual, até 2. Na primeira, o portão reformula. Na segunda, fica em silêncio, e continua assim nas mensagens seguintes que também não respondem. Toda mensagem nova ainda é avaliada: se o lead responder ou fizer uma pergunta concreta, ele segue. A contagem só zera quando a etapa muda. Se zerasse a cada retorno, reformular e silenciar se repetiria sem fim.
+
+### Mensagem vazia
+
+Estas mensagens contam como vazias por regra, sem chamar o verificador:
+
+- saudação da lista, risada, emoji, texto sem letras;
+- figurinha, reação, vídeo, documento e contato, que o agente também não lê;
+- a mensagem pronta do anúncio, sem alteração do lead.
+
+A regra roda em cada mensagem do turno. Com "oi" e "quanto é a entrada?" no mesmo turno, a primeira sai e só a segunda vai ao verificador.
+
+**A mensagem pronta vem do próprio anúncio.** O growth define esse texto no modelo de conversa do anúncio. Hoje é "Olá! Posso ter mais informações sobre isso?", e o lead pode alterá-lo antes de enviar. A sincronização (A41) passa a ler o texto e a gravá-lo em `AnunciosMeta.mensagemPronta`. Esse campo acompanha a Meta a cada leitura, e não só quando está em branco, porque o growth pode trocar o modelo. A comparação ignora caixa, acento e pontuação.
+
+A documentação da Meta mostra a mensagem em `page_welcome_message`, dentro de `object_story_spec`. Falta testar com um anúncio real, inclusive com modelo salvo. Se a leitura não funcionar, o texto é cadastrado por produto.
+
+O portão não depende dessa leitura para funcionar. Sem ela, ou quando o lead altera o texto, a mensagem vai ao verificador, e o interesse genérico recebe a pergunta do produto do mesmo jeito. A leitura economiza essa chamada e cobre a mensagem pronta em forma de pergunta concreta ("Qual o valor?"), que sem ela abriria o portão.
+
+### O que cada primeira mensagem recebe
+
+| O lead manda | Resultado |
+| --- | --- |
+| "Olá! Posso ter mais informações sobre isso?" | Pergunta do produto |
+| "Queria saber mais", "tenho interesse" | Pergunta do produto |
+| "Oi, sou a Marina, queria mais informações" | Grava o nome e envia a pergunta do produto |
+| "Moro de aluguel e quero sair" | Grava a resposta e pergunta o nome |
+| "Olá! Posso ter mais informações sobre isso? Quanto é a entrada?" | Abre o portão, e o agente responde |
+| "Quero falar com um atendente" | Abre o portão, e o agente atende |
+
+### Onde roda
+
+Dentro de `rodarAgente`, depois da leitura das mídias e antes da Moderation e do contexto:
+
+1. **Controle**, sem mudança: opt-out, conversa com a equipe e limite por conversa vêm antes do portão.
+2. **Leitura das mídias**, como hoje. Áudio e imagem entram no portão como texto. Mídia que não abre recebe o fallback atual e não conta como tentativa.
+3. **Portão**, só em turno `mensagem_lead`. As regras ficam no DOMAIN, e a chamada ao verificador, no pacote `agent`.
+4. **Agente**, se o portão está aberto ou acabou de abrir.
+
+O resultado é gravado pelo DOMAIN numa transação só, com o dono do turno conferido: etapa, tentativas, respostas, mensagem ao lead, evento de auditoria e fim do turno. Assim, um turno repetido depois de uma queda não manda a mesma pergunta duas vezes.
+
+**Mensagem nova durante o turno.** Antes de enviar, o portão faz a mesma checagem do `responder`: se o lead escreveu depois do início do turno, este é substituído, e o seguinte decide. Para não perder o que o lead disse no turno substituído, o portão avalia todas as mensagens dele desde a última mensagem nossa, mais as do turno atual.
+
+**Indicador de digitação.** Hoje o "digitando" sai antes de `rodarAgente`. Na conversa que está no portão, ele passa a sair só depois da decisão, quando vai haver mensagem ou o agente vai rodar. O turno que termina em silêncio não mostra nada ao lead (A3).
+
+**Auditoria.** Em `Eventos`: `portao_pergunta_enviada`, `portao_reformulada`, `portao_silencio`, `portao_aberto` e `portao_verificador_falhou`, com a etapa e o motivo.
+
+### As perguntas
+
+As mensagens do portão saem com origem `sistema`, dentro da janela, sem template. Os textos entram em `docs/textos-fixos.md`, no tom padrão do núcleo: cordial, direto, sem emoji.
+
+**Pergunta 1, a do produto.** Quem chegou por anúncio recebe `Produtos.perguntaPortao`. Quem chegou sem anúncio recebe `WaAccounts.perguntaPortao`, a pergunta geral do número. As duas ficam no banco, e o portão só pode ser ligado com a pergunta preenchida. O texto enviado fica em `Conversas.perguntaPortao`, porque o verificador e o agente precisam saber o que foi perguntado. Depois de dois-pontos, a pergunta começa com minúscula.
+
+> Oi! Aqui é o atendimento do {{produto}}. Para eu te ajudar do jeito certo, me conta: {{pergunta}}
+
+Sem anúncio, não há produto para citar:
+
+> Oi! Para eu te ajudar do jeito certo, me conta: {{pergunta}}
+
+Quando o nome já é conhecido, a saudação passa a ser "Oi, {{nome}}!".
+
+Reformulação:
+
+> Só para eu entender o que você procura: {{pergunta}}
+
+**Pergunta 2, o nome.** Quando `nomePerfil` parece nome (só letras, até 3 palavras):
+
+> Entendi! Posso te chamar de {{nomePerfil}}? Se preferir outro nome, é só me dizer.
+
+Usa só o primeiro nome, com a inicial maiúscula ("MARINA SOUZA" vira "Marina"). O nome oferecido fica em `Conversas.nomeOferecidoPortao`, porque o lead pode trocar o nome do perfil antes de responder "sim".
+
+Quando `nomePerfil` está vazio ou não parece nome ("🏠", "Vendas 2", "~"):
+
+> Entendi! E como posso te chamar?
+
+Reformulação:
+
+> Só para eu saber como falar com você: qual nome você prefere que eu use?
+
+Perguntas propostas, a validar com o growth. Nenhuma pergunta renda: é a que mais afasta no começo da conversa, e o agente já a faz depois, pela `regraRenda` da persona.
+
+| Onde | Pergunta | O que alimenta |
+| --- | --- | --- |
+| Geral, para quem chega sem anúncio | Você está procurando um imóvel para morar ou para investir? | Separa o Investidor das outras personas |
+| Joy Lapa | Hoje você mora de aluguel, com a família ou já tem imóvel próprio? | `moradiaAtual` e `primeiroImovel`, que as quatro personas têm em `descobrirAntesDoConvite` ou `perguntasComplementares` |
+| Torre Bela Vista | Você está procurando um apartamento para morar ou para investir? | Escolha entre Investidor e as personas de moradia |
+
+A resposta não grava `DadosLead`. Ela vai para o agente como texto, com a pergunta, e ele registra o que entender pelas tools de sempre. O portão só julga se a mensagem responde.
+
+### Como o nome é lido
+
+Só dois casos são decididos por regra, e a mensagem inteira precisa casar:
+
+- **Confirmação curta** ("sim", "pode", "pode ser", "claro", "isso", "ok", "👍"), quando um nome foi oferecido: vale o nome oferecido.
+- **"Me chama de X" ou "meu nome é X"**, com X de 1 a 3 palavras só com letras: vale X.
+
+O resto vai ao verificador, inclusive a palavra solta. Uma regra do tipo "uma ou duas palavras são o nome" faria o agente chamar de Valor quem escreveu "valor", e "sou de Osasco" viraria nome com o padrão "sou X". Nenhuma lista de exclusão cobre todos os casos.
+
+O nome que o verificador devolve só vale se tem de 1 a 3 palavras, só letras, e se aparece no que o lead escreveu ou é o nome oferecido. Fora disso, conta como não respondeu. Essa conferência também impede que um texto qualquer do lead volte para ele como nome.
+
+### O verificador
+
+É uma chamada curta a um modelo pequeno (`OPENAI_MODEL_PORTAO`), com um prompt de poucas linhas, sem catálogo nem histórico. A resposta à pergunta do produto sempre passa por ele, exceto a mensagem vazia.
+
+Recebe a etapa, a pergunta enviada, o nome oferecido e as mensagens do lead. Devolve JSON com schema:
+
+```json
+{ "resultado": "respondeu | pergunta_concreta | outro_pedido | nao_respondeu", "respondeuTambem": false, "nome": "Ju" }
+```
+
+| Resultado | Quando | Exemplos |
+| --- | --- | --- |
+| `respondeu` | Responde à pergunta, mesmo de forma curta ou torta | "moro com minha mãe", "investir talvez" |
+| `pergunta_concreta` | Pergunta algo específico do imóvel ou da compra: preço, entrada, localização, planta, financiamento, visita | "quanto é a entrada?", "aceita FGTS?" |
+| `outro_pedido` | Pede algo do atendimento que o portão não resolve | quer falar com uma pessoa, reclama, pede para não receber mensagens, fala de uma visita |
+| `nao_respondeu` | O resto | interesse genérico ("queria saber mais"), cumprimento, texto sem sentido, assunto fora do atendimento |
+
+Sem o `outro_pedido`, quem reclama ou pede um atendente ouviria a mesma pergunta de novo e depois ficaria em silêncio.
+
+O campo `nome` vem preenchido sempre que o lead se apresenta, em qualquer etapa e com qualquer resultado.
+
+**Na primeira mensagem** ainda não há pergunta enviada. O verificador recebe a etapa `pendente` e a pergunta do produto que seria feita, e `respondeu` quer dizer que o lead já a respondeu por conta própria ("moro de aluguel e quero sair"). A precedência é a da etapa pergunta. O que não responde, não é pergunta concreta nem outro pedido recebe a pergunta 1 e não conta como tentativa.
+
+**Mais de uma coisa na mesma mensagem:**
+
+- `outro_pedido` vale sobre todos os outros.
+- Na etapa pergunta, `pergunta_concreta` vale sobre `respondeu`. Em "moro de aluguel, quanto é a entrada?", a resposta é gravada e o portão abre sem a marca. O agente responde e pede o nome.
+- Na etapa nome, `respondeu` vale sobre `pergunta_concreta`. Em "Marina, quanto custa?", as duas perguntas estão respondidas: o portão abre com a marca, e o agente lê a mensagem inteira.
+
+Para o primeiro caso, o verificador devolve também `respondeuTambem`, verdadeiro quando a mensagem responde à pergunta além de trazer outra coisa.
+
+**Falha.** O verificador tem prazo de 8 s, sem nova tentativa, porque o turno inteiro tem 55 s e o agente ainda pode rodar nele. Se falhar ou passar do prazo, o portão abre sem a marca e grava `portao_verificador_falhou`. O erro vai a favor do lead e não vira evento na Meta.
+
+### O que o agente recebe
+
+O contexto do turno ganha o bloco `triagem`, com o nome preferido, a pergunta do produto, a resposta e o motivo da abertura. O que o lead não respondeu vai vazio.
+
+O núcleo passa a dizer:
+
+- O que está preenchido em `triagem` já foi respondido: não perguntar de novo.
+- Na primeira resposta, usar o nome e retomar o que o lead contou.
+- Se o lead abriu com uma pergunta, responder primeiro e pedir o nome na mesma mensagem, se ele faltar.
+- As perguntas do portão aparecem no histórico como `[aviso automático]` e fazem parte do atendimento.
+
+A regra atual de abertura continua valendo para a conversa sem `triagem`.
+
+O nome fica em `Leads.nomePreferido`. O `nomeCompleto` continua sendo só o que `agendarVisita` grava, porque os templates de visita e a equipe dependem dele. No painel, o nome do lead passa a ser o completo, depois o preferido e depois o do perfil.
+
+### Equipe e portão
+
+- **Assumir** abre o portão, sem a marca. Sem isso, o lead que a equipe atendeu e devolveu ao agente voltaria a ouvir as perguntas do portão.
+- **Liberar para o agente** é uma ação nova da Triagem, para quando o verificador errou. Abre o portão sem a marca e grava a auditoria com ator humano. Permissão: `conversas.assumir`.
+  - Se a última mensagem é do lead e a janela de 24 h está aberta, cria na hora um turno `mensagem_lead`, e o agente responde. Se a conversa já tem um turno pendente ou rodando, não cria outro (A2).
+  - Se a última mensagem é nossa, o agente entra na próxima mensagem do lead.
+  - Se a janela está fechada, a tela avisa que o agente só responde quando o lead escrever.
+
+### O que a Triagem ganha
+
+A aba passa a mostrar o estado e a filtrar por ele. Os estados saem só das colunas da conversa, para o filtro rodar no banco, e cobrem todas as conversas da aba:
+
+| Estado | Condição |
+| --- | --- |
+| Chegou agora | Etapa `pendente`. Inclui quem voltou por um anúncio novo e quem só reagiu a uma mensagem, o que não gera turno |
+| Aguardando resposta | Etapa `pergunta`, com menos de 2 tentativas |
+| Aguardando nome | Etapa `nome`, com menos de 2 tentativas |
+| Parou | Etapa `pergunta` ou `nome`, com 2 tentativas |
+| Sem conversa | Etapa `aberto`, e o agente não marcou como real |
+
+**Indicadores do dia.** Entram "na triagem hoje" e "passaram pelo portão hoje". A primeira resposta e a taxa de resposta deixam de contar mensagens de origem `sistema` e as conversas ainda no portão. Na conversa que passou pelo portão, o tempo conta da mensagem que o abriu. Sem isso, a pergunta automática derrubaria o tempo de resposta sem ninguém ter atendido melhor.
+
+### Chaves
+
+`Produtos.portao` e `WaAccounts.portao` começam desligadas e são ligadas no banco, uma a uma. A do produto não entra no arquivo do catálogo, para a importação não a mudar. `Produtos.perguntaPortao` entra no arquivo e não é exigida para o produto ser completo, só para ligar o portão.
+
+Antes de ligar: pergunta validada com o growth e evals do verificador revisadas.
+
+### Como medir
+
+**Antes de implementar**, tirar da `Turns` quantos tokens gastam hoje as conversas que não viram reais. É o ganho máximo do portão em custo.
+
+**Com o portão ligado**, comparar com o período da entrega 1, no mesmo produto e separando quem chegou com e sem anúncio, sempre por conversa iniciada:
+
+- taxa de qualificação;
+- taxa de visita agendada;
+- tokens do agente e do verificador.
+
+A **taxa de conversa real não serve** para essa comparação, porque o critério muda: sem o portão quem julga é o agente, e com ele basta responder às duas perguntas. A taxa de passagem por etapa mostra onde os leads param. A queda na etapa do nome é esperada. O sinal de problema é cair o número de qualificados ou de visitas por conversa iniciada.
+
+Os tokens do verificador ficam em colunas próprias da `Turns`. A tabela guarda um modelo só por turno, e no turno em que o portão abre rodam dois, com preços diferentes.
+
+---
 
 ## O que muda em outros documentos
 
-- **`docs/plan/schema-fase-1.md`:** `Conversas.etapaPortao` (enum `pendente`, `nome`, `pergunta`, `aberto`; a conversa nova nasce `pendente`, o primeiro `rodarTurno` decide entre `nome` e `aberto`, e a migration põe `aberto` nas que já existem), `Conversas.tentativasPortao`, `Conversas.perguntaPortao`, `Conversas.respostaPortao`, `Conversas.dataConversaReal`, `Leads.nomePreferido`, `Produtos.portao`, `Produtos.perguntaPortao`, `AnunciosMeta.perguntaPortao`. Novos tipos de evento de auditoria do portão.
-- **`docs/textos-fixos.md`:** as duas versões da pergunta 1, a reformulação do nome, o invólucro e a reformulação da pergunta 2 e a pergunta genérica.
-- **`packages/agent/prompts/nucleo.md`:** o bloco `triagem` no contexto e a abertura condicionada a ele.
-- **`docs/plan/plano-desenvolvimento-fase-1.md`:** A46, A47 e A48 na tabela de lacunas da etapa em que entrarem, e a A43 atualizada (o `LeadSubmitted` deixa de ser "na primeira mensagem").
+**Entrega 1**
+
+- **`docs/plan/schema-fase-1.md`:** `Conversas.dataConversaReal`, `Conversas.turnoConversaReal` e `Conversas.dataPrimeiraPassagem`.
+- **`docs/plan/plano-desenvolvimento-fase-1.md`:** A47 e A48 na tabela de lacunas, e a A43 e a A44 atualizadas: o `LeadSubmitted` e o `ViewContent` deixam de sair na primeira mensagem.
+
+**Entrega 2**
+
+- **`docs/plan/schema-fase-1.md`:**
+  - `Conversas`: `etapaPortao`, `tentativasPortao`, `nomeOferecidoPortao`, `perguntaPortao`, `respostaPortao`. A migration põe `aberto` nas conversas que já existem.
+  - `Leads`: `nomePreferido`.
+  - `Produtos`: `portao`, `perguntaPortao`.
+  - `WaAccounts`: `portao`, `perguntaPortao`.
+  - `AnunciosMeta`: `mensagemPronta`.
+  - `Turns`: `tokensPortaoEntrada`, `tokensPortaoSaida`, `modeloPortao`.
+- **`docs/textos-fixos.md`:** a pergunta 1, as duas versões da pergunta 2, as reformulações e a versão sem produto. As perguntas em si ficam no banco.
+- **`packages/agent/prompts/nucleo.md`:** o bloco `triagem` e a abertura condicionada a ele.
+- **`docs/staging.md` e `.env.example`:** `OPENAI_MODEL_PORTAO`.
+- **`docs/plan/plano-desenvolvimento-fase-1.md`:** A46 na tabela de lacunas.
 
 ## Testes primeiro
 
-- [ ] Portão, com o verificador falso: conversa nova de produto com portão nasce na etapa nome. A primeira mensagem recebe a pergunta 1 sem chamar o agente. Resposta válida grava `nomePreferido` e envia a pergunta 2. Resposta válida à pergunta 2 abre o portão, grava `conversaReal` e `dataConversaReal` e roda o agente no mesmo turno. Duas tentativas sem resposta deixam a conversa em silêncio na etapa. Mensagem nova depois do silêncio retoma da etapa, com as tentativas zeradas.
-- [ ] Regras do nome: confirmação curta, "me chama de X", nome solto, e `nomePerfil` vazio ou com emoji, que muda o texto da pergunta 1.
-- [ ] Cadeia da pergunta 2: anúncio, produto e genérica. O anúncio lido depois da primeira mensagem já vale na pergunta 2.
-- [ ] Pergunta de verdade abre o portão (decisão 1). Falha do verificador abre o portão e grava o evento.
-- [ ] Opt-out e limite por conversa antes do portão. Produto com portão desligado e conversa que já existia seguem como hoje.
-- [ ] Eventos: nenhum `LeadSubmitted` ou `ViewContent` na primeira mensagem. Os dois saem na abertura do portão, no primeiro `responder` com a marca (sem portão) e no anúncio novo de conversa já real. Marca que volta a falso e fica verdadeira de novo não grava outro. Qualificação antes da marca grava o `conversa_real` antes do `QualifiedLead`.
-- [ ] Listas do painel: Conversas e Triagem dividem as conversas sem sobra nem repetição, pelas regras da A48. Liberar para o agente exige `conversas.assumir`.
-- [ ] Evals: casos de abertura com o bloco `triagem` no contexto. O agente não pede o nome de novo e retoma a resposta.
+**Entrega 1**
 
-## Decisões em aberto
+- [ ] Eventos: nenhum `LeadSubmitted` ou `ViewContent` na primeira mensagem. Os dois saem quando a conversa vira real e no anúncio novo de conversa que já era real.
+- [ ] Um evento por atribuição: marca que volta a falso e fica verdadeira de novo não grava outro, nem a conversa antiga que já tinha mandado o evento na primeira mensagem.
+- [ ] Qualificação e visita antes do `responder`: o `conversa_real` é gravado antes, e o `false` do `responder` no mesmo turno não apaga a marca. No turno seguinte, apaga. Vale também quando a marca já tinha voltado a falso antes da qualificação.
+- [ ] Conversa sem anúncio: grava `dataConversaReal` e nenhum evento.
+- [ ] Listas: Conversas e Triagem dividem as conversas sem sobra nem repetição. Conversa assumida e devolvida continua em Conversas. A Triagem pagina além de 200.
+- [ ] Migration: cada origem das duas datas, sem criar evento nem mudar `conversaReal`.
 
-1. **Lead que ignora a pergunta e pergunta algo concreto.** Você pediu que a pessoa tenha que digitar as respostas. Recomendo uma exceção: quando o verificador classifica a mensagem como `pergunta_real`, o portão abre, o agente responde, e o bloco `triagem` diz ao agente o que ficou sem resposta, para ele perguntar o nome no fluxo normal. Sem essa exceção, o lead com mais intenção é justamente o que recebe um formulário no lugar de uma resposta.
-2. **Pergunta por anúncio gerada por modelo.** Proposta: na sincronização (A41), um modelo lê o texto, o título e o CTA do anúncio e escreve a `perguntaPortao` e o `gancho` do anúncio. O `gancho` hoje é lido pelo contexto e usado pelo núcleo na abertura, mas nunca é preenchido, nem pela sincronização nem pelos arquivos do catálogo. Recomendo começar só com a pergunta por produto, escrita e revisada pela equipe, e deixar a gerada para uma segunda fase com revisão antes do uso: um texto que sai para o lead sem ninguém ler é um risco de tom e de promessa.
-3. **Conversa sem anúncio.** Recomendo que o portão valha só para a conversa que nasce com `referral`. O lead que chega sem anúncio (pelo site, por indicação, pelo número salvo) tende a ter mais intenção, e é pouco volume.
-4. **Duas perguntas ou uma.** Cada pergunta é uma volta a mais em que o lead pode sumir. Uma alternativa é fazer só a pergunta 2, com o nome do perfil, e deixar a confirmação do nome para o agente. Recomendo começar com as duas, que foi o que você pediu, e comparar com a versão de uma pergunta num segundo produto se a taxa de passagem vier baixa.
-5. **Nome da aba.** Proposta: "Triagem". Alternativas: "Entrada" e "Novos contatos".
+**Entrega 2**
+
+- [ ] Quando vale: chave do produto e chave do número, ligadas e desligadas, anúncio sem produto e conversa que já existia. Turno de nudge ou de visita não passa pelo portão.
+- [ ] Caminho completo, com o verificador falso: pergunta do produto sem chamar o agente, resposta gravada, pergunta do nome, nome gravado, e então marca, evento e agente no mesmo turno.
+- [ ] Mensagem vazia: cada tipo da lista, a mensagem pronta lida do anúncio e a vazia junto com uma pergunta concreta. Nenhuma vazia chama o verificador.
+- [ ] Primeira mensagem: cada linha da tabela "O que cada primeira mensagem recebe", com e sem a mensagem pronta lida do anúncio.
+- [ ] Sincronização: grava a mensagem pronta, acompanha a troca do modelo e segue sem erro quando o anúncio não a traz.
+- [ ] Nome: confirmação com e sem nome oferecido, perfil trocado antes do "sim", "me chama de X". Nome dito na primeira mensagem ou junto da resposta do produto não é perguntado. "Valor" e "onde fica" vão ao verificador. Nome que o lead não escreveu é recusado.
+- [ ] Pergunta concreta, outro pedido e falha ou atraso do verificador abrem sem a marca e sem evento na Meta.
+- [ ] Mais de uma coisa na mesma mensagem, nas duas etapas.
+- [ ] Tentativas: reformula uma vez, silencia, continua em silêncio e avança quando o lead responde. O turno em silêncio não mostra "digitando".
+- [ ] Anúncio novo no meio do portão: decide de novo com o produto atual, não repete a pergunta do nome a quem já respondeu e só repete a do produto se ele mudou.
+- [ ] Mensagem nova durante o turno: nada do que o lead disse se perde. Turno repetido depois de uma queda não repete a pergunta.
+- [ ] Opt-out, limite por conversa e mídia que não abre vêm antes do portão.
+- [ ] Equipe: assumir e devolver não volta ao portão. Liberar nos três casos (última mensagem do lead, última nossa, janela fechada), com a permissão exigida.
+- [ ] Painel: os cinco estados cobrem a Triagem, e os indicadores ignoram as mensagens do portão.
+
+**Evals da entrega 2**
+
+- [ ] Verificador, com o modelo real: mensagens vistas em produção, sem dados pessoais, nos quatro resultados, na primeira mensagem e nas duas etapas. Inclui a mensagem pronta atual, variações dela e ela seguida de uma pergunta concreta. O erro mais caro é classificar como `nao_respondeu` quem respondeu ou pediu algo, porque esse lead acaba em silêncio.
+- [ ] Agente com o bloco `triagem`: não pede o nome de novo, retoma a resposta e, quando o lead abriu com uma pergunta, responde antes de pedir o que falta.
+- [ ] Os casos que já existem rodam com o portão desligado.
+
+## A confirmar
+
+- **De onde vem a mensagem pronta.** Proposta: ler do anúncio, na sincronização. Se a Meta não devolver o texto, cadastrar por produto.
