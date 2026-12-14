@@ -433,7 +433,7 @@ function Conversa({
         : null;
 
   const estado = [
-    ROTULO_STATUS[conversa.status],
+    conversa.status === 'ativa' && conversa.noPortao ? 'Na triagem' : ROTULO_STATUS[conversa.status],
     conversa.produto,
     conversa.janelaFechaEm &&
       (conversa.janelaAberta
