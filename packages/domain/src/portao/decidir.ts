@@ -41,9 +41,11 @@ export function decidirPortao(estado: EstadoPortao, leitura: LeituraPortao | nul
   const respondeuProduto =
     estado.resposta === null &&
     (leitura.respondeuTambem || (leitura.resultado === 'respondeu' && estado.etapa !== 'nome'));
+  // Um nome numa mensagem que não respondeu ao pedido do nome é texto qualquer que pareceu nome.
+  const contraditoria = estado.etapa === 'nome' && leitura.resultado === 'nao_respondeu';
   const dito: Dito = {
     resposta: respondeuProduto ? texto : estado.resposta,
-    nome: leitura.nome ?? estado.nome,
+    nome: (contraditoria ? null : leitura.nome) ?? estado.nome,
   };
   if (leitura.resultado === 'outro_pedido') return { acao: 'abrir', motivo: 'outro_pedido', ...dito };
   if (dito.resposta !== null && dito.nome !== null) return { acao: 'abrir', motivo: 'respondeu', ...dito };
