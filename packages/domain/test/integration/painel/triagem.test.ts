@@ -1,0 +1,114 @@
+// A48: as abas Conversas e Triagem dividem as conversas, sem sobra nem repetição.
+import { before, beforeEach, after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
+import { criarCanal } from '../conversa.ts';
+import { ctxAdmin, inserirLeadComConversa, inserirVisita } from './apoio.ts';
+import {
+  assumirConversa,
+  criarDb,
+  CONVERSAS_POR_PAGINA,
+  devolverAoAgente,
+  listarConversas,
+  listarTriagem,
+  relogioFixo,
+  type CtxUsuario,
+} from '../../../src/index.ts';
+
+const db = criarDb(novoPool());
+const pool = novoPool();
+const T0 = new Date('2026-12-01T12:00:00Z');
+const relogio = relogioFixo(T0);
+let canal: Awaited<ReturnType<typeof criarCanal>>;
+let ctx: CtxUsuario;
+let seq = 0;
+
+before(recriarBanco);
+beforeEach(async () => {
+  await limparTabelas(pool);
+  canal = await criarCanal(pool);
+  ctx = await ctxAdmin(db, relogio);
+});
+after(async () => {
+  await Promise.all([db.fechar(), pool.end()]);
+});
+
+/** Conversa com a última mensagem do lead `minutos` depois de T0; sem ela, ele só reagiu. */
+async function conversa(nome: string, minutos: number | null = 0) {
+  const c = await inserirLeadComConversa(pool, canal.waAccountId, String(5511900000000 + seq++), nome);
+  if (minutos !== null) {
+    await pool.query(`UPDATE "Conversas" SET "dataUltimaEntrada" = $2 WHERE id = $1`, [
+      c.conversaId,
+      new Date(T0.getTime() + minutos * 60_000),
+    ]);
+  }
+  return c;
+}
+const nomes = (lista: { lead: { nome: string | null } }[]) => lista.map((c) => c.lead.nome);
+const naConversas = async () => nomes(await listarConversas(db, ctx, relogio)).sort();
+const naTriagem = async (pagina?: number) => nomes((await listarTriagem(db, ctx, relogio, pagina)).conversas);
+
+test('cada conversa aparece em uma aba só', async () => {
+  await conversa('Só cumprimentou');
+  const real = await conversa('Real');
+  await pool.query(`UPDATE "Conversas" SET "dataConversaReal" = now(), "conversaReal" = false WHERE id = $1`, [
+    real.conversaId,
+  ]);
+  const passou = await conversa('Assumida e devolvida');
+  assert.ok((await assumirConversa(db, ctx, passou.conversaId, relogio)).ok);
+  assert.ok((await devolverAoAgente(db, ctx, passou.conversaId, relogio)).ok);
+  const visita = await conversa('Visita cancelada');
+  await inserirVisita(pool, { ...visita, produtoId: canal.produtoId, dataHora: T0, status: 'cancelada' });
+
+  assert.deepEqual(await naConversas(), ['Assumida e devolvida', 'Real', 'Visita cancelada']);
+  assert.deepEqual(await naTriagem(), ['Só cumprimentou']);
+});
+
+test('assumir uma conversa da Triagem a leva para Conversas', async () => {
+  const c = await conversa('Marina');
+  assert.deepEqual(await naTriagem(), ['Marina']);
+  assert.ok((await assumirConversa(db, ctx, c.conversaId, relogio)).ok);
+  assert.deepEqual(await naTriagem(), []);
+  assert.deepEqual(await naConversas(), ['Marina']);
+});
+
+test('a Triagem vem da mais recente para a mais antiga, com quem só reagiu no fim', async () => {
+  await conversa('Antiga', 1);
+  await conversa('Só reagiu', null);
+  await conversa('Recente', 5);
+  assert.deepEqual(await naTriagem(), ['Recente', 'Antiga', 'Só reagiu']);
+});
+
+test('a Triagem é paginada, com o total, e página fora do intervalo vira a mais próxima', async () => {
+  const total = CONVERSAS_POR_PAGINA + 2;
+  for (let i = 0; i < total; i++) await conversa(`Lead ${i}`, i);
+  const primeira = await listarTriagem(db, ctx, relogio);
+  assert.deepEqual([primeira.pagina, primeira.paginas, primeira.total], [1, 2, total]);
+  assert.equal(primeira.conversas.length, CONVERSAS_POR_PAGINA);
+  assert.equal(primeira.conversas[0]?.lead.nome, `Lead ${total - 1}`);
+  assert.deepEqual(await naTriagem(2), ['Lead 1', 'Lead 0']);
+  for (const [pedida, devolvida] of [
+    [99, 2],
+    [0, 1],
+    [-3, 1],
+    [NaN, 1],
+    [1.5, 1],
+  ] as const) {
+    assert.equal((await listarTriagem(db, ctx, relogio, pedida)).pagina, devolvida, String(pedida));
+  }
+});
+
+test('sem nenhuma conversa, a Triagem tem uma página vazia', async () => {
+  assert.deepEqual(await listarTriagem(db, ctx, relogio), { conversas: [], pagina: 1, paginas: 1, total: 0 });
+});
+
+test('a Triagem segue o acesso do tenant, como a lista de Conversas', async () => {
+  const c = await conversa('Marina');
+  const daIncorporadora: CtxUsuario = { ...ctx, tenantId: canal.tenantId };
+  assert.equal((await listarTriagem(db, daIncorporadora, relogio)).total, 0);
+  await pool.query(
+    `INSERT INTO "AcessosLead" (id, "leadId", "tenantId", motivo, "produtoId", "updatedAt") VALUES (gen_random_uuid(), $1, $2, 'agendou', $3, now())`,
+    [c.leadId, canal.tenantId, canal.produtoId],
+  );
+  assert.equal((await listarTriagem(db, daIncorporadora, relogio)).total, 1);
+});

@@ -51,7 +51,12 @@ after(async () => {
 });
 
 const status = async () => (await conversaDoLead(pool)).status as string;
-const comHumano = () => pool.query(`UPDATE "Conversas" SET status = 'com_humano' WHERE id = $1`, [conversaId]);
+const comHumano = () =>
+  pool.query(`UPDATE "Conversas" SET status = 'com_humano', "dataPrimeiraPassagem" = now() WHERE id = $1`, [
+    conversaId,
+  ]);
+/** Com a data, a conversa aparece na aba Conversas sem ter passado pela equipe (A48). */
+const real = (id = conversaId) => pool.query(`UPDATE "Conversas" SET "dataConversaReal" = now() WHERE id = $1`, [id]);
 async function eventos(tipo: string) {
   return (await pool.query(`SELECT ator, "userId", "entidadeId" FROM "Eventos" WHERE tipo = $1`, [tipo])).rows;
 }
@@ -80,6 +85,15 @@ test('devolver leva a conversa de com_humano para ativa e grava em Eventos quem 
   assert.deepEqual(await eventos('conversa_devolvida'), [
     { ator: 'usuario', userId: ctx.userId, entidadeId: conversaId },
   ]);
+});
+
+test('a primeira passagem para a equipe fica gravada, e a segunda não muda a data (A48)', async () => {
+  assert.deepEqual(await assumirConversa(db, ctx, conversaId, relogio), { ok: true });
+  assert.deepEqual((await conversaDoLead(pool)).dataPrimeiraPassagem, T0);
+  relogio.avancar(60_000);
+  assert.deepEqual(await devolverAoAgente(db, ctx, conversaId, relogio), { ok: true });
+  assert.deepEqual(await assumirConversa(db, ctx, conversaId, relogio), { ok: true });
+  assert.deepEqual((await conversaDoLead(pool)).dataPrimeiraPassagem, T0);
 });
 
 test('devolver uma conversa que está com o agente é recusado', async () => {
@@ -176,6 +190,7 @@ test('a lista traz as conversas com a equipe no topo, com o contador de avisos d
     outra.conversaId,
     new Date(T0.getTime() + 3600_000),
   ]);
+  await real(outra.conversaId);
   await comHumano();
   await inserirAviso(pool, { tenantId: ctx.tenantId, conversaId, tipo: 'handoff' });
   await inserirAviso(pool, { tenantId: ctx.tenantId, conversaId, tipo: 'handoff' });
@@ -219,6 +234,7 @@ test('a lista marca como aguardando só a conversa com a equipe em que a última
   const aguardando = async () => (await listarConversas(db, ctx, relogio)).map((c) => c.aguardandoResposta);
 
   // Com o agente, a última mensagem é do lead, mas quem responde é o agente.
+  await real();
   assert.deepEqual(await aguardando(), [false]);
 
   await comHumano();
@@ -236,6 +252,7 @@ test('a conversa aberta conta o aviso de indicação pendente entre os não vist
     tipo: 'indicacao_pendente',
     payload: { motivo: 'pediu_outro_produto', produtoOrigemId: null },
   });
+  await real();
   // É por este número que a tela marca os avisos como vistos quando alguém abre a conversa.
   assert.equal((await obterConversa(db, ctx, conversaId, relogio))?.avisosNaoVistos, 1);
   // Na lista do CHAT, o contador continua sendo o dos handoffs: a indicação tem a lista dela.
