@@ -20,6 +20,7 @@ import {
 import { lerMidiasDoTurno, moderarTurno, type ServicosDeEntrada } from './entrada.ts';
 import { entradaDoHistorico, TOOLS_NO_HISTORICO } from './historico.ts';
 import type { ItemEntrada, Modelo, Uso } from './modelo.ts';
+import { passarPeloPortao, type Verificador } from './portao.ts';
 import { definicoesDasTools, ErroArgumento, TOOLS, type ContextoTool } from './tools.ts';
 import { INSTRUCOES, itemContexto, PROMPT_VERSION } from './prompt.ts';
 
@@ -39,6 +40,8 @@ export type DependenciasAgente = {
   relogio: Relogio;
   /** Leitura de mídia e Moderation. Sem ela (evals, simulador), o turno vai direto ao agente. */
   entrada?: ServicosDeEntrada;
+  /** Lê as respostas do lead no portão de triagem (A46). Sem ele, o que a regra não decide abre o portão. */
+  verificador?: Verificador;
   /** Recebe o que deu errado sem derrubar o turno. O worker põe no log do job. */
   avisar?: (aviso: string) => void;
 };
@@ -70,9 +73,13 @@ const RESPOSTA_DEPOIS_DA_PASSAGEM = {
 export async function rodarAgente(
   deps: DependenciasAgente,
   turno: TurnoEmCurso,
-  opcoes: { signal?: AbortSignal } = {},
+  opcoes: {
+    signal?: AbortSignal;
+    /** O lead vai receber alguma coisa neste turno: é a hora do indicador de digitação. */
+    aoAtender?: () => void;
+  } = {},
 ): Promise<FimAgente> {
-  const { db, modelo, relogio, entrada: servicos, avisar } = deps;
+  const { db, modelo, relogio, entrada: servicos, verificador, avisar } = deps;
   const fim = (status: 'ok' | 'falhou', lastError?: string) =>
     finalizarTurno(db, turno, { status, ...(lastError ? { lastError } : {}) }, relogio).then((gravou): FimAgente => ({
       status: gravou ? status : 'perdido',
@@ -107,6 +114,12 @@ export async function rodarAgente(
         );
         return { status: gravou ? 'falhou' : 'perdido' };
       }
+    }
+    // Duas perguntas fixas antes do agente (A46). Fora do portão, o turno segue direto.
+    if (turn.trigger === 'mensagem_lead') {
+      const fimDoPortao = await passarPeloPortao({ db, relogio, verificador, avisar }, turno, opcoes);
+      if (fimDoPortao !== 'silencio') opcoes.aoAtender?.();
+      if (fimDoPortao !== 'agente') return { status: 'ok' };
     }
     // A Moderation classifica o que veio de uma pessoa. Nudge e envio de visita não passam por ela.
     const moderacao =

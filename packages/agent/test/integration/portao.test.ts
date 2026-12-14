@@ -236,7 +236,7 @@ test('a falha do verificador abre o portão e fica registrada, com o modelo e os
   assert.equal(contexto(r.modelo).triagem.motivoDaAbertura, 'verificador_falhou');
   assert.deepEqual(await auditoria(), ['portao_verificador_falhou', 'portao_aberto']);
 
-  await pool.query(`TRUNCATE "Leads", "Eventos", "Turns" CASCADE`);
+  await pool.query(`TRUNCATE "Leads", "Turns" CASCADE`);
   r = await lead('tenho interesse', {}, ANUNCIO);
   const t = (
     await pool.query(`SELECT "tokensPortaoEntrada" e, "tokensPortaoSaida" s, "modeloPortao" m, modelo FROM "Turns"`)
