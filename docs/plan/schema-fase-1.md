@@ -244,6 +244,9 @@ erDiagram
     int nudgesEnviados
     datetime dataUltimoNudge
     boolean conversaReal "A45, o lead conversou de fato, no julgamento do agente; sem isso não há nudge"
+    datetime dataConversaReal "A47, a primeira vez em que a marca ficou verdadeira"
+    string turnoConversaReal "A47, turno que marcou por último; nele, o false do agente não apaga a marca"
+    datetime dataPrimeiraPassagem "A48, a primeira vez em que a conversa foi para a equipe"
   }
   AtribuicoesAnuncio {
     string id PK

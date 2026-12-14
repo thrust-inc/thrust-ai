@@ -356,12 +356,12 @@ Os tokens do verificador ficam em colunas próprias da `Turns`. A tabela guarda 
 
 **Entrega 1**
 
-- [ ] Eventos: nenhum `LeadSubmitted` ou `ViewContent` na primeira mensagem. Os dois saem quando a conversa vira real e no anúncio novo de conversa que já era real.
-- [ ] Um evento por atribuição: marca que volta a falso e fica verdadeira de novo não grava outro, nem a conversa antiga que já tinha mandado o evento na primeira mensagem.
-- [ ] Qualificação e visita antes do `responder`: o `conversa_real` é gravado antes, e o `false` do `responder` no mesmo turno não apaga a marca. No turno seguinte, apaga. Vale também quando a marca já tinha voltado a falso antes da qualificação.
-- [ ] Conversa sem anúncio: grava `dataConversaReal` e nenhum evento.
-- [ ] Listas: Conversas e Triagem dividem as conversas sem sobra nem repetição. Conversa assumida e devolvida continua em Conversas. A Triagem pagina além de 200.
-- [ ] Migration: cada origem das duas datas, sem criar evento nem mudar `conversaReal`.
+- [x] Eventos: nenhum `LeadSubmitted` ou `ViewContent` na primeira mensagem. Os dois saem quando a conversa vira real e no anúncio novo de conversa que já era real.
+- [x] Um evento por atribuição: marca que volta a falso e fica verdadeira de novo não grava outro, nem a conversa antiga que já tinha mandado o evento na primeira mensagem.
+- [x] Qualificação e visita antes do `responder`: o `conversa_real` é gravado antes, e o `false` do `responder` no mesmo turno não apaga a marca. No turno seguinte, apaga. Vale também quando a marca já tinha voltado a falso antes da qualificação.
+- [x] Conversa sem anúncio: grava `dataConversaReal` e nenhum evento.
+- [x] Listas: Conversas e Triagem dividem as conversas sem sobra nem repetição. Conversa assumida e devolvida continua em Conversas. A Triagem tem páginas de 50.
+- [x] Migration: cada origem das duas datas, sem criar evento nem mudar `conversaReal`.
 
 **Entrega 2**
 

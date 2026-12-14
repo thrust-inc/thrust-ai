@@ -41,7 +41,7 @@ Vêm das apresentações de features do site (agente de campanhas, atendimento, 
 
 ## Estrutura de um módulo
 
-Barra lateral à esquerda, com um item por módulo. Dentro do módulo: título, cards de indicadores e abas, nessa ordem. O Atendimento (`/atendimento`) é o primeiro, com as abas Conversas, Visitas, Leads e, quando ligado, Simulador.
+Barra lateral à esquerda, com um item por módulo. Dentro do módulo: título, cards de indicadores e abas, nessa ordem. O Atendimento (`/atendimento`) é o primeiro, com as abas Triagem, Conversas, Visitas, Leads e, quando ligado, Simulador. Ele abre em Conversas. Triagem e Conversas usam a mesma tela: a primeira tem páginas, que vêm do servidor e ficam na URL (`?pagina=`), e a segunda, filtros.
 
 O módulo Usuários (`/usuarios`) tem as abas Pessoas, Papéis e Clientes. O item da barra lateral e cada aba só aparecem para quem tem a permissão (`lib/modulos.ts`), e a página confere a permissão de novo: esconder o item não protege nada. No painel, o tenant é chamado de cliente. A Thrust escolhe o cliente que a página mostra por `?cliente=`, e o DOMAIN confere se ela pode.
 
