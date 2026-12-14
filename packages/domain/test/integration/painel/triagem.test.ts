@@ -64,6 +64,13 @@ test('cada conversa aparece em uma aba só', async () => {
   assert.deepEqual(await naTriagem(), ['Só cumprimentou']);
 });
 
+test('a conversa com a equipe fica em Conversas mesmo sem a data, gravada pela versão anterior no deploy', async () => {
+  const c = await conversa('Marina');
+  await pool.query(`UPDATE "Conversas" SET status = 'com_humano' WHERE id = $1`, [c.conversaId]);
+  assert.deepEqual(await naConversas(), ['Marina']);
+  assert.deepEqual(await naTriagem(), []);
+});
+
 test('assumir uma conversa da Triagem a leva para Conversas', async () => {
   const c = await conversa('Marina');
   assert.deepEqual(await naTriagem(), ['Marina']);

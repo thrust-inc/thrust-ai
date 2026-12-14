@@ -112,3 +112,11 @@ test('o false do responder não apaga a marca gravada no mesmo turno, mesmo quan
   assert.ok((await responder(db, turno, { texto: 'Oi?', conversaReal: false }, relogio)).ok);
   assert.equal((await estado())[0], false);
 });
+
+test('a marca que a versão anterior gravou sem a data, no deploy, se completa no responder seguinte', async () => {
+  const turno = await turnoDoLead('moro de aluguel', ANUNCIO);
+  await pool.query(`UPDATE "Conversas" SET "conversaReal" = true`);
+  assert.ok((await responder(db, turno, { texto: 'Legal!', conversaReal: true }, relogio)).ok);
+  assert.deepEqual(await estado(), [true, relogio.agora()]);
+  assert.deepEqual(await eventos(), ['LeadSubmitted', 'ViewContent']);
+});
