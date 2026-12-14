@@ -18,14 +18,12 @@ O motivo é o mesmo da A45. Nas campanhas click-to-WhatsApp de teste, a maior pa
 - **Pergunta concreta abre o portão**, na primeira mensagem e nas duas etapas. Quem escreve "quanto é a entrada?" passa para o agente, que responde e pede o que falta. O portão abre sem marcar a conversa como real, e o agente julga pela A45.
 - **Interesse genérico não é pergunta concreta.** "Tenho interesse" e "queria saber mais" recebem a pergunta do produto.
 - **Pedido de atendente, reclamação ou pedido para parar abre o portão**, também sem a marca.
-- **Quem chega sem anúncio também passa pelo portão**, com a pergunta geral.
-- **Anúncio sem produto vinculado vai direto ao agente.**
+- **Todos passam pelo mesmo filtro.** Quem chega sem anúncio, ou por um anúncio sem produto vinculado, recebe a pergunta geral.
+- **A mensagem pronta é lida do anúncio**, na sincronização. Se a Meta não devolver o texto, ela é cadastrada por produto.
 - **Quem para no portão não recebe nudge.** A regra da A45 vale sem mudança.
 - **Uma pergunta por produto.** A pergunta por anúncio, escrita por modelo, fica para depois, com revisão da equipe antes do uso.
 - **Nenhuma pergunta do portão fica no código.** Elas ficam no banco, por produto e por número.
 - **A aba se chama "Triagem"** e já nasce com paginação.
-
-O que falta confirmar está no fim, em "A confirmar".
 
 ## Definição de conversa real
 
@@ -107,15 +105,14 @@ As conversas antigas sem nenhuma das datas e sem visita vão para a Triagem, ond
 
 ### Quando o portão vale
 
-A etapa fica em `Conversas.etapaPortao`: `pendente`, `pergunta`, `nome` ou `aberto`. A conversa nasce `pendente`, e o primeiro turno de mensagem do lead decide. A chave que vale depende de como o lead chegou:
+A etapa fica em `Conversas.etapaPortao`: `pendente`, `pergunta`, `nome` ou `aberto`. A conversa nasce `pendente`, e o primeiro turno de mensagem do lead decide. A chave que vale depende de a conversa ter produto ativo:
 
-| O lead chegou | Passa pelo portão se |
-| --- | --- |
-| Por anúncio, com produto ativo | `Produtos.portao` está ligado |
-| Por anúncio, sem produto vinculado | Nunca: vai direto ao agente |
-| Sem anúncio | `WaAccounts.portao`, a chave do número, está ligada |
+| A conversa | Passa pelo portão se | Pergunta 1 |
+| --- | --- | --- |
+| Tem produto ativo | `Produtos.portao` está ligado | A do produto |
+| Não tem: chegou sem anúncio, ou por anúncio sem produto vinculado | `WaAccounts.portao`, a chave do número, está ligada | A geral |
 
-Se o portão não vale, a etapa vira `aberto` e a conversa segue como hoje. A decisão sai no turno, e não na ENTRADA, para dar à busca do anúncio (A41) o tempo do debounce. Se a busca terminar depois disso, a conversa fica fora do portão e segue com o agente.
+Se o portão não vale, a etapa vira `aberto` e a conversa segue como hoje. A decisão sai no turno, e não na ENTRADA, para dar à busca do anúncio (A41) o tempo do debounce. Se a busca terminar depois disso, o lead recebe a pergunta geral, e a resposta dele continua valendo quando o produto chega.
 
 A conversa é uma só por lead e número, então o portão acontece uma vez: depois de `aberto`, ele não volta, nem com um anúncio novo. Desligar a chave não muda a conversa que já está no meio do portão.
 
@@ -193,11 +190,11 @@ O resultado é gravado pelo DOMAIN numa transação só, com o dono do turno con
 
 As mensagens do portão saem com origem `sistema`, dentro da janela, sem template. Os textos entram em `docs/textos-fixos.md`, no tom padrão do núcleo: cordial, direto, sem emoji.
 
-**Pergunta 1, a do produto.** Quem chegou por anúncio recebe `Produtos.perguntaPortao`. Quem chegou sem anúncio recebe `WaAccounts.perguntaPortao`, a pergunta geral do número. As duas ficam no banco, e o portão só pode ser ligado com a pergunta preenchida. O texto enviado fica em `Conversas.perguntaPortao`, porque o verificador e o agente precisam saber o que foi perguntado. Depois de dois-pontos, a pergunta começa com minúscula.
+**Pergunta 1, a do produto.** A conversa com produto ativo recebe `Produtos.perguntaPortao`. A conversa sem produto recebe `WaAccounts.perguntaPortao`, a pergunta geral do número. As duas ficam no banco, e o portão só pode ser ligado com a pergunta preenchida. O texto enviado fica em `Conversas.perguntaPortao`, porque o verificador e o agente precisam saber o que foi perguntado. Depois de dois-pontos, a pergunta começa com minúscula.
 
 > Oi! Aqui é o atendimento do {{produto}}. Para eu te ajudar do jeito certo, me conta: {{pergunta}}
 
-Sem anúncio, não há produto para citar:
+Sem produto, a mensagem não cita nome:
 
 > Oi! Para eu te ajudar do jeito certo, me conta: {{pergunta}}
 
@@ -225,7 +222,7 @@ Perguntas propostas, a validar com o growth. Nenhuma pergunta renda: é a que ma
 
 | Onde | Pergunta | O que alimenta |
 | --- | --- | --- |
-| Geral, para quem chega sem anúncio | Você está procurando um imóvel para morar ou para investir? | Separa o Investidor das outras personas |
+| Geral, para a conversa sem produto | Você está procurando um imóvel para morar ou para investir? | Separa o Investidor das outras personas |
 | Joy Lapa | Hoje você mora de aluguel, com a família ou já tem imóvel próprio? | `moradiaAtual` e `primeiroImovel`, que as quatro personas têm em `descobrirAntesDoConvite` ou `perguntasComplementares` |
 | Torre Bela Vista | Você está procurando um apartamento para morar ou para investir? | Escolha entre Investidor e as personas de moradia |
 
@@ -322,7 +319,7 @@ Antes de ligar: pergunta validada com o growth e evals do verificador revisadas.
 
 **Antes de implementar**, tirar da `Turns` quantos tokens gastam hoje as conversas que não viram reais. É o ganho máximo do portão em custo.
 
-**Com o portão ligado**, comparar com o período da entrega 1, no mesmo produto e separando quem chegou com e sem anúncio, sempre por conversa iniciada:
+**Com o portão ligado**, comparar com o período da entrega 1, no mesmo produto e separando as conversas sem produto, sempre por conversa iniciada:
 
 - taxa de qualificação;
 - taxa de visita agendada;
@@ -368,7 +365,7 @@ Os tokens do verificador ficam em colunas próprias da `Turns`. A tabela guarda 
 
 **Entrega 2**
 
-- [ ] Quando vale: chave do produto e chave do número, ligadas e desligadas, anúncio sem produto e conversa que já existia. Turno de nudge ou de visita não passa pelo portão.
+- [ ] Quando vale: chave do produto e chave do número, ligadas e desligadas, conversa sem anúncio, anúncio sem produto, produto que chega no meio do portão e conversa que já existia. Turno de nudge ou de visita não passa pelo portão.
 - [ ] Caminho completo, com o verificador falso: pergunta do produto sem chamar o agente, resposta gravada, pergunta do nome, nome gravado, e então marca, evento e agente no mesmo turno.
 - [ ] Mensagem vazia: cada tipo da lista, a mensagem pronta lida do anúncio e a vazia junto com uma pergunta concreta. Nenhuma vazia chama o verificador.
 - [ ] Primeira mensagem: cada linha da tabela "O que cada primeira mensagem recebe", com e sem a mensagem pronta lida do anúncio.
@@ -388,7 +385,3 @@ Os tokens do verificador ficam em colunas próprias da `Turns`. A tabela guarda 
 - [ ] Verificador, com o modelo real: mensagens vistas em produção, sem dados pessoais, nos quatro resultados, na primeira mensagem e nas duas etapas. Inclui a mensagem pronta atual, variações dela e ela seguida de uma pergunta concreta. O erro mais caro é classificar como `nao_respondeu` quem respondeu ou pediu algo, porque esse lead acaba em silêncio.
 - [ ] Agente com o bloco `triagem`: não pede o nome de novo, retoma a resposta e, quando o lead abriu com uma pergunta, responde antes de pedir o que falta.
 - [ ] Os casos que já existem rodam com o portão desligado.
-
-## A confirmar
-
-- **De onde vem a mensagem pronta.** Proposta: ler do anúncio, na sincronização. Se a Meta não devolver o texto, cadastrar por produto.
