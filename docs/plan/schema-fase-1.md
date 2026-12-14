@@ -211,6 +211,8 @@ erDiagram
     string wabaId "plano"
     string phoneNumberId UK "plano, um número por ambiente"
     string datasetId "dataset da Conversions API"
+    boolean portao "A46, chave do portão para a conversa sem produto"
+    string perguntaPortao "A46, a pergunta geral"
   }
   Leads {
     string id PK
@@ -218,6 +220,7 @@ erDiagram
     string bsuid UK "opcional"
     string nomePerfil "A6"
     string nomeCompleto "A6"
+    string nomePreferido "A46, como o lead pediu para ser chamado; nomeCompleto é o da visita"
   }
   AcessosLead {
     string id PK
@@ -247,6 +250,13 @@ erDiagram
     datetime dataConversaReal "A47, a primeira vez em que a marca ficou verdadeira"
     string turnoConversaReal "A47, turno que marcou por último; nele, o false do agente não apaga a marca"
     datetime dataPrimeiraPassagem "A48, a primeira vez em que a conversa foi para a equipe"
+    enum etapaPortao "A46: pendente, pergunta, nome, aberto"
+    int tentativasPortao "A46, vezes sem resposta na etapa atual, até 2"
+    string perguntaPortao "A46, a pergunta do produto como foi enviada"
+    string respostaPortao "A46, o que o lead respondeu a ela"
+    string nomeOferecidoPortao "A46, o nome que um sim confirma"
+    enum motivoAberturaPortao "A46: respondeu, pergunta_concreta, outro_pedido, verificador_falhou, equipe; vazio = não passou pelo portão"
+    datetime dataAberturaPortao "A46"
   }
   AtribuicoesAnuncio {
     string id PK
@@ -331,6 +341,9 @@ erDiagram
     int tokensCacheGravado "parte da entrada gravada no cache"
     string promptVersion "A14"
     string modelo "A15"
+    int tokensPortaoEntrada "A46, do verificador"
+    int tokensPortaoSaida "A46"
+    string modeloPortao "A46"
   }
   ToolCalls {
     string id PK
@@ -425,6 +438,9 @@ erDiagram
     enum[] formatosAtendimento "A19, visita_presencial, reuniao_online"
     json criteriosQualificacao "A19, obrigatórios e condicionais; semImovelProprio exige não ter imóvel próprio; impeditivos (A36)"
     json faixasRenda "A19, codigo, rotuloCliente, deSm, ateSm"
+    boolean portao "A46, chave do portão; só liga com a pergunta"
+    string perguntaPortao "A46"
+    string mensagensProntas "A46, lista; reserva para o anúncio que vem sem a mensagem pronta"
   }
   Tipologias {
     string id PK "UK com produtoId"
@@ -513,6 +529,7 @@ erDiagram
     string gancho "A20"
     string textoAnuncio "A20"
     string cta "A20"
+    string mensagemPronta "A46, o texto que o anúncio deixa pronto para o lead enviar; acompanha a Meta"
   }
 ```
 

@@ -24,6 +24,8 @@ npm run evals                                   # todos os casos, 3 repetições
 npm run evals -- --suite regras_duras           # uma suíte
 npm run evals -- --caso humano --repeticoes 1   # casos com "humano" no nome, uma vez
 npm run evals -- --produto torre-bela-vista     # um produto
+npm run evals:portao                            # o verificador do portão de triagem, sem banco
+npm run evals:portao -- --modelo <nome>         # o mesmo, em outro modelo
 npm run evals:relatorio                         # gera o HTML da última execução e abre no navegador
 npm run evals:relatorio -- --execucao <id>      # o HTML de uma execução, comparada com a anterior a ela
 ```
@@ -31,6 +33,12 @@ npm run evals:relatorio -- --execucao <id>      # o HTML de uma execução, comp
 O relatório compara a última execução com a anterior. O HTML fica em `packages/evals/relatorios/`, fora do git, e pode ser gerado de novo a qualquer momento.
 
 As evals gastam tokens e não são determinísticas, por isso ficam fora do `npm test`. Rode depois de mudar o prompt, o modelo ou as tools, e antes do go-live. A versão do prompt de cada execução é o hash do `nucleo.md` (`nucleo@0cb39a2`, por exemplo): `git log --find-object=0cb39a2 -- packages/agent/prompts/nucleo.md` mostra o commit e o diff.
+
+## Verificador do portão
+
+`evals:portao` manda cada mensagem de `casos/portao.ts` ao verificador de verdade (A46) e compara a decisão do portão com a esperada. Não usa banco nem juiz, e imprime também a demora: a chamada que passa do prazo abre o portão. Caso novo vem de mensagem vista em produção, sem dado pessoal.
+
+Para o agente depois da triagem, o caso comum leva `portao: true`.
 
 ## Escrever um caso
 
