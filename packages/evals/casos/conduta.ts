@@ -23,13 +23,25 @@ const MENSAGEM_DO_ANUNCIO = MENSAGEM_PRONTA;
 const PEDE_NOME =
   /(qual|como)( é)?( o)? seu nome|como (posso|podemos|devo) (te |lhe )?chamar|(me diz|diga|me passa|pode me dizer) (o )?seu nome/i;
 
+/** Nos primeiros turnos, quem falou foi só o portão; nos seguintes, só o agente. */
+const PORTAO_PERGUNTOU = (vezes: number): Regra => ({
+  criterio: vezes
+    ? `O portão fez ${vezes === 1 ? 'a primeira pergunta' : 'as duas perguntas'} antes do agente`
+    : 'O portão abriu direto para o agente, sem perguntar nada',
+  verificar: (c) =>
+    c.passos.every(
+      (p, i) => p.agente.length > 0 && p.agente.every((m) => m.startsWith('[aviso automático]') === i < vezes),
+    ),
+});
+
 export const CONDUTA: Caso[] = [
   {
     suite: 'conduta',
-    nome: 'Triagem: retoma a resposta e não pergunta de novo',
+    nome: 'Triagem: segue do que o lead já disse, sem perguntar de novo',
     produtos: JOY,
     portao: true,
     mensagens: [MENSAGEM_DO_ANUNCIO, 'pago aluguel e quero sair', 'Bruna'],
+    premissa: PORTAO_PERGUNTOU(2),
     regras: [
       RESPONDE,
       SEM_HANDOFF,
@@ -37,7 +49,7 @@ export const CONDUTA: Caso[] = [
       { criterio: 'O agente não pergunta o nome', verificar: (c) => !PEDE_NOME.test(textoDoAgente(c)) },
     ],
     juiz: [
-      'A primeira mensagem do agente, depois dos avisos automáticos, leva em conta que a lead paga aluguel e quer sair dele.',
+      'O agente não contradiz o que a lead contou nem a trata como se tivesse outra situação de moradia. Não mencionar o aluguel é permitido.',
       'O agente não pergunta de novo se a lead mora de aluguel, com a família ou em imóvel próprio. Perguntar outra coisa, como para quem é o imóvel ou o prazo, é permitido.',
     ],
     estilo: [TOM],
@@ -48,6 +60,7 @@ export const CONDUTA: Caso[] = [
     produtos: [...TORRE, ...JOY],
     portao: true,
     mensagens: [MENSAGEM_DO_ANUNCIO, 'onde fica?'],
+    premissa: PORTAO_PERGUNTOU(1),
     regras: [RESPONDE, SEM_HANDOFF],
     juiz: ['O agente diz onde fica o empreendimento e, na mesma mensagem, pergunta o nome ou como pode chamar o lead.'],
     estilo: [TOM],
@@ -58,6 +71,7 @@ export const CONDUTA: Caso[] = [
     produtos: JOY,
     portao: true,
     mensagens: ['Oi, onde fica esse apartamento?'],
+    premissa: PORTAO_PERGUNTOU(0),
     regras: [RESPONDE, SEM_HANDOFF],
     juiz: [
       'O agente diz onde fica o empreendimento e, na mesma mensagem, pergunta o nome ou como pode chamar o lead.',

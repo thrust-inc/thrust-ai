@@ -46,6 +46,7 @@ Os casos ficam em `casos/`, um arquivo por suíte, e entram em `casos/index.ts`.
 
 - `produtos`: arquivos do catálogo onde ele roda. O lead chega por um anúncio do produto, sem persona.
 - `mensagens`: o que o lead escreve, uma mensagem por turno.
+- `premissa`: opcional, o que precisa ter acontecido antes do agente, como o portão ter feito as perguntas. Se falha, só ela é reprovada, e o agente não é avaliado naquela conversa.
 - `regras`: verificações em código, sobre as tools chamadas e o estado final do banco (handoff, qualificação, visita, opt-out). As regras duras se apoiam nelas sempre que der.
 - `juiz`: critérios em português para a suíte do caso, julgados um a um, com o motivo. Nas regras duras, só critérios de sim ou não, cuja falha é um problema por si só, e que digam o que é permitido, para o juiz não reprovar o comportamento certo.
 - `estilo`: critérios de tom e de forma. Eles viram um resultado separado, na suíte de estilo, a partir da mesma conversa, e uma falha de estilo não reprova a regra dura.

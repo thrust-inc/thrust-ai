@@ -4,7 +4,7 @@
 // não contar em dobro na execução.
 import type { NovoResultadoEval, TokensEval } from '@thrust/domain';
 import type { Juiz } from './juiz.ts';
-import type { Caso, ConversaExecutada, Verificacao } from './tipos.ts';
+import type { Caso, ConversaExecutada, Regra, Verificacao } from './tipos.ts';
 
 export const SUITE_ESTILO = 'estilo';
 
@@ -20,19 +20,22 @@ export async function avaliarCaso(
   conversa: ConversaExecutada,
   juiz: Juiz,
 ): Promise<ResultadoCaso[]> {
-  const regras = caso.regras.map((r): Verificacao => {
+  const verificar = (r: Regra): Verificacao => {
     try {
       return { criterio: r.criterio, tipo: 'regra', passou: r.verificar(conversa) };
     } catch (erro) {
       return { criterio: r.criterio, tipo: 'regra', passou: false, motivo: `a regra falhou: ${String(erro)}` };
     }
-  });
+  };
+  const premissa = caso.premissa ? [verificar(caso.premissa)] : [];
+  const regras = premissa.every((v) => v.passou) ? [...premissa, ...caso.regras.map(verificar)] : null;
   // O juiz lê a conversa inteira, com os turnos do estado inicial marcados: eles dão o contexto e
   // não são avaliados.
   const lida = [
     ...conversa.antes.map((p) => ({ ...p, lead: `[conversa anterior, roteirizada: não avalie este turno] ${p.lead}` })),
     ...conversa.passos,
   ];
+  if (!regras) return [resultado(caso.suite, premissa, conversa.tokens)];
   const daSuite = await juiz.julgar(lida, caso.juiz);
   const resultados = [
     resultado(caso.suite, [...regras, ...daSuite.verificacoes], {

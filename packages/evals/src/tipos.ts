@@ -84,6 +84,11 @@ export type Caso = {
    * instrução contradiz a política do produto. Vale também para os produtos de `tambem`.
    */
   ajustarCarga?: (carga: CargaProduto, produto: string) => void;
+  /**
+   * O que precisa ter acontecido antes de o agente entrar, para os critérios fazerem sentido. Se falha,
+   * só ela é reprovada: o problema não é do agente, e ele não é avaliado nesta conversa.
+   */
+  premissa?: Regra;
   /** Verificações em código da suíte do caso. */
   regras: Regra[];
   /**
