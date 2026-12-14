@@ -24,7 +24,7 @@ export type IndicadoresDoAtendimento = {
   agendadosHoje: number;
   /** Conversas da aba Triagem em que o lead escreveu hoje (A48). */
   naTriagemHoje: number;
-  /** Conversas em que o portão abriu hoje pelo que o lead disse, e não pela equipe (A46). */
+  /** Conversas em que o portão abriu hoje pelo que o lead disse, e não pela equipe nem por falha do verificador (A46). */
   passaramPeloPortaoHoje: number;
   /**
    * Mediana, em segundos, entre a primeira mensagem do lead hoje e a primeira resposta. As perguntas do
@@ -87,7 +87,11 @@ export async function indicadoresDoAtendimento(
     cliente.visitas.count({ where: { ...doProduto, createdAt: { gte: hoje }, status: { not: 'cancelada' } } }),
     cliente.conversas.count({ where: { ...daConversa, ...NA_ABA.triagem, dataUltimaEntrada: { gte: hoje } } }),
     cliente.conversas.count({
-      where: { ...daConversa, dataAberturaPortao: { gte: hoje }, motivoAberturaPortao: { not: 'equipe' } },
+      where: {
+        ...daConversa,
+        dataAberturaPortao: { gte: hoje },
+        motivoAberturaPortao: { notIn: ['equipe', 'verificador_falhou'] },
+      },
     }),
   ]);
 

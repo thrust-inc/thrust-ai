@@ -15,7 +15,7 @@ import { TEXTOS_PORTAO } from './textos.ts';
 /** O que o verificador recebe. */
 export type PedidoPortao = {
   etapa: Exclude<EtapaPortao, 'aberto'>;
-  /** A pergunta do produto: a enviada ou, na primeira mensagem, a que seria feita. */
+  /** A pergunta do produto: a enviada ou, se ainda não saiu nenhuma, a que seria feita. */
   pergunta: string;
   nomeOferecido: string | null;
   /** As mensagens do lead que dizem alguma coisa, na ordem. */
@@ -67,8 +67,10 @@ export async function lerPortao(db: Db, turno: TurnoEmCurso, relogio: Relogio): 
     if (turn.trigger !== 'mensagem_lead') return null;
     const c = await lerConversa(tx, turn.conversaId);
     if (c.etapaPortao === 'aberto') return null;
-    const pergunta = c.perguntaPortao ?? perguntaAFazer(c);
-    if (pergunta === null || (c.etapaPortao === 'pendente' && perguntaAFazer(c) === null)) {
+    // Pendente é a conversa que ninguém atendeu ainda, ou a que voltou por um anúncio novo no meio do
+    // portão. A que o agente ou a equipe já atendeu é da versão anterior, criada durante o deploy.
+    const decidir = c.etapaPortao === 'pendente';
+    if (decidir && (perguntaAFazer(c) === null || (await jaAtendida(tx, c.id)))) {
       await tx.conversas.update({ where: { id: c.id }, data: { etapaPortao: 'aberto', updatedAt: agora } });
       return null;
     }
@@ -80,10 +82,14 @@ export async function lerPortao(db: Db, turno: TurnoEmCurso, relogio: Relogio): 
     const textos = (await mensagensDoLead(tx, turn)).filter(
       (t) => lerNomePorRegra(t, oferecido) !== null || !ehMensagemVazia(t, prontas),
     );
+    const pergunta = c.perguntaPortao ?? perguntaAFazer(c) ?? '';
     const pedido: PedidoPortao = { etapa: c.etapaPortao, pergunta, nomeOferecido: oferecido, textos };
     return { pedido, porRegra: lerPorRegra(pedido) };
   });
 }
+
+const jaAtendida = async (tx: Transacao, conversaId: string) =>
+  (await tx.mensagens.count({ where: { conversaId, origem: { in: ['agente', 'humano'] } } })) > 0;
 
 function lerPorRegra({ etapa, textos, nomeOferecido }: PedidoPortao): LeituraPortao | null {
   if (textos.length === 0) return NAO_RESPONDEU;
@@ -183,7 +189,7 @@ export async function aplicarPortao(
     const gravar = async (data: Parameters<typeof tx.conversas.update>[0]['data']) => {
       await tx.conversas.update({
         where: { id: c.id },
-        data: { perguntaPortao: pedido.pergunta, respostaPortao: decisao.resposta, ...data, updatedAt: agora },
+        data: { respostaPortao: decisao.resposta, ...data, updatedAt: agora },
       });
       if (decisao.nome !== c.lead.nomePreferido) {
         await tx.leads.update({ where: { id: c.leadId }, data: { nomePreferido: decisao.nome, updatedAt: agora } });
@@ -224,7 +230,13 @@ export async function aplicarPortao(
               produto: c.produtoAtivo?.nome ?? null,
               nome: decisao.nome,
             });
-      await gravar({ etapaPortao: decisao.etapa, tentativasPortao: 0, nomeOferecidoPortao: oferecido });
+      await gravar({
+        etapaPortao: decisao.etapa,
+        tentativasPortao: 0,
+        nomeOferecidoPortao: oferecido,
+        // Só a pergunta que saiu: o agente a recebe como já feita ao lead.
+        ...(decisao.etapa === 'pergunta' ? { perguntaPortao: pedido.pergunta } : {}),
+      });
       await evento('portao_pergunta_enviada', { pergunta: decisao.etapa });
     }
     const m = await tx.mensagens.create({
