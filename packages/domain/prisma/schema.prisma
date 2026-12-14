@@ -474,25 +474,28 @@ model Eventos {
 // ---------- Canal e conversa ----------
 
 model WaAccounts {
-  id            String   @id @default(uuid(7)) @db.Uuid
-  wabaId        String
-  phoneNumberId String   @unique
-  datasetId     String?
-  createdAt     DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+  id             String   @id @default(uuid(7)) @db.Uuid
+  wabaId         String
+  phoneNumberId  String   @unique
+  datasetId      String?
+  portao         Boolean  @default(false) // A46: chave do portão para a conversa sem produto ativo
+  perguntaPortao String?
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
 
   conversas Conversas[]
   templates Templates[]
 }
 
 model Leads {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  telefone     String?  @unique
-  bsuid        String?  @unique
-  nomePerfil   String?
-  nomeCompleto String?
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  id            String   @id @default(uuid(7)) @db.Uuid
+  telefone      String?  @unique
+  bsuid         String?  @unique
+  nomePerfil    String?
+  nomeCompleto  String?
+  nomePreferido String? // A46: como o lead pediu para ser chamado; nomeCompleto é o da visita
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
 
   conversas     Conversas[]
   acessos       AcessosLead[]
@@ -519,27 +522,50 @@ model AcessosLead {
   @@index([tenantId, leadId])
 }
 
+/// Etapas do portão de triagem (A46).
+enum EtapaPortao {
+  pendente
+  pergunta
+  nome
+  aberto
+}
+
+enum MotivoAberturaPortao {
+  respondeu
+  pergunta_concreta
+  outro_pedido
+  verificador_falhou
+  equipe
+}
+
 model Conversas {
-  id                   String         @id @default(uuid(7)) @db.Uuid
-  leadId               String         @db.Uuid
-  waAccountId          String         @db.Uuid
-  status               StatusConversa @default(ativa)
-  dataUltimaEntrada    DateTime?      @db.Timestamptz(3)
-  dataOptOut           DateTime?      @db.Timestamptz(3)
-  dataPedidoOptOut     DateTime?      @db.Timestamptz(3) // B7: pedido à espera da confirmação do lead
-  atribuicaoAtivaId    String?        @unique @db.Uuid
-  produtoAtivoId       String?        @db.Uuid
-  produtoOrigemId      String?        @db.Uuid // A37: produto do anúncio pelo qual o lead chegou; a regra de indicação é a dele
+  id                   String                @id @default(uuid(7)) @db.Uuid
+  leadId               String                @db.Uuid
+  waAccountId          String                @db.Uuid
+  status               StatusConversa        @default(ativa)
+  dataUltimaEntrada    DateTime?             @db.Timestamptz(3)
+  dataOptOut           DateTime?             @db.Timestamptz(3)
+  dataPedidoOptOut     DateTime?             @db.Timestamptz(3) // B7: pedido à espera da confirmação do lead
+  atribuicaoAtivaId    String?               @unique @db.Uuid
+  produtoAtivoId       String?               @db.Uuid
+  produtoOrigemId      String?               @db.Uuid // A37: produto do anúncio pelo qual o lead chegou; a regra de indicação é a dele
   motivoParada         MotivoParada?
-  dataParada           DateTime?      @db.Timestamptz(3)
-  nudgesEnviados       Int            @default(0)
-  dataUltimoNudge      DateTime?      @db.Timestamptz(3)
-  conversaReal         Boolean        @default(false) // A45: o lead conversou de fato, no julgamento do agente, ou qualificou ou agendou (A47); sem isso não há nudge
-  dataConversaReal     DateTime?      @db.Timestamptz(3) // A47: a primeira vez em que a marca ficou verdadeira; não volta a vazio
-  turnoConversaReal    String?        @db.Uuid // turno que marcou por último: nele, o false do agente não apaga a marca
-  dataPrimeiraPassagem DateTime?      @db.Timestamptz(3) // A48: a primeira vez em que a conversa foi para a equipe
-  createdAt            DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt            DateTime       @updatedAt @db.Timestamptz(3)
+  dataParada           DateTime?             @db.Timestamptz(3)
+  nudgesEnviados       Int                   @default(0)
+  dataUltimoNudge      DateTime?             @db.Timestamptz(3)
+  conversaReal         Boolean               @default(false) // A45: o lead conversou de fato, no julgamento do agente, ou qualificou ou agendou (A47); sem isso não há nudge
+  dataConversaReal     DateTime?             @db.Timestamptz(3) // A47: a primeira vez em que a marca ficou verdadeira; não volta a vazio
+  turnoConversaReal    String?               @db.Uuid // turno que marcou por último: nele, o false do agente não apaga a marca
+  dataPrimeiraPassagem DateTime?             @db.Timestamptz(3) // A48: a primeira vez em que a conversa foi para a equipe
+  etapaPortao          EtapaPortao           @default(pendente) // A46: pendente = o primeiro turno do lead decide se passa pelo portão
+  tentativasPortao     Int                   @default(0) // vezes em que o lead não respondeu na etapa atual, até 2
+  perguntaPortao       String? // a pergunta do produto, como foi enviada
+  respostaPortao       String? // o que o lead respondeu a ela, em texto
+  nomeOferecidoPortao  String? // o nome do "posso te chamar de...?", que um "sim" confirma
+  motivoAberturaPortao MotivoAberturaPortao? // vazio = a conversa não passou pelo portão
+  dataAberturaPortao   DateTime?             @db.Timestamptz(3)
+  createdAt            DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime              @updatedAt @db.Timestamptz(3)
 
   lead            Leads               @relation(fields: [leadId], references: [id])
   waAccount       WaAccounts          @relation(fields: [waAccountId], references: [id])
@@ -646,26 +672,29 @@ model Midias {
 // ---------- Agente e filas ----------
 
 model Turns {
-  id                 String      @id @default(uuid(7)) @db.Uuid
-  conversaId         String      @db.Uuid
-  visitaId           String?     @db.Uuid
-  trigger            TriggerTurn
-  status             StatusTurn  @default(pendente)
-  runAt              DateTime    @db.Timestamptz(3)
-  primeiraMensagemEm DateTime?   @db.Timestamptz(3)
-  startedAt          DateTime?   @db.Timestamptz(3)
-  lockedBy           String?
-  lockedUntil        DateTime?   @db.Timestamptz(3)
-  attempts           Int         @default(0)
-  lastError          String?
-  tokensEntrada      Int?
-  tokensSaida        Int?
-  tokensCacheLido    Int?
-  tokensCacheGravado Int?
-  promptVersion      String?
-  modelo             String?
-  createdAt          DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime    @updatedAt @db.Timestamptz(3)
+  id                  String      @id @default(uuid(7)) @db.Uuid
+  conversaId          String      @db.Uuid
+  visitaId            String?     @db.Uuid
+  trigger             TriggerTurn
+  status              StatusTurn  @default(pendente)
+  runAt               DateTime    @db.Timestamptz(3)
+  primeiraMensagemEm  DateTime?   @db.Timestamptz(3)
+  startedAt           DateTime?   @db.Timestamptz(3)
+  lockedBy            String?
+  lockedUntil         DateTime?   @db.Timestamptz(3)
+  attempts            Int         @default(0)
+  lastError           String?
+  tokensEntrada       Int?
+  tokensSaida         Int?
+  tokensCacheLido     Int?
+  tokensCacheGravado  Int?
+  promptVersion       String?
+  modelo              String?
+  tokensPortaoEntrada Int? // A46: verificador do portão, outro modelo e outro preço
+  tokensPortaoSaida   Int?
+  modeloPortao        String?
+  createdAt           DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime    @updatedAt @db.Timestamptz(3)
 
   conversa  Conversas   @relation(fields: [conversaId], references: [id])
   visita    Visitas?    @relation(fields: [visitaId], references: [id])
@@ -784,6 +813,9 @@ model Produtos {
   formatosAtendimento   FormatoAtendimento[]
   criteriosQualificacao Json? // A19: campos obrigatórios e condicionais da qualificação
   faixasRenda           Json? // A19: [{ codigo, rotuloCliente, deSm, ateSm }]
+  portao                Boolean              @default(false) // A46: chave do portão de triagem; só liga com a pergunta. Não vem do arquivo do catálogo
+  perguntaPortao        String?
+  mensagensProntas      String[] // A46: reserva, para o anúncio que a Meta devolve sem a mensagem pronta
   createdBy             String?              @db.Uuid
   updatedBy             String?              @db.Uuid
   createdAt             DateTime             @default(now()) @db.Timestamptz(3)
@@ -954,6 +986,7 @@ model AnunciosMeta {
   gancho            String?
   textoAnuncio      String?
   cta               String?
+  mensagemPronta    String? // A46: o texto que o anúncio deixa pronto para o lead enviar; acompanha a Meta
   createdAt         DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
 

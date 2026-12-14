@@ -105,8 +105,57 @@ test('a Triagem é paginada, com o total, e página fora do intervalo vira a mai
   }
 });
 
+test('cada conversa da Triagem tem um estado, e o filtro e a contagem saem do banco (A46)', async () => {
+  const casos = [
+    ['pendente', 0, 'chegou'],
+    ['pergunta', 0, 'aguardando_resposta'],
+    ['pergunta', 1, 'aguardando_resposta'],
+    ['nome', 1, 'aguardando_nome'],
+    ['pergunta', 2, 'parou'],
+    ['nome', 2, 'parou'],
+    ['aberto', 0, 'sem_conversa'],
+  ] as const;
+  for (const [i, [etapa, tentativas]] of casos.entries()) {
+    const c = await conversa(`Lead ${i}`, i);
+    await pool.query(`UPDATE "Conversas" SET "etapaPortao" = $2, "tentativasPortao" = $3 WHERE id = $1`, [
+      c.conversaId,
+      etapa,
+      tentativas,
+    ]);
+  }
+  const todas = await listarTriagem(db, ctx, relogio);
+  assert.deepEqual(
+    todas.conversas.map((c) => c.triagem).reverse(),
+    casos.map((c) => c[2]),
+  );
+  const contagem = { chegou: 1, aguardando_resposta: 2, aguardando_nome: 1, parou: 2, sem_conversa: 1 };
+  assert.deepEqual(todas.contagem, contagem);
+  for (const [estado, quantas] of Object.entries(contagem)) {
+    const r = await listarTriagem(db, ctx, relogio, 1, estado as keyof typeof contagem);
+    assert.deepEqual([r.total, r.conversas.length], [quantas, quantas], estado);
+    assert.ok(r.conversas.every((c) => c.triagem === estado));
+    assert.deepEqual(r.contagem, contagem, 'a contagem é de todos os estados, com qualquer filtro');
+  }
+});
+
+test('o nome na lista é o completo, depois o preferido e depois o do perfil (A46)', async () => {
+  const c = await conversa('🏠 Loja');
+  const nomeNaLista = async () => (await naTriagem())[0];
+  assert.equal(await nomeNaLista(), '🏠 Loja');
+  await pool.query(`UPDATE "Leads" SET "nomePreferido" = 'Ju' WHERE id = $1`, [c.leadId]);
+  assert.equal(await nomeNaLista(), 'Ju');
+  await pool.query(`UPDATE "Leads" SET "nomeCompleto" = 'Juliana Alves' WHERE id = $1`, [c.leadId]);
+  assert.equal(await nomeNaLista(), 'Juliana Alves');
+});
+
 test('sem nenhuma conversa, a Triagem tem uma página vazia', async () => {
-  assert.deepEqual(await listarTriagem(db, ctx, relogio), { conversas: [], pagina: 1, paginas: 1, total: 0 });
+  assert.deepEqual(await listarTriagem(db, ctx, relogio), {
+    conversas: [],
+    pagina: 1,
+    paginas: 1,
+    total: 0,
+    contagem: { chegou: 0, aguardando_resposta: 0, aguardando_nome: 0, parou: 0, sem_conversa: 0 },
+  });
 });
 
 test('a Triagem segue o acesso do tenant, como a lista de Conversas', async () => {

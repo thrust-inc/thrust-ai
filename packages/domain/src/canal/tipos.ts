@@ -136,4 +136,6 @@ export type AnuncioDaMeta = {
   /** Texto principal do criativo. */
   texto: string | null;
   cta: string | null;
+  /** A mensagem que o WhatsApp deixa pronta para o lead enviar (A46). */
+  mensagemPronta: string | null;
 };

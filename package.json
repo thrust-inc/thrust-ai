@@ -24,6 +24,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "evals": "npm run evals -w @thrust/evals --",
+    "evals:portao": "npm run portao -w @thrust/evals --",
     "evals:relatorio": "npm run relatorio -w @thrust/evals --"
   },
   "devDependencies": {

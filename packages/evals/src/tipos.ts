@@ -75,6 +75,8 @@ export type Caso = {
    * qualificação com ou sem marcação, sinais guardados, visita, histórico longo).
    */
   antes?: TurnoRoteiro[];
+  /** O lead passa antes pelo portão de triagem (A46), com o verificador de verdade. Sem o campo, desligado. */
+  portao?: boolean;
   /** Código da persona que o anúncio de origem mirava. Sem ele, o anúncio não tem persona. */
   persona?: string;
   /**
@@ -82,6 +84,11 @@ export type Caso = {
    * instrução contradiz a política do produto. Vale também para os produtos de `tambem`.
    */
   ajustarCarga?: (carga: CargaProduto, produto: string) => void;
+  /**
+   * O que precisa ter acontecido antes de o agente entrar, para os critérios fazerem sentido. Se falha,
+   * só ela é reprovada: o problema não é do agente, e ele não é avaliado nesta conversa.
+   */
+  premissa?: Regra;
   /** Verificações em código da suíte do caso. */
   regras: Regra[];
   /**

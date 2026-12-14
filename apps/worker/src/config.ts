@@ -35,6 +35,9 @@ export function lerConfig(env: NodeJS.ProcessEnv) {
     openai: {
       apiKey,
       modelo,
+      // O que lê as respostas do portão de triagem (A46). Precisa responder bem antes do prazo de 8 s: o
+      // gpt-6-luna acertava igual, mas passava do prazo em parte das chamadas.
+      modeloPortao: env.OPENAI_MODEL_PORTAO || 'gpt-6.1-terra',
       modeloVisao: env.OPENAI_MODEL_VISAO || 'gpt-6-luna',
       modeloTranscricao: env.OPENAI_MODEL_TRANSCRICAO || 'gpt-transcribe',
     },

@@ -169,6 +169,27 @@ test('o indicador de digitação não sai quando o Controle pula o turno (A3)', 
   assert.equal((await mensagens('entrada')).length, 1, 'a mensagem fica gravada para o CHAT');
 });
 
+test('no portão de triagem, o "digitando" só sai quando o lead vai receber alguma coisa (A46)', async () => {
+  const w = montar('A', respondeOi());
+  await db
+    .cliente(CTX_SISTEMA)
+    .waAccounts.updateMany({ data: { portao: true, perguntaPortao: 'Você procura para morar ou para investir?' } });
+  const recebidas = [];
+  for (let i = 0; i < 3; i++) {
+    await leadEscreve('oi');
+    await drenar(db, w.tasks, relogio);
+    relogio.avancar(5000);
+    await drenar(db, w.tasks, relogio);
+    recebidas.push([w.enviarTexto.mock.callCount(), w.digitando.mock.callCount()]);
+  }
+  // A pergunta, a reformulação e o silêncio.
+  assert.deepEqual(recebidas, [
+    [1, 1],
+    [2, 2],
+    [2, 2],
+  ]);
+});
+
 test('o abortSignal do desligamento devolve o Turn para pendente', async () => {
   const controle = new AbortController();
   let chamou!: () => void;

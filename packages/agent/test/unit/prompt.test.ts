@@ -55,6 +55,13 @@ test('qualquer mudança no texto muda a versão', () => {
   assert.notEqual(a, b);
 });
 
+test('o núcleo diz o que fazer com a triagem do contexto (A46)', () => {
+  const abertura = /# Abertura\n([\s\S]*?)\n# /.exec(INSTRUCOES)?.[1] ?? '';
+  for (const termo of ['triagem', 'nomePreferido', 'resposta', '[aviso automático]']) {
+    assert.ok(abertura.includes(termo), termo);
+  }
+});
+
 test('o prompt do núcleo não contém o nome de nenhum produto, persona ou código de categoria do catálogo', () => {
   assert.ok(proibidos.length > 20);
   const citados = [...new Set(proibidos)].filter((t) => cita(INSTRUCOES, t));

@@ -18,6 +18,7 @@
   "produto": {
     "codigo": "joy_lapa",
     "codigoAnuncio": "JOY LAPA",
+    "perguntaPortao": "Hoje você mora de aluguel, com a família ou já tem imóvel próprio?",
     "nome": "Joy Lapa",
     "status": "ativo",
     "indicacao": "nenhum",

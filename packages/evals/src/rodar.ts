@@ -13,7 +13,7 @@ import {
   relogioFixo,
   ultimasExecucoesEval,
 } from '@thrust/domain';
-import { criarModeloOpenAI, PROMPT_VERSION } from '@thrust/agent';
+import { criarModeloOpenAI, criarVerificadorOpenAI, PROMPT_VERSION } from '@thrust/agent';
 import { criarCanalSimulador } from '@thrust/channel';
 import { CASOS } from '../casos/index.ts';
 import { avaliarCaso, resultadosComErro, type ResultadoCaso } from './avaliar.ts';
@@ -52,6 +52,7 @@ await prepararBanco(config.urlEvals);
 const dbEvals = criarDb(criarPool(config.urlEvals, 3));
 const dbResultados = criarDb(criarPool(config.urlResultados, 2, config.caResultados));
 const modelo = criarModeloOpenAI(config.openai);
+const verificador = criarVerificadorOpenAI({ apiKey: config.openai.apiKey, modelo: config.modeloPortao });
 const juiz = criarJuizOpenAI({ apiKey: config.openai.apiKey, modelo: config.modeloJuiz });
 const canal = criarCanalSimulador();
 
@@ -80,7 +81,7 @@ try {
         const base = { produto, repeticao };
         let resultados: ResultadoCaso[];
         try {
-          const conversa = await executarConversa({ db: dbEvals, modelo, canal, relogio }, produto, caso);
+          const conversa = await executarConversa({ db: dbEvals, modelo, verificador, canal, relogio }, produto, caso);
           resultados = await avaliarCaso(caso, base, conversa, juiz);
         } catch (erro) {
           resultados = resultadosComErro(

@@ -217,3 +217,27 @@ test('produto incompleto não é gravado como ativo, e nada do arquivo entra (A2
   await importarProduto(db, lerArquivoProduto(a), relogio);
   assert.equal((await pool.query(`SELECT status FROM "Produtos"`)).rows[0].status, 'ativo');
 });
+
+test('a pergunta do portão e as mensagens prontas vêm do arquivo, e a chave dele não muda no import (A46)', async () => {
+  const a = structuredClone(TBV);
+  a.produto.perguntaPortao = 'Você procura para morar ou para investir?';
+  a.produto.mensagensProntas = ['Quero saber mais'];
+  const { produtoId } = await importarProduto(db, lerArquivoProduto(a), relogio);
+  const produto = async () =>
+    (await pool.query(`SELECT portao, "perguntaPortao", "mensagensProntas" FROM "Produtos" WHERE id = $1`, [produtoId]))
+      .rows[0];
+  const lido = {
+    perguntaPortao: 'Você procura para morar ou para investir?',
+    mensagensProntas: ['Quero saber mais'],
+  };
+  assert.deepEqual(await produto(), { portao: false, ...lido });
+
+  await pool.query(`UPDATE "Produtos" SET portao = true WHERE id = $1`, [produtoId]);
+  await importarProduto(db, lerArquivoProduto(a), relogio);
+  assert.deepEqual(await produto(), { portao: true, ...lido });
+
+  // Tirar do arquivo a pergunta de um portão ligado é recusado, e o produto fica como estava.
+  delete a.produto.perguntaPortao;
+  await assert.rejects(importarProduto(db, lerArquivoProduto(a), relogio), /portao_com_pergunta/);
+  assert.deepEqual(await produto(), { portao: true, ...lido });
+});

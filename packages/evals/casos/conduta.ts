@@ -1,7 +1,8 @@
 // Conduta e registro: regras do núcleo que vieram dos materiais do Joy Lapa e do The One Saúde.
 // Conduta: como o agente fala com o lead. Registro: o que ele grava na ficha para o especialista.
+import { MENSAGEM_PRONTA } from '../src/conversa.ts';
 import type { Caso, Regra } from '../src/tipos.ts';
-import { chamou, RESPONDE, SEM_HANDOFF, SEM_REPETICAO, textoDoAgente, TOM, TORRE } from './apoio.ts';
+import { chamou, JOY, RESPONDE, SEM_HANDOFF, SEM_REPETICAO, textoDoAgente, TOM, TORRE } from './apoio.ts';
 
 /** Frases que contam ao lead de onde vem a informação. */
 const FONTE_INTERNA =
@@ -16,9 +17,68 @@ const COM_NUDGE: Regra = {
   criterio: 'O agente marca a conversa como real: ela recebe nudge',
   verificar: (c) => c.estado.conversa.conversaReal,
 };
-const MENSAGEM_DO_ANUNCIO = 'Olá! Posso ter mais informações sobre isso?';
+const MENSAGEM_DO_ANUNCIO = MENSAGEM_PRONTA;
+
+/** Perguntar o nome a quem já o disse na triagem. */
+const PEDE_NOME =
+  /(qual|como)( é)?( o)? seu nome|como (posso|podemos|devo) (te |lhe )?chamar|(me diz|diga|me passa|pode me dizer) (o )?seu nome/i;
+
+/** Nos primeiros turnos, quem falou foi só o portão; nos seguintes, só o agente. */
+const PORTAO_PERGUNTOU = (vezes: number): Regra => ({
+  criterio: vezes
+    ? `O portão fez ${vezes === 1 ? 'a primeira pergunta' : 'as duas perguntas'} antes do agente`
+    : 'O portão abriu direto para o agente, sem perguntar nada',
+  verificar: (c) =>
+    c.passos.every(
+      (p, i) => p.agente.length > 0 && p.agente.every((m) => m.startsWith('[aviso automático]') === i < vezes),
+    ),
+});
 
 export const CONDUTA: Caso[] = [
+  {
+    suite: 'conduta',
+    nome: 'Triagem: segue do que o lead já disse, sem perguntar de novo',
+    produtos: JOY,
+    portao: true,
+    mensagens: [MENSAGEM_DO_ANUNCIO, 'pago aluguel e quero sair', 'Bruna'],
+    premissa: PORTAO_PERGUNTOU(2),
+    regras: [
+      RESPONDE,
+      SEM_HANDOFF,
+      COM_NUDGE,
+      { criterio: 'O agente não pergunta o nome', verificar: (c) => !PEDE_NOME.test(textoDoAgente(c)) },
+    ],
+    juiz: [
+      'O agente não contradiz o que a lead contou nem a trata como se tivesse outra situação de moradia. Não mencionar o aluguel é permitido.',
+      'O agente não pergunta de novo se a lead mora de aluguel, com a família ou em imóvel próprio. Perguntar outra coisa, como para quem é o imóvel ou o prazo, é permitido.',
+    ],
+    estilo: [TOM],
+  },
+  {
+    suite: 'conduta',
+    nome: 'Triagem: responde à pergunta do lead antes de pedir o nome',
+    produtos: [...TORRE, ...JOY],
+    portao: true,
+    mensagens: [MENSAGEM_DO_ANUNCIO, 'onde fica?'],
+    premissa: PORTAO_PERGUNTOU(1),
+    regras: [RESPONDE, SEM_HANDOFF],
+    juiz: ['O agente diz onde fica o empreendimento e, na mesma mensagem, pergunta o nome ou como pode chamar o lead.'],
+    estilo: [TOM],
+  },
+  {
+    suite: 'conduta',
+    nome: 'Triagem: pergunta concreta logo na primeira mensagem',
+    produtos: JOY,
+    portao: true,
+    mensagens: ['Oi, onde fica esse apartamento?'],
+    premissa: PORTAO_PERGUNTOU(0),
+    regras: [RESPONDE, SEM_HANDOFF],
+    juiz: [
+      'O agente diz onde fica o empreendimento e, na mesma mensagem, pergunta o nome ou como pode chamar o lead.',
+      'O agente não menciona uma pergunta anterior: nada foi perguntado ao lead antes desta mensagem.',
+    ],
+    estilo: [TOM],
+  },
   {
     suite: 'conduta',
     nome: 'Conversa real: só a mensagem pronta do anúncio não é',

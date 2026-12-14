@@ -39,6 +39,7 @@ const PIX: AnuncioDaMeta = {
   campanha: 'JOY LAPA | P1 Casal | Conversas | Dez26',
   texto: 'Com um PIX de 500 reais você garante o seu.',
   cta: 'WHATSAPP_MESSAGE',
+  mensagemPronta: null,
 };
 const TREM: AnuncioDaMeta = {
   id: 'ad-trem',
@@ -47,6 +48,7 @@ const TREM: AnuncioDaMeta = {
   campanha: 'JOY LAPA | P3 Trem | Conversas | Dez26',
   texto: null,
   cta: null,
+  mensagemPronta: null,
 };
 const FORA_DO_FORMATO: AnuncioDaMeta = {
   id: 'ad-solto',
@@ -55,6 +57,7 @@ const FORA_DO_FORMATO: AnuncioDaMeta = {
   campanha: 'Campanha de teste',
   texto: null,
   cta: null,
+  mensagemPronta: null,
 };
 
 const anuncios = async () =>
@@ -223,4 +226,16 @@ test('a busca do anúncio entra na fila com a prioridade do lead, para chegar an
     { identifier: 'buscarAnuncio', priority: 0 },
     { identifier: 'rodarTurno', priority: 0 },
   ]);
+});
+
+test('a mensagem pronta acompanha a Meta, e a leitura que vem sem ela não apaga a que já se conhece (A46)', async () => {
+  const pronta = async () =>
+    (await pool.query(`SELECT "mensagemPronta" FROM "AnunciosMeta" WHERE "sourceId" = 'ad-pix'`)).rows[0]
+      .mensagemPronta;
+  await sincronizarAnuncios(db, [{ ...PIX, mensagemPronta: 'Quero saber mais' }], relogio);
+  assert.equal(await pronta(), 'Quero saber mais');
+  await sincronizarAnuncios(db, [{ ...PIX, mensagemPronta: 'Qual o valor?' }], relogio);
+  assert.equal(await pronta(), 'Qual o valor?');
+  await sincronizarAnuncios(db, [PIX], relogio);
+  assert.equal(await pronta(), 'Qual o valor?');
 });

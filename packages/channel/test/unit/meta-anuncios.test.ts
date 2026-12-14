@@ -38,17 +38,122 @@ test('lista os anúncios da conta com o nome do conjunto e da campanha e o texto
       campanha: PIX.campaign.name,
       texto: PIX.creative.body,
       cta: 'WHATSAPP_MESSAGE',
+      mensagemPronta: null,
     },
-    { id: '112', nome: 'Anúncio 1', conjunto: null, campanha: null, texto: null, cta: null },
+    {
+      id: '112',
+      nome: 'Anúncio 1',
+      conjunto: null,
+      campanha: null,
+      texto: null,
+      cta: null,
+      mensagemPronta: null,
+    },
   ]);
   const [{ url, init }] = chamadas as [{ url: string; init: RequestInit }];
   assert.match(url, /^https:\/\/graph\.facebook\.com\/v[\d.]+\/act_999\/ads\?/);
   assert.match(
     decodeURIComponent(url),
-    /fields=id,name,adset\{name\},campaign\{name\},creative\{body,call_to_action_type\}/,
+    /fields=id,name,adset\{name\},campaign\{name\},creative\{body,call_to_action_type,object_story_spec,asset_feed_spec\}/,
   );
   assert.equal(new Headers(init.headers).get('authorization'), 'Bearer token-de-teste');
   assert.ok(!url.includes('token-de-teste'), 'o token não vai na URL');
+});
+
+/** A configuração da conversa do anúncio, como a documentação da Meta a mostra. */
+const BOAS_VINDAS = {
+  type: 'VISUAL_EDITOR',
+  version: 2,
+  landing_screen_type: 'welcome_message',
+  media_type: 'text',
+  text_format: {
+    customer_action_type: 'autofill_message',
+    message: {
+      autofill_message: { content: ' Olá! Posso ter mais informações sobre isso? ' },
+      text: 'Oi! Como podemos ajudar?',
+    },
+  },
+};
+const PRONTA = 'Olá! Posso ter mais informações sobre isso?';
+
+test('a mensagem pronta vem de page_welcome_message, onde ele estiver no criativo (A46)', async () => {
+  const onde: [string, unknown][] = [
+    ['na raiz da especificação', { object_story_spec: { page_welcome_message: BOAS_VINDAS } }],
+    ['no anúncio de imagem', { object_story_spec: { link_data: { page_welcome_message: BOAS_VINDAS } } }],
+    [
+      'no de vídeo, como texto JSON',
+      { object_story_spec: { video_data: { page_welcome_message: JSON.stringify(BOAS_VINDAS) } } },
+    ],
+    ['nas variações do criativo', { asset_feed_spec: { additional_data: { page_welcome_message: BOAS_VINDAS } } }],
+  ];
+  for (const [nome, creative] of onde) {
+    const { promessa } = buscar(() => json({ id: '111', creative }));
+    assert.equal((await promessa)?.mensagemPronta, PRONTA, nome);
+  }
+});
+
+test('sem a mensagem pronta, ou num formato que não se conhece, o anúncio é lido sem ela', async () => {
+  for (const valor of [
+    undefined,
+    null,
+    'Oi! Como podemos ajudar?',
+    '{quebrado',
+    { text_format: { customer_action_type: 'ice_breakers', message: { text: 'Oi!', ice_breakers: [] } } },
+    { text_format: { message: { autofill_message: { content: '  ' } } } },
+    { text_format: { message: { autofill_message: { content: 3 } } } },
+  ]) {
+    const { promessa } = buscar(() =>
+      json({ ...PIX, creative: { object_story_spec: { page_welcome_message: valor } } }),
+    );
+    const lido = await promessa;
+    assert.equal(lido?.mensagemPronta, null, JSON.stringify(valor));
+    assert.equal(lido?.nome, PIX.name);
+  }
+});
+
+/**
+ * Resposta real da Graph API v27.0, sem os identificadores da conta: anúncio de vídeo que abre um
+ * formulário do WhatsApp (Flow). page_welcome_message vem como texto JSON, e traz também os formatos
+ * que não estão em uso.
+ */
+const ANUNCIO_COM_FORMULARIO = {
+  id: '111',
+  name: 'Quanto você acha_V1',
+  creative: {
+    id: '41',
+    object_story_spec: {
+      page_id: '51',
+      video_data: {
+        title: 'Seu primeiro apê na Lapa, no seu nome',
+        message: 'Apês compactos pensados para quem vai morar sozinho',
+        call_to_action: { type: 'WHATSAPP_MESSAGE', value: { app_destination: 'WHATSAPP' } },
+        page_welcome_message: JSON.stringify({
+          type: 'VISUAL_EDITOR',
+          version: 2,
+          landing_screen_type: 'ctwa_flows',
+          media_type: 'text',
+          text_format: {
+            customer_action_type: 'whatsapp_flow',
+            message: {
+              text: 'Olá! Preencha o formulário abaixo para se cadastrar.',
+              automated_greeting_message_cta: { wa_flow: { cta: 'Participar agora' }, type: 'flow' },
+            },
+          },
+          image_format: {
+            customer_action_type: 'quick_replies',
+            message: { quick_replies: { 0: { title: 'Gostaria de saber mais', content_type: 'text' } } },
+          },
+          user_edit: false,
+        }),
+      },
+    },
+  },
+};
+
+test('anúncio que abre formulário não tem mensagem pronta, e é lido normalmente (resposta real da Meta)', async () => {
+  const lido = await buscar(() => json(ANUNCIO_COM_FORMULARIO)).promessa;
+  assert.equal(lido?.nome, 'Quanto você acha_V1');
+  assert.equal(lido?.mensagemPronta, null);
 });
 
 test('o id da conta vale com ou sem o prefixo act_', async () => {

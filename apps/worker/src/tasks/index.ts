@@ -25,7 +25,7 @@ import {
   type TemplateDaMeta,
   type TurnoEmCurso,
 } from '@thrust/domain';
-import { rodarAgente, type Modelo, type ServicosDeEntrada } from '@thrust/agent';
+import { rodarAgente, type Modelo, type ServicosDeEntrada, type Verificador } from '@thrust/agent';
 import type { Canal } from '@thrust/channel';
 
 export type Dependencias = {
@@ -37,6 +37,8 @@ export type Dependencias = {
   urlDaMidia?: (storageKey: string) => Promise<string>;
   /** Leitura de mídia e Moderation, antes do agente. */
   entrada?: ServicosDeEntrada;
+  /** Lê as respostas do lead no portão de triagem (A46). */
+  verificador?: Verificador;
   /** Envio dos convites do painel. */
   email?: EmailSaida;
   /** Endereço do painel, para o link do convite. */
@@ -168,7 +170,7 @@ function avisarSemVinculo(helpers: JobHelpers, a: AnuncioSemVinculo): void {
 }
 
 async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobHelpers): Promise<void> {
-  const { db, relogio, canal, modelo, entrada } = deps;
+  const { db, relogio, canal, modelo, entrada, verificador } = deps;
   const desligando = helpers.abortSignal;
   if (desligando?.aborted) return devolverTurno(db, turno, relogio);
 
@@ -186,12 +188,21 @@ async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobH
   const digitar = () => {
     if (alvo) canal.digitando(alvo).catch((e) => helpers.logger.warn(`indicador de digitação: ${String(e)}`));
   };
-  digitar();
-  const digitando = setInterval(digitar, RENOVAR_DIGITANDO_MS);
+  let digitando: NodeJS.Timeout | undefined;
+  const aoAtender = () => {
+    if (digitando) return;
+    digitar();
+    digitando = setInterval(digitar, RENOVAR_DIGITANDO_MS);
+  };
+  // No portão de triagem, o turno pode terminar em silêncio: o indicador espera a decisão (A46).
+  if (!decisao.noPortao) aoAtender();
 
   try {
     const avisar = (aviso: string) => helpers.logger.warn(aviso);
-    const fim = await rodarAgente({ db, modelo, relogio, entrada, avisar }, turno, { signal: cancelar.signal });
+    const fim = await rodarAgente({ db, modelo, relogio, entrada, verificador, avisar }, turno, {
+      signal: cancelar.signal,
+      aoAtender,
+    });
     if (fim.status === 'perdido') helpers.logger.warn(`turno ${turno.turnId} perdido para outro worker`);
   } catch (erro) {
     if (desligando?.aborted) {

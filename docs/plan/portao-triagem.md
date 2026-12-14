@@ -154,7 +154,7 @@ A regra roda em cada mensagem do turno. Com "oi" e "quanto é a entrada?" no mes
 
 **A mensagem pronta vem do próprio anúncio.** O growth define esse texto no modelo de conversa do anúncio. Hoje é "Olá! Posso ter mais informações sobre isso?", e o lead pode alterá-lo antes de enviar. A sincronização (A41) passa a ler o texto e a gravá-lo em `AnunciosMeta.mensagemPronta`. Esse campo acompanha a Meta a cada leitura, e não só quando está em branco, porque o growth pode trocar o modelo. A comparação ignora caixa, acento e pontuação.
 
-A Meta devolve a configuração da conversa no campo `page_welcome_message`, o que já foi testado. O cadastro por produto fica como reserva, para o anúncio que vier sem o texto.
+A Meta devolve a configuração da conversa no campo `page_welcome_message`, o que já foi testado. O cadastro por produto fica como reserva, para o anúncio que vier sem o texto. Nem todo anúncio tem mensagem pronta: o testado abre um formulário do WhatsApp (`whatsapp_flow`), e nele o campo fica vazio.
 
 O portão não depende dessa leitura para funcionar. Sem ela, ou quando o lead altera o texto, a mensagem vai ao verificador, e o interesse genérico recebe a pergunta do produto do mesmo jeito. A leitura economiza essa chamada e cobre a mensagem pronta em forma de pergunta concreta ("Qual o valor?"), que sem ela abriria o portão.
 
@@ -190,7 +190,7 @@ O resultado é gravado pelo DOMAIN numa transação só, com o dono do turno con
 
 As mensagens do portão saem com origem `sistema`, dentro da janela, sem template. Os textos entram em `docs/textos-fixos.md`, no tom padrão do núcleo: cordial, direto, sem emoji.
 
-**Pergunta 1, a do produto.** A conversa com produto ativo recebe `Produtos.perguntaPortao`. A conversa sem produto recebe `WaAccounts.perguntaPortao`, a pergunta geral do número. As duas ficam no banco, e o portão só pode ser ligado com a pergunta preenchida. O texto enviado fica em `Conversas.perguntaPortao`, porque o verificador e o agente precisam saber o que foi perguntado. Depois de dois-pontos, a pergunta começa com minúscula.
+**Pergunta 1, a do produto.** A conversa com produto ativo recebe `Produtos.perguntaPortao`. A conversa sem produto recebe `WaAccounts.perguntaPortao`, a pergunta geral do número. As duas ficam no banco, e o portão só pode ser ligado com a pergunta preenchida. O texto enviado fica em `Conversas.perguntaPortao`, vazio se o portão abriu antes de perguntar, porque o verificador e o agente precisam saber o que foi perguntado. Depois de dois-pontos, a pergunta começa com minúscula.
 
 > Oi! Aqui é o atendimento do {{produto}}. Para eu te ajudar do jeito certo, me conta: {{pergunta}}
 
@@ -230,18 +230,18 @@ A resposta não grava `DadosLead`. Ela vai para o agente como texto, com a pergu
 
 ### Como o nome é lido
 
-Só dois casos são decididos por regra, e a mensagem inteira precisa casar:
+Só dois casos são decididos por regra, e a mensagem inteira precisa casar. Com mais de uma palavra, o X precisa vir com as iniciais maiúsculas: é o que separa "Maria Clara" de "Ju por favor", que vai ao verificador.
 
 - **Confirmação curta** ("sim", "pode", "pode ser", "claro", "isso", "ok", "👍"), quando um nome foi oferecido: vale o nome oferecido.
 - **"Me chama de X" ou "meu nome é X"**, com X de 1 a 3 palavras só com letras: vale X.
 
 O resto vai ao verificador, inclusive a palavra solta. Uma regra do tipo "uma ou duas palavras são o nome" faria o agente chamar de Valor quem escreveu "valor", e "sou de Osasco" viraria nome com o padrão "sou X". Nenhuma lista de exclusão cobre todos os casos.
 
-O nome que o verificador devolve só vale se tem de 1 a 3 palavras, só letras, e se aparece no que o lead escreveu ou é o nome oferecido. Fora disso, conta como não respondeu. Essa conferência também impede que um texto qualquer do lead volte para ele como nome.
+O nome que o verificador devolve só vale se tem de 1 a 3 palavras, só letras, e se aparece no que o lead escreveu ou é o nome oferecido. Fora disso, conta como não respondeu. Essa conferência também impede que um texto qualquer do lead volte para ele como nome. Na etapa do nome, um nome que venha junto de `nao_respondeu` é leitura contraditória e não vale.
 
 ### O verificador
 
-É uma chamada curta a um modelo pequeno (`OPENAI_MODEL_PORTAO`), com um prompt de poucas linhas, sem catálogo nem histórico. A resposta à pergunta do produto sempre passa por ele, exceto a mensagem vazia.
+É uma chamada curta, com modelo próprio (`OPENAI_MODEL_PORTAO`, padrão `gpt-6.1-terra`), com um prompt de poucas linhas, sem catálogo nem histórico. A resposta à pergunta do produto sempre passa por ele, exceto a mensagem vazia.
 
 Recebe a etapa, a pergunta enviada, o nome oferecido e as mensagens do lead. Devolve JSON com schema:
 
@@ -272,6 +272,15 @@ Para o primeiro caso, o verificador devolve também `respondeuTambem`, verdadeir
 
 **Falha.** O verificador tem prazo de 8 s, sem nova tentativa, porque o turno inteiro tem 55 s e o agente ainda pode rodar nele. Se falhar ou passar do prazo, o portão abre sem a marca e grava `portao_verificador_falhou`. O erro vai a favor do lead e não vira evento na Meta.
 
+**Modelo, pelas evals de 14/12/2026.** Os dois acertaram as 148 leituras (74 casos, duas vezes cada), com a instrução ajustada a partir destes mesmos casos: o número diz que eles estão cobertos, e não o acerto que se verá em produção. A diferença é a demora, e a chamada que passa do prazo abre o portão:
+
+| Modelo | Mediana | Maior | Acima de 8 s |
+| --- | --- | --- | --- |
+| `gpt-6-luna` | 7,1 s | 42,7 s | 30 de 148 |
+| `gpt-6.1-terra`, o do agente | 1,8 s | 4,4 s | 0 de 148 |
+
+A demora do `gpt-6-luna` variou muito ao longo do dia, por isso o verificador ficou com o `gpt-6.1-terra`: o `gpt-6-luna` respondeu em cerca de 1 s numa medição curta e em cerca de 7 s em outra, com uma chamada a cada 10 s. O verificador roda sem raciocínio, que só aumentava a demora. O modelo fica em `OPENAI_MODEL_PORTAO`.
+
 ### O que o agente recebe
 
 O contexto do turno ganha o bloco `triagem`, com o nome preferido, a pergunta do produto, a resposta e o motivo da abertura. O que o lead não respondeu vai vazio.
@@ -279,7 +288,7 @@ O contexto do turno ganha o bloco `triagem`, com o nome preferido, a pergunta do
 O núcleo passa a dizer:
 
 - O que está preenchido em `triagem` já foi respondido: não perguntar de novo.
-- Na primeira resposta, usar o nome e retomar o que o lead contou.
+- Na primeira resposta, usar o nome e conduzir a partir do que o lead contou, sem repetir a frase dele.
 - Se o lead abriu com uma pergunta, responder primeiro e pedir o nome na mesma mensagem, se ele faltar.
 - As perguntas do portão aparecem no histórico como `[aviso automático]` e fazem parte do atendimento.
 
@@ -307,11 +316,18 @@ A aba passa a mostrar o estado e a filtrar por ele. Os estados saem só das colu
 | Parou | Etapa `pergunta` ou `nome`, com 2 tentativas |
 | Sem conversa | Etapa `aberto`, e o agente não marcou como real |
 
-**Indicadores do dia.** Entram "na triagem hoje" e "passaram pelo portão hoje". A primeira resposta e a taxa de resposta deixam de contar mensagens de origem `sistema` e as conversas ainda no portão. Na conversa que passou pelo portão, o tempo conta da mensagem que o abriu. Sem isso, a pergunta automática derrubaria o tempo de resposta sem ninguém ter atendido melhor.
+**Indicadores do dia.** Entram "na triagem hoje" e "passaram pelo portão hoje", que não conta a liberação da equipe nem a falha do verificador. A primeira resposta e a taxa de resposta deixam de contar mensagens de origem `sistema` e as conversas ainda no portão. Na conversa que passou pelo portão, o tempo conta da mensagem que o abriu. Sem isso, a pergunta automática derrubaria o tempo de resposta sem ninguém ter atendido melhor.
 
 ### Chaves
 
-`Produtos.portao` e `WaAccounts.portao` começam desligadas e são ligadas no banco, uma a uma. A do produto não entra no arquivo do catálogo, para a importação não a mudar. `Produtos.perguntaPortao` entra no arquivo e não é exigida para o produto ser completo, só para ligar o portão.
+Para ligar:
+
+```sql
+UPDATE "Produtos" SET portao = true WHERE codigo = 'joy_lapa';
+UPDATE "WaAccounts" SET portao = true, "perguntaPortao" = 'Você está procurando um imóvel para morar ou para investir?' WHERE "phoneNumberId" = '<número>';
+```
+
+O banco recusa a chave ligada sem a pergunta. `Produtos.portao` e `WaAccounts.portao` começam desligadas e são ligadas no banco, uma a uma. A do produto não entra no arquivo do catálogo, para a importação não a mudar. `Produtos.perguntaPortao` entra no arquivo e não é exigida para o produto ser completo, só para ligar o portão.
 
 Antes de ligar: pergunta validada com o growth e evals do verificador revisadas.
 
@@ -341,9 +357,9 @@ Os tokens do verificador ficam em colunas próprias da `Turns`. A tabela guarda 
 **Entrega 2**
 
 - **`docs/plan/schema-fase-1.md`:**
-  - `Conversas`: `etapaPortao`, `tentativasPortao`, `nomeOferecidoPortao`, `perguntaPortao`, `respostaPortao`. A migration põe `aberto` nas conversas que já existem.
+  - `Conversas`: `etapaPortao`, `tentativasPortao`, `nomeOferecidoPortao`, `perguntaPortao`, `respostaPortao`, `motivoAberturaPortao`, `dataAberturaPortao`. A migration põe `aberto` nas conversas que já existem.
   - `Leads`: `nomePreferido`.
-  - `Produtos`: `portao`, `perguntaPortao`.
+  - `Produtos`: `portao`, `perguntaPortao`, `mensagensProntas`.
   - `WaAccounts`: `portao`, `perguntaPortao`.
   - `AnunciosMeta`: `mensagemPronta`.
   - `Turns`: `tokensPortaoEntrada`, `tokensPortaoSaida`, `modeloPortao`.
@@ -365,23 +381,24 @@ Os tokens do verificador ficam em colunas próprias da `Turns`. A tabela guarda 
 
 **Entrega 2**
 
-- [ ] Quando vale: chave do produto e chave do número, ligadas e desligadas, conversa sem anúncio, anúncio sem produto, produto que chega no meio do portão e conversa que já existia. Turno de nudge ou de visita não passa pelo portão.
-- [ ] Caminho completo, com o verificador falso: pergunta do produto sem chamar o agente, resposta gravada, pergunta do nome, nome gravado, e então marca, evento e agente no mesmo turno.
-- [ ] Mensagem vazia: cada tipo da lista, a mensagem pronta lida do anúncio e a vazia junto com uma pergunta concreta. Nenhuma vazia chama o verificador.
-- [ ] Primeira mensagem: cada linha da tabela "O que cada primeira mensagem recebe", com e sem a mensagem pronta lida do anúncio.
-- [ ] Sincronização: grava a mensagem pronta, acompanha a troca do modelo e segue sem erro quando o anúncio não a traz.
-- [ ] Nome: confirmação com e sem nome oferecido, perfil trocado antes do "sim", "me chama de X". Nome dito na primeira mensagem ou junto da resposta do produto não é perguntado. "Valor" e "onde fica" vão ao verificador. Nome que o lead não escreveu é recusado.
-- [ ] Pergunta concreta, outro pedido e falha ou atraso do verificador abrem sem a marca e sem evento na Meta.
-- [ ] Mais de uma coisa na mesma mensagem, nas duas etapas.
-- [ ] Tentativas: reformula uma vez, silencia, continua em silêncio e avança quando o lead responde. O turno em silêncio não mostra "digitando".
-- [ ] Anúncio novo no meio do portão: decide de novo com o produto atual, não repete a pergunta do nome a quem já respondeu e só repete a do produto se ele mudou.
-- [ ] Mensagem nova durante o turno: nada do que o lead disse se perde. Turno repetido depois de uma queda não repete a pergunta.
-- [ ] Opt-out, limite por conversa e mídia que não abre vêm antes do portão.
-- [ ] Equipe: assumir e devolver não volta ao portão. Liberar nos três casos (última mensagem do lead, última nossa, janela fechada), com a permissão exigida.
-- [ ] Painel: os cinco estados cobrem a Triagem, e os indicadores ignoram as mensagens do portão.
+- [x] Quando vale: chave do produto e chave do número, ligadas e desligadas, conversa sem anúncio, anúncio sem produto, produto que chega no meio do portão e conversa que já existia. Turno de nudge ou de visita não passa pelo portão.
+- [x] Caminho completo, com o verificador falso: pergunta do produto sem chamar o agente, resposta gravada, pergunta do nome, nome gravado, e então marca, evento e agente no mesmo turno.
+- [x] Mensagem vazia: cada tipo da lista, a mensagem pronta lida do anúncio e a vazia junto com uma pergunta concreta. Nenhuma vazia chama o verificador.
+- [x] Primeira mensagem: cada linha da tabela "O que cada primeira mensagem recebe", com e sem a mensagem pronta lida do anúncio.
+- [x] Sincronização: grava a mensagem pronta, acompanha a troca do modelo e segue sem erro quando o anúncio não a traz.
+- [x] Nome: confirmação com e sem nome oferecido, perfil trocado antes do "sim", "me chama de X". Nome dito na primeira mensagem ou junto da resposta do produto não é perguntado. "Valor" e "onde fica" vão ao verificador. Nome que o lead não escreveu é recusado.
+- [x] Pergunta concreta, outro pedido e falha ou atraso do verificador abrem sem a marca e sem evento na Meta.
+- [x] Mais de uma coisa na mesma mensagem, nas duas etapas.
+- [x] Tentativas: reformula uma vez, silencia, continua em silêncio e avança quando o lead responde. O turno em silêncio não mostra "digitando".
+- [x] Anúncio novo no meio do portão: decide de novo com o produto atual, não repete a pergunta do nome a quem já respondeu e só repete a do produto se ele mudou.
+- [x] Mensagem nova durante o turno: nada do que o lead disse se perde. Turno repetido depois de uma queda não repete a pergunta.
+- [x] Opt-out, limite por conversa e mídia que não abre vêm antes do portão.
+- [x] Equipe: assumir e devolver não volta ao portão. Liberar nos três casos (última mensagem do lead, última nossa, janela fechada), com a permissão exigida.
+- [x] Painel: os cinco estados cobrem a Triagem, e os indicadores ignoram as mensagens do portão.
 
 **Evals da entrega 2**
 
-- [ ] Verificador, com o modelo real: mensagens vistas em produção, sem dados pessoais, nos quatro resultados, na primeira mensagem e nas duas etapas. Inclui a mensagem pronta atual, variações dela e ela seguida de uma pergunta concreta. O erro mais caro é classificar como `nao_respondeu` quem respondeu ou pediu algo, porque esse lead acaba em silêncio.
-- [ ] Agente com o bloco `triagem`: não pede o nome de novo, retoma a resposta e, quando o lead abriu com uma pergunta, responde antes de pedir o que falta.
-- [ ] Os casos que já existem rodam com o portão desligado.
+- [ ] Trocar parte dos casos do verificador por mensagens de produção, sem dados pessoais. Os de hoje foram escritos para a spec.
+- [x] Verificador, com o modelo real, nos quatro resultados, na primeira mensagem e nas duas etapas. Inclui a mensagem pronta atual, variações dela e ela seguida de uma pergunta concreta. O erro mais caro é classificar como `nao_respondeu` quem respondeu ou pediu algo, porque esse lead acaba em silêncio.
+- [x] Agente com o bloco `triagem`: não pede o nome de novo, não pergunta nem contradiz o que o lead já disse e, quando o lead abriu com uma pergunta, responde antes de pedir o que falta.
+- [x] Os casos que já existem rodam com o portão desligado.

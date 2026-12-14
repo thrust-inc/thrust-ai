@@ -119,3 +119,19 @@ test('com erro do runner, as duas suítes recebem o resultado reprovado, para a 
     ],
   );
 });
+
+test('a premissa que não aconteceu reprova sozinha: o agente não é avaliado, e o juiz não é chamado', async () => {
+  const { juiz, chamadas } = juizFalso();
+  const premissa = (passou: boolean) => ({ criterio: 'o portão perguntou', verificar: () => passou });
+  const falhou = await avaliarCaso({ ...CASO, premissa: premissa(false) }, BASE, CONVERSA, juiz);
+  assert.deepEqual(
+    falhou.map((r) => [r.suite, r.passou, r.verificacoes.map((v) => [v.criterio, v.passou])]),
+    [['regras_duras', false, [['o portão perguntou', false]]]],
+  );
+  assert.equal(chamadas.length, 0);
+  assert.equal(falhou[0]!.tokens.entrada, 1000, 'os tokens do agente já foram gastos');
+
+  const [valeu] = await avaliarCaso({ ...CASO, premissa: premissa(true) }, BASE, CONVERSA, juiz);
+  assert.equal(valeu!.verificacoes[0]!.criterio, 'o portão perguntou');
+  assert.equal(valeu!.passou, true);
+});

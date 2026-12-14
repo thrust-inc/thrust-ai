@@ -5,18 +5,20 @@ import type { NivelIntencao, StatusVisita } from '../generated/prisma/enums.ts';
 import { MOTIVOS_INDICACAO, type MotivoIndicacao } from '../indicacao/index.ts';
 import { exigirPermissao, filtroDeProduto } from './escopo.ts';
 
-/** Como o lead aparece nas listas: o nome completo, se ele já deu, ou o nome do perfil. */
+/**
+ * Como o lead aparece nas listas: o nome completo, se ele já deu, ou como pediu para ser chamado no
+ * portão (A46), ou o nome do perfil.
+ */
 export type LeadNaLista = { id: string; nome: string | null; telefone: string | null };
 
-const LEAD = { select: { id: true, nomeCompleto: true, nomePerfil: true, telefone: true } } as const;
+export const LEAD = {
+  select: { id: true, nomeCompleto: true, nomePreferido: true, nomePerfil: true, telefone: true },
+} as const;
+type Nomes = { nomeCompleto: string | null; nomePreferido: string | null; nomePerfil: string | null };
+export const nomeDe = (l: Nomes) => l.nomeCompleto ?? l.nomePreferido ?? l.nomePerfil;
 
-function leadNaLista(l: {
-  id: string;
-  nomeCompleto: string | null;
-  nomePerfil: string | null;
-  telefone: string | null;
-}): LeadNaLista {
-  return { id: l.id, nome: l.nomeCompleto ?? l.nomePerfil, telefone: l.telefone };
+function leadNaLista(l: Nomes & { id: string; telefone: string | null }): LeadNaLista {
+  return { id: l.id, nome: nomeDe(l), telefone: l.telefone };
 }
 
 export type VisitaNaLista = {

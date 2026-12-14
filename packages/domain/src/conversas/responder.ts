@@ -1,9 +1,10 @@
 // Tool responder, no DOMAIN: grava a mensagem do agente como pendente e enfileira o envio,
 // conferindo o dono do turno, a mensagem nova do lead e a regra de envio na mesma transação.
-import type { Db, Relogio, Transacao } from '../base/index.ts';
+import type { Db, Relogio } from '../base/index.ts';
 import { marcarConversaReal } from '../efeitos/index.ts';
-import { comoDono, enfileirarPendente, ErroTurnoSubstituido, type TurnoEmCurso } from '../turnos/index.ts';
+import { comoDono, ErroTurnoSubstituido, type TurnoEmCurso } from '../turnos/index.ts';
 import { enfileirarEnvio, iniciativaDoTrigger, validarEnvio } from '../saida/index.ts';
+import { substituirSeChegouNova } from './substituicao.ts';
 
 /** Tamanho máximo de uma mensagem de texto do WhatsApp. */
 export const LIMITE_TEXTO_RESPOSTA = 4096;
@@ -61,18 +62,7 @@ export async function responder(
     };
   }
   const r = await comoDono(db, turno, relogio, async (tx, turn, agora) => {
-    const chegouNova = await tx.mensagens.findFirst({
-      where: { conversaId: turn.conversaId, direcao: 'entrada', createdAt: { gt: turn.startedAt } },
-      select: { id: true },
-    });
-    if (chegouNova && !(await doisDescartesSeguidos(tx, turn.conversaId, turn.id))) {
-      await tx.turns.update({
-        where: { id: turn.id },
-        data: { status: 'substituido', lockedUntil: null, updatedAt: agora },
-      });
-      await enfileirarPendente(tx, turn.conversaId);
-      return 'substituido' as const;
-    }
+    if (await substituirSeChegouNova(tx, turn, agora)) return 'substituido' as const;
     const conversa = await tx.conversas.findUniqueOrThrow({ where: { id: turn.conversaId } });
     const validacao = validarEnvio(conversa, iniciativaDoTrigger(turn.trigger), agora);
     if (!validacao.ok) {
@@ -104,15 +94,4 @@ export async function responder(
   });
   if (r === 'substituido') throw new ErroTurnoSubstituido(turno.turnId);
   return r;
-}
-
-/** Os dois últimos turnos terminados da conversa foram descartados por mensagem nova. */
-async function doisDescartesSeguidos(tx: Transacao, conversaId: string, turnId: string): Promise<boolean> {
-  const ultimos = await tx.turns.findMany({
-    where: { conversaId, id: { not: turnId }, status: { in: ['ok', 'falhou', 'substituido'] } },
-    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-    take: 2,
-    select: { status: true },
-  });
-  return ultimos.length === 2 && ultimos.every((t) => t.status === 'substituido');
 }

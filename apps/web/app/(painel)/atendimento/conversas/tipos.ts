@@ -1,6 +1,6 @@
 // O que a tela do CHAT recebe: os tipos do DOMAIN com as datas em texto ISO, que é como
 // elas chegam pelo JSON da API e pelas props do servidor.
-import type { ConversaAberta, ConversaNaLista } from '@thrust/domain';
+import type { ConversaAberta, ConversaNaLista, EstadoTriagem } from '@thrust/domain';
 
 type ComoJson<T> = T extends Date
   ? string
@@ -15,7 +15,13 @@ export type ConversaDaTela = ComoJson<ConversaAberta>;
 export type MensagemDaTela = ConversaDaTela['mensagens'][number];
 
 /** A lista de uma aba. Só a da Triagem vem em páginas. */
-export type ListaDaAba = { conversas: ConversaDaLista[]; pagina?: number; paginas?: number; total?: number };
+export type ListaDaAba = {
+  conversas: ConversaDaLista[];
+  pagina?: number;
+  paginas?: number;
+  total?: number;
+  contagem?: Record<EstadoTriagem, number>;
+};
 
 /** Do servidor para o componente de cliente: as datas viram texto, como na API. */
 export function comoJson<T>(valor: T): ComoJson<T> {

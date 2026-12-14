@@ -60,8 +60,10 @@ export function Indicadores({ inicial }: { inicial: IndicadoresDoAtendimento }) 
 
   const esperaLonga = i.aguardandoMaisDe5Min > 0;
   return (
-    <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-label="Indicadores de hoje">
+    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Indicadores de hoje">
       <Card rotulo="Chats hoje" valor={String(i.chatsHoje)} legenda="escreveram hoje" />
+      <Card rotulo="Na triagem" valor={String(i.naTriagemHoje)} legenda="escreveram hoje" />
+      <Card rotulo="Passaram" valor={String(i.passaramPeloPortaoHoje)} legenda="pelo portão hoje" />
       <Card rotulo="Com a equipe" valor={String(i.comEquipe)} legenda="agora" />
       <Card
         rotulo="Aguardando"

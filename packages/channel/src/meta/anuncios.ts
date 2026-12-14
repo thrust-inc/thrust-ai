@@ -17,7 +17,8 @@ export type OpcoesListarAnuncios = Opcoes & {
 };
 export type OpcoesBuscarAnuncio = Opcoes & { anuncioId: string };
 
-const CAMPOS = 'id,name,adset{name},campaign{name},creative{body,call_to_action_type}';
+const CAMPOS =
+  'id,name,adset{name},campaign{name},creative{body,call_to_action_type,object_story_spec,asset_feed_spec}';
 /** Trava contra uma paginação que não termina. */
 const PAGINAS_MAXIMAS = 100;
 /** Código da Graph API para objeto que não existe ou que o token não lê. */
@@ -46,7 +47,39 @@ function lerAnuncio(item: unknown, onde: string): AnuncioDaMeta {
     campanha: texto(objeto(a?.campaign)?.name),
     texto: texto(criativo?.body),
     cta: texto(criativo?.call_to_action_type),
+    mensagemPronta: mensagemPronta(criativo),
   };
+}
+
+/**
+ * O texto que o WhatsApp deixa pronto para o lead enviar (A46). Fica em page_welcome_message, que
+ * muda de lugar com o formato do anúncio (imagem, vídeo, variações) e pode vir como objeto ou como
+ * texto JSON. Sem ele, ou num formato desconhecido, é nulo: a leitura do anúncio não depende disso.
+ */
+function mensagemPronta(criativo: Objeto | null): string | null {
+  for (const configuracao of valoresDe(criativo, 'page_welcome_message')) {
+    const formato = objeto(objeto(configuracao)?.text_format);
+    const conteudo = texto(objeto(objeto(formato?.message)?.autofill_message)?.content)?.trim();
+    if (conteudo) return conteudo;
+  }
+  return null;
+}
+
+/** Todos os valores de um campo, em qualquer nível. O que veio como texto JSON sai já lido. */
+function valoresDe(v: unknown, campo: string): unknown[] {
+  if (Array.isArray(v)) return v.flatMap((x) => valoresDe(x, campo));
+  const o = objeto(v);
+  if (!o) return [];
+  return Object.entries(o).flatMap(([nome, x]) => (nome === campo ? [lerJson(x)] : valoresDe(x, campo)));
+}
+
+function lerJson(v: unknown): unknown {
+  if (typeof v !== 'string') return v;
+  try {
+    return JSON.parse(v) as unknown;
+  } catch {
+    return null;
+  }
 }
 
 /** A lista sai inteira ou não sai: a sincronização não parte de uma lista pela metade. */

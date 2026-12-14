@@ -80,4 +80,19 @@ Enviados pelo DOMAIN, sem passar pelo agente, com origem `sistema` (A16) ou `fal
 | Turno falho | Turno de mensagem do lead que termina em falhou, com a janela aberta | `fallback` | Tive um problema para responder agora. Pode me mandar sua última mensagem de novo? |
 | Mídia que não abre | Download ou leitura da mídia falhou | `fallback` | Não consegui abrir o arquivo que você enviou. Pode mandar de novo ou me contar por texto? |
 
+## Portão de triagem (A46)
+
+Enviados pelo DOMAIN antes de o agente entrar, com origem `sistema`. Ficam em `packages/domain/src/portao/textos.ts`. **As perguntas não estão no código:** a do produto fica em `Produtos.perguntaPortao` e vem do arquivo do catálogo, e a geral, da conversa sem produto, fica em `WaAccounts.perguntaPortao`. Depois de dois-pontos, a pergunta começa com minúscula.
+
+| Mensagem | Quando sai | Texto |
+| --- | --- | --- |
+| Pergunta 1 | Primeira mensagem do lead | Oi! Aqui é o atendimento do {{produto}}. Para eu te ajudar do jeito certo, me conta: {{pergunta}} |
+| Pergunta 1, sem produto | O mesmo, na conversa sem produto ativo | Oi! Para eu te ajudar do jeito certo, me conta: {{pergunta}} |
+| Pergunta 1, de novo | O lead não respondeu | Só para eu entender o que você procura: {{pergunta}} |
+| Pergunta 2 | Respondeu à primeira, e o nome do perfil parece nome | Entendi! Posso te chamar de {{nomePerfil}}? Se preferir outro nome, é só me dizer. |
+| Pergunta 2, aberta | O mesmo, com o perfil vazio ou que não parece nome | Entendi! E como posso te chamar? |
+| Pergunta 2, de novo | O lead não respondeu | Só para eu saber como falar com você: qual nome você prefere que eu use? |
+
+Quando o nome já é conhecido, "Oi!" vira "Oi, {{nome}}!".
+
 A resposta padrão para vídeo, documento e figurinha (A9) não está aqui: quem responde é o agente, a partir do marcador "[o lead enviou um vídeo]".

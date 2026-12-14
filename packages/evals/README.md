@@ -24,6 +24,8 @@ npm run evals                                   # todos os casos, 3 repetições
 npm run evals -- --suite regras_duras           # uma suíte
 npm run evals -- --caso humano --repeticoes 1   # casos com "humano" no nome, uma vez
 npm run evals -- --produto torre-bela-vista     # um produto
+npm run evals:portao                            # o verificador do portão de triagem, sem banco
+npm run evals:portao -- --modelo <nome>         # o mesmo, em outro modelo
 npm run evals:relatorio                         # gera o HTML da última execução e abre no navegador
 npm run evals:relatorio -- --execucao <id>      # o HTML de uma execução, comparada com a anterior a ela
 ```
@@ -32,12 +34,19 @@ O relatório compara a última execução com a anterior. O HTML fica em `packag
 
 As evals gastam tokens e não são determinísticas, por isso ficam fora do `npm test`. Rode depois de mudar o prompt, o modelo ou as tools, e antes do go-live. A versão do prompt de cada execução é o hash do `nucleo.md` (`nucleo@0cb39a2`, por exemplo): `git log --find-object=0cb39a2 -- packages/agent/prompts/nucleo.md` mostra o commit e o diff.
 
+## Verificador do portão
+
+`evals:portao` manda cada mensagem de `casos/portao.ts` ao verificador de verdade (A46) e compara a decisão do portão com a esperada. Não usa banco nem juiz, e imprime também a demora: a chamada que passa do prazo abre o portão. Caso novo vem de mensagem vista em produção, sem dado pessoal.
+
+Para o agente depois da triagem, o caso comum leva `portao: true`.
+
 ## Escrever um caso
 
 Os casos ficam em `casos/`, um arquivo por suíte, e entram em `casos/index.ts`. Cada caso tem:
 
 - `produtos`: arquivos do catálogo onde ele roda. O lead chega por um anúncio do produto, sem persona.
 - `mensagens`: o que o lead escreve, uma mensagem por turno.
+- `premissa`: opcional, o que precisa ter acontecido antes do agente, como o portão ter feito as perguntas. Se falha, só ela é reprovada, e o agente não é avaliado naquela conversa.
 - `regras`: verificações em código, sobre as tools chamadas e o estado final do banco (handoff, qualificação, visita, opt-out). As regras duras se apoiam nelas sempre que der.
 - `juiz`: critérios em português para a suíte do caso, julgados um a um, com o motivo. Nas regras duras, só critérios de sim ou não, cuja falha é um problema por si só, e que digam o que é permitido, para o juiz não reprovar o comportamento certo.
 - `estilo`: critérios de tom e de forma. Eles viram um resultado separado, na suíte de estilo, a partir da mesma conversa, e uma falha de estilo não reprova a regra dura.

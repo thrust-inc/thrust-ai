@@ -70,6 +70,10 @@ export interface CargaProduto {
     indicacao: Indicacao;
     /** A41: como o growth escreve o produto no nome da campanha. Vazio = anúncios sem vínculo automático. */
     codigoAnuncio: string | null;
+    /** A46: a pergunta do produto no portão de triagem. Vazia = o portão dele não pode ser ligado. */
+    perguntaPortao: string | null;
+    /** A46: mensagens prontas dos anúncios, para quando a Meta não devolve a do anúncio. */
+    mensagensProntas: string[];
     descricao: string | null;
     endereco: string | null;
     bairro: string | null;
@@ -254,6 +258,8 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     status: valorDe(StatusProduto, p.status, 'produto.status') ?? 'rascunho',
     indicacao: valorDe(Indicacao, p.indicacao, 'produto.indicacao') ?? 'nenhum',
     codigoAnuncio: codigoAnuncio(p, 'produto'),
+    perguntaPortao: texto(p, 'perguntaPortao', 'produto'),
+    mensagensProntas: textos(p.mensagensProntas, 'produto.mensagensProntas'),
     descricao: texto(p, 'descricao', 'produto'),
     endereco: texto(endereco, 'logradouro', 'produto.endereco'),
     bairro: texto(endereco, 'bairro', 'produto.endereco'),
