@@ -58,7 +58,13 @@ export async function executarConversa(
     ? await cliente.perfisComprador.findFirstOrThrow({ where: { produtoId, codigo: caso.persona } })
     : null;
   await cliente.anunciosMeta.create({
-    data: { sourceId: SOURCE_ID, produtoId, perfilCompradorId: persona?.id ?? null },
+    data: {
+      sourceId: SOURCE_ID,
+      produtoId,
+      perfilCompradorId: persona?.id ?? null,
+      // No portão, a mensagem pronta é lida do anúncio e não vai ao verificador, como em produção.
+      mensagemPronta: caso.portao ? (caso.mensagens[0] ?? null) : null,
+    },
   });
 
   const antes: Passo[] = [];
