@@ -2,6 +2,7 @@
 // equipe trabalha, e não o dia do servidor.
 import type { CtxUsuario, Db, Relogio } from '../base/index.ts';
 import { formatarNoFuso, instanteLocal } from '../visitas/index.ts';
+import { NA_ABA } from './chat.ts';
 import { filtroDeConversa, filtroDeProduto } from './escopo.ts';
 
 export const FUSO_DA_EQUIPE = 'America/Sao_Paulo';
@@ -21,9 +22,16 @@ export type IndicadoresDoAtendimento = {
   aguardandoMaisDe5Min: number;
   /** Visitas marcadas hoje, fora as canceladas. */
   agendadosHoje: number;
-  /** Mediana, em segundos, entre a primeira mensagem do lead hoje e a primeira resposta. */
+  /** Conversas da aba Triagem em que o lead escreveu hoje (A48). */
+  naTriagemHoje: number;
+  /** Conversas em que o portão abriu hoje pelo que o lead disse, e não pela equipe (A46). */
+  passaramPeloPortaoHoje: number;
+  /**
+   * Mediana, em segundos, entre a primeira mensagem do lead hoje e a primeira resposta. As perguntas do
+   * portão não são resposta: na conversa que passou por ele, conta da mensagem que o abriu.
+   */
   primeiraRespostaSeg: number | null;
-  /** Fração, de 0 a 1, das conversas de hoje que receberam resposta. */
+  /** Fração, de 0 a 1, das conversas de hoje que receberam resposta. As que estão no portão não entram. */
   taxaResposta: number | null;
 };
 
@@ -50,16 +58,18 @@ export async function indicadoresDoAtendimento(
   const [daConversa, doProduto] = await Promise.all([filtroDeConversa(db, ctx), filtroDeProduto(db, ctx)]);
   const naoInterna = { interna: false };
 
-  const [doDia, comEquipe, agendadosHoje] = await Promise.all([
+  const [doDia, comEquipe, agendadosHoje, naTriagemHoje, passaramPeloPortaoHoje] = await Promise.all([
     cliente.conversas.findMany({
       where: { ...daConversa, dataUltimaEntrada: { gte: hoje } },
       orderBy: { dataUltimaEntrada: 'desc' },
       take: LIMITE_CONVERSAS_DO_DIA,
       select: {
+        etapaPortao: true,
+        dataAberturaPortao: true,
         mensagens: {
           where: { ...naoInterna, createdAt: { gte: hoje } },
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-          select: { direcao: true, createdAt: true },
+          select: { direcao: true, origem: true, createdAt: true },
         },
       },
     }),
@@ -75,19 +85,30 @@ export async function indicadoresDoAtendimento(
       },
     }),
     cliente.visitas.count({ where: { ...doProduto, createdAt: { gte: hoje }, status: { not: 'cancelada' } } }),
+    cliente.conversas.count({ where: { ...daConversa, ...NA_ABA.triagem, dataUltimaEntrada: { gte: hoje } } }),
+    cliente.conversas.count({
+      where: { ...daConversa, dataAberturaPortao: { gte: hoje }, motivoAberturaPortao: { not: 'equipe' } },
+    }),
   ]);
 
   const esperando = comEquipe.map((c) => c.mensagens[0]).filter((m) => m?.direcao === 'entrada');
   const limiteEspera = agora.getTime() - ESPERA_DESTACADA_MS;
 
-  // Para cada conversa do dia: a primeira mensagem do lead hoje e a primeira saída depois dela.
+  // Para cada conversa do dia fora do portão: a primeira mensagem do lead hoje, ou a que abriu o
+  // portão, e a primeira resposta do agente ou da equipe depois dela.
   const tempos: number[] = [];
   let comEntrada = 0;
   for (const c of doDia) {
-    const entrada = c.mensagens.find((m) => m.direcao === 'entrada');
+    if (c.etapaPortao === 'pergunta' || c.etapaPortao === 'nome') continue;
+    const abertura = c.dataAberturaPortao;
+    const entrada =
+      (abertura && c.mensagens.findLast((m) => m.direcao === 'entrada' && m.createdAt <= abertura)) ??
+      c.mensagens.find((m) => m.direcao === 'entrada');
     if (!entrada) continue;
     comEntrada++;
-    const resposta = c.mensagens.find((m) => m.direcao === 'saida' && m.createdAt >= entrada.createdAt);
+    const resposta = c.mensagens.find(
+      (m) => m.direcao === 'saida' && m.origem !== 'sistema' && m.createdAt >= entrada.createdAt,
+    );
     if (resposta) tempos.push((resposta.createdAt.getTime() - entrada.createdAt.getTime()) / 1000);
   }
   const med = mediana(tempos);
@@ -98,6 +119,8 @@ export async function indicadoresDoAtendimento(
     aguardandoResposta: esperando.length,
     aguardandoMaisDe5Min: esperando.filter((m) => (m?.createdAt.getTime() ?? Infinity) <= limiteEspera).length,
     agendadosHoje,
+    naTriagemHoje,
+    passaramPeloPortaoHoje,
     primeiraRespostaSeg: med === null ? null : Math.round(med),
     taxaResposta: comEntrada === 0 ? null : tempos.length / comEntrada,
   };

@@ -16,6 +16,7 @@ export {
   responderComoHumano,
 } from './chat.ts';
 export type {
+  EstadoTriagem,
   PaginaDaTriagem,
   ConversaNaLista,
   ConversaAberta,

@@ -5,7 +5,7 @@ import { registrarEvento } from '../auditoria/index.ts';
 import { LIMITE_TEXTO_RESPOSTA } from '../conversas/index.ts';
 import { enfileirarTurno } from '../entrada/index.ts';
 import { travarConversa } from '../fila/index.ts';
-import { aberturaDoPortao } from '../portao/index.ts';
+import { aberturaDoPortao, TENTATIVAS_DO_PORTAO } from '../portao/index.ts';
 import { enfileirarEnvio, JANELA_MS, validarEnvio } from '../saida/index.ts';
 import type { Prisma } from '../generated/prisma/client.ts';
 import type {
@@ -16,7 +16,7 @@ import type {
   StatusMensagem,
 } from '../generated/prisma/enums.ts';
 import { exigirPermissao, filtroDeConversa } from './escopo.ts';
-import { LIMITE_LISTA_PAINEL, type LeadNaLista } from './listas.ts';
+import { LEAD, LIMITE_LISTA_PAINEL, nomeDe, type LeadNaLista } from './listas.ts';
 
 export type MensagemDoChat = {
   id: string;
@@ -45,6 +45,8 @@ export type MidiaDoChat = {
 
 export type ConversaNaLista = {
   id: string;
+  /** Em que ponto do portão a conversa está (A46). Só diz algo na aba Triagem. */
+  triagem: EstadoTriagem;
   status: StatusConversa;
   lead: LeadNaLista;
   produto: string | null;
@@ -58,7 +60,10 @@ export type ConversaNaLista = {
   ultimaAtividade: Date;
 };
 
-export type ConversaAberta = Omit<ConversaNaLista, 'ultimaMensagem' | 'ultimaAtividade' | 'aguardandoResposta'> & {
+export type ConversaAberta = Omit<
+  ConversaNaLista,
+  'triagem' | 'ultimaMensagem' | 'ultimaAtividade' | 'aguardandoResposta'
+> & {
   /** Quando a janela de 24 h fecha (ou fechou). Sem mensagem do lead, não há janela. */
   janelaFechaEm: Date | null;
   /** O lead ainda responde às perguntas do portão de triagem (A46): dá para liberar para o agente. */
@@ -67,9 +72,6 @@ export type ConversaAberta = Omit<ConversaNaLista, 'ultimaMensagem' | 'ultimaAti
   digitando: boolean;
   mensagens: MensagemDoChat[];
 };
-
-const LEAD = { select: { id: true, nomeCompleto: true, nomePerfil: true, telefone: true } } as const;
-const nomeDe = (l: { nomeCompleto: string | null; nomePerfil: string | null }) => l.nomeCompleto ?? l.nomePerfil;
 
 function janela(dataUltimaEntrada: Date | null, agora: Date) {
   const fechaEm = dataUltimaEntrada ? new Date(dataUltimaEntrada.getTime() + JANELA_MS) : null;
@@ -81,7 +83,7 @@ function janela(dataUltimaEntrada: Date | null, agora: Date) {
  * alguma vez, a que está ou já esteve com a equipe e a que tem visita, em qualquer status. O resto é
  * Triagem. O status entra além da data: uma conversa que espera a equipe não pode sumir da aba.
  */
-const NA_ABA = {
+export const NA_ABA = {
   conversas: {
     OR: [
       { dataConversaReal: { not: null } },
@@ -109,15 +111,54 @@ export async function listarConversas(db: Db, ctx: CtxUsuario, relogio: Relogio)
 /** Conversas da Triagem em cada página. */
 export const CONVERSAS_POR_PAGINA = 50;
 
-export type PaginaDaTriagem = { conversas: ConversaNaLista[]; pagina: number; paginas: number; total: number };
+/** Onde parou cada conversa da Triagem. Sai só das colunas dela, para o filtro rodar no banco (A46). */
+export const ESTADOS_TRIAGEM = ['chegou', 'aguardando_resposta', 'aguardando_nome', 'parou', 'sem_conversa'] as const;
+export type EstadoTriagem = (typeof ESTADOS_TRIAGEM)[number];
+
+const NO_ESTADO = {
+  chegou: { etapaPortao: 'pendente' },
+  aguardando_resposta: { etapaPortao: 'pergunta', tentativasPortao: { lt: TENTATIVAS_DO_PORTAO } },
+  aguardando_nome: { etapaPortao: 'nome', tentativasPortao: { lt: TENTATIVAS_DO_PORTAO } },
+  parou: { etapaPortao: { in: ['pergunta', 'nome'] }, tentativasPortao: { gte: TENTATIVAS_DO_PORTAO } },
+  sem_conversa: { etapaPortao: 'aberto' },
+} satisfies Record<EstadoTriagem, Prisma.ConversasWhereInput>;
+
+/** O mesmo que NO_ESTADO, para uma conversa já lida. */
+function estadoNaTriagem(etapa: EtapaPortao, tentativas: number): EstadoTriagem {
+  if (etapa === 'pendente') return 'chegou';
+  if (etapa === 'aberto') return 'sem_conversa';
+  if (tentativas >= TENTATIVAS_DO_PORTAO) return 'parou';
+  return etapa === 'pergunta' ? 'aguardando_resposta' : 'aguardando_nome';
+}
+
+export type PaginaDaTriagem = {
+  conversas: ConversaNaLista[];
+  pagina: number;
+  paginas: number;
+  /** Conversas no estado pedido, ou na aba inteira. */
+  total: number;
+  contagem: Record<EstadoTriagem, number>;
+};
 
 /**
  * As conversas que ainda não viraram reais, pela última mensagem do lead, da mais recente para a mais
  * antiga. É onde fica o volume, por isso vem em páginas. Página que não existe vira a mais próxima.
  */
-export async function listarTriagem(db: Db, ctx: CtxUsuario, relogio: Relogio, pagina = 1): Promise<PaginaDaTriagem> {
-  const where = { ...(await filtroDeConversa(db, ctx)), ...NA_ABA.triagem };
-  const total = await db.cliente(ctx).conversas.count({ where });
+export async function listarTriagem(
+  db: Db,
+  ctx: CtxUsuario,
+  relogio: Relogio,
+  pagina = 1,
+  estado?: EstadoTriagem,
+): Promise<PaginaDaTriagem> {
+  const naAba = { ...(await filtroDeConversa(db, ctx)), ...NA_ABA.triagem };
+  const grupos = await db
+    .cliente(ctx)
+    .conversas.groupBy({ by: ['etapaPortao', 'tentativasPortao'], where: naAba, _count: { _all: true } });
+  const contagem = { chegou: 0, aguardando_resposta: 0, aguardando_nome: 0, parou: 0, sem_conversa: 0 };
+  for (const g of grupos) contagem[estadoNaTriagem(g.etapaPortao, g.tentativasPortao)] += g._count._all;
+  const total = estado ? contagem[estado] : Object.values(contagem).reduce((a, b) => a + b, 0);
+  const where = { ...naAba, ...(estado ? NO_ESTADO[estado] : {}) };
   const paginas = Math.max(1, Math.ceil(total / CONVERSAS_POR_PAGINA));
   const atual = Number.isInteger(pagina) ? Math.min(Math.max(pagina, 1), paginas) : 1;
   const conversas = await lerConversas(db, ctx, relogio, {
@@ -125,7 +166,7 @@ export async function listarTriagem(db: Db, ctx: CtxUsuario, relogio: Relogio, p
     take: CONVERSAS_POR_PAGINA,
     skip: (atual - 1) * CONVERSAS_POR_PAGINA,
   });
-  return { conversas, pagina: atual, paginas, total };
+  return { conversas, pagina: atual, paginas, total, contagem };
 }
 
 /** Linhas da lista, pela última mensagem do lead. Quem só reagiu não tem essa data e fica no fim. */
@@ -142,6 +183,8 @@ async function lerConversas(
     select: {
       id: true,
       status: true,
+      etapaPortao: true,
+      tentativasPortao: true,
       dataUltimaEntrada: true,
       createdAt: true,
       lead: LEAD,
@@ -160,6 +203,7 @@ async function lerConversas(
     const dataUltima = ultima ? (ultima.dataWhatsapp ?? ultima.createdAt) : null;
     return {
       id: c.id,
+      triagem: estadoNaTriagem(c.etapaPortao, c.tentativasPortao),
       status: c.status,
       lead: { id: c.lead.id, nome: nomeDe(c.lead), telefone: c.lead.telefone },
       produto: c.produtoAtivo?.nome ?? null,
