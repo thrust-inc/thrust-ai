@@ -111,6 +111,51 @@ test('sem a mensagem pronta, ou num formato que não se conhece, o anúncio é l
   }
 });
 
+/**
+ * Resposta real da Graph API v27.0, sem os identificadores da conta: anúncio de vídeo que abre um
+ * formulário do WhatsApp (Flow). page_welcome_message vem como texto JSON, e traz também os formatos
+ * que não estão em uso.
+ */
+const ANUNCIO_COM_FORMULARIO = {
+  id: '111',
+  name: 'Quanto você acha_V1',
+  creative: {
+    id: '41',
+    object_story_spec: {
+      page_id: '51',
+      video_data: {
+        title: 'Seu primeiro apê na Lapa, no seu nome',
+        message: 'Apês compactos pensados para quem vai morar sozinho',
+        call_to_action: { type: 'WHATSAPP_MESSAGE', value: { app_destination: 'WHATSAPP' } },
+        page_welcome_message: JSON.stringify({
+          type: 'VISUAL_EDITOR',
+          version: 2,
+          landing_screen_type: 'ctwa_flows',
+          media_type: 'text',
+          text_format: {
+            customer_action_type: 'whatsapp_flow',
+            message: {
+              text: 'Olá! Preencha o formulário abaixo para se cadastrar.',
+              automated_greeting_message_cta: { wa_flow: { cta: 'Participar agora' }, type: 'flow' },
+            },
+          },
+          image_format: {
+            customer_action_type: 'quick_replies',
+            message: { quick_replies: { 0: { title: 'Gostaria de saber mais', content_type: 'text' } } },
+          },
+          user_edit: false,
+        }),
+      },
+    },
+  },
+};
+
+test('anúncio que abre formulário não tem mensagem pronta, e é lido normalmente (resposta real da Meta)', async () => {
+  const lido = await buscar(() => json(ANUNCIO_COM_FORMULARIO)).promessa;
+  assert.equal(lido?.nome, 'Quanto você acha_V1');
+  assert.equal(lido?.mensagemPronta, null);
+});
+
 test('o id da conta vale com ou sem o prefixo act_', async () => {
   const { promessa, chamadas } = chamar(
     (fetch) => listarAnunciosMeta({ token: 't', contaId: '999', fetch }),
