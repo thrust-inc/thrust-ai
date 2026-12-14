@@ -400,5 +400,6 @@ Os tokens do verificador ficam em colunas próprias da `Turns`. A tabela guarda 
 
 - [ ] Trocar parte dos casos do verificador por mensagens de produção, sem dados pessoais. Os de hoje foram escritos para a spec.
 - [x] Verificador, com o modelo real, nos quatro resultados, na primeira mensagem e nas duas etapas. Inclui a mensagem pronta atual, variações dela e ela seguida de uma pergunta concreta. O erro mais caro é classificar como `nao_respondeu` quem respondeu ou pediu algo, porque esse lead acaba em silêncio.
-- [x] Agente com o bloco `triagem`: não pede o nome de novo, retoma a resposta e, quando o lead abriu com uma pergunta, responde antes de pedir o que falta.
+- [ ] Rodar de novo, na versão final do núcleo e do verificador: os casos "Triagem", com o da pergunta concreta logo na primeira mensagem, que ainda não rodou, e `evals:portao`. As duas instruções mudaram depois da última rodada.
+- [ ] Agente com o bloco `triagem`: não pede o nome de novo, retoma a resposta e, quando o lead abriu com uma pergunta, responde antes de pedir o que falta.
 - [x] Os casos que já existem rodam com o portão desligado.
