@@ -16,6 +16,7 @@
   },
   "scripts": {
     "evals": "node --env-file-if-exists=../../.env src/rodar.ts",
+    "portao": "node --env-file-if-exists=../../.env src/portao.ts",
     "relatorio": "node --env-file-if-exists=../../.env src/relatorio.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test:unit": "node --test \"test/unit/**/*.test.ts\"",
