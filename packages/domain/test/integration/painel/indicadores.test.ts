@@ -143,9 +143,14 @@ test('o portão não conta como resposta, e o tempo é o da mensagem que o abriu
     [i.chatsHoje, i.primeiraRespostaSeg, i.taxaResposta, i.naTriagemHoje, i.passaramPeloPortaoHoje],
     [2, 15, 1, 1, 1],
   );
-  // Quem a equipe liberou não passou pelo portão por conta própria.
-  await pool.query(`UPDATE "Conversas" SET "motivoAberturaPortao" = 'equipe' WHERE id = $1`, [base.conversaId]);
-  assert.equal((await indicadoresDoAtendimento(db, ctx, relogio)).passaramPeloPortaoHoje, 0);
+  // A liberação da equipe e a falha do verificador abrem o portão sem o lead ter passado por ele.
+  for (const motivo of ['equipe', 'verificador_falhou']) {
+    await pool.query(`UPDATE "Conversas" SET "motivoAberturaPortao" = $2::"MotivoAberturaPortao" WHERE id = $1`, [
+      base.conversaId,
+      motivo,
+    ]);
+    assert.equal((await indicadoresDoAtendimento(db, ctx, relogio)).passaramPeloPortaoHoje, 0, motivo);
+  }
 });
 
 test('resposta gravada antes da primeira mensagem de hoje não conta como resposta a ela', async () => {

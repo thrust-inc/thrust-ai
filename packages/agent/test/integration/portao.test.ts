@@ -227,7 +227,11 @@ test('a mensagem vazia não vai ao verificador, nem quando chega junto de outra'
   assert.deepEqual(r.pedidos, [
     { etapa: 'pendente', pergunta: PERGUNTA, nomeOferecido: null, textos: ['quanto é a entrada?'] },
   ]);
-  assert.equal(contexto(r.modelo).triagem.motivoDaAbertura, 'pergunta_concreta');
+  assert.deepEqual(
+    contexto(r.modelo).triagem,
+    { nomePreferido: null, pergunta: null, resposta: null, motivoDaAbertura: 'pergunta_concreta' },
+    'a pergunta que não foi enviada não aparece para o agente',
+  );
   assert.deepEqual(await auditoria(), ['portao_aberto']);
 });
 
@@ -379,6 +383,25 @@ test('mensagem nova durante o turno: ele é substituído, e o seguinte lê tudo 
   r = await rodar(await pegar(), { resultado: 'respondeu' });
   assert.deepEqual(r.pedidos[0]!.textos, ['moro de aluguel', 'com a minha irmã']);
   assert.equal((await conversa()).respostaPortao, 'moro de aluguel\ncom a minha irmã');
+});
+
+test('na etapa do nome sem a pergunta enviada, desligar a chave não tira a conversa do portão', async () => {
+  await lead('moro de aluguel e quero sair', { resultado: 'respondeu' }, ANUNCIO);
+  assert.deepEqual([(await conversa()).etapaPortao, (await conversa()).perguntaPortao], ['nome', null]);
+  await pool.query(`UPDATE "Produtos" SET portao = false`);
+  const r = await lead('Ju', { resultado: 'respondeu', nome: 'Ju' });
+  assert.equal(contexto(r.modelo).triagem.resposta, 'moro de aluguel e quero sair');
+  assert.equal((await conversa()).conversaReal, true);
+});
+
+test('a conversa que o agente já atendeu, criada pela versão anterior no deploy, não entra no portão', async () => {
+  await pool.query(`UPDATE "Produtos" SET portao = false`);
+  await lead('oi', undefined, ANUNCIO);
+  await pool.query(`UPDATE "Produtos" SET portao = true`);
+  await pool.query(`UPDATE "Conversas" SET "etapaPortao" = 'pendente'`);
+  const r = await lead('oi');
+  assert.deepEqual(r.recebeu, [RESPOSTA]);
+  assert.equal((await conversa()).etapaPortao, 'aberto');
 });
 
 test('o turno devolvido antes de gravar roda de novo e pergunta uma vez só', async () => {

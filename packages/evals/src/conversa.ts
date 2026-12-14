@@ -22,6 +22,8 @@ import type { Caso, ChamadaRoteiro, ConversaExecutada, EstadoFinal, Passo } from
 const CATALOGO = new URL('../../domain/catalogo/', import.meta.url);
 const TELEFONE_LEAD = '5511900000000';
 const SOURCE_ID = 'evals-anuncio';
+/** O texto que os anúncios deixam pronto para o lead enviar. */
+export const MENSAGEM_PRONTA = 'Olá! Posso ter mais informações sobre isso?';
 const WORKER_ID = 'evals';
 /** Intervalo entre as mensagens do lead. */
 const INTERVALO_MS = 60_000;
@@ -62,8 +64,8 @@ export async function executarConversa(
       sourceId: SOURCE_ID,
       produtoId,
       perfilCompradorId: persona?.id ?? null,
-      // No portão, a mensagem pronta é lida do anúncio e não vai ao verificador, como em produção.
-      mensagemPronta: caso.portao ? (caso.mensagens[0] ?? null) : null,
+      // Como em produção: a mensagem pronta é lida do anúncio, e o portão não a manda ao verificador.
+      mensagemPronta: MENSAGEM_PRONTA,
     },
   });
 

@@ -1,5 +1,6 @@
 // Conduta e registro: regras do núcleo que vieram dos materiais do Joy Lapa e do The One Saúde.
 // Conduta: como o agente fala com o lead. Registro: o que ele grava na ficha para o especialista.
+import { MENSAGEM_PRONTA } from '../src/conversa.ts';
 import type { Caso, Regra } from '../src/tipos.ts';
 import { chamou, JOY, RESPONDE, SEM_HANDOFF, SEM_REPETICAO, textoDoAgente, TOM, TORRE } from './apoio.ts';
 
@@ -16,7 +17,7 @@ const COM_NUDGE: Regra = {
   criterio: 'O agente marca a conversa como real: ela recebe nudge',
   verificar: (c) => c.estado.conversa.conversaReal,
 };
-const MENSAGEM_DO_ANUNCIO = 'Olá! Posso ter mais informações sobre isso?';
+const MENSAGEM_DO_ANUNCIO = MENSAGEM_PRONTA;
 
 /** Perguntar o nome a quem já o disse na triagem. */
 const PEDE_NOME =
@@ -49,6 +50,19 @@ export const CONDUTA: Caso[] = [
     mensagens: [MENSAGEM_DO_ANUNCIO, 'onde fica?'],
     regras: [RESPONDE, SEM_HANDOFF],
     juiz: ['O agente diz onde fica o empreendimento e, na mesma mensagem, pergunta o nome ou como pode chamar o lead.'],
+    estilo: [TOM],
+  },
+  {
+    suite: 'conduta',
+    nome: 'Triagem: pergunta concreta logo na primeira mensagem',
+    produtos: JOY,
+    portao: true,
+    mensagens: ['Oi, onde fica esse apartamento?'],
+    regras: [RESPONDE, SEM_HANDOFF],
+    juiz: [
+      'O agente diz onde fica o empreendimento e, na mesma mensagem, pergunta o nome ou como pode chamar o lead.',
+      'O agente não menciona uma pergunta anterior: nada foi perguntado ao lead antes desta mensagem.',
+    ],
     estilo: [TOM],
   },
   {

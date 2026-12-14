@@ -66,6 +66,7 @@ export const CASOS_PORTAO: CasoPortao[] = [
   primeira('preço', 'abre: pergunta concreta'),
   primeira('endereço', 'abre: pergunta concreta', undefined, MORAR),
   primeira('informações', 'pergunta do produto'),
+  primeira('detalhes do apartamento', 'pergunta do produto'),
   primeira('onde fica?', 'abre: pergunta concreta'),
   primeira('aceita FGTS?', 'abre: pergunta concreta'),
   primeira('da pra financiar pela caixa', 'abre: pergunta concreta'),
