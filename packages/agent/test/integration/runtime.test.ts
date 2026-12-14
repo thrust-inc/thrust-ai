@@ -9,7 +9,7 @@ import {
   mensagensDa,
 } from '../../../domain/test/integration/conversa.ts';
 import { criarDb, relogioFixo, pegarTurnPendente, type TurnoEmCurso } from '@thrust/domain';
-import { rodarAgente, modeloRoteirizado, INSTRUCOES } from '../../src/index.ts';
+import { rodarAgente, modeloRoteirizado, INSTRUCOES, type Modelo } from '../../src/index.ts';
 
 const db = criarDb(novoPool());
 const pool = novoPool();
@@ -246,12 +246,19 @@ test('turno sem responder é silêncio: termina ok, sem mensagem', async () => {
 });
 
 test('turno perdido termina sem erro e sem gravar resposta, mas os tokens gastos ficam no Turn', async () => {
-  await pool.query(`UPDATE "Turns" SET "lockedBy" = 'B' WHERE id = $1`, [turno.turnId]);
   const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi!' } }], []], {
     nome: 'modelo-falso',
     uso: USO,
   });
-  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  // Outro worker toma o turno enquanto o modelo responde.
+  const tomado: Modelo = {
+    nome: modelo.nome,
+    async gerar(pedido, opcoes) {
+      await pool.query(`UPDATE "Turns" SET "lockedBy" = 'B' WHERE id = $1`, [turno.turnId]);
+      return modelo.gerar(pedido, opcoes);
+    },
+  };
+  const r = await rodarAgente({ db, modelo: tomado, relogio }, turno);
   assert.equal(r.status, 'perdido');
   assert.equal(modelo.pedidos.length, 1, 'o agente para no primeiro erro de dono');
   assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0);
