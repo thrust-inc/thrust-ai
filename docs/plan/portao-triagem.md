@@ -190,7 +190,7 @@ O resultado é gravado pelo DOMAIN numa transação só, com o dono do turno con
 
 As mensagens do portão saem com origem `sistema`, dentro da janela, sem template. Os textos entram em `docs/textos-fixos.md`, no tom padrão do núcleo: cordial, direto, sem emoji.
 
-**Pergunta 1, a do produto.** A conversa com produto ativo recebe `Produtos.perguntaPortao`. A conversa sem produto recebe `WaAccounts.perguntaPortao`, a pergunta geral do número. As duas ficam no banco, e o portão só pode ser ligado com a pergunta preenchida. O texto enviado fica em `Conversas.perguntaPortao`, porque o verificador e o agente precisam saber o que foi perguntado. Depois de dois-pontos, a pergunta começa com minúscula.
+**Pergunta 1, a do produto.** A conversa com produto ativo recebe `Produtos.perguntaPortao`. A conversa sem produto recebe `WaAccounts.perguntaPortao`, a pergunta geral do número. As duas ficam no banco, e o portão só pode ser ligado com a pergunta preenchida. O texto enviado fica em `Conversas.perguntaPortao`, vazio se o portão abriu antes de perguntar, porque o verificador e o agente precisam saber o que foi perguntado. Depois de dois-pontos, a pergunta começa com minúscula.
 
 > Oi! Aqui é o atendimento do {{produto}}. Para eu te ajudar do jeito certo, me conta: {{pergunta}}
 
@@ -272,14 +272,14 @@ Para o primeiro caso, o verificador devolve também `respondeuTambem`, verdadeir
 
 **Falha.** O verificador tem prazo de 8 s, sem nova tentativa, porque o turno inteiro tem 55 s e o agente ainda pode rodar nele. Se falhar ou passar do prazo, o portão abre sem a marca e grava `portao_verificador_falhou`. O erro vai a favor do lead e não vira evento na Meta.
 
-**Modelo, pelas evals de 14/12/2026.** Os dois acertam as 148 leituras (74 casos, duas vezes cada). A diferença é a demora, e a chamada que passa do prazo abre o portão:
+**Modelo, pelas evals de 14/12/2026.** Os dois acertaram as 148 leituras (74 casos, duas vezes cada), com a instrução ajustada a partir destes mesmos casos: o número diz que eles estão cobertos, e não o acerto que se verá em produção. A diferença é a demora, e a chamada que passa do prazo abre o portão:
 
 | Modelo | Mediana | Maior | Acima de 8 s |
 | --- | --- | --- | --- |
 | `gpt-6-luna` | 7,1 s | 42,7 s | 30 de 148 |
 | `gpt-6.1-terra`, o do agente | 1,8 s | 4,4 s | 0 de 148 |
 
-No mesmo dia, o `gpt-6-luna` respondeu em cerca de 1 s numa medição curta e em cerca de 7 s em outra, com uma chamada a cada 10 s. O verificador roda sem raciocínio, que só aumentava a demora. O modelo fica em `OPENAI_MODEL_PORTAO`.
+A demora do `gpt-6-luna` variou muito ao longo do dia, e vale medir de novo antes de ligar a chave: ele respondeu em cerca de 1 s numa medição curta e em cerca de 7 s em outra, com uma chamada a cada 10 s. O verificador roda sem raciocínio, que só aumentava a demora. O modelo fica em `OPENAI_MODEL_PORTAO`.
 
 ### O que o agente recebe
 
@@ -316,7 +316,7 @@ A aba passa a mostrar o estado e a filtrar por ele. Os estados saem só das colu
 | Parou | Etapa `pergunta` ou `nome`, com 2 tentativas |
 | Sem conversa | Etapa `aberto`, e o agente não marcou como real |
 
-**Indicadores do dia.** Entram "na triagem hoje" e "passaram pelo portão hoje". A primeira resposta e a taxa de resposta deixam de contar mensagens de origem `sistema` e as conversas ainda no portão. Na conversa que passou pelo portão, o tempo conta da mensagem que o abriu. Sem isso, a pergunta automática derrubaria o tempo de resposta sem ninguém ter atendido melhor.
+**Indicadores do dia.** Entram "na triagem hoje" e "passaram pelo portão hoje", que não conta a liberação da equipe nem a falha do verificador. A primeira resposta e a taxa de resposta deixam de contar mensagens de origem `sistema` e as conversas ainda no portão. Na conversa que passou pelo portão, o tempo conta da mensagem que o abriu. Sem isso, a pergunta automática derrubaria o tempo de resposta sem ninguém ter atendido melhor.
 
 ### Chaves
 
