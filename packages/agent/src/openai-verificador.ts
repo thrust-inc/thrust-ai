@@ -16,7 +16,7 @@ resultado:
 - outro_pedido: pede algo do atendimento que não é informação do imóvel: falar com uma pessoa, reclamar, não receber mais mensagens, tratar de uma visita já marcada ou de uma compra já feita. Vale sobre todos os outros.
 - pergunta_concreta: pergunta ou pede algo específico do imóvel ou da compra, como preço, entrada, parcela, localização, planta, tamanho, vaga, financiamento, FGTS, prazo de entrega ou marcar visita. Vale em qualquer etapa e também como palavra solta, sem verbo nem interrogação: "valor" e "localização" são pergunta_concreta. Na etapa pendente e na etapa pergunta, vale sobre respondeu. Na etapa nome, se a pessoa também disse o nome, use respondeu.
 - respondeu: responde à pergunta avaliada, mesmo de forma curta, incompleta, indecisa ou com erros de escrita.
-- nao_respondeu: o resto. Interesse genérico, como "quero mais informações", "tenho interesse", "queria saber mais" ou "me conta", é nao_respondeu, e não pergunta_concreta. Também são: cumprimento, texto sem sentido e assunto que não tem a ver com o atendimento.
+- nao_respondeu: o resto. Interesse genérico, sem dizer o que quer saber, como "quero mais informações", "tenho interesse", "queria saber mais", "detalhes do imóvel" ou "me conta", é nao_respondeu, e não pergunta_concreta. Também são: cumprimento, texto sem sentido e assunto que não tem a ver com o atendimento.
 
 respondeuTambem: verdadeiro quando, nas etapas pendente e pergunta, a pessoa responde à pergunta do produto, qualquer que seja o resultado. Na etapa nome, sempre falso.
 
