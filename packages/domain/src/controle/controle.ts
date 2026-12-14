@@ -6,6 +6,7 @@ import type { AlvoDigitando } from '../canal/index.ts';
 import { comoDono, encerrarTurno, type TurnoDono, type TurnoEmCurso } from '../turnos/index.ts';
 import { enfileirarEnvio } from '../saida/index.ts';
 import { TEXTOS_FIXOS } from './textos.ts';
+import { estaNoPortao } from '../portao/index.ts';
 import { ehConfirmacaoOptOut, ehPalavraChaveOptOut } from './opt-out.ts';
 
 /** Mensagens do lead por hora antes do aviso e da pausa. Padrão a calibrar nas evals. */
@@ -19,6 +20,8 @@ export type DecisaoControle =
       trigger: TurnoDono['trigger'];
       /** Para o indicador de digitação: a última mensagem do lead neste turno. */
       ultimaMensagemLead: AlvoDigitando | null;
+      /** O portão de triagem ainda vai decidir (A46): o indicador espera, porque pode não sair nada. */
+      noPortao: boolean;
     }
   | { acao: 'pular'; motivo: 'com_humano' | 'limite_conversa' | 'opt_out' };
 
@@ -94,6 +97,7 @@ export async function controlarTurno(db: Db, turno: TurnoEmCurso, relogio: Relog
       acao: 'agente',
       conversaId: conversa.id,
       trigger: turn.trigger,
+      noPortao: turn.trigger === 'mensagem_lead' && (await estaNoPortao(tx, conversa.id)),
       ultimaMensagemLead: ultima?.waMessageId
         ? { phoneNumberId: conversa.waAccount.phoneNumberId, waMessageId: ultima.waMessageId }
         : null,

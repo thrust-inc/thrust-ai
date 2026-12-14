@@ -33,6 +33,16 @@ export interface ContextoTurno {
   motivoDoTurno: { tipo: MotivoDoTurno; visitaId?: string };
   /** Categorias que a Moderation marcou nas mensagens do lead deste turno. Só vem quando há alguma. */
   moderacao?: string[];
+  /**
+   * O que o lead já disse no portão de triagem, antes de o agente entrar (A46). Só vem na conversa que
+   * passou por ele, e o que o lead não respondeu vem vazio.
+   */
+  triagem?: {
+    nomePreferido: string | null;
+    pergunta: string | null;
+    resposta: string | null;
+    motivoDaAbertura: string;
+  };
   perfil: PerfilDoTurno['perfil'];
   visitaEmFoco: { id: string; produto: string; dataHora: string } | null;
   /** O nome do perfil do WhatsApp não entra: pode ser um apelido ou o nome de uma loja. */
@@ -181,6 +191,16 @@ export async function montarContextoTurno(
         tipo: turn?.trigger ?? 'mensagem_lead',
         ...(turn?.visitaId ? { visitaId: turn.visitaId } : {}),
       },
+      ...(conversa.motivoAberturaPortao
+        ? {
+            triagem: {
+              nomePreferido: conversa.lead.nomePreferido,
+              pergunta: conversa.perguntaPortao,
+              resposta: conversa.respostaPortao,
+              motivoDaAbertura: conversa.motivoAberturaPortao,
+            },
+          }
+        : {}),
       perfil: perfil.perfil,
       visitaEmFoco: foco ? { id: foco.id, produto: foco.produto, dataHora: foco.dataHora } : null,
       lead: { nomeCompleto: conversa.lead.nomeCompleto, dados },

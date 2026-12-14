@@ -12,6 +12,7 @@ export {
   arquivoDaMidia,
   assumirConversa,
   devolverAoAgente,
+  liberarParaAgente,
   responderComoHumano,
 } from './chat.ts';
 export type {

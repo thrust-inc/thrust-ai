@@ -25,3 +25,4 @@ export {
   gravarMidiaRecuperada,
 } from './midia-recebida.ts';
 export type { MidiaALer, MidiaSemArquivo } from './midia-recebida.ts';
+export { substituirSeChegouNova } from './substituicao.ts';
