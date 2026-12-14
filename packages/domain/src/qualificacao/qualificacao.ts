@@ -6,7 +6,7 @@
 // agendada e a equipe recebe um alerta em Eventos.
 import type { Cliente, Relogio, Transacao } from '../base/index.ts';
 import { registrarEvento } from '../auditoria/index.ts';
-import { concederAcesso, registrarEventoMeta } from '../efeitos/index.ts';
+import { concederAcesso, marcarConversaReal, registrarEventoMeta } from '../efeitos/index.ts';
 import type { CriteriosQualificacao, RequisitoQualificacao } from '../catalogo/index.ts';
 import type { Prisma } from '../generated/prisma/client.ts';
 import type { SinalInteresse, StatusQualificacao } from '../generated/prisma/enums.ts';
@@ -242,7 +242,10 @@ export async function marcarInteresse(
   if (status !== q.status) await eventoStatus(tx, q.id, q.status, status, relogio, { sinais });
   if (status === 'qualificado') {
     await concederAcesso(tx, { leadId: p.leadId, produtoId: p.produtoId, motivo: 'qualificado' }, relogio);
-    if (p.conversaId) await registrarEventoMeta(tx, p.conversaId, 'qualificacao', relogio);
+    if (p.conversaId) {
+      await marcarConversaReal(tx, p.conversaId, relogio); // quem qualificou conversou de fato (A47)
+      await registrarEventoMeta(tx, p.conversaId, 'qualificacao', relogio);
+    }
   }
   return { ok: true, status };
 }

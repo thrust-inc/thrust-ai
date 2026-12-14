@@ -17,7 +17,7 @@ import type { DestinoEventoMeta, MotivoAcesso, TipoNotificacao } from '../genera
  * Visita não é compra: não há Purchase.
  */
 export const MOMENTOS_META = Object.freeze({
-  primeira_mensagem: { mensagens: 'LeadSubmitted', offline: 'ViewContent' },
+  conversa_real: { mensagens: 'LeadSubmitted', offline: 'ViewContent' },
   qualificacao: { mensagens: 'QualifiedLead', offline: 'Lead' },
   visita_agendada: { mensagens: 'InitiateCheckout', offline: 'Schedule' },
 } as const);
@@ -72,6 +72,27 @@ export async function registrarEventoMeta(
   const gravou = await gravar('mensagens', `${atribuicao.id}:${nomes.mensagens}`, Boolean(atribuicao.ctwaClid));
   await gravar('offline', `${atribuicao.id}:offline:${nomes.offline}`, Boolean(conversa.lead.telefone));
   return gravou;
+}
+
+/**
+ * A conversa virou real (A47): no julgamento do agente (A45), na qualificação ou na visita agendada.
+ * Grava a marca, a data da primeira vez e o evento conversa_real da atribuição ativa. A data vale
+ * também para a conversa sem anúncio, que não tem evento. Guarda o turno em curso, para o responder
+ * dele não apagar a marca. Quem grava outro momento chama esta função antes, e o LeadSubmitted fica
+ * sempre na frente. Precisa da conversa travada.
+ */
+export async function marcarConversaReal(tx: Transacao, conversaId: string, relogio: Relogio): Promise<void> {
+  const agora = relogio.agora();
+  const turno = await tx.turns.findFirst({ where: { conversaId, status: 'rodando' }, select: { id: true } });
+  await tx.conversas.update({
+    where: { id: conversaId },
+    data: { conversaReal: true, turnoConversaReal: turno?.id ?? null, updatedAt: agora },
+  });
+  await tx.conversas.updateMany({
+    where: { id: conversaId, dataConversaReal: null },
+    data: { dataConversaReal: agora },
+  });
+  await registrarEventoMeta(tx, conversaId, 'conversa_real', relogio);
 }
 
 /** Tentativas do job de envio. A fila espera cada vez mais entre uma e outra: cerca de 5 horas ao todo. */

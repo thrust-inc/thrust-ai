@@ -1,5 +1,6 @@
 // Efeitos de receber, qualificar, agendar e transferir: evento da Meta, acesso do tenant e aviso à equipe.
 export {
+  marcarConversaReal,
   registrarEventoMeta,
   concederAcesso,
   notificarEquipe,

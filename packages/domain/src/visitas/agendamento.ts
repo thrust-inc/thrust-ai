@@ -4,7 +4,7 @@
 import type { Relogio, Transacao } from '../base/index.ts';
 import { registrarEvento } from '../auditoria/index.ts';
 import type { ErroTool } from '../conversas/index.ts';
-import { concederAcesso, notificarEquipe, registrarEventoMeta } from '../efeitos/index.ts';
+import { concederAcesso, marcarConversaReal, notificarEquipe, registrarEventoMeta } from '../efeitos/index.ts';
 import { formatarNoFuso } from './horarios.ts';
 import { horariosLivres } from './janela.ts';
 
@@ -118,6 +118,7 @@ export async function agendarVisita(
     },
     relogio,
   );
+  await marcarConversaReal(tx, p.conversaId, relogio); // quem agendou conversou de fato (A47)
   await registrarEventoMeta(tx, p.conversaId, 'visita_agendada', relogio);
   await concederAcesso(tx, { leadId: p.leadId, produtoId: p.produtoId, motivo: 'agendou' }, relogio);
   await registrarEvento(

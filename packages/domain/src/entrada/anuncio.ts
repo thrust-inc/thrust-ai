@@ -4,7 +4,8 @@
 // conversa. Produto que não está ativo não recebe lead (A24): a atribuição fica, sem produto.
 // O produto do anúncio é também a origem da conversa (A37), e é a regra dele que vale na
 // indicação. Anúncio sem produto, ou de produto que não está ativo, não mexe na origem.
-// A mensagem que traz o referral é a primeira da atribuição, e grava o evento LeadSubmitted dela (A43).
+// O LeadSubmitted sai quando a conversa vira real (A47). Se ela já virou antes, a atribuição nova
+// grava o dela aqui.
 // O anúncio que nunca foi lido na Meta e não tem produto entra na fila da busca (A41).
 import { enfileirarBuscaDoAnuncio } from '../anuncios/index.ts';
 import type { Transacao } from '../base/index.ts';
@@ -35,7 +36,7 @@ export async function atribuirAnuncio(
       updatedAt: agora,
     },
   });
-  await tx.conversas.update({
+  const conversa = await tx.conversas.update({
     where: { id: conversaId },
     data: {
       atribuicaoAtivaId: atribuicao.id,
@@ -44,7 +45,8 @@ export async function atribuirAnuncio(
         : {}),
       updatedAt: agora,
     },
+    select: { dataConversaReal: true },
   });
-  await registrarEventoMeta(tx, conversaId, 'primeira_mensagem', { agora: () => agora });
+  if (conversa.dataConversaReal) await registrarEventoMeta(tx, conversaId, 'conversa_real', { agora: () => agora });
   if (!anuncio.produtoId && !anuncio.sincronizadoEm) await enfileirarBuscaDoAnuncio(tx, anuncio);
 }
