@@ -17,6 +17,7 @@
   },
   "produto": {
     "codigo": "torre_bela_vista",
+    "perguntaPortao": "Você está procurando um apartamento para morar ou para investir?",
     "nome": "Torre Bela Vista",
     "status": "ativo",
     "indicacao": "nenhum",

@@ -41,19 +41,31 @@ async function gravar(
   const atual = await tx.anunciosMeta.findUnique({ where: { sourceId: anuncio.id } });
   if (!atual) {
     await tx.anunciosMeta.create({
-      data: { sourceId: anuncio.id, ...daMeta, ...vinculo, sincronizadoEm: agora, createdAt: agora, updatedAt: agora },
+      data: {
+        sourceId: anuncio.id,
+        ...daMeta,
+        ...vinculo,
+        mensagemPronta: anuncio.mensagemPronta,
+        sincronizadoEm: agora,
+        createdAt: agora,
+        updatedAt: agora,
+      },
     });
   } else {
     const emBranco = Object.fromEntries(
       Object.entries(daMeta).filter(([campo, valor]) => valor !== null && atual[campo as keyof typeof daMeta] === null),
     );
     const ganhaVinculo = atual.produtoId === null && vinculo.produtoId !== null;
-    const mudou = ganhaVinculo || Object.keys(emBranco).length > 0 || atual.sincronizadoEm === null;
+    // O growth pode trocar o modelo da conversa: este campo acompanha a Meta, e não só quando está vazio (A46).
+    const pronta = anuncio.mensagemPronta;
+    const trocaPronta = pronta !== null && pronta !== atual.mensagemPronta;
+    const mudou = ganhaVinculo || trocaPronta || Object.keys(emBranco).length > 0 || atual.sincronizadoEm === null;
     if (mudou) {
       await tx.anunciosMeta.update({
         where: { id: atual.id },
         data: {
           ...emBranco,
+          ...(trocaPronta ? { mensagemPronta: pronta } : {}),
           ...(ganhaVinculo ? vinculo : {}),
           sincronizadoEm: atual.sincronizadoEm ?? agora,
           updatedAt: agora,
