@@ -2,6 +2,7 @@
 // CHAT da equipe: a lista à esquerda, com as conversas que esperam a equipe no topo, e a
 // conversa aberta à direita. As duas são lidas de novo a cada poucos segundos (A18).
 // A mesma tela serve às abas Conversas e Triagem (A48): mudam a lista e o que fica acima dela.
+import type { EstadoTriagem } from '@thrust/domain';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -18,7 +19,7 @@ import { formatarDataHora, formatarHora, formatarTelefone, inicial } from '@/lib
 import { avisoDaModeracao } from '@/lib/moderacao';
 import { cn } from '@/lib/utils';
 import { comFiltro, contarPorFiltro, filtrarConversas, FILTROS, lerFiltro, type Filtro } from './filtros.ts';
-import { comPagina } from './paginas.ts';
+import { ESTADOS, naTriagem } from './paginas.ts';
 import type { ListaDaAba, ConversaDaLista, ConversaDaTela, MensagemDaTela } from './tipos.ts';
 
 const INTERVALO_LISTA_MS = 5000;
@@ -72,6 +73,12 @@ const MENSAGEM_DO_ERRO: Record<string, string> = {
   'sem permissão': 'Seu usuário não tem permissão para isso.',
 };
 
+const AVISO_DA_LIBERACAO: Record<string, string> = {
+  responde_agora: 'O agente vai responder agora.',
+  proxima_mensagem: 'O agente entra na próxima mensagem do lead.',
+  janela_fechada: 'A janela de 24 horas fechou. O agente só responde quando o lead escrever.',
+};
+
 /** Lê de novo a cada intervalo, enquanto a aba está visível. Devolve como ler na hora. */
 function usePolling<T>(url: string | null, intervaloMs: number, inicialValor: T, extrair: (corpo: unknown) => T) {
   const [valor, setValor] = useState(inicialValor);
@@ -97,20 +104,23 @@ function usePolling<T>(url: string | null, intervaloMs: number, inicialValor: T,
 
 export function Chat({
   aba,
+  estado,
   listaInicial,
   conversaInicial,
   permissoes,
 }: {
   aba: keyof typeof ABAS;
+  /** O filtro da Triagem, que vem da URL e já foi aplicado na lista. */
+  estado?: EstadoTriagem;
   listaInicial: ListaDaAba;
   conversaInicial: ConversaDaTela | null;
   permissoes: string[];
 }) {
   const id = conversaInicial?.id ?? null;
   const { titulo, caminho: raiz, api, vazia, dica } = ABAS[aba];
-  const naTriagem = aba === 'triagem';
+  const ehTriagem = aba === 'triagem';
   const [dados, lerLista] = usePolling(
-    comPagina(api, listaInicial.pagina ?? 1),
+    naTriagem(api, { estado, pagina: listaInicial.pagina }),
     INTERVALO_LISTA_MS,
     listaInicial,
     (c) => c as ListaDaAba,
@@ -140,16 +150,16 @@ export function Chat({
   const filtro = lerFiltro(useSearchParams().get('filtro'));
   const filtrar = (f: Filtro) => window.history.replaceState(null, '', comFiltro(caminho, f));
   const contagem = contarPorFiltro(lista);
-  const visiveis = naTriagem ? lista : filtrarConversas(lista, filtro);
+  const visiveis = ehTriagem ? lista : filtrarConversas(lista, filtro);
   const pagina = dados.pagina ?? 1;
   const paginas = dados.paginas ?? 1;
   // O filtro ou a página seguem no endereço de quem abre uma conversa e volta para a lista.
-  const endereco = (c: string) => (naTriagem ? comPagina(c, pagina) : comFiltro(c, filtro));
+  const endereco = (c: string) => (ehTriagem ? naTriagem(c, { estado, pagina }) : comFiltro(c, filtro));
 
   // Assumida, a conversa deixa a Triagem: a tela vai com ela para a aba Conversas.
   const router = useRouter();
   const aoAssumir = () => {
-    if (naTriagem && id) router.push(`${ABAS.conversas.caminho}/${id}`);
+    if (ehTriagem && id) router.push(`${ABAS.conversas.caminho}/${id}`);
   };
 
   return (
@@ -160,52 +170,59 @@ export function Chat({
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <h2 className="text-xl leading-tight">{titulo}</h2>
-          {naTriagem && <span className="label-mono tabular-nums">{dados.total ?? 0}</span>}
-          {!naTriagem && contagem.humano > 0 && (
+          {ehTriagem && <span className="label-mono tabular-nums">{dados.total ?? 0}</span>}
+          {!ehTriagem && contagem.humano > 0 && (
             <span className="label-mono flex items-center gap-1.5">
               <Ponto tom="atencao" />
               {contagem.humano} com a equipe
             </span>
           )}
         </div>
-        {!naTriagem && (
-          <div
-            role="group"
-            aria-label="Filtrar conversas"
-            className="flex gap-1 overflow-x-auto border-b border-border px-3 py-2.5"
-          >
-            {FILTROS.map((f) => {
-              const ativo = f.id === filtro;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  aria-pressed={ativo}
-                  onClick={() => filtrar(f.id)}
-                  className={cn(
-                    'flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-xs tracking-tight transition-colors',
-                    ativo
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-border text-foreground/70 hover:bg-surface hover:text-foreground',
-                  )}
-                >
-                  {f.rotulo}
-                  <span className={cn('tabular-nums', ativo ? 'text-primary-foreground/70' : 'text-muted-foreground')}>
-                    {contagem[f.id]}
-                  </span>
-                </button>
-              );
-            })}
+        {!ehTriagem && (
+          <div role="group" aria-label="Filtrar conversas" className={FAIXA_DE_FILTROS}>
+            {FILTROS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={f.id === filtro}
+                onClick={() => filtrar(f.id)}
+                className={pilula(f.id === filtro)}
+              >
+                {f.rotulo}
+                <Contagem ativo={f.id === filtro} valor={contagem[f.id]} />
+              </button>
+            ))}
           </div>
+        )}
+        {ehTriagem && (
+          <nav aria-label="Filtrar a triagem" className={FAIXA_DE_FILTROS}>
+            {[{ id: undefined, rotulo: 'Todos' }, ...ESTADOS].map((e) => (
+              <Link
+                key={e.rotulo}
+                href={naTriagem(raiz, { estado: e.id })}
+                aria-current={e.id === estado ? 'true' : undefined}
+                className={pilula(e.id === estado)}
+              >
+                {e.rotulo}
+                <Contagem ativo={e.id === estado} valor={contarNaTriagem(dados.contagem, e.id)} />
+              </Link>
+            ))}
+          </nav>
         )}
         <ul className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
           {visiveis.length === 0 && (
             <li className="px-5 py-14 text-center text-sm text-muted-foreground">
-              {lista.length === 0 ? vazia : 'Nenhuma conversa neste filtro.'}
+              {lista.length === 0 && !estado ? vazia : 'Nenhuma conversa neste filtro.'}
             </li>
           )}
           {visiveis.map((c) => (
-            <ItemDaLista key={c.id} conversa={c} aberta={c.id === id} href={endereco(`${raiz}/${c.id}`)} />
+            <ItemDaLista
+              key={c.id}
+              conversa={c}
+              aberta={c.id === id}
+              href={endereco(`${raiz}/${c.id}`)}
+              rotulo={ehTriagem ? ROTULO_TRIAGEM[c.triagem] : ROTULO_STATUS[c.status]}
+            />
           ))}
         </ul>
         {paginas > 1 && (
@@ -213,13 +230,16 @@ export function Chat({
             aria-label="Páginas da triagem"
             className="flex items-center justify-between border-t border-border px-3 py-2"
           >
-            <Seta href={pagina > 1 ? comPagina(raiz, pagina - 1) : null} rotulo="Página anterior">
+            <Seta href={pagina > 1 ? naTriagem(raiz, { estado, pagina: pagina - 1 }) : null} rotulo="Página anterior">
               <ChevronLeft strokeWidth={1.5} />
             </Seta>
             <span className="label-mono tabular-nums">
               {pagina} de {paginas}
             </span>
-            <Seta href={pagina < paginas ? comPagina(raiz, pagina + 1) : null} rotulo="Próxima página">
+            <Seta
+              href={pagina < paginas ? naTriagem(raiz, { estado, pagina: pagina + 1 }) : null}
+              rotulo="Próxima página"
+            >
               <ChevronRight strokeWidth={1.5} />
             </Seta>
           </nav>
@@ -244,6 +264,27 @@ export function Chat({
   );
 }
 
+const FAIXA_DE_FILTROS = 'flex shrink-0 gap-1 overflow-x-auto border-b border-border px-3 py-2.5';
+
+const pilula = (ativo: boolean) =>
+  cn(
+    'flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-xs tracking-tight transition-colors',
+    ativo
+      ? 'border-primary bg-primary text-primary-foreground'
+      : 'border-border text-foreground/70 hover:bg-surface hover:text-foreground',
+  );
+
+function Contagem({ ativo, valor }: { ativo: boolean; valor: number }) {
+  return (
+    <span className={cn('tabular-nums', ativo ? 'text-primary-foreground/70' : 'text-muted-foreground')}>{valor}</span>
+  );
+}
+
+const ROTULO_TRIAGEM = Object.fromEntries(ESTADOS.map((e) => [e.id, e.rotulo])) as Record<EstadoTriagem, string>;
+
+const contarNaTriagem = (contagem: ListaDaAba['contagem'], estado?: EstadoTriagem) =>
+  ESTADOS.reduce((soma, e) => soma + (!estado || e.id === estado ? (contagem?.[e.id] ?? 0) : 0), 0);
+
 /** Seta de uma página para a outra. Sem endereço, não há para onde ir. */
 function Seta({ href, rotulo, children }: { href: string | null; rotulo: string; children: ReactNode }) {
   return href ? (
@@ -259,7 +300,18 @@ function Seta({ href, rotulo, children }: { href: string | null; rotulo: string;
   );
 }
 
-function ItemDaLista({ conversa: c, aberta, href }: { conversa: ConversaDaLista; aberta: boolean; href: string }) {
+function ItemDaLista({
+  conversa: c,
+  aberta,
+  href,
+  rotulo,
+}: {
+  conversa: ConversaDaLista;
+  aberta: boolean;
+  href: string;
+  /** O estado na triagem ou com quem a conversa está. */
+  rotulo: string;
+}) {
   const comEquipe = c.status === 'com_humano';
   return (
     <li>
@@ -287,7 +339,7 @@ function ItemDaLista({ conversa: c, aberta, href }: { conversa: ConversaDaLista;
             {c.ultimaMensagem?.texto ?? 'Sem mensagens'}
           </span>
           <span className="flex items-center gap-1.5 pt-0.5">
-            <Badge variant={comEquipe ? 'warning' : 'secondary'}>{ROTULO_STATUS[c.status]}</Badge>
+            <Badge variant={comEquipe ? 'warning' : 'secondary'}>{rotulo}</Badge>
             {c.avisosNaoVistos > 0 && (
               <span
                 className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-medium text-primary-foreground tabular-nums"
@@ -331,7 +383,8 @@ function Conversa({
     if (area) area.scrollTop = area.scrollHeight;
   }, [total, conversa.id]);
 
-  async function acao(caminho: string, corpo?: unknown): Promise<boolean> {
+  /** A resposta da rota, ou nulo se a ação foi recusada. */
+  async function acao(caminho: string, corpo?: unknown): Promise<Record<string, unknown> | null> {
     setOcupado(true);
     const r = await fetch(`/api/conversas/${conversa.id}/${caminho}`, {
       method: 'POST',
@@ -342,9 +395,16 @@ function Conversa({
       const codigo = r ? ((await r.json().catch(() => ({}))) as { erro?: string }).erro : undefined;
       toast.error((codigo && MENSAGEM_DO_ERRO[codigo]) ?? 'Não deu certo. Tente de novo.');
     }
+    const feito = r?.ok ? ((await r.json().catch(() => ({}))) as Record<string, unknown>) : null;
     await aoMudar();
     setOcupado(false);
-    return !!r?.ok;
+    return feito;
+  }
+
+  async function liberar() {
+    const r = await acao('liberar');
+    const aviso = r && AVISO_DA_LIBERACAO[String(r.agente)];
+    if (aviso) toast.success(aviso);
   }
 
   async function enviar(e?: FormEvent) {
@@ -362,7 +422,9 @@ function Conversa({
 
   const bloqueio = !comEquipe
     ? conversa.status === 'ativa'
-      ? 'O agente está respondendo esta conversa. Assuma para responder.'
+      ? conversa.noPortao
+        ? 'O lead ainda responde às perguntas da triagem. Libere para o agente ou assuma para responder.'
+        : 'O agente está respondendo esta conversa. Assuma para responder.'
       : 'Conversa encerrada. Ela reabre quando o lead escrever.'
     : !conversa.janelaAberta
       ? 'A janela de 24 horas fechou. A equipe volta a poder responder quando o lead escrever.'
@@ -401,6 +463,11 @@ function Conversa({
             <ArrowLeft strokeWidth={1.5} />
           </Link>
         </Button>
+        {podeAssumir && conversa.status === 'ativa' && conversa.noPortao && (
+          <Button size="sm" variant="outline" disabled={ocupado} onClick={liberar}>
+            Liberar<span className="max-sm:hidden"> para o agente</span>
+          </Button>
+        )}
         {podeAssumir && conversa.status === 'ativa' && (
           <Button size="sm" disabled={ocupado} onClick={async () => (await acao('assumir')) && aoAssumir()}>
             Assumir
