@@ -226,3 +226,29 @@ test('a conversa que não virou real fica na Triagem, e assumir a leva para Conv
   await pagina.waitForURL(`${BASE}/atendimento/triagem`);
   await pagina.getByText('Nenhuma conversa na triagem.').waitFor();
 });
+
+test('a Triagem filtra pelo estado do portão, e a equipe libera a conversa para o agente (A46)', async () => {
+  const telefone = '5511966665555';
+  await receberTexto(db, relogioDoSistema, 'sei lá', { telefone, nome: 'Rita' });
+  const { id } = await conversaDoLead(db.pool, telefone);
+  await db.pool.query(`UPDATE "Turns" SET status = 'ok' WHERE "conversaId" = $1`, [id]);
+  await db.pool.query(`UPDATE "Conversas" SET "etapaPortao" = 'nome', "tentativasPortao" = 2 WHERE id = $1`, [id]);
+
+  await pagina.goto(`${BASE}/atendimento/triagem`, { waitUntil: 'networkidle' });
+  const lista = pagina.getByRole('complementary', { name: 'Lista de conversas' });
+  await lista.getByRole('link', { name: /^Aguardando nome/ }).click();
+  await pagina.waitForURL(/estado=aguardando_nome/);
+  await lista.getByText('Nenhuma conversa neste filtro.').waitFor();
+  await lista.getByRole('link', { name: /^Parou/ }).click();
+  await pagina.waitForURL(/estado=parou/);
+  await lista.locator('li').getByText('Rita').waitFor();
+  await lista.locator('li').getByRole('link').click();
+  await pagina.waitForURL(`${BASE}/atendimento/triagem/${id}?estado=parou`);
+
+  const conversa = pagina.getByRole('region', { name: 'Conversa' });
+  await conversa.getByText(/responde às perguntas da triagem/).waitFor();
+  await conversa.getByRole('button', { name: /Liberar/ }).click();
+  await pagina.getByText('O agente vai responder agora.').waitFor();
+  await conversa.getByRole('button', { name: /Liberar/ }).waitFor({ state: 'detached' });
+  assert.equal((await conversaDoLead(db.pool, telefone)).etapaPortao, 'aberto');
+});
