@@ -58,7 +58,14 @@ export async function transferirParaHumano(
         } satisfies ErroTool;
       }
     }
-    await tx.conversas.update({ where: { id: turn.conversaId }, data: { status: 'com_humano', updatedAt: agora } });
+    await tx.conversas.update({
+      where: { id: turn.conversaId },
+      data: {
+        status: 'com_humano',
+        dataPrimeiraPassagem: conversa.dataPrimeiraPassagem ?? agora,
+        updatedAt: agora,
+      },
+    });
     await registrarEvento(
       tx,
       {
