@@ -23,6 +23,11 @@ export {
   textosDoLeadNoTurno,
   midiasSemArquivo,
   gravarMidiaRecuperada,
+  estadoDaBusca,
+  midiaABuscar,
+  registrarFalhaDaBusca,
+  VALIDADE_MIDIA_META_MS,
+  PRAZO_BUSCA_MIDIA_MS,
 } from './midia-recebida.ts';
-export type { MidiaALer, MidiaSemArquivo } from './midia-recebida.ts';
+export type { EstadoBuscaMidia, MidiaALer, MidiaSemArquivo } from './midia-recebida.ts';
 export { substituirSeChegouNova } from './substituicao.ts';

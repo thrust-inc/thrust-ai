@@ -93,7 +93,8 @@ export type MidiaSemArquivo = Pick<MidiaALer, 'id' | 'tipo' | 'mime' | 'waMediaI
 /**
  * Áudios e imagens recebidos que ficaram sem arquivo, da mais antiga para a mais nova: é a que
  * perde primeiro o id na Meta. Só entram os de turno já encerrado, para a recuperação não baixar
- * o mesmo arquivo que um turno em curso.
+ * o mesmo arquivo que um turno em curso. O turno em ok fica de fora: com o agente, ele gravou o
+ * arquivo, e sem arquivo é o que o Controle pulou, cuja mídia a equipe busca no painel se quiser.
  */
 export async function midiasSemArquivo(db: Db): Promise<MidiaSemArquivo[]> {
   const linhas = await db.cliente(CTX_SISTEMA).midias.findMany({
@@ -102,7 +103,7 @@ export async function midiasSemArquivo(db: Db): Promise<MidiaSemArquivo[]> {
       tipo: { in: [...TIPOS_LIDOS] },
       storageKey: null,
       waMediaId: { not: null },
-      mensagem: { turn: { status: { in: ['ok', 'falhou', 'substituido'] } } },
+      mensagem: { turn: { status: { in: ['falhou', 'substituido'] } } },
     },
     include: { mensagem: { select: { conversa: { select: { id: true, waAccount: true } } } } },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -118,8 +119,75 @@ export async function midiasSemArquivo(db: Db): Promise<MidiaSemArquivo[]> {
   }));
 }
 
+/** O id da mídia na Meta vale 7 dias: depois disso, o arquivo que não foi guardado se perdeu. */
+export const VALIDADE_MIDIA_META_MS = 7 * 24 * 3600_000;
+/** Busca pedida que não respondeu nesse prazo conta como falha, e a equipe pode pedir de novo. */
+export const PRAZO_BUSCA_MIDIA_MS = 2 * 60_000;
+
 /**
- * Registra o arquivo de uma mídia recuperada depois do turno. Só a mídia que segue sem arquivo é
+ * Onde está a busca do arquivo de um áudio ou imagem do lead que o turno não guardou. Null quando
+ * não há o que buscar: o arquivo está guardado, ou a mídia não é das que se guardam.
+ */
+export type EstadoBuscaMidia = 'buscar' | 'buscando' | 'falhou' | 'expirada';
+
+export function estadoDaBusca(
+  m: {
+    direcao: string;
+    tipo: string;
+    storageKey: string | null;
+    waMediaId: string | null;
+    createdAt: Date;
+    buscaPedidaEm: Date | null;
+    buscaFalhouEm: Date | null;
+  },
+  agora: Date,
+): EstadoBuscaMidia | null {
+  if (m.storageKey || !m.waMediaId || m.direcao !== 'recebida') return null;
+  if (!(TIPOS_LIDOS as readonly string[]).includes(m.tipo)) return null;
+  const pedida = m.buscaPedidaEm;
+  const falhou = pedida !== null && m.buscaFalhouEm !== null && m.buscaFalhouEm >= pedida;
+  if (pedida && !falhou && agora.getTime() - pedida.getTime() <= PRAZO_BUSCA_MIDIA_MS) return 'buscando';
+  if (agora.getTime() - m.createdAt.getTime() > VALIDADE_MIDIA_META_MS) return 'expirada';
+  return pedida ? 'falhou' : 'buscar';
+}
+
+/** A mídia cuja busca a equipe pediu e que segue sem arquivo, com o que o worker usa para baixá-la. */
+export async function midiaABuscar(db: Db, midiaId: string): Promise<MidiaSemArquivo | null> {
+  const m = await db.cliente(CTX_SISTEMA).midias.findFirst({
+    where: {
+      id: midiaId,
+      direcao: 'recebida',
+      tipo: { in: [...TIPOS_LIDOS] },
+      storageKey: null,
+      waMediaId: { not: null },
+      buscaPedidaEm: { not: null },
+    },
+    include: { mensagem: { select: { conversa: { select: { id: true, waAccount: true } } } } },
+  });
+  if (!m?.mensagem) return null;
+  return {
+    id: m.id,
+    tipo: m.tipo as MidiaSemArquivo['tipo'],
+    mime: m.mime,
+    waMediaId: m.waMediaId!,
+    conversaId: m.mensagem.conversa.id,
+    phoneNumberId: m.mensagem.conversa.waAccount.phoneNumberId,
+    recebidaEm: m.createdAt,
+  };
+}
+
+/** A busca pedida não trouxe o arquivo: o painel mostra a falha, e a equipe pode pedir de novo. */
+export async function registrarFalhaDaBusca(db: Db, midiaId: string, relogio: Relogio): Promise<void> {
+  const agora = relogio.agora();
+  await db.cliente(CTX_SISTEMA).midias.updateMany({
+    where: { id: midiaId, storageKey: null },
+    data: { buscaFalhouEm: agora, updatedAt: agora },
+  });
+}
+
+/**
+ * Registra o arquivo de uma mídia recuperada depois do turno, pelo script ou pela busca pedida no
+ * painel. Só a mídia que segue sem arquivo é
  * alterada: devolve false quando outra gravação chegou antes. A mensagem e o turno ficam como estão.
  */
 export async function gravarMidiaRecuperada(

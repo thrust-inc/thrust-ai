@@ -10,6 +10,7 @@ export {
   CONVERSAS_POR_PAGINA,
   obterConversa,
   arquivoDaMidia,
+  pedirBuscaDaMidia,
   assumirConversa,
   devolverAoAgente,
   liberarParaAgente,

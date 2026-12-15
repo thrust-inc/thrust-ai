@@ -63,6 +63,7 @@ test('o worker registra as tasks do pipeline e do crontab', () => {
   assert.deepEqual(Object.keys(tasks).sort(), [
     'agendador',
     'buscarAnuncio',
+    'buscarMidia',
     'enviarConvite',
     'enviarEventoMeta',
     'enviarMensagem',

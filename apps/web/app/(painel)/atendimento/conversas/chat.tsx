@@ -483,7 +483,12 @@ function Conversa({
       <div ref={rolagem} aria-live="polite" className="min-h-0 flex-1 overflow-y-auto bg-surface/60 p-4 md:px-6">
         <div className="flex min-h-full flex-col justify-end gap-2">
           {conversa.mensagens.map((m) => (
-            <Mensagem key={m.id} conversaId={conversa.id} mensagem={m} />
+            <Mensagem
+              key={m.id}
+              conversaId={conversa.id}
+              mensagem={m}
+              buscarMidia={(midiaId) => acao(`midias/${midiaId}/buscar`)}
+            />
           ))}
           {conversa.digitando && <Digitando lado="nosso" />}
         </div>
@@ -513,7 +518,15 @@ function Conversa({
   );
 }
 
-function Mensagem({ conversaId, mensagem: m }: { conversaId: string; mensagem: MensagemDaTela }) {
+function Mensagem({
+  conversaId,
+  mensagem: m,
+  buscarMidia,
+}: {
+  conversaId: string;
+  mensagem: MensagemDaTela;
+  buscarMidia: (midiaId: string) => Promise<unknown>;
+}) {
   if (m.interna) {
     return (
       <p className="label-mono self-center rounded-md bg-surface-strong/70 px-2 py-1 text-[10px] text-muted-foreground">
@@ -532,7 +545,7 @@ function Mensagem({ conversaId, mensagem: m }: { conversaId: string; mensagem: M
       lado={nossa ? 'nosso' : 'deles'}
       rodape={rodape}
       anexo={m.midias.map((midia) => (
-        <Midia key={midia.id} conversaId={conversaId} midia={midia} />
+        <Midia key={midia.id} conversaId={conversaId} midia={midia} buscar={() => buscarMidia(midia.id)} />
       ))}
     >
       {m.texto ?? '[mensagem sem texto]'}
@@ -546,13 +559,55 @@ const AVISO_MIDIA = 'label-mono rounded-md bg-surface-strong/70 px-2 py-1 text-[
  * A imagem ou o áudio da mensagem. O endereço é o da rota do painel, que confere o acesso e leva ao
  * arquivo. A imagem não é carregada com a conversa: a mensagem mostra a descrição, e quem quiser ver
  * o arquivo clica, e ao lado do botão vai o aviso do que a Moderation marcou no arquivo. Vídeo,
- * documento e figurinha não são guardados, e a mensagem fica só com o marcador.
+ * documento e figurinha não são guardados, e a mensagem fica só com o marcador. O áudio ou a imagem
+ * que o turno não guardou, porque o Controle pulou o agente, a equipe busca na Meta se quiser.
  */
-function Midia({ conversaId, midia }: { conversaId: string; midia: MensagemDaTela['midias'][number] }) {
+/** O arquivo que o turno não guardou: o botão pede a busca na Meta, e a tela mostra como ela anda. */
+function BuscaDaMidia({
+  estado,
+  buscar,
+}: {
+  estado: NonNullable<MensagemDaTela['midias'][number]['busca']>;
+  buscar: () => Promise<unknown>;
+}) {
+  const [pedindo, setPedindo] = useState(false);
+  if (estado === 'buscando' || pedindo) {
+    return <span className={AVISO_MIDIA}>buscando o arquivo na Meta…</span>;
+  }
+  if (estado === 'expirada') return <span className={AVISO_MIDIA}>o arquivo expirou na Meta</span>;
+  const pedir = async () => {
+    setPedindo(true);
+    await buscar();
+    setPedindo(false);
+  };
+  const botao = (rotulo: string) => (
+    <button type="button" onClick={pedir} className={cn(AVISO_MIDIA, 'cursor-pointer underline')}>
+      {rotulo}
+    </button>
+  );
+  if (estado === 'falhou') {
+    return (
+      <span className="flex flex-wrap items-center gap-1.5">
+        <span className={AVISO_MIDIA}>a busca do arquivo falhou</span>
+        {botao('tentar de novo')}
+      </span>
+    );
+  }
+  return botao('buscar o arquivo na Meta');
+}
+
+function Midia({
+  conversaId,
+  midia,
+  buscar,
+}: {
+  conversaId: string;
+  midia: MensagemDaTela['midias'][number];
+  buscar: () => Promise<unknown>;
+}) {
   const [falhou, setFalhou] = useState(false);
   const [aberta, setAberta] = useState(false);
-  const guardada = midia.tipo === 'imagem' || midia.tipo === 'audio';
-  if (!midia.disponivel) return guardada ? <span className={AVISO_MIDIA}>arquivo não guardado</span> : null;
+  if (!midia.disponivel) return midia.busca ? <BuscaDaMidia estado={midia.busca} buscar={buscar} /> : null;
   const endereco = `/api/conversas/${conversaId}/midias/${midia.id}`;
   if (falhou) {
     return (

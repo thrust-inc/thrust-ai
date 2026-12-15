@@ -9,6 +9,9 @@ import {
   executarManutencao,
   finalizarTurno,
   gravarAnuncioBuscado,
+  gravarMidiaRecuperada,
+  midiaABuscar,
+  registrarFalhaDaBusca,
   pegarTurnPendente,
   processarEvento,
   renovarLease,
@@ -27,6 +30,7 @@ import {
 } from '@thrust/domain';
 import { rodarAgente, type Modelo, type ServicosDeEntrada, type Verificador } from '@thrust/agent';
 import type { Canal } from '@thrust/channel';
+import { buscarMidia } from '../buscar-midia.ts';
 
 export type Dependencias = {
   db: Db;
@@ -124,6 +128,25 @@ export function criarTasks(deps: Dependencias): TaskList {
         ultimaTentativa,
       });
       if (resultado === 'erro') helpers.logger.warn(`evento ${id(payload, 'eventoId')}: a Meta não aceitou`);
+    },
+
+    async buscarMidia(payload, helpers) {
+      const { db, relogio, canal, entrada } = deps;
+      const midiaId = id(payload, 'midiaId');
+      const job = helpers.job;
+      const ultimaTentativa = job ? job.attempts >= job.max_attempts : true;
+      const resultado = await buscarMidia(
+        {
+          obter: (m) => midiaABuscar(db, m),
+          baixar: (alvo) => canal.baixarMidia(alvo),
+          armazenamento: entrada?.armazenamento ?? null,
+          registrar: (p) => gravarMidiaRecuperada(db, p, relogio),
+          registrarFalha: (m) => registrarFalhaDaBusca(db, m, relogio),
+        },
+        midiaId,
+        { ultimaTentativa },
+      );
+      if (resultado === 'falhou') helpers.logger.warn(`mídia ${midiaId}: a busca na Meta não trouxe o arquivo`);
     },
 
     async agendador() {

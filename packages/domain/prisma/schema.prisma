@@ -648,21 +648,23 @@ model EventosEntrada {
 }
 
 model Midias {
-  id          String       @id @default(uuid(7)) @db.Uuid
-  direcao     DirecaoMidia
-  produtoId   String?      @db.Uuid
-  tipologiaId String?      @db.Uuid
-  mensagemId  String?      @db.Uuid
-  tipo        String
-  mime        String?
-  tamanho     Int?
-  storageKey  String?
-  waMediaId   String?
-  descricao   String?
-  moderacao   String[]     @default([]) // categorias que a Moderation marcou no arquivo da imagem
-  moderadaEm  DateTime?    @db.Timestamptz(3) // vazio = o arquivo não passou pela Moderation
-  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime     @updatedAt @db.Timestamptz(3)
+  id            String       @id @default(uuid(7)) @db.Uuid
+  direcao       DirecaoMidia
+  produtoId     String?      @db.Uuid
+  tipologiaId   String?      @db.Uuid
+  mensagemId    String?      @db.Uuid
+  tipo          String
+  mime          String?
+  tamanho       Int?
+  storageKey    String?
+  waMediaId     String?
+  descricao     String?
+  moderacao     String[]     @default([]) // categorias que a Moderation marcou no arquivo da imagem
+  moderadaEm    DateTime?    @db.Timestamptz(3) // vazio = o arquivo não passou pela Moderation
+  buscaPedidaEm DateTime?    @db.Timestamptz(3) // a equipe pediu no painel o arquivo que o turno não guardou
+  buscaFalhouEm DateTime?    @db.Timestamptz(3) // a última busca pedida não trouxe o arquivo
+  createdAt     DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @db.Timestamptz(3)
 
   produto   Produtos?   @relation(fields: [produtoId], references: [id])
   tipologia Tipologias? @relation(fields: [tipologiaId], references: [id])

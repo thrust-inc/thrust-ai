@@ -15,6 +15,7 @@ import {
   moderacaoDasMidiasDoTurno,
   midiasSemArquivo,
   gravarMidiaRecuperada,
+  midiaABuscar,
   finalizarTurno,
   textosDoLeadNoTurno,
   TEXTOS_FIXOS,
@@ -159,6 +160,13 @@ test('mídia sem arquivo só aparece para a recuperação depois de o turno acab
   );
 });
 
+test('a recuperação deixa de fora a mídia de turno encerrado em ok: a equipe busca no painel se quiser', async () => {
+  // Turno em ok sem arquivo é o que o Controle pulou (com_humano, opt-out, limite): o agente não leu a mídia.
+  await receberEPegar(mensagem({ ...AUDIO, waMessageId: 'wamid.1' }));
+  await finalizarTurno(db, turno, { status: 'ok' }, relogio);
+  assert.deepEqual(await midiasSemArquivo(db), []);
+});
+
 test('a mídia recuperada ganha o arquivo uma vez só, sem mexer na mensagem nem no turno', async () => {
   await receberEPegar(mensagem({ ...AUDIO, waMessageId: 'wamid.1' }));
   await finalizarTurno(db, turno, { status: 'falhou', lastError: 'mídia: fetch failed', fallback: 'midia' }, relogio);
@@ -209,4 +217,22 @@ test('a Moderation da imagem fica na mídia, e as categorias do turno saem sem r
       [[], relogio.agora()],
     ],
   );
+});
+
+test('a busca pedida no painel leva o alvo na Meta e a chave, até a mídia ganhar o arquivo', async () => {
+  await receberEPegar(mensagem({ ...AUDIO, waMessageId: 'wamid.1' }));
+  await finalizarTurno(db, turno, { status: 'ok' }, relogio);
+  const { rows } = await pool.query(`SELECT id FROM "Midias"`);
+  const midiaId = rows[0].id as string;
+  assert.equal(await midiaABuscar(db, midiaId), null, 'sem pedido, o worker não busca');
+
+  await pool.query(`UPDATE "Midias" SET "buscaPedidaEm" = now() WHERE id = $1`, [midiaId]);
+  const alvo = await midiaABuscar(db, midiaId);
+  assert.deepEqual(
+    [alvo?.id, alvo?.tipo, alvo?.waMediaId, alvo?.mime, alvo?.phoneNumberId, alvo?.conversaId],
+    [midiaId, 'audio', 'media-audio', 'audio/ogg; codecs=opus', PHONE_NUMBER_ID_TESTE, conversaId],
+  );
+
+  await gravarMidiaRecuperada(db, { midiaId, storageKey: 'recebidas/c/m.ogg', mime: 'audio/ogg', tamanho: 1 }, relogio);
+  assert.equal(await midiaABuscar(db, midiaId), null, 'com o arquivo guardado, não há o que buscar');
 });

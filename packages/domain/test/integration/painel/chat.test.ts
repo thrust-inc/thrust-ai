@@ -21,6 +21,11 @@ import {
   listarConversas,
   obterConversa,
   arquivoDaMidia,
+  pedirBuscaDaMidia,
+  registrarFalhaDaBusca,
+  gravarMidiaRecuperada,
+  PRAZO_BUSCA_MIDIA_MS,
+  VALIDADE_MIDIA_META_MS,
   ErroSemPermissao,
   JANELA_MS,
   LIMITE_TEXTO_RESPOSTA,
@@ -288,6 +293,7 @@ test('a conversa aberta traz as mídias de cada mensagem, sem o endereço do arq
             tipo: 'audio',
             mime: 'audio/ogg; codecs=opus',
             disponivel: true,
+            busca: null,
             moderada: false,
             moderacao: [],
           },
@@ -301,6 +307,7 @@ test('a conversa aberta traz as mídias de cada mensagem, sem o endereço do arq
             tipo: 'video',
             mime: 'video/mp4',
             disponivel: false,
+            busca: null,
             moderada: true,
             moderacao: ['violence'],
           },
@@ -321,4 +328,104 @@ test('o arquivo da mídia só sai para quem enxerga a conversa, e só da mídia 
 
   const daIncorporadora: CtxUsuario = { ...ctx, tenantId: canal.tenantId };
   assert.equal(await arquivoDaMidia(db, daIncorporadora, { conversaId, midiaId: audioId }), null);
+});
+
+/** O lead manda um áudio que ficou sem arquivo: o Controle pulou o agente. */
+async function receberAudioSemArquivo(): Promise<string> {
+  await comHumano();
+  await receber(db, relogio, {
+    ...eventoMensagem({ texto: '', data: relogio.agora() }),
+    midia: { tipo: 'audio', waMediaId: 'media-audio', mime: 'audio/ogg' },
+  } as EventoCanal);
+  await apagarJobs(pool);
+  const { rows } = await pool.query(`SELECT id FROM "Midias" WHERE tipo = 'audio'`);
+  return rows[0].id as string;
+}
+
+async function buscaDoAudio(): Promise<string | null | undefined> {
+  const c = await obterConversa(db, ctx, conversaId, relogio);
+  return c?.mensagens.flatMap((m) => m.midias).find((m) => m.tipo === 'audio')?.busca;
+}
+
+test('áudio sem arquivo pode ser buscado na Meta: o pedido enfileira a busca e grava quem pediu', async () => {
+  const midiaId = await receberAudioSemArquivo();
+  assert.equal(await buscaDoAudio(), 'buscar');
+
+  assert.deepEqual(await pedirBuscaDaMidia(db, ctx, { conversaId, midiaId }, relogio), { ok: true });
+  assert.equal(await buscaDoAudio(), 'buscando');
+  assert.deepEqual(
+    (await jobsDa(pool, 'buscarMidia')).map((j) => j.payload),
+    [{ midiaId }],
+  );
+  assert.deepEqual(
+    (await pool.query(`SELECT ator, "userId", "entidadeId" FROM "Eventos" WHERE tipo = 'midia_buscada'`)).rows,
+    [{ ator: 'usuario', userId: ctx.userId, entidadeId: midiaId }],
+  );
+
+  // Outro clique, ou outra pessoa, enquanto a busca roda: continua uma busca só.
+  assert.deepEqual(await pedirBuscaDaMidia(db, ctx, { conversaId, midiaId }, relogio), { ok: true });
+  assert.equal((await jobsDa(pool, 'buscarMidia')).length, 1);
+});
+
+test('a busca que falhou, ou que passou do prazo sem resposta, pode ser pedida de novo', async () => {
+  const midiaId = await receberAudioSemArquivo();
+  await pedirBuscaDaMidia(db, ctx, { conversaId, midiaId }, relogio);
+  relogio.avancar(1000);
+  await registrarFalhaDaBusca(db, midiaId, relogio);
+  assert.equal(await buscaDoAudio(), 'falhou');
+
+  await apagarJobs(pool);
+  assert.deepEqual(await pedirBuscaDaMidia(db, ctx, { conversaId, midiaId }, relogio), { ok: true });
+  assert.equal(await buscaDoAudio(), 'buscando');
+  assert.equal((await jobsDa(pool, 'buscarMidia')).length, 1);
+
+  relogio.avancar(PRAZO_BUSCA_MIDIA_MS + 1);
+  assert.equal(await buscaDoAudio(), 'falhou', 'o job não respondeu: a equipe pode tentar de novo');
+});
+
+test('a mídia buscada aparece como guardada', async () => {
+  const midiaId = await receberAudioSemArquivo();
+  await pedirBuscaDaMidia(db, ctx, { conversaId, midiaId }, relogio);
+  await gravarMidiaRecuperada(
+    db,
+    { midiaId, storageKey: 'recebidas/c/m.ogg', mime: 'audio/ogg', tamanho: 10 },
+    relogio,
+  );
+  const c = await obterConversa(db, ctx, conversaId, relogio);
+  const midia = c?.mensagens.flatMap((m) => m.midias).find((m) => m.id === midiaId);
+  assert.deepEqual([midia?.disponivel, midia?.busca], [true, null]);
+
+  await apagarJobs(pool);
+  assert.deepEqual(await pedirBuscaDaMidia(db, ctx, { conversaId, midiaId }, relogio), { ok: true });
+  assert.deepEqual(await jobsDa(pool, 'buscarMidia'), [], 'com o arquivo guardado, não há o que buscar');
+});
+
+test('depois do prazo da Meta a mídia expirou, e o pedido é recusado sem enfileirar nada', async () => {
+  const midiaId = await receberAudioSemArquivo();
+  relogio.avancar(VALIDADE_MIDIA_META_MS + 1);
+  assert.equal(await buscaDoAudio(), 'expirada');
+  assert.deepEqual(await pedirBuscaDaMidia(db, ctx, { conversaId, midiaId }, relogio), {
+    ok: false,
+    codigo: 'estado_invalido',
+  });
+  assert.deepEqual(await jobsDa(pool, 'buscarMidia'), []);
+});
+
+test('só busca áudio e imagem de conversa que o tenant enxerga', async () => {
+  const { videoId } = await receberMidias();
+  assert.deepEqual(await pedirBuscaDaMidia(db, ctx, { conversaId, midiaId: videoId }, relogio), {
+    ok: false,
+    codigo: 'nao_encontrada',
+  });
+  const midiaId = await receberAudioSemArquivo();
+  assert.deepEqual(await pedirBuscaDaMidia(db, ctx, { conversaId: crypto.randomUUID(), midiaId }, relogio), {
+    ok: false,
+    codigo: 'nao_encontrada',
+  });
+  const daIncorporadora: CtxUsuario = { ...ctx, tenantId: canal.tenantId };
+  assert.deepEqual(await pedirBuscaDaMidia(db, daIncorporadora, { conversaId, midiaId }, relogio), {
+    ok: false,
+    codigo: 'nao_encontrada',
+  });
+  assert.deepEqual(await jobsDa(pool, 'buscarMidia'), []);
 });

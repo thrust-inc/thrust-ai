@@ -2,9 +2,9 @@
 // ela e devolve ao agente. Toda mudança de estado é gravada em Eventos com quem fez.
 import type { CtxUsuario, Db, Relogio, Transacao } from '../base/index.ts';
 import { registrarEvento } from '../auditoria/index.ts';
-import { LIMITE_TEXTO_RESPOSTA } from '../conversas/index.ts';
+import { estadoDaBusca, LIMITE_TEXTO_RESPOSTA, type EstadoBuscaMidia } from '../conversas/index.ts';
 import { enfileirarTurno } from '../entrada/index.ts';
-import { travarConversa } from '../fila/index.ts';
+import { enfileirar, travarConversa } from '../fila/index.ts';
 import { aberturaDoPortao, TENTATIVAS_DO_PORTAO } from '../portao/index.ts';
 import { enfileirarEnvio, JANELA_MS, validarEnvio } from '../saida/index.ts';
 import type { Prisma } from '../generated/prisma/client.ts';
@@ -37,6 +37,11 @@ export type MidiaDoChat = {
   mime: string | null;
   /** O arquivo está guardado e pode ser aberto. Vídeo, documento e figurinha não são guardados. */
   disponivel: boolean;
+  /**
+   * O áudio ou a imagem do lead que o turno não guardou, porque o Controle pulou o agente: a equipe
+   * pede o arquivo à Meta se quiser. Null quando não há o que buscar.
+   */
+  busca: EstadoBuscaMidia | null;
   /** O arquivo passou pela Moderation. A mídia recuperada depois do turno não passa. */
   moderada: boolean;
   /** Categorias que a Moderation marcou no arquivo. */
@@ -269,6 +274,7 @@ export async function obterConversa(
         tipo: a.tipo,
         mime: a.mime,
         disponivel: a.storageKey !== null,
+        busca: estadoDaBusca(a, relogio.agora()),
         moderada: a.moderadaEm !== null,
         moderacao: a.moderacao,
       })),
@@ -294,6 +300,40 @@ export async function arquivoDaMidia(
     select: { storageKey: true, mime: true },
   });
   return midia?.storageKey ? { storageKey: midia.storageKey, mime: midia.mime } : null;
+}
+
+/**
+ * A equipe pede o arquivo de um áudio ou imagem do lead que o turno não guardou. O worker o baixa
+ * da Meta e o guarda, e a tela o mostra na próxima leitura da conversa. Vários pedidos enquanto a
+ * busca roda viram uma busca só. Com o arquivo já guardado, não há o que fazer.
+ */
+export async function pedirBuscaDaMidia(
+  db: Db,
+  ctx: CtxUsuario,
+  p: { conversaId: string; midiaId: string },
+  relogio: Relogio,
+): Promise<{ ok: true } | ErroChat> {
+  return comConversa(db, ctx, p.conversaId, async (tx, conversa) => {
+    const midia = await tx.midias.findFirst({ where: { id: p.midiaId, mensagem: { conversaId: conversa.id } } });
+    if (!midia) return erro('nao_encontrada');
+    if (midia.storageKey) return { ok: true as const };
+    const agora = relogio.agora();
+    const estado = estadoDaBusca(midia, agora);
+    if (estado === null) return erro('nao_encontrada');
+    if (estado === 'expirada') return erro('estado_invalido');
+    if (estado === 'buscando') return { ok: true as const };
+    await tx.midias.update({
+      where: { id: midia.id },
+      data: { buscaPedidaEm: agora, buscaFalhouEm: null, updatedAt: agora },
+    });
+    await enfileirar(tx, 'buscarMidia', { midiaId: midia.id }, { jobKey: `buscarMidia:${midia.id}`, maxAttempts: 3 });
+    await registrarEvento(
+      tx,
+      { tipo: 'midia_buscada', entidade: 'Midias', entidadeId: midia.id, ator: 'usuario', userId: ctx.userId },
+      relogio,
+    );
+    return { ok: true as const };
+  });
 }
 
 export type ErroChat = {

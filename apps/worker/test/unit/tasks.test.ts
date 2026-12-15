@@ -24,3 +24,7 @@ test('a sincronização dos anúncios roda a cada 15 minutos, sem repetir a tent
   assert.equal(item.options.maxAttempts, 1);
   assert.equal(item.options.jobKey, 'sincronizarAnuncios');
 });
+
+test('a busca de mídia que o painel enfileira tem task registrada', () => {
+  assert.ok('buscarMidia' in criarTasks({} as never));
+});
