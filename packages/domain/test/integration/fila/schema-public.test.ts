@@ -20,11 +20,12 @@ const urlComo = (banco: string, papel?: string) => {
   return url.toString();
 };
 
-async function comAdmin(banco: string, sql: string) {
+/** Uma instrução por vez: CREATE e DROP DATABASE não rodam dentro de transação. */
+async function comAdmin(banco: string, instrucoes: string[]) {
   const c = new pg.Client({ connectionString: urlComo(banco) });
   await c.connect();
   try {
-    await c.query(sql);
+    for (const sql of instrucoes) await c.query(sql);
   } finally {
     await c.end();
   }
@@ -35,14 +36,16 @@ let db: Db;
 const schemaAntes = process.env.GRAPHILE_WORKER_SCHEMA;
 
 before(async () => {
-  await comAdmin(
-    'postgres',
-    `DROP DATABASE IF EXISTS ${BANCO} WITH (FORCE);
-     DROP ROLE IF EXISTS ${PAPEL};
-     CREATE ROLE ${PAPEL} LOGIN PASSWORD 'senha';
-     CREATE DATABASE ${BANCO};`,
-  );
-  await comAdmin(BANCO, `REVOKE CREATE ON DATABASE ${BANCO} FROM PUBLIC; GRANT USAGE, CREATE ON SCHEMA public TO ${PAPEL};`);
+  await comAdmin('postgres', [
+    `DROP DATABASE IF EXISTS ${BANCO} WITH (FORCE)`,
+    `DROP ROLE IF EXISTS ${PAPEL}`,
+    `CREATE ROLE ${PAPEL} LOGIN PASSWORD 'senha'`,
+    `CREATE DATABASE ${BANCO}`,
+  ]);
+  await comAdmin(BANCO, [
+    `REVOKE CREATE ON DATABASE ${BANCO} FROM PUBLIC`,
+    `GRANT USAGE, CREATE ON SCHEMA public TO ${PAPEL}`,
+  ]);
   pool = new pg.Pool({ connectionString: urlComo(BANCO, PAPEL), max: 3 });
   db = criarDb(pool);
   process.env.GRAPHILE_WORKER_SCHEMA = 'public';
@@ -52,7 +55,7 @@ after(async () => {
   if (schemaAntes === undefined) delete process.env.GRAPHILE_WORKER_SCHEMA;
   else process.env.GRAPHILE_WORKER_SCHEMA = schemaAntes;
   await db?.fechar();
-  await comAdmin('postgres', `DROP DATABASE IF EXISTS ${BANCO} WITH (FORCE); DROP ROLE IF EXISTS ${PAPEL};`);
+  await comAdmin('postgres', [`DROP DATABASE IF EXISTS ${BANCO} WITH (FORCE)`, `DROP ROLE IF EXISTS ${PAPEL}`]);
 });
 
 test('o papel não cria schema, como o usuário do banco de dev', async () => {
