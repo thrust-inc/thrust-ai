@@ -51,6 +51,9 @@ const EXTENSOES: Record<string, string> = {
 /** "audio/ogg; codecs=opus" é audio/ogg: o parâmetro do codec não entra no tipo. */
 export const tipoDoMime = (mime: string | null): string | null => mime?.split(';')[0]?.trim().toLowerCase() || null;
 export const extensaoDoMime = (mime: string | null): string => EXTENSOES[tipoDoMime(mime) ?? ''] ?? 'bin';
+/** Onde o arquivo da mídia do lead fica no storage: a mesma chave no turno, na recuperação e na busca. */
+export const chaveDaMidiaRecebida = (m: { conversaId: string; id: string }, mime: string | null): string =>
+  `recebidas/${m.conversaId}/${m.id}.${extensaoDoMime(mime)}`;
 
 /**
  * Lê as mídias do turno que ainda não viraram texto. Qualquer falha lança erro: mídia que não abre
@@ -72,7 +75,7 @@ export async function lerMidiasDoTurno(
       bytes = baixada.bytes;
       mime = baixada.mime ?? mime;
       if (bytes.length === 0) throw new Error('arquivo vazio');
-      const chave = `recebidas/${midia.conversaId}/${midia.id}.${extensaoDoMime(mime)}`;
+      const chave = chaveDaMidiaRecebida(midia, mime);
       await entrada.armazenamento.gravar(chave, bytes, tipoDoMime(mime));
       await gravarMidia(db, turno, { midiaId: midia.id, storageKey: chave, mime, tamanho: bytes.length }, relogio);
     }

@@ -2,7 +2,7 @@
 // a imagem chegar ao Spaces. O arquivo é baixado de novo na Meta, pelo id da mídia, que vale 7 dias,
 // e gravado na mesma chave que o turno usaria. A mensagem e o turno não mudam: a mídia recuperada
 // fica guardada, sem transcrição nem descrição.
-import { extensaoDoMime, tipoDoMime, type Armazenamento } from '@thrust/agent';
+import { chaveDaMidiaRecebida, tipoDoMime, type Armazenamento } from '@thrust/agent';
 import type { AlvoMidia, MidiaBaixada, MidiaSemArquivo } from '@thrust/domain';
 
 export type DependenciasRecuperacao = {
@@ -45,7 +45,7 @@ export async function recuperarMidias(
       continue;
     }
     const mime = baixada.mime ?? midia.mime;
-    const chave = `recebidas/${midia.conversaId}/${midia.id}.${extensaoDoMime(mime)}`;
+    const chave = chaveDaMidiaRecebida(midia, mime);
     try {
       await deps.armazenamento.gravar(chave, baixada.bytes, tipoDoMime(mime));
     } catch (erro) {
