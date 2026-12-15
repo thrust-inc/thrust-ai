@@ -1139,9 +1139,10 @@ model Qualificacoes {
 }
 
 // ---------- Evals ----------
-// Resultados das evals do agente (plano, seção Evals). Gravados só no staging; em produção ficam
-// vazias. Globais, sem tenantId: a eval é do sistema. O produto é o nome do arquivo do catálogo, e
-// não uma FK, porque o agente roda num banco local das evals, com outros ids.
+// Resultados das evals do agente (plano, seção Evals). Gravados só no banco local de
+// desenvolvimento; em produção ficam vazias. Globais, sem tenantId: a eval é do sistema. O
+// produto é o nome do arquivo do catálogo, e não uma FK, porque o agente roda num banco local
+// das evals, com outros ids.
 
 model ExecucoesEval {
   id                 String    @id @default(uuid(7)) @db.Uuid

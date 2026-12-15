@@ -1,5 +1,5 @@
 // Banco local das evals: o agente roda nele, e ele é apagado a cada caso. Para não apagar outro
-// banco por engano, como o do staging numa troca de URLs, o runner só aceita um banco local, com o
+// banco por engano, como o de resultados numa troca de URLs, o runner só aceita um banco local, com o
 // nome terminado em _evals.
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';

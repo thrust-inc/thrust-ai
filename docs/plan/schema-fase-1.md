@@ -651,7 +651,7 @@ A qualificação junta a compatibilidade, calculada pelo DOMAIN, com o interesse
 
 ## Evals
 
-Resultados das evals do agente ([plano, seção Evals](plano-desenvolvimento-fase-1.md#evals)). As evals gravam só no staging, e em produção as tabelas ficam vazias. São tabelas globais, sem `tenantId`: a eval é do sistema, não de um cliente, e fica fora do escopo por `ctx`. O produto é guardado pelo nome do arquivo do catálogo, e não por FK, porque o agente roda num banco local das evals, com outros ids.
+Resultados das evals do agente ([plano, seção Evals](plano-desenvolvimento-fase-1.md#evals)). As evals gravam só no banco local de desenvolvimento, e em produção as tabelas ficam vazias. São tabelas globais, sem `tenantId`: a eval é do sistema, não de um cliente, e fica fora do escopo por `ctx`. O produto é guardado pelo nome do arquivo do catálogo, e não por FK, porque o agente roda num banco local das evals, com outros ids.
 
 ```mermaid
 erDiagram

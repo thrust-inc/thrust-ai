@@ -1,4 +1,4 @@
-// Repetição da gravação dos resultados. O banco de resultados é o do staging, alcançado pela rede:
+// Repetição da gravação dos resultados. O banco de resultados já foi remoto, alcançado pela rede:
 // uma conexão que cai entre duas conversas derrubava a execução inteira, com dezenas de conversas
 // já pagas em tokens.
 
