@@ -1,0 +1,123 @@
+# App Platform — preview de PR (thrust-preview).
+#
+# Um preview ativo por vez, criado e atualizado pelo workflow .github/workflows/preview.yml: o PR com
+# a label preview:ativo. Quando ele fecha, o app é apagado junto com o banco, e o próximo PR da fila
+# ganha um app novo.
+#
+# Segue a estrutura do .do/app.production.yaml. O que muda está comentado aqui. Os valores ${PREVIEW_*}
+# e ${META_APP_SECRET} vêm dos secrets e das variáveis do GitHub: a action do deploy os substitui antes
+# de enviar o spec. As referências do App Platform (${db.*}, ${APP_URL}) ficam para o App Platform.
+name: thrust-preview
+region: nyc
+
+# Sem domínio e sem alertas: o preview fica no endereço *.ondigitalocean.app, e uma falha aparece no
+# comentário do PR.
+
+# Banco de dev do próprio app, criado vazio e apagado com ele. Não tem connection pools: todos os
+# componentes usam a conexão direta, com DB_POOL_MAX baixo.
+databases:
+  - name: db
+    engine: PG
+    version: '17'
+    production: false
+
+ingress:
+  rules:
+    - component: { name: web }
+      match: { path: { prefix: / } }
+    - component: { name: webhook, preserve_path_prefix: true } # a Meta posta em /webhook, e o app atende nesse caminho
+      match: { path: { prefix: /webhook } }
+
+services:
+  - name: web
+    github: { repo: thrust-inc/thrust-ai, branch: '${PREVIEW_BRANCH}', deploy_on_push: false } # a branch do PR; o deploy só sai pelo workflow
+    source_dir: /
+    dockerfile_path: apps/web/Dockerfile
+    http_port: 3000
+    instance_size_slug: apps-s-1vcpu-1gb
+    instance_count: 1
+    health_check:
+      http_path: /api/health
+    envs:
+      - { key: DATABASE_URL, scope: RUN_TIME, value: '${db.DATABASE_URL}' } # conexão direta: banco de dev não tem pool
+      - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' }
+      - { key: DB_POOL_MAX, scope: RUN_TIME, value: '3' }
+      - { key: SIMULADOR_ATIVO, scope: RUN_TIME, value: 'true' } # no preview, o agente é testado pelo simulador
+      - { key: BETTER_AUTH_SECRET, scope: RUN_TIME, type: SECRET, value: '${PREVIEW_BETTER_AUTH_SECRET}' } # diferente do da produção
+      - { key: BETTER_AUTH_URL, scope: RUN_TIME, value: '${APP_URL}' }
+      # Mesmo bucket da produção, numa pasta própria: o arquivo do preview nunca cai entre os da produção.
+      - { key: SPACES_ENDPOINT, scope: RUN_TIME, value: 'https://nyc3.digitaloceanspaces.com' }
+      - { key: SPACES_BUCKET, scope: RUN_TIME, value: 'thrust-midias' }
+      - { key: SPACES_PREFIXO, scope: RUN_TIME, value: 'preview/' }
+      - { key: SPACES_KEY, scope: RUN_TIME, type: SECRET, value: '${PREVIEW_SPACES_KEY}' }
+      - { key: SPACES_SECRET, scope: RUN_TIME, type: SECRET, value: '${PREVIEW_SPACES_SECRET}' }
+
+  - name: webhook
+    github: { repo: thrust-inc/thrust-ai, branch: '${PREVIEW_BRANCH}', deploy_on_push: false }
+    source_dir: /
+    dockerfile_path: apps/webhook/Dockerfile
+    http_port: 8080
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    instance_count: 1
+    health_check:
+      http_path: /health
+    envs:
+      - { key: DATABASE_URL, scope: RUN_TIME, value: '${db.DATABASE_URL}' }
+      - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' }
+      - { key: DB_POOL_MAX, scope: RUN_TIME, value: '2' }
+      # O app da Meta é o mesmo da produção, e a assinatura dos eventos também. O que leva os eventos do
+      # número de teste para cá é o override do callback na WABA de teste, apontado pelo workflow.
+      - { key: META_APP_SECRET, scope: RUN_TIME, type: SECRET, value: '${META_APP_SECRET}' }
+      - { key: META_VERIFY_TOKEN, scope: RUN_TIME, type: SECRET, value: '${PREVIEW_META_VERIFY_TOKEN}' }
+
+workers:
+  - name: worker
+    github: { repo: thrust-inc/thrust-ai, branch: '${PREVIEW_BRANCH}', deploy_on_push: false }
+    source_dir: /
+    dockerfile_path: apps/worker/Dockerfile
+    instance_size_slug: apps-s-1vcpu-1gb
+    instance_count: 1
+    envs:
+      - { key: DATABASE_URL_DIRECT, scope: RUN_TIME, value: '${db.DATABASE_URL}' } # conexão direta (LISTEN)
+      - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' }
+      - { key: WORKER_CONCURRENCY, scope: RUN_TIME, value: '3' }
+      - { key: DB_POOL_MAX, scope: RUN_TIME, value: '5' }
+      # Chave de outro projeto da OpenAI: o preview não disputa o limite da produção.
+      - { key: OPENAI_API_KEY, scope: RUN_TIME, type: SECRET, value: '${PREVIEW_OPENAI_API_KEY}' }
+      - { key: OPENAI_MODEL, scope: RUN_TIME, value: 'gpt-6.1-terra' }
+      - { key: OPENAI_MODEL_VISAO, scope: RUN_TIME, value: 'gpt-6-luna' }
+      - { key: OPENAI_MODEL_TRANSCRICAO, scope: RUN_TIME, value: 'gpt-transcribe' }
+      # Número de teste da BM, numa WABA própria. O token é de um system user sem acesso à WABA da
+      # produção: o preview nunca manda mensagem pelo número dos leads.
+      - { key: META_ACCESS_TOKEN, scope: RUN_TIME, type: SECRET, value: '${PREVIEW_META_ACCESS_TOKEN}' }
+      - { key: META_PHONE_NUMBER_ID, scope: RUN_TIME, value: '${PREVIEW_META_PHONE_NUMBER_ID}' }
+      - { key: META_WABA_ID, scope: RUN_TIME, value: '${PREVIEW_META_WABA_ID}' }
+      # A conta de anúncios da produção, só para leitura (ads_read): o número de teste não recebe
+      # clique de anúncio, e a lista é a única forma de ver os anúncios no preview.
+      - { key: META_AD_ACCOUNT_ID, scope: RUN_TIME, value: '${PREVIEW_META_AD_ACCOUNT_ID}' }
+      # Sem META_DATASET_ID: evento de conversa de teste não vai ao conjunto de dados das campanhas.
+      - { key: SPACES_ENDPOINT, scope: RUN_TIME, value: 'https://nyc3.digitaloceanspaces.com' }
+      - { key: SPACES_BUCKET, scope: RUN_TIME, value: 'thrust-midias' }
+      - { key: SPACES_PREFIXO, scope: RUN_TIME, value: 'preview/' }
+      - { key: SPACES_KEY, scope: RUN_TIME, type: SECRET, value: '${PREVIEW_SPACES_KEY}' }
+      - { key: SPACES_SECRET, scope: RUN_TIME, type: SECRET, value: '${PREVIEW_SPACES_SECRET}' }
+      # Sem RESEND_API_KEY: o convite registra a falha de envio, e nenhum e-mail de teste sai.
+      - { key: PAINEL_URL, scope: RUN_TIME, value: '${APP_URL}' }
+
+jobs:
+  # Além das migrações, cria o admin do painel: o banco nasce vazio, e sem e-mail não há convite.
+  # O seed pode rodar a cada deploy: completa o que falta e não troca a senha.
+  - name: migrar
+    kind: PRE_DEPLOY
+    github: { repo: thrust-inc/thrust-ai, branch: '${PREVIEW_BRANCH}', deploy_on_push: false }
+    source_dir: /
+    dockerfile_path: apps/worker/Dockerfile
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    instance_count: 1
+    run_command: sh -c "cd /app && npm run db:migrate -w @thrust/domain && npm run acesso:seed -w @thrust/domain"
+    envs:
+      - { key: DATABASE_URL_DIRECT, scope: RUN_TIME, value: '${db.DATABASE_URL}' }
+      - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' }
+      - { key: ADMIN_EMAIL, scope: RUN_TIME, value: '${PREVIEW_ADMIN_EMAIL}' }
+      - { key: ADMIN_NOME, scope: RUN_TIME, value: '${PREVIEW_ADMIN_NOME}' }
+      - { key: ADMIN_SENHA, scope: RUN_TIME, type: SECRET, value: '${PREVIEW_ADMIN_SENHA}' }
