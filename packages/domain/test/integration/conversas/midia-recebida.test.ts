@@ -159,6 +159,13 @@ test('mídia sem arquivo só aparece para a recuperação depois de o turno acab
   );
 });
 
+test('a recuperação deixa de fora a mídia de turno encerrado em ok: a equipe busca no painel se quiser', async () => {
+  // Turno em ok sem arquivo é o que o Controle pulou (com_humano, opt-out, limite): o agente não leu a mídia.
+  await receberEPegar(mensagem({ ...AUDIO, waMessageId: 'wamid.1' }));
+  await finalizarTurno(db, turno, { status: 'ok' }, relogio);
+  assert.deepEqual(await midiasSemArquivo(db), []);
+});
+
 test('a mídia recuperada ganha o arquivo uma vez só, sem mexer na mensagem nem no turno', async () => {
   await receberEPegar(mensagem({ ...AUDIO, waMessageId: 'wamid.1' }));
   await finalizarTurno(db, turno, { status: 'falhou', lastError: 'mídia: fetch failed', fallback: 'midia' }, relogio);
