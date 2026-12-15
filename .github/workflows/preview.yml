@@ -201,7 +201,8 @@ jobs:
         run: |
           url=$(jq -r '.live_url // empty' <<<"$APP")
           if [ -z "$url" ]; then echo "o deploy não devolveu a live_url" >&2; exit 1; fi
-          curl -fsS -X POST "https://graph.facebook.com/v27.0/${WABA_ID}/subscribed_apps" \
+          # --fail-with-body: quando a Meta recusa, a resposta dela (o motivo) aparece no log.
+          curl -sS --fail-with-body -X POST "https://graph.facebook.com/v27.0/${WABA_ID}/subscribed_apps" \
             -H "Authorization: Bearer ${TOKEN}" \
             --data-urlencode "override_callback_uri=${url}/webhook" \
             --data-urlencode "verify_token=${VERIFY_TOKEN}"
