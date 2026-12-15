@@ -2,8 +2,8 @@
 // Usado localmente (npm run db:migrate) e no job PRE_DEPLOY do App Platform.
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { runMigrations } from 'graphile-worker';
 import { criarPool } from '../src/base/db.ts';
+import { instalarFila } from '../src/fila/schema.ts';
 
 const url = process.env.DATABASE_URL_DIRECT;
 if (!url) throw new Error('DATABASE_URL_DIRECT não definida');
@@ -15,7 +15,7 @@ execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
 // O Prisma aceita a CA da DO com sslmode=require; o pg precisa dela (DATABASE_CA_CERT).
 const pool = criarPool(url, 2, process.env.DATABASE_CA_CERT);
 try {
-  await runMigrations({ pgPool: pool });
+  await instalarFila(pool);
 } finally {
   await pool.end();
 }

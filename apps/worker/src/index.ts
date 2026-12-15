@@ -1,7 +1,7 @@
 // Worker: Graphile Worker com conexão direta (o LISTEN não funciona no pool em modo transaction).
 import { hostname } from 'node:os';
 import { run } from 'graphile-worker';
-import { criarDb, criarPool, garantirNumero, relogioDoSistema } from '@thrust/domain';
+import { criarDb, criarPool, garantirNumero, lerSchemaFila, relogioDoSistema } from '@thrust/domain';
 import {
   criarLeitorDeMidiaOpenAI,
   criarModeloOpenAI,
@@ -97,6 +97,8 @@ const workerId = `${hostname()}:${process.pid}:${crypto.randomUUID().slice(0, 8)
 
 const runner = await run({
   pgPool: pool,
+  // graphile_worker, ou public no preview (GRAPHILE_WORKER_SCHEMA).
+  schema: lerSchemaFila(),
   concurrency: config.concorrencia,
   taskList: criarTasks({
     db,
