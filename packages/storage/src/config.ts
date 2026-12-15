@@ -17,12 +17,25 @@ export function lerConfigSpaces(env: NodeJS.ProcessEnv): ConfigSpaces | null {
     .filter(([, valor]) => !valor)
     .map(([nome]) => nome);
   if (faltam.length > 0) throw new Error(`configuração do Spaces incompleta: falta ${faltam.join(', ')}`);
+  const prefixo = lerPrefixo(env.SPACES_PREFIXO);
   return {
     endpoint: lerEndpointSpaces(variaveis.SPACES_ENDPOINT!, variaveis.SPACES_BUCKET!),
     bucket: variaveis.SPACES_BUCKET!,
     chave: variaveis.SPACES_KEY!,
     segredo: variaveis.SPACES_SECRET!,
+    ...(prefixo ? { prefixo } : {}),
   };
+}
+
+/**
+ * Pasta do bucket para os arquivos deste app. O preview usa o bucket da produção, e o prefixo
+ * mantém os arquivos dele separados. Vazio, os arquivos ficam na raiz, como na produção.
+ */
+function lerPrefixo(valor: string | undefined): string | null {
+  if (!valor) return null;
+  const pasta = valor.replace(/^\/+|\/+$/g, '');
+  if (!pasta) throw new Error('SPACES_PREFIXO não pode ser só barras: deixe vazio para usar a raiz do bucket');
+  return `${pasta}/`;
 }
 
 /**
