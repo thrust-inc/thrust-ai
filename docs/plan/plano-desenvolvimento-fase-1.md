@@ -659,8 +659,8 @@ Não foi possível confirmar na documentação o corpo do envio de template com 
   - [ ] Reescrever o `app.spec.yaml`.
   - [ ] Antes de destruir o ambiente atual: guardar os segredos, que o App Platform não devolve em texto puro, e exportar os resultados das evals, que ficam no Postgres dele.
   - [ ] Destruir o ambiente atual e criar o app novo, com o banco novo.
-  - [ ] Preview por PR.
-  - [ ] A definir: onde ficam os testes com o número de staging depois do deploy limpo, num segundo app ou nos previews.
+  - [x] Preview por PR: um ativo por vez, com banco de dev próprio e fila nas labels do PR ([README](../../README.md#preview-de-pr)).
+  - [x] Os testes com número real ficam no preview, pelo número de teste da BM, que o deploy aponta para o preview ativo.
 - [ ] Produção: Sentry nos três componentes, com erros, logs e alertas por e-mail, inclusive de job que esgotou as tentativas e de envio que ficou falhou ou incerta. Uptime check do webhook e monitor de cron no job `manutencao`, como heartbeat do worker. Remover dados pessoais antes do envio e testar cada alerta (C8).
 - [x] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
