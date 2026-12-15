@@ -15,6 +15,7 @@ import {
   moderacaoDasMidiasDoTurno,
   midiasSemArquivo,
   gravarMidiaRecuperada,
+  midiaABuscar,
   finalizarTurno,
   textosDoLeadNoTurno,
   TEXTOS_FIXOS,
@@ -216,4 +217,22 @@ test('a Moderation da imagem fica na mídia, e as categorias do turno saem sem r
       [[], relogio.agora()],
     ],
   );
+});
+
+test('a busca pedida no painel leva o alvo na Meta e a chave, até a mídia ganhar o arquivo', async () => {
+  await receberEPegar(mensagem({ ...AUDIO, waMessageId: 'wamid.1' }));
+  await finalizarTurno(db, turno, { status: 'ok' }, relogio);
+  const { rows } = await pool.query(`SELECT id FROM "Midias"`);
+  const midiaId = rows[0].id as string;
+  assert.equal(await midiaABuscar(db, midiaId), null, 'sem pedido, o worker não busca');
+
+  await pool.query(`UPDATE "Midias" SET "buscaPedidaEm" = now() WHERE id = $1`, [midiaId]);
+  const alvo = await midiaABuscar(db, midiaId);
+  assert.deepEqual(
+    [alvo?.id, alvo?.tipo, alvo?.waMediaId, alvo?.mime, alvo?.phoneNumberId, alvo?.conversaId],
+    [midiaId, 'audio', 'media-audio', 'audio/ogg; codecs=opus', PHONE_NUMBER_ID_TESTE, conversaId],
+  );
+
+  await gravarMidiaRecuperada(db, { midiaId, storageKey: 'recebidas/c/m.ogg', mime: 'audio/ogg', tamanho: 1 }, relogio);
+  assert.equal(await midiaABuscar(db, midiaId), null, 'com o arquivo guardado, não há o que buscar');
 });
