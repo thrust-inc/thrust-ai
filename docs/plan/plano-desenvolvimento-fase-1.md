@@ -144,7 +144,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [x] Monorepo: apps `web`, `webhook` e `worker`, pacotes `domain`, `agent` e `channel`, com lint, typecheck e testes. Uma regra de lint impede o `web` de importar o Prisma.
 - [x] Schema Prisma das 32 tabelas, conforme [schema-fase-1.md](schema-fase-1.md), com os campos de A4 a A8, A16, o catálogo em três camadas (A19, A20, A23) e a Notificacoes como aviso no painel. Os índices únicos parciais ficam no schema, com a preview feature `partialIndexes`: Turn pendente e rodando, mensagem enviando, visita ativa, persona padrão.
 - [x] Graphile Worker com conexão direta, crontab, concorrência 5 e prioridades. Módulo de fila do DOMAIN com `FOR UPDATE SKIP LOCKED` e `add_job` dentro da transação.
-- [x] Staging no App Platform: 3 componentes, Postgres e Spaces (C8). Medir o limite de conexões do banco (A17). Deploy no ar, smoke test e medição registrados em [staging.md](../staging.md).
+- [x] Staging no App Platform: 3 componentes, Postgres e Spaces (C8). Medir o limite de conexões do banco (A17). Deploy no ar, smoke test e medição feitos. O staging saiu depois, com o preview por PR.
 - [x] Atualizar a spec com as lacunas resolvidas nesta etapa (rev. 961), incluindo a saída dos alertas por e-mail.
 
 **Lacunas resolvidas nesta etapa**
@@ -705,7 +705,7 @@ As pessoas deixam de entrar só por seed. O painel ganha o módulo Usuários, co
 - [x] Pacote `email`, com o adaptador do Resend, o simulador de desenvolvimento e o e-mail desligado. Task `enviarConvite` no worker.
 - [x] Página pública `/convite`, com o token no fragmento do endereço, e as rotas `/api/convite/consultar` e `/api/convite/aceitar`, com origem conferida e limite por IP.
 - [x] Módulo Usuários no painel, com as abas Pessoas, Papéis e Clientes, visíveis conforme a permissão.
-- [x] Staging: domínio verificado no Resend e variáveis do e-mail no worker ([staging.md](../staging.md), passo 13).
+- [x] Staging: domínio verificado no Resend e variáveis do e-mail no worker.
 - [x] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
 **Lacunas resolvidas nesta etapa**
