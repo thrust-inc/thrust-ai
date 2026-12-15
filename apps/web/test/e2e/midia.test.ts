@@ -116,6 +116,20 @@ after(async () => {
   await db?.fechar();
 });
 
+/** Entra no painel, se a sessão não estiver aberta, e abre a conversa do lead. */
+async function abrirConversa() {
+  // No modo dev a página compila no primeiro acesso: espera a rede parar antes de preencher.
+  await pagina.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
+  if (new URL(pagina.url()).pathname === '/login') {
+    await pagina.getByLabel('E-mail').fill(ADMIN.email);
+    await pagina.getByLabel('Senha').fill(ADMIN.senha);
+    await pagina.getByRole('button', { name: 'Entrar' }).click();
+    await pagina.waitForURL(`${BASE}/atendimento/conversas`);
+  }
+  await pagina.goto(`${BASE}/atendimento/conversas/${conversaId}`);
+  return pagina.getByRole('region', { name: 'Conversa' });
+}
+
 test('sem sessão, o arquivo da mídia não sai', async () => {
   const r = await fetch(`${BASE}/api/conversas/${conversaId}/midias/${await idDaMidia('wa-imagem')}`, {
     redirect: 'manual',
@@ -124,14 +138,7 @@ test('sem sessão, o arquivo da mídia não sai', async () => {
 });
 
 test('a equipe abre a imagem com um clique e tem o tocador do áudio, e o arquivo sai por um endereço assinado do Spaces', async () => {
-  // No modo dev a página compila no primeiro acesso: espera a rede parar antes de preencher.
-  await pagina.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
-  await pagina.getByLabel('E-mail').fill(ADMIN.email);
-  await pagina.getByLabel('Senha').fill(ADMIN.senha);
-  await pagina.getByRole('button', { name: 'Entrar' }).click();
-  await pagina.waitForURL(`${BASE}/atendimento/conversas`);
-  await pagina.goto(`${BASE}/atendimento/conversas/${conversaId}`);
-  const conversa = pagina.getByRole('region', { name: 'Conversa' });
+  const conversa = await abrirConversa();
 
   // A conversa abre só com o texto da mensagem: a imagem só é carregada quando a equipe clica.
   const imagemId = await idDaMidia('wa-imagem');
@@ -178,10 +185,11 @@ test('sem sessão, a busca da mídia não é pedida', async () => {
 });
 
 test('a equipe pede o arquivo que ficou sem guardar, e a busca vai para a fila do worker', async () => {
-  // Depende do login do teste anterior: a página já está na conversa.
-  const conversa = pagina.getByRole('region', { name: 'Conversa' });
+  const conversa = await abrirConversa();
+  const resposta = pagina.waitForResponse((r) => r.url().endsWith('/buscar'));
   await conversa.getByRole('button', { name: 'buscar o arquivo na Meta' }).click();
   await conversa.getByText('buscando o arquivo na Meta…').waitFor();
+  assert.equal((await resposta).status(), 200);
   const midiaId = await idDaMidia('wa-perdido');
   const { rows } = await db.pool.query(
     `SELECT j.payload FROM graphile_worker._private_jobs j
