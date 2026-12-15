@@ -14,7 +14,9 @@ region: nyc
 # comentário do PR.
 
 # Banco de dev do próprio app, criado vazio e apagado com ele. Não tem connection pools: todos os
-# componentes usam a conexão direta, com DB_POOL_MAX baixo.
+# componentes usam a conexão direta, com DB_POOL_MAX baixo. O usuário do app cria tabelas, funções e
+# enums no public, mas não cria schemas: a fila do Graphile fica no public (GRAPHILE_WORKER_SCHEMA), e
+# o job migrar tira da migration inicial o CREATE SCHEMA do public, que já existe.
 databases:
   - name: db
     engine: PG
@@ -42,6 +44,7 @@ services:
       - { key: DATABASE_URL, scope: RUN_TIME, value: '${db.DATABASE_URL}' } # conexão direta: banco de dev não tem pool
       - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' }
       - { key: DB_POOL_MAX, scope: RUN_TIME, value: '3' }
+      - { key: GRAPHILE_WORKER_SCHEMA, scope: RUN_TIME, value: 'public' } # a fila no public: o banco de dev não deixa criar schema
       - { key: SIMULADOR_ATIVO, scope: RUN_TIME, value: 'true' } # no preview, o agente é testado pelo simulador
       - { key: BETTER_AUTH_SECRET, scope: RUN_TIME, type: SECRET, value: '${PREVIEW_BETTER_AUTH_SECRET}' } # diferente do da produção
       - { key: BETTER_AUTH_URL, scope: RUN_TIME, value: '${APP_URL}' }
@@ -65,6 +68,7 @@ services:
       - { key: DATABASE_URL, scope: RUN_TIME, value: '${db.DATABASE_URL}' }
       - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' }
       - { key: DB_POOL_MAX, scope: RUN_TIME, value: '2' }
+      - { key: GRAPHILE_WORKER_SCHEMA, scope: RUN_TIME, value: 'public' } # a fila no public: o banco de dev não deixa criar schema
       # O app da Meta é o mesmo da produção, e a assinatura dos eventos também. O que leva os eventos do
       # número de teste para cá é o override do callback na WABA de teste, apontado pelo workflow.
       - { key: META_APP_SECRET, scope: RUN_TIME, type: SECRET, value: '${META_APP_SECRET}' }
@@ -82,6 +86,7 @@ workers:
       - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' }
       - { key: WORKER_CONCURRENCY, scope: RUN_TIME, value: '3' }
       - { key: DB_POOL_MAX, scope: RUN_TIME, value: '5' }
+      - { key: GRAPHILE_WORKER_SCHEMA, scope: RUN_TIME, value: 'public' } # a fila no public: o banco de dev não deixa criar schema
       # Chave de outro projeto da OpenAI: o preview não disputa o limite da produção.
       - { key: OPENAI_API_KEY, scope: RUN_TIME, type: SECRET, value: '${PREVIEW_OPENAI_API_KEY}' }
       - { key: OPENAI_MODEL, scope: RUN_TIME, value: 'gpt-6.1-terra' }
@@ -114,10 +119,13 @@ jobs:
     dockerfile_path: apps/worker/Dockerfile
     instance_size_slug: apps-s-1vcpu-0.5gb
     instance_count: 1
-    run_command: sh -c "cd /app && npm run db:migrate -w @thrust/domain && npm run acesso:seed -w @thrust/domain"
+    # As migrations saem de uma cópia em /tmp (os arquivos da imagem são do root, e o job roda como
+    # node), sem o CREATE SCHEMA do public. O arquivo no git e a migration aplicada na produção não mudam.
+    run_command: sh -c "cp -r /app/packages/domain/prisma/migrations /tmp/migracoes && sed -i '/CREATE SCHEMA IF NOT EXISTS \"public\";/d' /tmp/migracoes/20261201000000_inicial/migration.sql && cd /app && PRISMA_MIGRATIONS_DIR=/tmp/migracoes npm run db:migrate -w @thrust/domain && npm run acesso:seed -w @thrust/domain"
     envs:
       - { key: DATABASE_URL_DIRECT, scope: RUN_TIME, value: '${db.DATABASE_URL}' }
       - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' }
+      - { key: GRAPHILE_WORKER_SCHEMA, scope: RUN_TIME, value: 'public' } # a fila no public: o banco de dev não deixa criar schema
       - { key: ADMIN_EMAIL, scope: RUN_TIME, value: '${PREVIEW_ADMIN_EMAIL}' }
       - { key: ADMIN_NOME, scope: RUN_TIME, value: '${PREVIEW_ADMIN_NOME}' }
       - { key: ADMIN_SENHA, scope: RUN_TIME, type: SECRET, value: '${PREVIEW_ADMIN_SENHA}' }
