@@ -45,3 +45,27 @@ test('a URL assinada dá leitura por tempo limitado, sem cabeçalho de autoriza�
   assert.equal(url.searchParams.get('X-Amz-Expires'), '600');
   assert.ok(url.searchParams.get('X-Amz-Signature'));
 });
+
+test('com prefixo, o arquivo fica sob ele, e a chave de quem chama não muda', async () => {
+  const pedidos: Request[] = [];
+  const armazenamento = criarArmazenamentoSpaces({
+    ...CONFIG,
+    prefixo: 'preview/',
+    fetch: async (entrada, init) => {
+      const pedido = new Request(entrada, init);
+      pedidos.push(pedido);
+      return new Response(new Uint8Array([7]));
+    },
+  });
+  await armazenamento.gravar('recebidas/c/m.ogg', new Uint8Array([1]), 'audio/ogg');
+  await armazenamento.ler('recebidas/c/m.ogg');
+  assert.deepEqual(
+    pedidos.map((p) => p.url),
+    [
+      'https://midias.nyc3.digitaloceanspaces.com/preview/recebidas/c/m.ogg',
+      'https://midias.nyc3.digitaloceanspaces.com/preview/recebidas/c/m.ogg',
+    ],
+  );
+  const url = new URL(await armazenamento.urlAssinada('produtos/planta.jpg', 600));
+  assert.equal(url.origin + url.pathname, 'https://midias.nyc3.digitaloceanspaces.com/preview/produtos/planta.jpg');
+});

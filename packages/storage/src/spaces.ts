@@ -14,6 +14,8 @@ export type ConfigSpaces = {
   bucket: string;
   chave: string;
   segredo: string;
+  /** Pasta do bucket onde ficam os arquivos (ex.: preview/). A chave de quem chama não a inclui. */
+  prefixo?: string;
   fetch?: typeof fetch;
 };
 
@@ -31,8 +33,9 @@ export function criarArmazenamentoSpaces(config: ConfigSpaces): ArmazenamentoSpa
     region: host.split('.')[0],
   });
   const buscar = config.fetch ?? fetch;
+  const prefixo = config.prefixo ?? '';
   const url = (chave: string) =>
-    `https://${config.bucket}.${host}/${chave.split('/').map(encodeURIComponent).join('/')}`;
+    `https://${config.bucket}.${host}/${(prefixo + chave).split('/').map(encodeURIComponent).join('/')}`;
 
   return {
     async gravar(chave, bytes, mime) {

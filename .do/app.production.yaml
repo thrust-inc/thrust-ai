@@ -1,0 +1,130 @@
+# App Platform — produção (thrust-production).
+#
+# Referência da estrutura do app, sem os segredos: as variáveis SECRET estão sem valor.
+# NÃO aplicar este arquivo direto (doctl apps update --spec): os segredos sem valor podem ser
+# apagados do app. O spec que se aplica é a cópia local com os segredos, .do/app.production.local.yaml
+# (fora do git). Para mudar a produção, edite a cópia local (ou o console) e traga a mudança para
+# este arquivo no mesmo PR.
+#
+# O .do/app.preview.yaml segue esta estrutura; o que muda lá está comentado lá.
+name: thrust-production
+region: nyc
+
+alerts:
+  - rule: DEPLOYMENT_FAILED
+  - rule: DOMAIN_FAILED
+
+domains:
+  - { domain: app.gothrust.com.br, type: PRIMARY }
+
+features:
+  - buildpack-stack=ubuntu-22
+
+# O spec não cria o banco: o cluster thrust-db e os connection pools "web" e "webhook" existem
+# antes, no console.
+databases:
+  - name: thrust-db
+    engine: PG
+    version: '17'
+    production: true
+    cluster_name: thrust-db
+    db_name: defaultdb
+    db_user: doadmin
+
+ingress:
+  rules:
+    - component: { name: web }
+      match: { authority: { exact: '' }, path: { prefix: / } }
+    - component: { name: webhook, preserve_path_prefix: true } # a Meta posta em /webhook, e o app atende nesse caminho
+      match: { authority: { exact: '' }, path: { prefix: /webhook } }
+
+services:
+  - name: web
+    github: { repo: thrust-inc/thrust-ai, branch: main }
+    source_dir: /
+    dockerfile_path: apps/web/Dockerfile
+    http_port: 3000
+    instance_size_slug: apps-s-1vcpu-1gb
+    instance_count: 1
+    health_check:
+      http_path: /api/health
+    envs:
+      - { key: DATABASE_URL, scope: RUN_TIME, value: '${thrust-db.web.DATABASE_URL}' } # connection pool "web"
+      - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${thrust-db.CA_CERT}' } # CA do banco gerenciado (TLS verificado)
+      - { key: DB_POOL_MAX, scope: RUN_TIME, value: '3' }
+      - { key: SIMULADOR_ATIVO, scope: RUN_TIME, value: 'false' } # 'true' liga a tela /simulador
+      # Login do painel: o segredo assina o cookie da sessão, e a URL pública define a origem aceita
+      # no login e o Secure do cookie. Sem as duas, nenhuma página do painel abre.
+      - { key: BETTER_AUTH_SECRET, scope: RUN_TIME, type: SECRET } # openssl rand -base64 32
+      - { key: BETTER_AUTH_URL, scope: RUN_TIME, value: '${APP_URL}' }
+      # Mídia do lead no CHAT: o web assina o endereço de leitura do arquivo. A mesma chave do worker
+      # serve. Sem a chave e o segredo, a conversa abre, mas a imagem e o áudio não.
+      - { key: SPACES_ENDPOINT, scope: RUN_TIME, value: 'https://nyc3.digitaloceanspaces.com' }
+      - { key: SPACES_BUCKET, scope: RUN_TIME, value: 'thrust-midias' }
+      - { key: SPACES_KEY, scope: RUN_TIME, type: SECRET }
+      - { key: SPACES_SECRET, scope: RUN_TIME, type: SECRET }
+
+  - name: webhook
+    github: { repo: thrust-inc/thrust-ai, branch: main }
+    source_dir: /
+    dockerfile_path: apps/webhook/Dockerfile
+    http_port: 8080
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    instance_count: 1
+    health_check:
+      http_path: /health
+    envs:
+      - { key: DATABASE_URL, scope: RUN_TIME, value: '${thrust-db.webhook.DATABASE_URL}' } # connection pool "webhook"
+      - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${thrust-db.CA_CERT}' } # CA do banco gerenciado (TLS verificado)
+      - { key: DB_POOL_MAX, scope: RUN_TIME, value: '3' }
+      - { key: META_APP_SECRET, scope: RUN_TIME, type: SECRET } # app secret do app da Meta (C1)
+      - { key: META_VERIFY_TOKEN, scope: RUN_TIME, type: SECRET } # verify token da URL de callback
+
+workers:
+  - name: worker
+    github: { repo: thrust-inc/thrust-ai, branch: main }
+    source_dir: /
+    dockerfile_path: apps/worker/Dockerfile
+    instance_size_slug: apps-s-1vcpu-1gb
+    instance_count: 1
+    envs:
+      - { key: DATABASE_URL_DIRECT, scope: RUN_TIME, value: '${thrust-db.DATABASE_URL}' } # conexão direta (LISTEN)
+      - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${thrust-db.CA_CERT}' } # CA do banco gerenciado (TLS verificado)
+      - { key: WORKER_CONCURRENCY, scope: RUN_TIME, value: '5' }
+      - { key: DB_POOL_MAX, scope: RUN_TIME, value: '7' }
+      # OpenAI. Sem OPENAI_API_KEY ou OPENAI_MODEL o worker não sobe e o deploy falha (A15).
+      - { key: OPENAI_API_KEY, scope: RUN_TIME, type: SECRET }
+      - { key: OPENAI_MODEL, scope: RUN_TIME, value: 'gpt-6.1-terra' }
+      # Modelos da mídia (A15): visão num modelo de conversa, transcrição num modelo de transcrição.
+      # O do portão (OPENAI_MODEL_PORTAO) fica no padrão do código.
+      - { key: OPENAI_MODEL_VISAO, scope: RUN_TIME, value: 'gpt-6-luna' }
+      - { key: OPENAI_MODEL_TRANSCRICAO, scope: RUN_TIME, value: 'gpt-transcribe' }
+      # Canal real (C1). Com as três vazias, o worker atende só o simulador; com só algumas, não sobe.
+      - { key: META_ACCESS_TOKEN, scope: RUN_TIME, type: SECRET }
+      - { key: META_PHONE_NUMBER_ID, scope: RUN_TIME, value: '1502754742918830' } # phone number ID do agente
+      - { key: META_WABA_ID, scope: RUN_TIME, value: '3247406408981071' } # ID da conta do WhatsApp Business
+      - { key: META_AD_ACCOUNT_ID, scope: RUN_TIME, value: '2221283828790341' } # conta de anúncios (A41); vazia, a lista não é sincronizada
+      - { key: META_DATASET_ID, scope: RUN_TIME, value: '3450007075173038' } # conjunto de dados dos eventos (A42); vazio, nenhum evento sai
+      - { key: META_EVENTOS_OFFLINE, scope: RUN_TIME, value: 'false' } # "true" liga o evento offline, com o telefone em hash (A44)
+      - { key: SPACES_ENDPOINT, scope: RUN_TIME, value: 'https://nyc3.digitaloceanspaces.com' }
+      - { key: SPACES_BUCKET, scope: RUN_TIME, value: 'thrust-midias' }
+      - { key: SPACES_KEY, scope: RUN_TIME, type: SECRET }
+      - { key: SPACES_SECRET, scope: RUN_TIME, type: SECRET }
+      # E-mail dos convites (Resend). Sem a chave, o e-mail fica desligado e o convite registra a
+      # falha de envio. Com a chave, o remetente e o endereço do painel são obrigatórios.
+      - { key: RESEND_API_KEY, scope: RUN_TIME, type: SECRET } # chave só de envio
+      - { key: EMAIL_REMETENTE, scope: RUN_TIME, value: 'sistema@gothrust.com.br' } # remetente no domínio verificado no Resend
+      - { key: PAINEL_URL, scope: RUN_TIME, value: '${APP_URL}' } # o link do convite sai daqui
+
+jobs:
+  - name: migrar
+    kind: PRE_DEPLOY
+    github: { repo: thrust-inc/thrust-ai, branch: main }
+    source_dir: /
+    dockerfile_path: apps/worker/Dockerfile
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    instance_count: 1
+    run_command: sh -c "cd /app && npm run db:migrate -w @thrust/domain"
+    envs:
+      - { key: DATABASE_URL_DIRECT, scope: RUN_TIME, value: '${thrust-db.DATABASE_URL}' }
+      - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${thrust-db.CA_CERT}' } # CA do banco gerenciado (TLS verificado)

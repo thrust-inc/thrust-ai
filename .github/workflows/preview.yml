@@ -1,0 +1,281 @@
+# Preview de PR no App Platform: um preview ativo por vez, no app thrust-preview (.do/app.preview.yaml).
+#
+# O estado fica nas labels do PR:
+# - preview:ativo: o PR que tem o app. Cada push nele refaz o deploy, e o banco continua.
+# - preview:fila: os PRs que esperam. Push neles não faz nada.
+# Quando o PR ativo fecha (merge ou não), o app é apagado com o banco, e o PR da fila de menor número
+# ganha um app novo, com banco vazio.
+#
+# Label posta pelo GITHUB_TOKEN não dispara workflow, por isso a vez do próximo PR é chamada por
+# workflow_dispatch. O mesmo disparo, à mão, refaz o deploy do PR ativo.
+name: Preview
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, closed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Número do PR com preview:ativo a implantar
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write # labels e comentários do PR passam pela API de issues
+  actions: write # disparo do workflow para o próximo PR da fila, e o log do deploy que falhou
+  checks: read # os erros do deploy que falhou, para o comentário
+
+# Uma execução por vez, em todo o repositório: as decisões da fila nunca correm em paralelo.
+concurrency:
+  group: preview
+  cancel-in-progress: false
+
+jobs:
+  fila:
+    name: fila
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.decidir.outputs.deploy }}
+      pr: ${{ steps.decidir.outputs.pr }}
+      branch: ${{ steps.decidir.outputs.branch }}
+      sha: ${{ steps.decidir.outputs.sha }}
+      apagar: ${{ steps.decidir.outputs.apagar }}
+      proximo: ${{ steps.decidir.outputs.proximo }}
+    steps:
+      - id: decidir
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const ATIVO = 'preview:ativo';
+            const FILA = 'preview:fila';
+            const { owner, repo } = context.repo;
+            const temLabel = (pr, label) => pr.labels.some((l) => l.name === label);
+            const porNumero = (a, b) => a.number - b.number;
+            const por = (numero, label) =>
+              github.rest.issues.addLabels({ owner, repo, issue_number: numero, labels: [label] });
+            const tirar = (numero, label) =>
+              github.rest.issues.removeLabel({ owner, repo, issue_number: numero, name: label }).catch((e) => {
+                if (e.status !== 404) throw e;
+              });
+            const implantar = (pr) => {
+              core.setOutput('deploy', 'true');
+              core.setOutput('pr', String(pr.number));
+              core.setOutput('branch', pr.head.ref);
+              core.setOutput('sha', pr.head.sha);
+            };
+            const abertos = await github.paginate(github.rest.pulls.list, {
+              owner, repo, state: 'open', base: 'main', per_page: 100,
+            });
+
+            if (context.eventName === 'workflow_dispatch') {
+              const numero = Number(context.payload.inputs.pr);
+              const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: numero });
+              if (pr.state !== 'open' || !temLabel(pr, ATIVO)) {
+                core.notice(`#${numero} não está aberto com ${ATIVO}: nada a implantar`);
+                return;
+              }
+              return implantar(pr);
+            }
+
+            const pr = context.payload.pull_request;
+            const acao = context.payload.action;
+            // PR de fork não recebe os secrets: não há como implantar.
+            if (pr.head.repo?.full_name !== `${owner}/${repo}`) {
+              core.notice('PR de fork: sem preview');
+              return;
+            }
+
+            if (acao === 'opened' || acao === 'reopened') {
+              const ativo = abertos.find((p) => p.number !== pr.number && temLabel(p, ATIVO));
+              if (!ativo) {
+                await tirar(pr.number, FILA);
+                await por(pr.number, ATIVO);
+                return implantar(pr);
+              }
+              await por(pr.number, FILA);
+              const fila = abertos.filter((p) => p.number === pr.number || temLabel(p, FILA)).sort(porNumero);
+              const posicao = fila.findIndex((p) => p.number === pr.number) + 1;
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: pr.number,
+                body: `O preview está com o #${ativo.number}. Este PR entrou na fila, na posição ${posicao}: ` +
+                  'o preview vem para cá quando os anteriores fecharem.',
+              });
+              return;
+            }
+
+            if (acao === 'synchronize') {
+              if (temLabel(pr, ATIVO)) return implantar(pr);
+              core.notice(`#${pr.number} não tem ${ATIVO}: push sem deploy`);
+              return;
+            }
+
+            if (acao === 'closed') {
+              if (temLabel(pr, FILA)) await tirar(pr.number, FILA);
+              if (!temLabel(pr, ATIVO)) return;
+              await tirar(pr.number, ATIVO);
+              core.setOutput('apagar', 'true');
+              const [proximo] = abertos.filter((p) => temLabel(p, FILA)).sort(porNumero);
+              if (proximo) {
+                await tirar(proximo.number, FILA);
+                await por(proximo.number, ATIVO);
+                core.setOutput('proximo', String(proximo.number));
+              }
+            }
+
+  apagar:
+    name: apagar
+    needs: fila
+    if: needs.fila.outputs.apagar == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: digitalocean/app_action/delete@v2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+          app_name: thrust-preview
+          ignore_not_found: 'true'
+
+  proximo:
+    name: proximo
+    needs: [fila, apagar]
+    if: needs.fila.outputs.proximo != '' && needs.apagar.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        env:
+          PROXIMO: ${{ needs.fila.outputs.proximo }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            await github.rest.actions.createWorkflowDispatch({
+              owner, repo, workflow_id: 'preview.yml', ref: 'main', inputs: { pr: process.env.PROXIMO },
+            });
+            await github.rest.issues.createComment({
+              owner, repo, issue_number: Number(process.env.PROXIMO),
+              body: 'Chegou a vez deste PR: o preview está sendo criado, com banco vazio.',
+            });
+
+  deploy:
+    name: deploy
+    needs: fila
+    if: needs.fila.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      # O spec é o da branch do PR: um PR pode mudar o próprio preview.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.fila.outputs.sha }}
+
+      - id: deploy
+        uses: digitalocean/app_action/deploy@v2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+          app_spec_location: .do/app.preview.yaml
+          print_build_logs: 'true'
+          print_deploy_logs: 'true'
+        env:
+          PREVIEW_BRANCH: ${{ needs.fila.outputs.branch }}
+          PREVIEW_BETTER_AUTH_SECRET: ${{ secrets.PREVIEW_BETTER_AUTH_SECRET }}
+          PREVIEW_SPACES_KEY: ${{ secrets.PREVIEW_SPACES_KEY }}
+          PREVIEW_SPACES_SECRET: ${{ secrets.PREVIEW_SPACES_SECRET }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          PREVIEW_META_VERIFY_TOKEN: ${{ secrets.PREVIEW_META_VERIFY_TOKEN }}
+          PREVIEW_OPENAI_API_KEY: ${{ secrets.PREVIEW_OPENAI_API_KEY }}
+          PREVIEW_META_ACCESS_TOKEN: ${{ secrets.PREVIEW_META_ACCESS_TOKEN }}
+          PREVIEW_META_PHONE_NUMBER_ID: ${{ vars.PREVIEW_META_PHONE_NUMBER_ID }}
+          PREVIEW_META_WABA_ID: ${{ vars.PREVIEW_META_WABA_ID }}
+          PREVIEW_META_AD_ACCOUNT_ID: ${{ vars.PREVIEW_META_AD_ACCOUNT_ID }}
+          PREVIEW_ADMIN_EMAIL: ${{ secrets.PREVIEW_ADMIN_EMAIL }}
+          PREVIEW_ADMIN_NOME: ${{ secrets.PREVIEW_ADMIN_NOME }}
+          PREVIEW_ADMIN_SENHA: ${{ secrets.PREVIEW_ADMIN_SENHA }}
+
+      # O app novo tem URL nova: os eventos do número de teste passam a vir para cá. A Meta confere o
+      # callback com um GET no /webhook, que já está no ar depois do deploy.
+      - name: Apontar o webhook do número de teste
+        env:
+          APP: ${{ steps.deploy.outputs.app }}
+          TOKEN: ${{ secrets.PREVIEW_META_ACCESS_TOKEN }}
+          VERIFY_TOKEN: ${{ secrets.PREVIEW_META_VERIFY_TOKEN }}
+          WABA_ID: ${{ vars.PREVIEW_META_WABA_ID }}
+        run: |
+          url=$(jq -r '.live_url // empty' <<<"$APP")
+          if [ -z "$url" ]; then echo "o deploy não devolveu a live_url" >&2; exit 1; fi
+          # --fail-with-body: quando a Meta recusa, a resposta dela (o motivo) aparece no log.
+          curl -sS --fail-with-body -X POST "https://graph.facebook.com/v27.0/${WABA_ID}/subscribed_apps" \
+            -H "Authorization: Bearer ${TOKEN}" \
+            --data-urlencode "override_callback_uri=${url}/webhook" \
+            --data-urlencode "verify_token=${VERIFY_TOKEN}"
+          echo
+          echo "webhook do número de teste: ${url}/webhook"
+
+      # Um comentário só por PR, atualizado a cada deploy. A falha é comentada pelo job falha, que roda
+      # depois deste e já consegue ler o log dele.
+      - name: Comentar no PR
+        uses: actions/github-script@v7
+        env:
+          PR: ${{ needs.fila.outputs.pr }}
+          APP: ${{ steps.deploy.outputs.app }}
+          SHA: ${{ needs.fila.outputs.sha }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const numero = Number(process.env.PR);
+            const MARCA = '<!-- preview-thrust -->';
+            const app = JSON.parse(process.env.APP || '{}');
+            const corpo = `${MARCA}\n**Preview no ar** (${process.env.SHA.slice(0, 7)}): ${app.live_url}\n\n` +
+              'Painel com o simulador ligado, e o número de teste da BM atende neste preview.';
+            const comentarios = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number: numero, per_page: 100,
+            });
+            const anterior = comentarios.find((c) => c.body?.startsWith(MARCA));
+            if (anterior) await github.rest.issues.updateComment({ owner, repo, comment_id: anterior.id, body: corpo });
+            else await github.rest.issues.createComment({ owner, repo, issue_number: numero, body: corpo });
+
+  falha:
+    name: falha
+    needs: [fila, deploy]
+    if: failure() && needs.deploy.result == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      # O erro pode vir antes do build (permissão, spec recusado), quando a action não devolve log
+      # nenhum: o comentário traz os erros do job e o fim do log dele, que já inclui os logs de build e
+      # de deploy.
+      - uses: actions/github-script@v7
+        env:
+          PR: ${{ needs.fila.outputs.pr }}
+          SHA: ${{ needs.fila.outputs.sha }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const numero = Number(process.env.PR);
+            const MARCA = '<!-- preview-thrust -->';
+            const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRunAttempt, {
+              owner, repo, run_id: context.runId, attempt_number: Number(process.env.GITHUB_RUN_ATTEMPT), per_page: 100,
+            });
+            const job = jobs.find((j) => j.name === 'deploy');
+            let erros = [];
+            let final = '';
+            if (job) {
+              const anotacoes = await github.rest.checks.listAnnotations({ owner, repo, check_run_id: job.id });
+              erros = anotacoes.data.filter((a) => a.annotation_level === 'failure').map((a) => a.message);
+              try {
+                const log = await github.rest.actions.downloadJobLogsForWorkflowRun({ owner, repo, job_id: job.id });
+                const linhas = String(log.data).split('\n').map((l) => l.replace(/^\S+Z /, ''));
+                final = linhas.slice(-80).join('\n').slice(-15000);
+              } catch (e) {
+                core.warning(`log do job deploy indisponível: ${e.message}`);
+              }
+            }
+            const cerca = '`'.repeat(3);
+            const bloco = (texto) => `${cerca}\n${texto.replaceAll(cerca, '')}\n${cerca}`;
+            let corpo = `${MARCA}\n**O preview falhou** (${process.env.SHA.slice(0, 7)}). [Execução](${run}).\n\n`;
+            if (erros.length) corpo += `**Erro**\n\n${bloco(erros.join('\n\n'))}\n\n`;
+            if (final) corpo += `<details><summary>Fim do log do deploy</summary>\n\n${bloco(final)}\n</details>`;
+            const comentarios = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number: numero, per_page: 100,
+            });
+            const anterior = comentarios.find((c) => c.body?.startsWith(MARCA));
+            if (anterior) await github.rest.issues.updateComment({ owner, repo, comment_id: anterior.id, body: corpo });
+            else await github.rest.issues.createComment({ owner, repo, issue_number: numero, body: corpo });

@@ -1,6 +1,9 @@
 // Módulo de fila: as únicas queries com FOR UPDATE SKIP LOCKED e as chamadas a
-// graphile_worker.add_job ficam aqui (spec, "Pipeline de entrada").
+// graphile_worker.add_job ficam aqui (spec, "Pipeline de entrada"). O schema do Graphile vem de
+// GRAPHILE_WORKER_SCHEMA: graphile_worker, ou public no preview (schema.ts).
 import { CTX_SISTEMA, type Cliente, type Db, type Relogio } from '../base/index.ts';
+import { Prisma } from '../generated/prisma/client.ts';
+import { lerSchemaFila } from './schema.ts';
 
 export const PRIORIDADE = Object.freeze({
   /** processarEvento, rodarTurno, enviarMensagem: o lead está esperando. */
@@ -32,8 +35,9 @@ export async function enfileirar(
   payload: Record<string, unknown>,
   opcoes: OpcoesJob = {},
 ): Promise<void> {
+  const schema = Prisma.raw(lerSchemaFila());
   await tx.$queryRaw`
-    SELECT graphile_worker.add_job(
+    SELECT ${schema}.add_job(
       ${task},
       ${JSON.stringify(payload)}::json,
       run_at => ${opcoes.runAt ?? null}::timestamptz,
@@ -52,9 +56,10 @@ export async function existeJob(
   tx: ExecutorSql,
   p: { task: string; key?: string; payload?: Record<string, string> },
 ): Promise<boolean> {
+  const schema = Prisma.raw(lerSchemaFila());
   const linhas = await tx.$queryRaw<unknown[]>`
-    SELECT 1 FROM graphile_worker._private_jobs j
-      JOIN graphile_worker._private_tasks t ON t.id = j.task_id
+    SELECT 1 FROM ${schema}._private_jobs j
+      JOIN ${schema}._private_tasks t ON t.id = j.task_id
      WHERE t.identifier = ${p.task}
        AND j.attempts < j.max_attempts
        AND (${p.key ?? null}::text IS NULL OR j.key = ${p.key ?? null}::text)
