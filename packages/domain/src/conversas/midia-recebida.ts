@@ -93,7 +93,8 @@ export type MidiaSemArquivo = Pick<MidiaALer, 'id' | 'tipo' | 'mime' | 'waMediaI
 /**
  * Áudios e imagens recebidos que ficaram sem arquivo, da mais antiga para a mais nova: é a que
  * perde primeiro o id na Meta. Só entram os de turno já encerrado, para a recuperação não baixar
- * o mesmo arquivo que um turno em curso.
+ * o mesmo arquivo que um turno em curso. O turno em ok fica de fora: com o agente, ele gravou o
+ * arquivo, e sem arquivo é o que o Controle pulou, cuja mídia a equipe busca no painel se quiser.
  */
 export async function midiasSemArquivo(db: Db): Promise<MidiaSemArquivo[]> {
   const linhas = await db.cliente(CTX_SISTEMA).midias.findMany({
@@ -102,7 +103,7 @@ export async function midiasSemArquivo(db: Db): Promise<MidiaSemArquivo[]> {
       tipo: { in: [...TIPOS_LIDOS] },
       storageKey: null,
       waMediaId: { not: null },
-      mensagem: { turn: { status: { in: ['ok', 'falhou', 'substituido'] } } },
+      mensagem: { turn: { status: { in: ['falhou', 'substituido'] } } },
     },
     include: { mensagem: { select: { conversa: { select: { id: true, waAccount: true } } } } },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],

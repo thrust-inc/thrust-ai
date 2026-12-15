@@ -1,4 +1,4 @@
-// Recuperação das mídias de lead que ficaram sem arquivo: o turno delas acabou antes de o áudio ou
+// Recuperação das mídias de lead que ficaram sem arquivo: o turno do agente falhou antes de o áudio ou
 // a imagem chegar ao Spaces. O arquivo é baixado de novo na Meta, pelo id da mídia, que vale 7 dias,
 // e gravado na mesma chave que o turno usaria. A mensagem e o turno não mudam: a mídia recuperada
 // fica guardada, sem transcrição nem descrição.
