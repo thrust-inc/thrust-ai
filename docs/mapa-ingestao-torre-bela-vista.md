@@ -20,15 +20,11 @@ Fontes lidas:
 
 ## 2. As três camadas
 
-| Camada | O que responde | Onde mora | Quando muda |
-| :--- | :--- | :--- | :--- |
-| **Núcleo** | Como o agente pensa e se comporta | System prompt fixo + schema das tools | Raramente, sempre com eval |
-| **Produto** | O que é verdade sobre o empreendimento | Banco (Produto, Tipologia, políticas, fatos, objeções), via tool | A cada tabela, convenção ou validação com a incorporadora |
-| **Persona e anúncio** | Quem o lead provavelmente é, o que ele viu e como abordá-lo | Banco, ligado ao Produto e resolvido pelo anúncio de origem, via tool | A cada campanha ou criativo |
+O núcleo é o prompt fixo e o schema das tools; o produto e a persona com o anúncio ficam no banco e chegam por tool. O modelo está no [schema](plan/schema-fase-1.md) (A19).
 
 **Persona fica no Produto, não na Tipologia.** Toda persona trabalha mais de uma planta (o Investidor foca no studio mas "sempre cita o 2 dormitórios"; o Casal abre pelo 2 dormitórios e oferece o studio a quem está sozinho). Quem define a persona é o criativo, e a ligação com a tipologia é só uma preferência (`tipologiasFoco`, `categoriasElegiveis`).
 
-**Por que não há cadastro global de persona:** os materiais do Joy Lapa, Lagú, SWA Horizon e The One Saúde mostram personas de mesmo nome com regras opostas (Airbnb liberado no TBV só nas unidades de mercado livre, liberado em parte das unidades do The One, proibido no Joy Lapa; composição de renda vetada no discurso do TBV e argumento central no Joy Lapa), além de muitas personas que só existem num produto. Com herança, a sobrescrita por produto cobriria quase todos os campos.
+**Por que não há cadastro global de persona:** os materiais do Joy Lapa, Lagú e SWA Horizon mostram personas de mesmo nome com regras opostas (Airbnb liberado no TBV só nas unidades de mercado livre, proibido no Joy Lapa; composição de renda vetada no discurso do TBV e argumento central no Joy Lapa), além de muitas personas que só existem num produto. Com herança, a sobrescrita por produto cobriria quase todos os campos.
 
 **Divisão entre persona e produto:** o que é verdade do produto (locação por temporada, composição de renda, vagas, usos e faixas de renda) fica num bloco `politicas` do Produto. A persona carrega o que pode repetir à vontade (tom, gancho, perguntas, argumentos, armadilhas), referências ao produto (`tipologiasFoco`, `categoriasElegiveis`) e `instrucoesPorPolitica`, que dizem como agir diante de cada política. Assim, quando a AAM validar a convenção, a mudança acontece em um lugar só e vale para o Investidor e o Viajante ao mesmo tempo.
 
@@ -38,34 +34,13 @@ Fontes lidas:
 
 ### 3.1 Núcleo (system prompt e schema das tools)
 
-| Bloco | Fonte | Como entra no núcleo |
-| :--- | :--- | :--- |
-| Regras de condução: responder primeiro, não repetir pergunta, não forçar a narrativa, entender a objeção antes de rebater, sem urgência artificial, transparência sobre ser assistente virtual | docx M10, playbook (regras globais) | Texto do prompt, sem menção ao produto |
-| Abertura retomando o anúncio e pedindo o nome | playbook regra 2, docx M2 | Comportamento no núcleo; o gancho vem da tool |
-| Gatilho de preço direto | playbook regra 7, roteiros diretriz 1 | Comportamento no núcleo; o valor "a partir de" vem do produto |
-| "Nunca fechar portas de planta" | playbook regra 3 | Generalizado: ao focar numa tipologia, mencionar as outras do mesmo produto |
-| Linguagem limpa (sem R2V, HIS-2, HMP, short stay, yield) | playbook T2 e seção 2A | Regra genérica "nunca expor código interno"; o rótulo para o cliente de cada categoria vem do produto |
-| Vaga só se o lead perguntar | playbook regra 9 | Regra genérica de fato com `exposicao: reativo`; a vaga é só um fato marcado assim |
-| Convite por sinais, com duas opções concretas | docx M6, playbook | Texto do prompt |
-| Perguntas complementares depois do aceite, uma por vez, só o que falta, parando se o lead esfriar | docx M8, playbook | Método no núcleo; a lista e a ordem vêm da persona |
-| Compliance: rentabilidade, diária, ocupação, valorização, crédito, segurança garantida, condomínio e IPTU sem dado | playbook 2B, docx M9, roteiros diretriz 5 | Texto do prompt (vale para qualquer produto) |
-| Não presumir compra conjunta | docx 02 | Núcleo |
-| "Nunca dizer que somar rendas facilita" | playbook funil 2 | **Não é núcleo.** Vira `politicas.composicaoRenda` do produto; no Joy Lapa a soma de até 4 rendas é argumento aprovado |
-| Estrutura da ficha de handoff (identificação, perfil e motivação, qualificação, conversão, contexto humano) | docx M11 | Schema da tool de registro; campos extras por persona |
-| Método de objeção (descobrir o que preocupa antes de responder) | docx M9 | Núcleo; as respostas aprovadas vêm do produto |
+As regras de conversa (docx M10 e regras globais do playbook), a abertura pelo anúncio, o gatilho de preço, "nunca fechar portas de planta", a linguagem sem siglas internas, o convite por sinais, as perguntas complementares, o compliance, o método de objeção e a estrutura da ficha de handoff (M11) estão no [nucleo.md](../packages/agent/prompts/nucleo.md), sem menção ao produto. O material é a fonte, e o prompt é a versão que vale.
 
-### 3.2 Contexto do produto (tool)
+Uma regra do playbook parecia de núcleo e não é: "nunca dizer que somar rendas facilita" virou `politicas.composicaoRenda` do produto, porque no Joy Lapa a soma de rendas é argumento aprovado.
 
-Políticas (locação por temporada, composição de renda, vagas, usos permitidos), endereço, status "pronto", escopo residencial (lojas do térreo fora da venda), tipologias (studio de 24 e 30 m², 1 dormitório de 43 m², que é o 2 dormitórios com um quarto removido para ampliar a sala, e 2 dormitórios de 43 a 45 m²), categorias de unidade com teto de renda, usos permitidos e rótulo, lazer e serviços, pontos de referência com distância, janela de visitas e formatos, preço "a partir de", mobília (memorial + pacotes), unidade de 46 m² dos vídeos, respostas aprovadas às 10 objeções, condomínio e IPTU de referência, segurança do prédio (sem afirmar portaria 24h) e pendências.
+### 3.2 e 3.3 Produto, persona e anúncio
 
-Item preenchido vale, e item em branco não tem resposta: o agente diz que o especialista confirma. O que falta confirmar fica na seção 5, fora do catálogo. Cada fato leva a exposição, que resolve parte das divergências abaixo:
-
-- `exposicao`: `proativo` (pode oferecer), `reativo` (só se perguntarem) ou `interno` (nunca fala).
-
-### 3.3 Persona e anúncio (tool)
-
-- **Persona:** tom, emojis, hipótese sobre o lead, o que descobrir antes do convite, regra de renda, formatos de atendimento, perguntas complementares, campos extras do handoff, armadilhas e exemplos de fala.
-- **Anúncio:** `criativoId`, persona, gancho. Os docx (M12) pedem também o texto do anúncio e o CTA usado, para o agente não repetir o que o lead já viu.
+O que é do produto e das personas está no [torre-bela-vista.json](../packages/domain/catalogo/torre-bela-vista.json). Item preenchido vale; item em branco não tem resposta, e o agente diz que o especialista confirma. O que falta confirmar fica na seção 5.
 
 ### 3.4 Sistema e Controle (fora do prompt)
 
@@ -116,33 +91,7 @@ A divisão entre agente e sistema:
 | Compatibilidade | Sistema (DOMAIN) | `criteriosQualificacao` do produto: objetivo e forma de pagamento conhecidos e, se financiado, faixa de renda dentro de alguma categoria do produto. "Prefiro não informar" não reprova; vira enquadramento a confirmar. Renda ou uso declarados fora de todas as categorias desqualificam |
 | Interesse real | Agente | Marca o lead como qualificado citando os sinais que observou. O sistema recusa a marcação se a compatibilidade não bate, e grava os sinais para auditoria e eval |
 
-Critérios propostos para o interesse real, que entram no núcleo por valerem para qualquer produto:
-
-*Sinais de interesse real*
-
-- **Prazo:** quer comprar ou se mudar num horizonte concreto ("este ano", "quando vencer o aluguel").
-- **Recursos:** sabe de onde vem o dinheiro (entrada guardada, FGTS, crédito aprovado ou simulado, venda de outro imóvel, compra à vista).
-- **Motivação concreta:** um motivo que existe hoje (casamento, trabalho novo, sair do aluguel, plano de investimento definido), não "um dia".
-- **Decisão:** é quem decide ou já envolveu quem decide.
-- **Perguntas de comprador:** planta, andar, entrega, documentação, condições, condomínio, comparação com imóveis que já viu. Perguntar só o preço não conta.
-- **Visita:** pede a visita ou aceita com disponibilidade concreta.
-
-*Sinais de curiosidade*
-
-- "Só olhando", "talvez no futuro", "daqui a uns anos".
-- Sem prazo, sem recurso e sem motivação, com respostas vagas.
-- Some depois de saber o preço, ou pergunta só pelo preço.
-- O objetivo não é comprar: alugar, pesquisa de mercado, corretor ou concorrente sondando.
-- Quem conversa não decide e não tem como envolver quem decide.
-
-*Regra de decisão*
-
-- Qualificado: compatibilidade atendida e **pelo menos dois sinais de interesse, sendo um deles prazo, recursos ou motivação concreta**. Perguntas e aceite da visita mostram engajamento, mas sozinhos podem ser curiosidade.
-- Sem renda declarada, o agente precisa de **recursos** ou **prazo** entre os sinais, porque são eles que substituem a informação que faltou.
-- Sinal de curiosidade explícito ("só olhando", "não é para agora") pesa mais que engajamento: o agente não marca como qualificado e segue a conversa sem pressionar.
-- Na dúvida, o agente faz mais uma pergunta de descoberta, nunca uma pergunta que entregue o critério ("você tem interesse real?").
-
-Como `nivelIntencao` já existe na ficha, os sinais podem ir no próprio registro da qualificação. Gravar a lista de sinais num campo próprio facilita os evals e o DASH, mas fica para quando a tool for escrita.
+Os sinais de interesse real e de curiosidade e a regra de decisão (dois sinais, um deles prazo, recursos ou motivação concreta) estão no [nucleo.md](../packages/agent/prompts/nucleo.md), na qualificação, porque valem para qualquer produto.
 
 **6. Airbnb no discurso.** O playbook abre o Funil 3 com "unidades liberadas na convenção para Airbnb". O docx 03 proíbe essa frase antes da validação da convenção, e os dois checklists tratam a convenção como bloqueio de go-live.
 *Decisão:* a locação por temporada está confirmada no Torre Bela Vista só nas unidades de mercado livre; nas faixas de renda (HMP e HIS-2) vale a lei municipal, que a proíbe e restringe também o aluguel tradicional. Pelo Decreto 63.130/2024, alterado pelo 64.244/2025:
@@ -179,19 +128,10 @@ A regra entra como fato `regras_faixas_renda` (reativo), e a resposta aprovada s
 
 ## 5. Pendências de dados (bloqueiam o go-live)
 
-Consolidado dos dois checklists com o que faltou nos materiais. No catálogo, item preenchido vale e item em branco não tem resposta, então o que está aqui fica em branco no `torre-bela-vista.json` até ser confirmado, e o agente diz que o especialista confirma.
+Consolidado dos dois checklists com o que faltou nos materiais. O que está aqui fica em branco no `torre-bela-vista.json` até ser confirmado.
 
-Os itens 1 a 6 chegaram do time negocial em 04/dez/2026 e estão no catálogo:
+Preço, condomínio e IPTU, sauna e mirante, distâncias, áreas comuns, vagas e a composição de renda (até 3 pessoas) chegaram do time negocial em 04/dez/2026 e estão no catálogo. A portaria 24h também foi respondida: a orientação é não dizer que o prédio terá portaria 24 horas. O que foi confirmado da segurança do prédio está no fato `seguranca_predio`.
 
-1. **Preço "a partir de":** R$ 321.929 no produto, e o preço de cada combinação de planta, área e categoria na tipologia dela (o 1 dormitório de mercado livre está sem unidade disponível e não é tipologia; o 2 dormitórios de 45 m² está sem preço). O fato `tabela_precos`, com a mesma tabela em prosa, saiu: o agente consulta o preço da planta, e o sistema devolve só o valor que vale para o lead (A29).
-2. **Portaria 24h:** sem confirmação. O agente não afirma portaria 24h: diz que não tem a informação confirmada e que o especialista responde. Os itens de segurança do prédio confirmados ficam no fato `seguranca_predio`.
-3. **Condomínio e IPTU:** valores mensais de referência de nov/2026 por tipologia e vaga, sempre como "valores de referência, sujeitos a alteração".
-4. **Sauna e mirante:** sauna úmida no 1º subsolo, mirantes no 39º andar. Horários e regras de uso ficam fora do atendimento, por ser detalhe que ele não precisa ter.
-5. **Distâncias e áreas comuns:** Metrô Anhangabaú (550 m, 7 min a pé), Sé (700 m, 9 min) e Japão-Liberdade (750 m, 10 min), e os nomes oficiais das áreas comuns por pavimento. O mini mercado saiu, porque não consta da lista oficial. As demais distâncias do playbook não foram confirmadas, e as personas citam esses locais só como "perto de".
-6. **Vagas:** têm vaga as unidades de 1 e 2 dormitórios de mercado livre. Para o lead, sempre "unidades com e sem vaga, consulte a disponibilidade".
+Segue pendente:
 
-Seguem pendentes:
-
-7. **Ganchos por criativo:** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.
-8. Como o ID do anúncio chega (referral da Meta ou código no texto pré-preenchido).
-9. Composição de renda: a AAM aceita a soma de até 3 pessoas (confirmado em 04/dez/2026). Nas faixas de renda, a soma precisa caber no teto, então o agente não diz que somar rendas facilita.
+1. **Ganchos por criativo:** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.
