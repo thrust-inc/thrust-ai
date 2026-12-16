@@ -1,5 +1,8 @@
 # Preview de PR no App Platform: um preview ativo por vez, no app thrust-preview (.do/app.preview.yaml).
 #
+# Só o PR com a label preview entra: posta na abertura (gh pr create --label preview) ou depois.
+# Tirar a label tem o mesmo efeito que fechar o PR.
+#
 # O estado fica nas labels do PR:
 # - preview:ativo: o PR que tem o app. Cada push nele refaz o deploy, e o banco continua.
 # - preview:fila: os PRs que esperam. Push neles não faz nada.
@@ -13,7 +16,7 @@ name: Preview
 on:
   pull_request:
     branches: [main]
-    types: [opened, reopened, synchronize, closed]
+    types: [opened, reopened, labeled, unlabeled, synchronize, closed]
   workflow_dispatch:
     inputs:
       pr:
@@ -48,6 +51,7 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
+            const PEDIDO = 'preview';
             const ATIVO = 'preview:ativo';
             const FILA = 'preview:fila';
             const { owner, repo } = context.repo;
@@ -81,13 +85,23 @@ jobs:
 
             const pr = context.payload.pull_request;
             const acao = context.payload.action;
+            const labelDoEvento = context.payload.label?.name;
+            // As labels como estão agora: a do evento pode ter vindo antes de outra execução mexer nelas.
+            const atual = abertos.find((p) => p.number === pr.number) ?? pr;
             // PR de fork não recebe os secrets: não há como implantar.
             if (pr.head.repo?.full_name !== `${owner}/${repo}`) {
               core.notice('PR de fork: sem preview');
               return;
             }
 
-            if (acao === 'opened' || acao === 'reopened') {
+            if (acao === 'opened' || acao === 'reopened' || acao === 'labeled') {
+              if (acao === 'labeled' && labelDoEvento !== PEDIDO) return;
+              if (!temLabel(atual, PEDIDO)) {
+                core.notice(`#${pr.number} sem a label ${PEDIDO}: sem preview`);
+                return;
+              }
+              // A abertura com a label dispara opened e labeled: a segunda execução não faz nada.
+              if (temLabel(atual, ATIVO) || temLabel(atual, FILA)) return;
               const ativo = abertos.find((p) => p.number !== pr.number && temLabel(p, ATIVO));
               if (!ativo) {
                 await tirar(pr.number, FILA);
@@ -106,14 +120,15 @@ jobs:
             }
 
             if (acao === 'synchronize') {
-              if (temLabel(pr, ATIVO)) return implantar(pr);
+              if (temLabel(atual, ATIVO)) return implantar(pr);
               core.notice(`#${pr.number} não tem ${ATIVO}: push sem deploy`);
               return;
             }
 
-            if (acao === 'closed') {
-              if (temLabel(pr, FILA)) await tirar(pr.number, FILA);
-              if (!temLabel(pr, ATIVO)) return;
+            // Fechar o PR ou tirar a label preview: sai da fila e, se tinha o app, passa a vez.
+            if (acao === 'closed' || (acao === 'unlabeled' && labelDoEvento === PEDIDO)) {
+              if (temLabel(atual, FILA)) await tirar(pr.number, FILA);
+              if (!temLabel(atual, ATIVO)) return;
               await tirar(pr.number, ATIVO);
               core.setOutput('apagar', 'true');
               const [proximo] = abertos.filter((p) => temLabel(p, FILA)).sort(porNumero);
