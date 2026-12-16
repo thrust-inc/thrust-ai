@@ -7,7 +7,7 @@
 # - preview:ativo: o PR que tem o app. Cada push nele refaz o deploy, e o banco continua.
 # - preview:fila: os PRs que esperam. Push neles não faz nada.
 # Quando o PR ativo fecha (merge ou não), o app é apagado com o banco, e o PR da fila de menor número
-# ganha um app novo, com banco vazio.
+# ganha um app novo, com banco novo: só o admin e as conversas fictícias.
 #
 # Label posta pelo GITHUB_TOKEN não dispara workflow, por isso a vez do próximo PR é chamada por
 # workflow_dispatch. O mesmo disparo, à mão, refaz o deploy do PR ativo.
@@ -168,7 +168,7 @@ jobs:
             });
             await github.rest.issues.createComment({
               owner, repo, issue_number: Number(process.env.PROXIMO),
-              body: 'Chegou a vez deste PR: o preview está sendo criado, com banco vazio.',
+              body: 'Chegou a vez deste PR: o preview está sendo criado, com banco novo: só o admin e as conversas fictícias.',
             });
 
   deploy:

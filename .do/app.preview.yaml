@@ -13,7 +13,7 @@ region: nyc
 # Sem domínio e sem alertas: o preview fica no endereço *.ondigitalocean.app, e uma falha aparece no
 # comentário do PR.
 
-# Banco de dev do próprio app, criado vazio e apagado com ele. Não tem connection pools: todos os
+# Banco de dev do próprio app, criado com o deploy e apagado com ele. Não tem connection pools: todos os
 # componentes usam a conexão direta, com DB_POOL_MAX baixo. O usuário do app cria tabelas, funções e
 # enums no public, mas não cria schemas: a fila do Graphile fica no public (GRAPHILE_WORKER_SCHEMA), e
 # o job migrar tira da migration inicial o CREATE SCHEMA do public, que já existe.

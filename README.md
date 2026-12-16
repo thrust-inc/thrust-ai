@@ -79,7 +79,7 @@ O estado fica nas labels do PR:
 - `preview:ativo`: o PR que tem o app. O PR com `preview`, quando não há outro ativo, recebe a label, e cada push nele refaz o deploy, mantendo o banco.
 - `preview:fila`: os PRs com `preview` enquanto outro está ativo. Push neles não faz deploy.
 
-Quando o PR ativo fecha, com merge ou não, ou perde a label `preview`, o app é apagado junto com o banco. O PR da fila de menor número passa a ativo e ganha um app novo, com banco vazio. O comentário do PR traz a URL, ou os logs quando o deploy falha. Para refazer o deploy à mão, rode o workflow com o número do PR ativo (`gh workflow run preview.yml -f pr=<número>`).
+Quando o PR ativo fecha, com merge ou não, ou perde a label `preview`, o app é apagado junto com o banco. O PR da fila de menor número passa a ativo e ganha um app novo, com banco novo: só o admin e as conversas fictícias. O comentário do PR traz a URL, ou os logs quando o deploy falha. Para refazer o deploy à mão, rode o workflow com o número do PR ativo (`gh workflow run preview.yml -f pr=<número>`).
 
 O preview tem:
 
