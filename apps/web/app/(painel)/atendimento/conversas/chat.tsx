@@ -424,6 +424,7 @@ function ItemDaLista({
           </span>
           <span className="flex items-center gap-1.5 pt-0.5">
             <Badge variant={comEquipe ? 'warning' : 'secondary'}>{rotulo}</Badge>
+            {c.conversaReal && <MarcaReal />}
             {c.avisosNaoVistos > 0 && (
               <span
                 className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-medium text-primary-foreground tabular-nums"
@@ -455,6 +456,20 @@ function ItemDaLista({
         </DropdownMenu>
       )}
     </li>
+  );
+}
+
+/** A marca atual de conversa real (A45): o agente julga que o lead conversou de fato. */
+function MarcaReal({ className }: { className?: string }) {
+  return (
+    <Badge
+      variant="success"
+      aria-label="Conversa real"
+      title="O agente julga que o lead conversou de fato. Só a conversa real recebe nudge."
+      className={className}
+    >
+      Real
+    </Badge>
   );
 }
 
@@ -553,6 +568,7 @@ function Conversa({
             <span className="font-mono text-xs font-normal text-muted-foreground">
               {formatarTelefone(conversa.lead.telefone)}
             </span>
+            {conversa.conversaReal && <MarcaReal className="ml-2 align-middle" />}
           </>
         }
         estado={estado}
