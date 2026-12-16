@@ -8,7 +8,7 @@ O painel (`apps/web`) usa **Tailwind v4 com shadcn/ui**, na linha visual do site
 | --- | --- |
 | Tokens (cores, raio, sombra, fontes, animações) | `apps/web/app/globals.css` |
 | Fontes, carregadas pelo `next/font` e servidas pelo próprio painel | `apps/web/app/layout.tsx` |
-| Primitivos do shadcn (botão, campo, card, etiqueta, tabela, aviso) | `apps/web/components/ui/` |
+| Primitivos do shadcn (botão, campo, texto longo, seleção, caixa de marcar, rótulo, card, etiqueta, tabela, diálogo, rolagem, esqueleto de carregamento e toast do `sonner`) | `apps/web/components/ui/` |
 | Padrões de produto | `apps/web/components/painel/` |
 | Configuração do shadcn, para `npx shadcn add <componente>` | `apps/web/components.json` |
 
@@ -37,6 +37,7 @@ Vêm das apresentações de features do site (agente de campanhas, atendimento, 
 | `BarraLateral` | Marca, módulos da plataforma e, embaixo, quem está logado com o botão de sair. Em tela pequena vira uma faixa no topo. |
 | `Indicadores` | Cards de números do dia no topo de um módulo: rótulo, valor e legenda. A borda de atenção marca o que pede ação. |
 | `Abas` | Abas de um módulo, abaixo dos indicadores, com o contador de avisos não vistos. Cada aba é uma rota. |
+| `useAvisos` | Lê os avisos não vistos que as abas contam: handoffs em Conversas, visitas em Visitas e indicações em Leads. |
 | `Marca` | A palavra "thrust" como no site. |
 
 ## Estrutura de um módulo
@@ -45,13 +46,15 @@ Barra lateral à esquerda, com um item por módulo. Dentro do módulo: título, 
 
 O módulo Usuários (`/usuarios`) tem as abas Pessoas, Papéis e Clientes. O item da barra lateral e cada aba só aparecem para quem tem a permissão (`lib/modulos.ts`), e a página confere a permissão de novo: esconder o item não protege nada. No painel, o tenant é chamado de cliente. A Thrust escolhe o cliente que a página mostra por `?cliente=`, e o DOMAIN confere se ela pode.
 
+A página `/sem-acesso` recebe quem entrou mas ainda não está ligado a um cliente: segue a tela de login e só tem o botão de sair.
+
 A página `/convite` é pública, aberta pelo link do e-mail, e segue a tela de login. O token vem no fragmento do endereço, é lido no navegador, tirado da barra de endereço e enviado só no corpo das requisições.
 
 ## Convenções
 
 - Tela nova usa os tokens (`bg-card`, `text-muted-foreground`, `border-border`). Cor em hexadecimal e `style` inline não entram.
 - A lógica fica no DOMAIN. A tela chama as funções de `@thrust/domain` em Server Components e Route Handlers, sempre com o `ctx` da sessão.
-- O que muda sozinho (lista do CHAT, conversa aberta, contador de avisos) é lido de novo a cada 3 a 5 s, e só com a aba visível (A18).
+- O que muda sozinho é lido de novo só com a aba visível (A18): a conversa aberta a cada 3 s, a lista do CHAT e o contador de avisos a cada 5 s, e os indicadores a cada 15 s. O simulador lê a cada 2 s, mesmo com a aba escondida.
 - Filtro de lista (Todos, IA, Humano e Aguardando, nas Conversas) é aplicado na tela, sobre a lista que já chegou, e fica na URL (`?filtro=`). A regra de cada filtro tem teste unitário.
 - A tela de login é a entrada da plataforma toda, e não leva texto do módulo de atendimento.
 - Ação que muda dados (convidar, trocar papel, remover) vai por `fetch` a um Route Handler, e a lista é lida de novo com `router.refresh()`. O erro vem como código e vira mensagem na tela (`usuarios/acoes.ts`). Confirmação de ação que tira acesso usa `Dialog`.
