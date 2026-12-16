@@ -12,6 +12,7 @@
     "db:studio": "node --env-file-if-exists=../../.env ../../node_modules/prisma/build/index.js studio",
     "catalogo:importar": "node --env-file-if-exists=../../.env scripts/importar-produtos.ts",
     "acesso:seed": "node --env-file-if-exists=../../.env scripts/semear-admin.ts",
+    "conversas:seed": "node --env-file-if-exists=../../.env scripts/semear-conversas.ts",
     "acesso:senha": "node --env-file-if-exists=../../.env scripts/definir-senha.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test:unit": "node --test \"test/unit/**/*.test.ts\"",

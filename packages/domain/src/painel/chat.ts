@@ -53,6 +53,8 @@ export type ConversaNaLista = {
   /** Em que ponto do portão a conversa está (A46). Só diz algo na aba Triagem. */
   triagem: EstadoTriagem;
   status: StatusConversa;
+  /** A marca atual de conversa real (A45), a que libera o nudge. Não é a data da primeira vez. */
+  conversaReal: boolean;
   lead: LeadNaLista;
   produto: string | null;
   ultimaMensagem: Pick<MensagemDoChat, 'direcao' | 'origem' | 'texto' | 'data'> | null;
@@ -86,22 +88,25 @@ function janela(dataUltimaEntrada: Date | null, agora: Date) {
 /**
  * As duas abas do Atendimento (A48), uma o contrário da outra. Em Conversas fica a que virou real
  * alguma vez, a que está ou já esteve com a equipe e a que tem visita, em qualquer status. O resto é
- * Triagem. O status entra além da data: uma conversa que espera a equipe não pode sumir da aba.
+ * Triagem. O status entra além da data: uma conversa que espera a equipe não pode sumir da aba. A
+ * conversa que a equipe mandou de volta para a Triagem (A49) fica nela, mesmo com as datas.
  */
 export const NA_ABA = {
   conversas: {
     OR: [
-      { dataConversaReal: { not: null } },
-      { dataPrimeiraPassagem: { not: null } },
       { status: 'com_humano' },
-      { visitas: { some: {} } },
+      {
+        dataEnvioTriagem: null,
+        OR: [{ dataConversaReal: { not: null } }, { dataPrimeiraPassagem: { not: null } }, { visitas: { some: {} } }],
+      },
     ],
   },
   triagem: {
-    dataConversaReal: null,
-    dataPrimeiraPassagem: null,
     status: { not: 'com_humano' },
-    visitas: { none: {} },
+    OR: [
+      { dataEnvioTriagem: { not: null } },
+      { dataConversaReal: null, dataPrimeiraPassagem: null, visitas: { none: {} } },
+    ],
   },
 } satisfies Record<string, Prisma.ConversasWhereInput>;
 
@@ -188,6 +193,7 @@ async function lerConversas(
     select: {
       id: true,
       status: true,
+      conversaReal: true,
       etapaPortao: true,
       tentativasPortao: true,
       dataUltimaEntrada: true,
@@ -210,6 +216,7 @@ async function lerConversas(
       id: c.id,
       triagem: estadoNaTriagem(c.etapaPortao, c.tentativasPortao),
       status: c.status,
+      conversaReal: c.conversaReal,
       lead: { id: c.lead.id, nome: nomeDe(c.lead), telefone: c.lead.telefone },
       produto: c.produtoAtivo?.nome ?? null,
       ultimaMensagem: ultima
@@ -235,6 +242,7 @@ export async function obterConversa(
     select: {
       id: true,
       status: true,
+      conversaReal: true,
       etapaPortao: true,
       dataUltimaEntrada: true,
       lead: LEAD,
@@ -255,6 +263,7 @@ export async function obterConversa(
   return {
     id: c.id,
     status: c.status,
+    conversaReal: c.conversaReal,
     lead: { id: c.lead.id, nome: nomeDe(c.lead), telefone: c.lead.telefone },
     produto: c.produtoAtivo?.nome ?? null,
     avisosNaoVistos: c.notificacoes.length,
@@ -402,6 +411,8 @@ async function mudarEstado(
         status: p.para,
         // É o que mantém a conversa na aba Conversas depois que a equipe a devolve (A48).
         ...(p.para === 'com_humano' && !conversa.dataPrimeiraPassagem ? { dataPrimeiraPassagem: agora } : {}),
+        // Quem a equipe assume sai da Triagem, mesmo que ela a tenha mandado para lá (A49).
+        ...(p.para === 'com_humano' ? { dataEnvioTriagem: null } : {}),
         // Quem a equipe atendeu não volta às perguntas do portão (A46).
         ...(p.para === 'com_humano' && conversa.etapaPortao !== 'aberto'
           ? noMeioDoPortao(conversa.etapaPortao)
@@ -491,6 +502,41 @@ export async function liberarParaAgente(
       await enfileirarTurno(tx, conversa.id, agora);
     }
     return { ok: true, agente: 'responde_agora' };
+  });
+}
+
+/**
+ * A equipe manda de volta para a Triagem uma conversa da aba Conversas (A49). As datas que a puseram
+ * lá ficam: são histórico e decidem eventos da Meta. A marca de conversa real sai, e com ela o nudge.
+ * A conversa com a equipe volta para o agente. Ela volta para Conversas quando vira real de novo ou
+ * passa para a equipe.
+ */
+export async function enviarParaTriagem(
+  db: Db,
+  ctx: CtxUsuario,
+  conversaId: string,
+  relogio: Relogio,
+): Promise<{ ok: true } | ErroChat> {
+  exigirPermissao(ctx, 'conversas.assumir');
+  return comConversa(db, ctx, conversaId, async (tx, conversa) => {
+    if (conversa.status === 'encerrada') return erro('estado_invalido');
+    const emConversas = await tx.conversas.count({ where: { id: conversa.id, ...NA_ABA.conversas } });
+    if (emConversas === 0) return erro('estado_invalido');
+    const agora = relogio.agora();
+    await tx.conversas.update({
+      where: { id: conversa.id },
+      data: {
+        status: 'ativa',
+        dataEnvioTriagem: agora,
+        conversaReal: false,
+        turnoConversaReal: null,
+        updatedAt: agora,
+      },
+    });
+    const ator = { entidade: 'Conversas', entidadeId: conversa.id, ator: 'usuario', userId: ctx.userId } as const;
+    if (conversa.status === 'com_humano') await registrarEvento(tx, { tipo: 'conversa_devolvida', ...ator }, relogio);
+    await registrarEvento(tx, { tipo: 'conversa_enviada_triagem', ...ator }, relogio);
+    return { ok: true as const };
   });
 }
 

@@ -23,3 +23,4 @@ export * from './evals/index.ts';
 export * from './acesso/index.ts';
 export * from './painel/index.ts';
 export * from './usuarios/index.ts';
+export * from './demonstracao/index.ts';

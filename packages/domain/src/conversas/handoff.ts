@@ -63,6 +63,8 @@ export async function transferirParaHumano(
       data: {
         status: 'com_humano',
         dataPrimeiraPassagem: conversa.dataPrimeiraPassagem ?? agora,
+        // A conversa que vai para a equipe sai da Triagem (A49).
+        dataEnvioTriagem: null,
         updatedAt: agora,
       },
     });

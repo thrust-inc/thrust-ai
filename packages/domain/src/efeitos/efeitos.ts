@@ -86,7 +86,8 @@ export async function marcarConversaReal(tx: Transacao, conversaId: string, relo
   const turno = await tx.turns.findFirst({ where: { conversaId, status: 'rodando' }, select: { id: true } });
   await tx.conversas.update({
     where: { id: conversaId },
-    data: { conversaReal: true, turnoConversaReal: turno?.id ?? null, updatedAt: agora },
+    // Virar real de novo tira a conversa da Triagem para onde a equipe a mandou (A49).
+    data: { conversaReal: true, turnoConversaReal: turno?.id ?? null, dataEnvioTriagem: null, updatedAt: agora },
   });
   await tx.conversas.updateMany({
     where: { id: conversaId, dataConversaReal: null },

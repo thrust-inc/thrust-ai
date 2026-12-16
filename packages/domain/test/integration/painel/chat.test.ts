@@ -250,6 +250,18 @@ test('a lista marca como aguardando só a conversa com a equipe em que a última
   assert.deepEqual(await aguardando(), [false]);
 });
 
+test('a lista e a conversa aberta trazem a marca atual de conversa real, e não a data', async () => {
+  const marcas = async () => [
+    (await listarConversas(db, ctx, relogio)).map((c) => c.conversaReal),
+    (await obterConversa(db, ctx, conversaId, relogio))?.conversaReal,
+  ];
+  // Real alguma vez, mas o agente tirou a marca depois: fica em Conversas, sem a marca.
+  await real();
+  assert.deepEqual(await marcas(), [[false], false]);
+  await pool.query(`UPDATE "Conversas" SET "conversaReal" = true WHERE id = $1`, [conversaId]);
+  assert.deepEqual(await marcas(), [[true], true]);
+});
+
 test('a conversa aberta conta o aviso de indicação pendente entre os não vistos, e a lista não (A37)', async () => {
   await inserirAviso(pool, {
     tenantId: ctx.tenantId,
