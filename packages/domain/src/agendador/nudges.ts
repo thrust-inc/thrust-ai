@@ -1,9 +1,9 @@
 // Agendador, nudges de conversa parada (spec, "Janela de 24 horas e mensagens iniciadas pela
 // Thrust"): até 3 por janela, o primeiro 2 h depois da última mensagem do lead (ou da resposta da
-// equipe que veio depois dela) e cada um 2 h depois do anterior. Só dentro da janela, em conversa
-// ativa, sem opt-out, fora do silêncio das 22h às 8h, e sem visita agendada no produto ativo da
-// conversa (A38). Só recebe nudge a conversa em que o lead conversou de fato, no julgamento do
-// agente (A45), ou em que qualificou ou agendou (A47).
+// equipe que veio depois dela, A50) e cada um 2 h depois do anterior. Só dentro da janela, em
+// conversa ativa, sem opt-out, fora do silêncio das 22h às 8h, e sem visita agendada no produto
+// ativo da conversa (A38). Só recebe nudge a conversa em que o lead conversou de fato, no
+// julgamento do agente (A45), ou em que qualificou ou agendou (A47).
 // O nudge vira um Turn, e o agente escreve a mensagem a partir do histórico.
 import { CTX_SISTEMA, type Db, type Relogio, type Transacao } from '../base/index.ts';
 import { enfileirarTurno } from '../entrada/index.ts';
@@ -25,7 +25,7 @@ export function emSilencio(agora: Date, fuso: string): boolean {
 /**
  * Desde quando a conversa está parada, para o primeiro nudge: a última mensagem do lead, ou a
  * última resposta da equipe depois dela. Quem acabou de ouvir a equipe não recebe nudge minutos
- * depois de a conversa voltar ao agente.
+ * depois de a conversa voltar ao agente (A50).
  */
 async function inicioDoSilencio(tx: Transacao, conversaId: string, ultimaEntrada: Date): Promise<Date> {
   const daEquipe = await tx.mensagens.findFirst({
