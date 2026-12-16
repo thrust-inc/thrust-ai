@@ -23,6 +23,7 @@ let db: Db;
 let servidor: ChildProcess;
 let navegador: Browser;
 let pagina: Page;
+let produtoId: string;
 
 /** O runner do node:test marca o processo com NODE_TEST_CONTEXT; o Next não pode herdar a marca. */
 function ambienteSemRunner(): NodeJS.ProcessEnv {
@@ -46,7 +47,7 @@ const lead = (i: number) => ({ telefone: `55119${String(70000000 + i)}`, nome: `
 before(async () => {
   await recriarBanco();
   db = criarDb(criarPool(URL_TESTE, 5));
-  await criarCanal(db.pool);
+  ({ produtoId } = await criarCanal(db.pool));
   await semearAdmin(db, ADMIN, relogioDoSistema);
 
   // Uma mensagem por lead, cada uma um minuto mais antiga: o Lead 01 fica no topo da lista.
@@ -172,4 +173,41 @@ test('a equipe manda uma conversa de volta para a Triagem pelo menu do item (A49
   await lista().locator('li').getByText(lead(1).nome, { exact: true }).waitFor();
   // Na Triagem, o item não tem o menu.
   assert.equal(await lista().getByRole('button', { name: 'Ações da conversa' }).count(), 0);
+});
+
+test('clicar no nome do lead abre a qualificação dele à direita, e o X fecha', async () => {
+  const { rows } = await db.pool.query(`SELECT l.id FROM "Leads" l WHERE l.telefone = $1`, [lead(3).telefone]);
+  await db.pool.query(
+    `INSERT INTO "Qualificacoes" (id, "leadId", "produtoId", status, "nivelIntencao", resumo, "updatedAt")
+     VALUES (gen_random_uuid(), $1, $2, 'qualificado', 'alto', 'Quer sair do aluguel até março.', now())`,
+    [rows[0].id, produtoId],
+  );
+  await db.pool.query(
+    `INSERT INTO "DadosLead" (id, "leadId", regioes, renda, "updatedAt") VALUES (gen_random_uuid(), $1, '{Pinheiros}', 9000, now())`,
+    [rows[0].id],
+  );
+
+  await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
+  await lista()
+    .locator('li')
+    .filter({ has: pagina.getByText(lead(3).nome, { exact: true }) })
+    .getByRole('link')
+    .click();
+  const conversa = pagina.getByRole('region', { name: 'Conversa' });
+  await conversa.getByText('mensagem do lead 3').waitFor();
+
+  await conversa.getByRole('button', { name: lead(3).nome }).click();
+  const painel = pagina.getByRole('complementary', { name: 'Qualificação do lead' });
+  await painel.getByText('Quer sair do aluguel até março.').waitFor();
+  assert.match(await painel.innerText(), /Pinheiros/);
+  assert.match(await painel.innerText(), /Qualificado/);
+  assert.match(pagina.url(), /[?&]lead=1/);
+
+  // Fica aberto quando a conversa é lida de novo.
+  await pagina.waitForTimeout(3500);
+  assert.equal(await painel.isVisible(), true);
+
+  await painel.getByRole('button', { name: 'Fechar' }).click();
+  await painel.waitFor({ state: 'detached' });
+  assert.doesNotMatch(pagina.url(), /lead=1/);
 });
