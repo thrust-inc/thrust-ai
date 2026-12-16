@@ -122,6 +122,27 @@ test('abrir uma conversa no fim da lista não leva a lista de volta ao topo', as
   assert.equal(await rolagem.evaluate((ul) => ul.scrollTop), antes);
 });
 
+test('a conversa que o agente julga real tem a marca na lista e no cabeçalho, e a que não é real não tem', async () => {
+  // O Lead 02 foi real um dia, mas o agente tirou a marca: continua em Conversas, sem ela.
+  await db.pool.query(
+    `UPDATE "Conversas" c SET "conversaReal" = false FROM "Leads" l WHERE l.id = c."leadId" AND l.telefone = $1`,
+    [lead(2).telefone],
+  );
+  await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
+  const item = (i: number) =>
+    lista()
+      .locator('li')
+      .filter({ has: pagina.getByText(lead(i).nome, { exact: true }) });
+  await item(1).getByLabel('Conversa real').waitFor();
+  assert.equal(await item(2).getByLabel('Conversa real').count(), 0);
+
+  await item(1).getByRole('link').click();
+  await pagina.getByRole('region', { name: 'Conversa' }).getByLabel('Conversa real').waitFor();
+  await item(2).getByRole('link').click();
+  await pagina.getByRole('region', { name: 'Conversa' }).getByText('mensagem do lead 2').waitFor();
+  assert.equal(await pagina.getByRole('region', { name: 'Conversa' }).getByLabel('Conversa real').count(), 0);
+});
+
 test('a equipe manda uma conversa de volta para a Triagem pelo menu do item (A49)', async () => {
   await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
   const itens = lista().locator('li');
