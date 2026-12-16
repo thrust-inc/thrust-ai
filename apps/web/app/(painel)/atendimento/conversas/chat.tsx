@@ -7,7 +7,7 @@ import type { EstadoTriagem } from '@thrust/domain';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Bolha, Digitando } from '@/components/painel/bolha';
 import { CabecalhoPainel } from '@/components/painel/cabecalho-painel';
@@ -15,6 +15,12 @@ import { EVENTO_AVISOS } from '@/components/painel/avisos';
 import { Ponto } from '@/components/painel/ponto';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Textarea } from '@/components/ui/textarea';
 import { formatarDataHora, formatarHora, formatarTelefone, inicial } from '@/lib/formato';
 import { avisoDaModeracao } from '@/lib/moderacao';
@@ -80,6 +86,12 @@ const AVISO_DA_LIBERACAO: Record<string, string> = {
   janela_fechada: 'A janela de 24 horas fechou. O agente só responde quando o lead escrever.',
 };
 
+/** O texto para a equipe do erro que a rota devolveu, se for um conhecido. */
+async function mensagemDoErro(r: Response): Promise<string | undefined> {
+  const { erro } = (await r.json().catch(() => ({}))) as { erro?: string };
+  return erro ? MENSAGEM_DO_ERRO[erro] : undefined;
+}
+
 /** A lista da aba mudou por uma ação na conversa aberta: a lista, que mora no layout, lê de novo. */
 const EVENTO_LISTA = 'chat:lista-mudou';
 
@@ -131,11 +143,13 @@ function useEnderecoDaAba(aba: keyof typeof ABAS) {
 export function ListaDoChat({
   aba,
   listaInicial,
+  permissoes,
   children,
 }: {
   aba: keyof typeof ABAS;
   /** A primeira página da aba, sem filtro: o layout não lê a URL. */
   listaInicial: ListaDaAba;
+  permissoes: string[];
   children: ReactNode;
 }) {
   const { id } = useParams<{ id?: string }>();
@@ -162,6 +176,15 @@ export function ListaDoChat({
   const visiveis = ehTriagem ? lista : filtrarConversas(lista, filtro);
   const pagina = dados.pagina ?? 1;
   const paginas = dados.paginas ?? 1;
+  // Só da aba Conversas, e para quem pode assumir: a conversa volta para a Triagem (A49).
+  const podeEnviarParaTriagem = !ehTriagem && permissoes.includes('conversas.assumir');
+
+  async function enviarParaTriagem(conversaId: string) {
+    const r = await fetch(`/api/conversas/${conversaId}/triagem`, { method: 'POST' }).catch(() => null);
+    if (r?.ok) toast.success('A conversa foi para a Triagem.');
+    else toast.error((r && (await mensagemDoErro(r))) ?? 'Não deu certo. Tente de novo.');
+    await lerLista();
+  }
 
   return (
     <div className="grid h-[min(42rem,calc(100dvh-7rem))] min-h-[30rem] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-border bg-card shadow-soft md:grid-cols-[20rem_minmax(0,1fr)]">
@@ -230,6 +253,9 @@ export function ListaDoChat({
               aberta={c.id === id}
               href={endereco(`${raiz}/${c.id}`)}
               rotulo={ehTriagem ? ROTULO_TRIAGEM[c.triagem] : ROTULO_STATUS[c.status]}
+              aoEnviarParaTriagem={
+                podeEnviarParaTriagem && c.status !== 'encerrada' ? () => enviarParaTriagem(c.id) : undefined
+              }
             />
           ))}
         </ul>
@@ -360,16 +386,19 @@ function ItemDaLista({
   aberta,
   href,
   rotulo,
+  aoEnviarParaTriagem,
 }: {
   conversa: ConversaDaLista;
   aberta: boolean;
   href: string;
   /** O estado na triagem ou com quem a conversa está. */
   rotulo: string;
+  /** Sem ela, o item não tem menu. */
+  aoEnviarParaTriagem?: () => Promise<void>;
 }) {
   const comEquipe = c.status === 'com_humano';
   return (
-    <li>
+    <li className="group relative">
       <Link
         href={href}
         aria-current={aberta ? 'page' : undefined}
@@ -406,6 +435,25 @@ function ItemDaLista({
           </span>
         </span>
       </Link>
+      {aoEnviarParaTriagem && (
+        // Fora do link, para abrir o menu sem abrir a conversa. Aparece com o mouse em cima do item,
+        // como no WhatsApp, e também com o foco do teclado.
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Ações da conversa"
+              className="absolute right-3 bottom-2.5 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+            >
+              <ChevronDown strokeWidth={1.5} />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => void aoEnviarParaTriagem()}>Enviar para triagem</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </li>
   );
 }
@@ -446,10 +494,7 @@ function Conversa({
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(corpo ?? {}),
     }).catch(() => null);
-    if (!r?.ok) {
-      const codigo = r ? ((await r.json().catch(() => ({}))) as { erro?: string }).erro : undefined;
-      toast.error((codigo && MENSAGEM_DO_ERRO[codigo]) ?? 'Não deu certo. Tente de novo.');
-    }
+    if (!r?.ok) toast.error((r && (await mensagemDoErro(r))) ?? 'Não deu certo. Tente de novo.');
     const feito = r?.ok ? ((await r.json().catch(() => ({}))) as Record<string, unknown>) : null;
     await aoMudar();
     setOcupado(false);

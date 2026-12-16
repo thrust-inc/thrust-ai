@@ -13,7 +13,11 @@ export default async function LayoutConversas({ children }: { children: ReactNod
   const sessao = await exigirSessao();
   const conversas = await listarConversas(db(), sessao.ctx, relogioDoSistema);
   return (
-    <ListaDoChat aba="conversas" listaInicial={{ conversas: comoJson(conversas) }}>
+    <ListaDoChat
+      aba="conversas"
+      listaInicial={{ conversas: comoJson(conversas) }}
+      permissoes={[...sessao.ctx.permissoes]}
+    >
       {children}
     </ListaDoChat>
   );

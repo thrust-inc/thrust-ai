@@ -13,7 +13,7 @@ export default async function LayoutTriagem({ children }: { children: ReactNode 
   const sessao = await exigirSessao();
   const lista = await listarTriagem(db(), sessao.ctx, relogioDoSistema);
   return (
-    <ListaDoChat aba="triagem" listaInicial={comoJson(lista)}>
+    <ListaDoChat aba="triagem" listaInicial={comoJson(lista)} permissoes={[...sessao.ctx.permissoes]}>
       {children}
     </ListaDoChat>
   );
