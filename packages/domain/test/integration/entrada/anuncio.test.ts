@@ -87,6 +87,14 @@ test('a primeira mensagem de um anúncio não grava evento; o anúncio novo de q
   ]);
 });
 
+test('o anúncio novo de quem a equipe mandou de volta para a Triagem não grava evento (A49)', async () => {
+  await receberTexto(db, relogio, 'vi o anúncio', { referral: { sourceId: 'ad-1', ctwaClid: 'clid-1' } });
+  await pool.query(`UPDATE "Conversas" SET "dataConversaReal" = now(), "dataEnvioTriagem" = now()`);
+  relogio.avancar(60_000);
+  await receberTexto(db, relogio, 'e esse?', { referral: { sourceId: 'ad-2', ctwaClid: 'clid-2' } });
+  assert.equal((await pool.query(`SELECT 1 FROM "EventosMeta"`)).rowCount, 0);
+});
+
 test('anúncio desconhecido nasce sem produto, e a conversa fica sem produto ativo', async () => {
   await receberTexto(db, relogio, 'oi', { referral: { sourceId: 'ad-novo' } });
   const { rows } = await pool.query(`SELECT "sourceId", "produtoId" FROM "AnunciosMeta"`);

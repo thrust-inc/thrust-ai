@@ -111,7 +111,44 @@ test('abrir uma conversa no fim da lista não leva a lista de volta ao topo', as
   assert.equal(await rolagem.evaluate((ul) => ul.scrollTop), antes);
 
   // Trocar de conversa também não mexe na rolagem.
-  await itens.nth(TOTAL - 2).getByRole('link').click();
-  await pagina.getByRole('region', { name: 'Conversa' }).getByText(`mensagem do lead ${TOTAL - 1}`).waitFor();
+  await itens
+    .nth(TOTAL - 2)
+    .getByRole('link')
+    .click();
+  await pagina
+    .getByRole('region', { name: 'Conversa' })
+    .getByText(`mensagem do lead ${TOTAL - 1}`)
+    .waitFor();
   assert.equal(await rolagem.evaluate((ul) => ul.scrollTop), antes);
+});
+
+test('a equipe manda uma conversa de volta para a Triagem pelo menu do item (A49)', async () => {
+  await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
+  const itens = lista().locator('li');
+  const item = itens.filter({ has: pagina.getByText(lead(1).nome, { exact: true }) });
+  await item.waitFor();
+
+  // O botão do menu só aparece com o mouse em cima do item.
+  const menu = item.getByRole('button', { name: 'Ações da conversa' });
+  assert.equal(await menu.evaluate((b) => getComputedStyle(b).opacity), '0');
+  await item.hover();
+  await pagina.waitForFunction((b) => getComputedStyle(b!).opacity === '1', await menu.elementHandle());
+  await menu.click();
+  await pagina.getByRole('menuitem', { name: 'Enviar para triagem' }).click();
+
+  await pagina.getByText('A conversa foi para a Triagem.').waitFor();
+  await item.waitFor({ state: 'detached' });
+  assert.equal(await itens.count(), TOTAL - 1);
+  const { rows } = await db.pool.query(
+    `SELECT c."conversaReal", c."dataEnvioTriagem" FROM "Conversas" c JOIN "Leads" l ON l.id = c."leadId" WHERE l.telefone = $1`,
+    [lead(1).telefone],
+  );
+  assert.equal(rows[0].conversaReal, false);
+  assert.ok(rows[0].dataEnvioTriagem);
+
+  await pagina.getByRole('navigation', { name: 'Atendimento' }).getByRole('link', { name: 'Triagem' }).click();
+  await pagina.waitForURL(`${BASE}/atendimento/triagem`);
+  await lista().locator('li').getByText(lead(1).nome, { exact: true }).waitFor();
+  // Na Triagem, o item não tem o menu.
+  assert.equal(await lista().getByRole('button', { name: 'Ações da conversa' }).count(), 0);
 });
