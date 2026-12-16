@@ -125,6 +125,37 @@ test('com resposta da equipe depois do lead, o primeiro nudge conta 2 h da respo
   assert.equal(await nudges(), 1);
 });
 
+/** A equipe devolve a conversa ao agente agora, como grava o Devolver do painel. */
+const equipeDevolve = () =>
+  pool.query(
+    `INSERT INTO "Eventos" (id, tipo, entidade, "entidadeId", ator, "createdAt", "updatedAt")
+     VALUES (gen_random_uuid(), 'conversa_devolvida', 'Conversas', $1, 'usuario', $2, $2)`,
+    [conversaId, relogio.agora()],
+  );
+
+test('com a devolução ao agente depois do lead, mesmo sem resposta da equipe, o primeiro nudge conta 2 h da devolução', async () => {
+  relogio.avancar(90 * 60_000);
+  await equipeDevolve();
+  relogio.avancar(30 * 60_000);
+  await rodar();
+  assert.equal(await nudges(), 0);
+  relogio.avancar(2 * HORA - 30 * 60_000 - 60_000);
+  await rodar();
+  assert.equal(await nudges(), 0);
+  relogio.avancar(60_000);
+  await rodar();
+  assert.equal(await nudges(), 1);
+});
+
+test('a devolução antes da última mensagem do lead não muda a conta', async () => {
+  await equipeDevolve();
+  relogio.avancar(60_000);
+  await leadEscreve();
+  relogio.avancar(2 * HORA);
+  await rodar();
+  assert.equal(await nudges(), 1);
+});
+
 test('a resposta da equipe antes da última mensagem do lead e o marcador interno não mudam a conta', async () => {
   await equipeResponde({ interna: true });
   relogio.avancar(60_000);
