@@ -343,7 +343,7 @@ O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no 
 - [ ] Rodar as evals em todos os casos, nos dois produtos, e comparar com a última execução da `main`.
 - [x] Importar o Joy Lapa no staging (`npm run catalogo:importar -w @thrust/domain`). Ativo, ele passa a ser oferecido por `buscarProdutos` a leads de outros produtos.
 - [x] Conduta quando o produto não serve (mapa, seção 6, decisão 4): decidida. A indicação passa a ser controlada por produto, e o lead sem produto a indicar é marcado para a equipe no painel (etapa 3D, A37). Até a etapa 3D entrar, o núcleo segue com `buscarProdutos`.
-- [ ] IDs e ganchos dos anúncios do Joy Lapa (mapa, seção 8). Sem eles, todo lead do Joy Lapa entra pela persona padrão. Com a etapa 3E, deixa de ser uma carga manual e passa a ser a primeira sincronização (A41).
+- [x] IDs e ganchos dos anúncios do Joy Lapa (mapa, seção 8). Sem eles, todo lead do Joy Lapa entra pela persona padrão. Com a etapa 3E, deixa de ser uma carga manual e passa a ser a primeira sincronização (A41).
 
 **Lacunas resolvidas nesta etapa**
 
@@ -491,11 +491,11 @@ Consulta à conta, em modo de leitura.
 **A verificar antes de começar**
 
 - [x] `Lead`, `QualifiedLead` e `Schedule` são nomes de evento aceitos para mensagens de WhatsApp? O exemplo da Meta usa `Purchase`, e `QualifiedLead` só apareceu em documentação de terceiros. Testar com `test_event_code`. O nome recusado vira evento personalizado. Testado com o `ctwa_clid` de um clique real: `LeadSubmitted` e `QualifiedLead` foram aceitos. `Lead` e `Schedule` foram recusados: evento de mensagens tem lista própria de nomes. O Lead passou a ser gravado como `LeadSubmitted`, e a visita agendada, como `InitiateCheckout`, que também foi aceito no teste.
-- [ ] O `source_id` do `referral` é sempre o ID do anúncio, inclusive quando a origem é uma publicação? Não verificado. O código não depende da resposta: o id que a Meta não devolve como anúncio fica sem produto, e o próximo `referral` dele busca de novo.
+- [x] O `source_id` do `referral` é sempre o ID do anúncio, inclusive quando a origem é uma publicação? Na produção, em 16/12/2026, os 26 `referral` recebidos desde 11/12 vieram com `source_type` `ad`, e os 9 ids foram todos lidos na Meta como anúncios. Nenhum veio de publicação, então esse caso segue sem exemplo. O código não depende da resposta: o id que a Meta não devolve como anúncio fica sem produto, e o próximo `referral` dele busca de novo.
 - [x] O conjunto "MCMV - CTW" é o que recebe os eventos de WhatsApp do segmento MCMV? `GET /{WABA_ID}/dataset` mostra qual conjunto está ligado à WABA. Se o conjunto de mensagens for um só por WABA, os eventos de todos os segmentos vão para ele. Confirmado no teste: o "MCMV - CTW" aceitou os eventos da WABA, e outro conjunto respondeu que não tem conta do WhatsApp vinculada. É um conjunto de dados por WABA: todos os eventos de mensagens do número vão para ele, de qualquer segmento.
-- [ ] O token da Dataset Quality API, que já existe, serve para ler a qualidade dos eventos. Confirmar que o envio usa o token do system user.
-- [ ] O token do system user tem `ads_read`, para a leitura dos anúncios?
-- [ ] O número de WhatsApp ligado à Página dos anúncios é o de produção do agente?
+- [ ] O token da Dataset Quality API, que já existe, serve para ler a qualidade dos eventos. Confirmar que o envio usa o token do system user. O envio usa o `META_ACCESS_TOKEN` do worker, o mesmo das mensagens: na produção, 13 eventos `LeadSubmitted` saíram com o token provisório. Falta conferir que o token do system user tem `whatsapp_business_manage_events` antes de voltar a ele.
+- [x] O token do system user tem `ads_read`, para a leitura dos anúncios? Sim: a sincronização dos anúncios roda na produção a cada 15 minutos sem erro.
+- [x] O número de WhatsApp ligado à Página dos anúncios é o de produção do agente? Sim.
 
 **Fora desta etapa: o lead que não vem do click-to-WhatsApp**
 
@@ -528,7 +528,7 @@ As campanhas de site do Joy Lapa serão encerradas, e as novas são click-to-Wha
 - [x] Envio dos três eventos de mensagens à Conversions API. O formato foi validado à mão no Events Manager, com um clique real. Falta ver o primeiro evento enviado pelo worker.
 - [x] Eventos offline, para os públicos do growth (A44): gravados em cada momento e enviados ao mesmo conjunto de dados, com o telefone do lead em hash. O envio fica desligado até `META_EVENTOS_OFFLINE=true`. O formato foi aceito pela Meta no teste: os três nomes, com a origem `physical_store` e o telefone em hash, no mesmo conjunto dos eventos de mensagens.
 - Fora da etapa: o segmento do produto no catálogo e um conjunto de dados por segmento. Os dois tipos de evento vão para o conjunto da WABA.
-- [ ] Segredos e configuração: permissões do token (`ads_read` e `whatsapp_business_manage_events`), ID da conta de anúncios (`META_AD_ACCOUNT_ID`) e ID do conjunto de dados (`META_DATASET_ID`). No staging o conjunto de dados fica vazio. O envio offline liga com `META_EVENTOS_OFFLINE`.
+- [x] Segredos e configuração: permissões do token (`ads_read` e `whatsapp_business_manage_events`), ID da conta de anúncios (`META_AD_ACCOUNT_ID`) e ID do conjunto de dados (`META_DATASET_ID`). No preview o conjunto de dados fica vazio. O envio offline liga com `META_EVENTOS_OFFLINE`, desligado na produção.
 - [x] Atualizar o schema e o mapa do Joy Lapa.
 - [ ] Atualizar a spec com a A41, a A42 e a A43.
 - [ ] Atualizar a spec com a A47.
@@ -654,11 +654,11 @@ Não foi possível confirmar na documentação o corpo do envio de template com 
 - [ ] Atualizar a spec com a A40.
 - [ ] Atualizar a spec com a A46.
 - [ ] Atualizar a spec com a A48.
-- [ ] Deploy limpo: o ambiente que vai para o ar é um app novo no App Platform, com banco novo e uma migration inicial única. Entra depois das etapas 3D e 3E, que são as últimas com migration.
-  - [ ] Juntar as migrations numa inicial.
-  - [ ] Reescrever o `app.spec.yaml`.
+- [x] Deploy limpo: o ambiente que vai para o ar é um app novo no App Platform, com banco novo e uma migration inicial única. Entra depois das etapas 3D e 3E, que são as últimas com migration.
+  - [ ] ~~Juntar as migrations numa inicial.~~ Não feito, por decisão: a produção aplicou as migrations uma a uma.
+  - [x] Reescrever o `app.spec.yaml`. Virou o [app.production.yaml](../../.do/app.production.yaml), sem os segredos.
   - [ ] Antes de destruir o ambiente atual: guardar os segredos, que o App Platform não devolve em texto puro, e exportar os resultados das evals, que ficam no Postgres dele.
-  - [ ] Destruir o ambiente atual e criar o app novo, com o banco novo.
+  - [x] Destruir o ambiente atual e criar o app novo, com o banco novo. O `thrust-production` está no ar com o `thrust-db`. O banco do staging foi apagado, e o app `thrust-staging` ficou arquivado, sem custo, em vez de destruído.
   - [x] Preview por PR: um ativo por vez, com banco de dev próprio e fila nas labels do PR ([README](../../README.md#preview-de-pr)).
   - [x] Os testes com número real ficam no preview, pelo número de teste da BM, que o deploy aponta para o preview ativo.
 - [ ] Produção: Sentry nos três componentes, com erros, logs e alertas por e-mail, inclusive de job que esgotou as tentativas e de envio que ficou falhou ou incerta. Uptime check do webhook e monitor de cron no job `manutencao`, como heartbeat do worker. Remover dados pessoais antes do envio e testar cada alerta (C8).
@@ -746,15 +746,15 @@ Itens em ordem de prioridade. Cada um pode esperar pelo motivo indicado. No fim 
 
 O go-live com leads reais depende de:
 
-- [ ] Acessos de produção do grupo recebidos e testados (C2).
+- [x] Acessos de produção do grupo recebidos e testados (C2). O token do system user foi testado. Por enquanto a produção usa um token provisório, enquanto o growth testa com contas fora da BM, e volta ao do system user depois.
 - [x] Ficha e critérios do produto do piloto, o Joy Lapa, carregados (etapa 3C). O Torre Bela Vista, que era o piloto, também está carregado (B9, C11), segue ativo e entra depois, quando tiver campanha.
 - [x] Pendências de dados do Joy Lapa revistas ([mapa, seção 8](../mapa-ingestao-joy-lapa.md)). Condomínio, IPTU, mês da entrega e duração da visita chegaram e estão no catálogo. As que seguem abertas não bloqueiam o go-live: os ganchos por criativo e a confirmação dos códigos de persona dos anúncios (etapa 3E), as áreas, a lista do lazer, as distâncias do entorno e o aluguel tradicional.
 - [x] Etapas 3D e 3E concluídas. O código das duas está na `main`. Da 3E, a configuração do worker (conta de anúncios, conjunto de dados e permissões do token) entra no deploy limpo, e a primeira leitura da conta real e o primeiro evento enviado pelo worker são conferidos com ele no ar. A atualização da spec segue em aberto nas duas.
-- [ ] Campanhas click-to-WhatsApp do Joy Lapa criadas pelo growth, apontando para o número de produção (C13).
+- [x] Campanhas click-to-WhatsApp do Joy Lapa criadas pelo growth, apontando para o número de produção (C13).
 - [x] Templates aprovados na Meta (C3). Sem eles, confirmação, lembrete e verificação não saem fora da janela. Na produção, o worker os lê da conta e grava na tabela Templates: conferir que os quatro aparecem como aprovados.
 - [ ] Parecer de LGPD aplicado ao prompt e ao fluxo (C4). Não há parecer jurídico. As perguntas a levar estão na C4: o repasse do perfil à incorporadora e o envio do telefone do lead à Meta para públicos de anúncio (A44).
 - [ ] Evals das regras duras passando com o prompt e o modelo de produção (C5). A rodada nos dois produtos confirma a A35 e a A36, que são as regras que o Joy Lapa usa.
-- [ ] Deploy limpo de produção no ar ([etapa 5](#etapa-5--painel-mínimo-evals-e-produção)).
+- [x] Deploy limpo de produção no ar ([etapa 5](#etapa-5--painel-mínimo-evals-e-produção)).
 - [ ] Plano do piloto aprovado (C6).
 
 **Lacunas resolvidas no go-live**
