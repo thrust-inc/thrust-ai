@@ -53,6 +53,8 @@ export type ConversaNaLista = {
   /** Em que ponto do portão a conversa está (A46). Só diz algo na aba Triagem. */
   triagem: EstadoTriagem;
   status: StatusConversa;
+  /** A marca atual de conversa real (A45), a que libera o nudge. Não é a data da primeira vez. */
+  conversaReal: boolean;
   lead: LeadNaLista;
   produto: string | null;
   ultimaMensagem: Pick<MensagemDoChat, 'direcao' | 'origem' | 'texto' | 'data'> | null;
@@ -191,6 +193,7 @@ async function lerConversas(
     select: {
       id: true,
       status: true,
+      conversaReal: true,
       etapaPortao: true,
       tentativasPortao: true,
       dataUltimaEntrada: true,
@@ -213,6 +216,7 @@ async function lerConversas(
       id: c.id,
       triagem: estadoNaTriagem(c.etapaPortao, c.tentativasPortao),
       status: c.status,
+      conversaReal: c.conversaReal,
       lead: { id: c.lead.id, nome: nomeDe(c.lead), telefone: c.lead.telefone },
       produto: c.produtoAtivo?.nome ?? null,
       ultimaMensagem: ultima
@@ -238,6 +242,7 @@ export async function obterConversa(
     select: {
       id: true,
       status: true,
+      conversaReal: true,
       etapaPortao: true,
       dataUltimaEntrada: true,
       lead: LEAD,
@@ -258,6 +263,7 @@ export async function obterConversa(
   return {
     id: c.id,
     status: c.status,
+    conversaReal: c.conversaReal,
     lead: { id: c.lead.id, nome: nomeDe(c.lead), telefone: c.lead.telefone },
     produto: c.produtoAtivo?.nome ?? null,
     avisosNaoVistos: c.notificacoes.length,
