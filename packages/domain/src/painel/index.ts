@@ -14,6 +14,7 @@ export {
   assumirConversa,
   devolverAoAgente,
   liberarParaAgente,
+  enviarParaTriagem,
   responderComoHumano,
 } from './chat.ts';
 export type {

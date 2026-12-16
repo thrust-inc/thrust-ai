@@ -49,7 +49,7 @@ export async function atribuirAnuncio(
         : {}),
       updatedAt: agora,
     },
-    select: { dataConversaReal: true, produtoAtivoId: true },
+    select: { dataConversaReal: true, dataEnvioTriagem: true, produtoAtivoId: true },
   });
   // No meio do portão (A46), ele decide de novo com o produto atual. A resposta dada só vale para o
   // mesmo produto; o nome, que é do lead, continua valendo.
@@ -65,6 +65,9 @@ export async function atribuirAnuncio(
       },
     });
   }
-  if (conversa.dataConversaReal) await registrarEventoMeta(tx, conversaId, 'conversa_real', { agora: () => agora });
+  // A conversa que a equipe mandou de volta para a Triagem não conta como real para o anúncio novo (A49).
+  if (conversa.dataConversaReal && !conversa.dataEnvioTriagem) {
+    await registrarEventoMeta(tx, conversaId, 'conversa_real', { agora: () => agora });
+  }
   if (!anuncio.produtoId && !anuncio.sincronizadoEm) await enfileirarBuscaDoAnuncio(tx, anuncio);
 }

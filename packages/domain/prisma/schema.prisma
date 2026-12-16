@@ -557,6 +557,7 @@ model Conversas {
   dataConversaReal     DateTime?             @db.Timestamptz(3) // A47: a primeira vez em que a marca ficou verdadeira; não volta a vazio
   turnoConversaReal    String?               @db.Uuid // turno que marcou por último: nele, o false do agente não apaga a marca
   dataPrimeiraPassagem DateTime?             @db.Timestamptz(3) // A48: a primeira vez em que a conversa foi para a equipe
+  dataEnvioTriagem     DateTime?             @db.Timestamptz(3) // A49: a equipe mandou de volta para a Triagem; sai quando vira real de novo ou vai para a equipe
   etapaPortao          EtapaPortao           @default(pendente) // A46: pendente = o primeiro turno do lead decide se passa pelo portão
   tentativasPortao     Int                   @default(0) // vezes em que o lead não respondeu na etapa atual, até 2
   perguntaPortao       String? // a pergunta do produto, como foi enviada
