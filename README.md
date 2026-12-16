@@ -83,7 +83,7 @@ Quando o PR ativo fecha, com merge ou não, ou perde a label `preview`, o app é
 
 O preview tem:
 
-- banco de dev próprio, sem tocar no `thrust-db`; o pré-deploy aplica as migrações e cria o admin do painel;
+- banco de dev próprio, sem tocar no `thrust-db`; o pré-deploy aplica as migrações, cria o admin do painel e grava as conversas fictícias (`conversas:seed`): a Triagem em todos os estados, Conversas, visitas, qualificados e indicações, com os produtos fictícios de `packages/domain/test/catalogo`, no número do simulador e com telefones de DDD 00. Só entram no banco novo; nos deploys seguintes, o passo não faz nada;
 - simulador ligado;
 - o número de teste da BM, cujo webhook o workflow aponta para o preview a cada deploy;
 - a lista de anúncios da conta da produção, só para leitura;

@@ -112,6 +112,8 @@ workers:
 jobs:
   # Além das migrações, cria o admin do painel: o banco nasce vazio, e sem e-mail não há convite.
   # O seed pode rodar a cada deploy: completa o que falta e não troca a senha.
+  # Depois, as conversas fictícias (conversas:seed), para testar o painel: no número do simulador,
+  # com os produtos de test/catalogo. Só entram uma vez; nos deploys seguintes, o passo não faz nada.
   - name: migrar
     kind: PRE_DEPLOY
     github: { repo: thrust-inc/thrust-ai, branch: '${PREVIEW_BRANCH}', deploy_on_push: false }
@@ -121,7 +123,7 @@ jobs:
     instance_count: 1
     # As migrations saem de uma cópia em /tmp (os arquivos da imagem são do root, e o job roda como
     # node), sem o CREATE SCHEMA do public. O arquivo no git e a migration aplicada na produção não mudam.
-    run_command: sh -c "cp -r /app/packages/domain/prisma/migrations /tmp/migracoes && sed -i '/CREATE SCHEMA IF NOT EXISTS \"public\";/d' /tmp/migracoes/20261201000000_inicial/migration.sql && cd /app && PRISMA_MIGRATIONS_DIR=/tmp/migracoes npm run db:migrate -w @thrust/domain && npm run acesso:seed -w @thrust/domain"
+    run_command: sh -c "cp -r /app/packages/domain/prisma/migrations /tmp/migracoes && sed -i '/CREATE SCHEMA IF NOT EXISTS \"public\";/d' /tmp/migracoes/20261201000000_inicial/migration.sql && cd /app && PRISMA_MIGRATIONS_DIR=/tmp/migracoes npm run db:migrate -w @thrust/domain && npm run acesso:seed -w @thrust/domain && npm run conversas:seed -w @thrust/domain"
     envs:
       - { key: DATABASE_URL_DIRECT, scope: RUN_TIME, value: '${db.DATABASE_URL}' }
       - { key: DATABASE_CA_CERT, scope: RUN_TIME, value: '${db.CA_CERT}' }
@@ -129,3 +131,4 @@ jobs:
       - { key: ADMIN_EMAIL, scope: RUN_TIME, value: '${PREVIEW_ADMIN_EMAIL}' }
       - { key: ADMIN_NOME, scope: RUN_TIME, value: '${PREVIEW_ADMIN_NOME}' }
       - { key: ADMIN_SENHA, scope: RUN_TIME, type: SECRET, value: '${PREVIEW_ADMIN_SENHA}' }
+      - { key: CONVERSAS_FICTICIAS, scope: RUN_TIME, value: 'true' } # o conversas:seed só roda com ela
