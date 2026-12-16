@@ -27,10 +27,12 @@ import { avisoDaModeracao } from '@/lib/moderacao';
 import { cn } from '@/lib/utils';
 import { comFiltro, contarPorFiltro, filtrarConversas, FILTROS, lerFiltro, type Filtro } from './filtros.ts';
 import { ESTADOS, lerEstado, lerPagina, naTriagem } from './paginas.ts';
-import type { ListaDaAba, ConversaDaLista, ConversaDaTela, MensagemDaTela } from './tipos.ts';
+import { PainelDoLead } from './painel-do-lead.tsx';
+import type { ListaDaAba, ConversaDaLista, ConversaDaTela, LeadDaTela, MensagemDaTela } from './tipos.ts';
 
 const INTERVALO_LISTA_MS = 5000;
 const INTERVALO_CONVERSA_MS = 3000;
+const INTERVALO_LEAD_MS = 10_000;
 
 const ABAS = {
   conversas: {
@@ -125,15 +127,23 @@ function usePolling<T>(url: string | null, intervaloMs: number, inicialValor: T,
   return [lido.valor, ler, lido.url === url] as const;
 }
 
-/** O filtro, o estado e a página que estão na URL, e o endereço de uma conversa com eles. */
+/**
+ * O filtro, o estado e a página que estão na URL, e o endereço de uma conversa com eles. O painel do
+ * lead (?lead=1) segue aberto de uma conversa para a outra, e não na volta para a lista.
+ */
 function useEnderecoDaAba(aba: keyof typeof ABAS) {
   const busca = useSearchParams();
   const ehTriagem = aba === 'triagem';
   const filtro = lerFiltro(busca.get('filtro'));
   const estado = ehTriagem ? lerEstado(busca.get('estado')) : undefined;
   const pagina = lerPagina(busca.get('pagina'));
+  const comLead = busca.get('lead') === '1';
   const endereco = (c: string) => (ehTriagem ? naTriagem(c, { estado, pagina }) : comFiltro(c, filtro));
-  return { filtro, estado, pagina, endereco };
+  const daConversa = (c: string) => {
+    const e = endereco(c);
+    return comLead ? `${e}${e.includes('?') ? '&' : '?'}lead=1` : e;
+  };
+  return { filtro, estado, pagina, comLead, endereco, daConversa };
 }
 
 /**
@@ -155,7 +165,7 @@ export function ListaDoChat({
   const { id } = useParams<{ id?: string }>();
   const { titulo, caminho: raiz, api, vazia } = ABAS[aba];
   const ehTriagem = aba === 'triagem';
-  const { filtro, estado, pagina: paginaDaUrl, endereco } = useEnderecoDaAba(aba);
+  const { filtro, estado, pagina: paginaDaUrl, daConversa } = useEnderecoDaAba(aba);
   const [dados, lerLista, atual] = usePolling(
     ehTriagem ? naTriagem(api, { estado, pagina: paginaDaUrl }) : api,
     INTERVALO_LISTA_MS,
@@ -251,7 +261,7 @@ export function ListaDoChat({
               key={c.id}
               conversa={c}
               aberta={c.id === id}
-              href={endereco(`${raiz}/${c.id}`)}
+              href={daConversa(`${raiz}/${c.id}`)}
               rotulo={ehTriagem ? ROTULO_TRIAGEM[c.triagem] : ROTULO_STATUS[c.status]}
               aoEnviarParaTriagem={
                 podeEnviarParaTriagem && c.status !== 'encerrada' ? () => enviarParaTriagem(c.id) : undefined
@@ -327,21 +337,41 @@ export function ConversaDoChat({
     });
   }, [id, naoVistos]);
 
-  const { endereco } = useEnderecoDaAba(aba);
+  const { endereco, comLead } = useEnderecoDaAba(aba);
   // Assumida, a conversa deixa a Triagem: a tela vai com ela para a aba Conversas.
   const router = useRouter();
   const aoAssumir = () => {
-    if (aba === 'triagem') router.push(`${ABAS.conversas.caminho}/${id}`);
+    if (aba === 'triagem') router.push(`${ABAS.conversas.caminho}/${id}${comLead ? '?lead=1' : ''}`);
   };
 
+  // O painel do lead mora na URL, para ficar aberto quando a conversa é lida de novo.
+  const caminho = usePathname();
+  const busca = useSearchParams();
+  const mostrarLead = (abrir: boolean) => {
+    const p = new URLSearchParams(busca);
+    if (abrir) p.set('lead', '1');
+    else p.delete('lead');
+    window.history.replaceState(null, '', p.size > 0 ? `${caminho}?${p}` : caminho);
+  };
+  const [lead] = usePolling<LeadDaTela | null>(
+    comLead ? `/api/conversas/${id}/lead` : null,
+    INTERVALO_LEAD_MS,
+    null,
+    (c) => (c as { lead: LeadDaTela }).lead,
+  );
+
   return (
-    <Conversa
-      conversa={conversa}
-      permissoes={permissoes}
-      voltar={endereco(ABAS[aba].caminho)}
-      aoMudar={atualizar}
-      aoAssumir={aoAssumir}
-    />
+    <div className="relative flex min-h-0 min-w-0">
+      <Conversa
+        conversa={conversa}
+        permissoes={permissoes}
+        voltar={endereco(ABAS[aba].caminho)}
+        aoMudar={atualizar}
+        aoAssumir={aoAssumir}
+        abrirLead={() => mostrarLead(!comLead)}
+      />
+      {comLead && <PainelDoLead lead={lead} fechar={() => mostrarLead(false)} />}
+    </div>
   );
 }
 
@@ -479,6 +509,7 @@ function Conversa({
   voltar,
   aoMudar,
   aoAssumir,
+  abrirLead,
 }: {
   conversa: ConversaDaTela;
   permissoes: string[];
@@ -486,6 +517,8 @@ function Conversa({
   voltar: string;
   aoMudar: () => Promise<unknown>;
   aoAssumir: () => void;
+  /** Abre ou fecha o painel do lead. */
+  abrirLead: () => void;
 }) {
   const [texto, setTexto] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -559,12 +592,19 @@ function Conversa({
     .join(' · ');
 
   return (
-    <section className="flex min-h-0 min-w-0 flex-col" aria-label="Conversa">
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Conversa">
       <CabecalhoPainel
         avatar={inicial(conversa.lead.nome)}
         titulo={
           <>
-            {conversa.lead.nome ?? 'Lead sem nome'}{' '}
+            <button
+              type="button"
+              onClick={abrirLead}
+              title="Ver a qualificação do lead"
+              className="cursor-pointer rounded-sm underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              {conversa.lead.nome ?? 'Lead sem nome'}
+            </button>{' '}
             <span className="font-mono text-xs font-normal text-muted-foreground">
               {formatarTelefone(conversa.lead.telefone)}
             </span>
