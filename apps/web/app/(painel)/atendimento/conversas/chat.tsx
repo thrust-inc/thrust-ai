@@ -1,11 +1,12 @@
 'use client';
 // CHAT da equipe: a lista à esquerda, com as conversas que esperam a equipe no topo, e a
-// conversa aberta à direita. As duas são lidas de novo a cada poucos segundos (A18).
+// conversa aberta à direita. As duas são lidas de novo a cada poucos segundos (A18). A lista mora
+// no layout da aba, e a conversa, na página: abrir outra conversa não refaz a lista.
 // A mesma tela serve às abas Conversas e Triagem (A48): mudam a lista e o que fica acima dela.
 import type { EstadoTriagem } from '@thrust/domain';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Bolha, Digitando } from '@/components/painel/bolha';
@@ -19,7 +20,7 @@ import { formatarDataHora, formatarHora, formatarTelefone, inicial } from '@/lib
 import { avisoDaModeracao } from '@/lib/moderacao';
 import { cn } from '@/lib/utils';
 import { comFiltro, contarPorFiltro, filtrarConversas, FILTROS, lerFiltro, type Filtro } from './filtros.ts';
-import { ESTADOS, naTriagem } from './paginas.ts';
+import { ESTADOS, lerEstado, lerPagina, naTriagem } from './paginas.ts';
 import type { ListaDaAba, ConversaDaLista, ConversaDaTela, MensagemDaTela } from './tipos.ts';
 
 const INTERVALO_LISTA_MS = 5000;
@@ -79,94 +80,95 @@ const AVISO_DA_LIBERACAO: Record<string, string> = {
   janela_fechada: 'A janela de 24 horas fechou. O agente só responde quando o lead escrever.',
 };
 
-/** Lê de novo a cada intervalo, enquanto a aba está visível. Devolve como ler na hora. */
+/** A lista da aba mudou por uma ação na conversa aberta: a lista, que mora no layout, lê de novo. */
+const EVENTO_LISTA = 'chat:lista-mudou';
+
+/**
+ * Lê de novo a cada intervalo, enquanto a aba está visível, e na hora em que a URL muda. Devolve o
+ * valor, como ler na hora e se o valor já é o da URL atual.
+ */
 function usePolling<T>(url: string | null, intervaloMs: number, inicialValor: T, extrair: (corpo: unknown) => T) {
-  const [valor, setValor] = useState(inicialValor);
+  const [lido, setLido] = useState({ url, valor: inicialValor });
   const extrairRef = useRef(extrair);
   extrairRef.current = extrair;
   const ler = useCallback(async () => {
     if (!url || document.hidden) return;
     const r = await fetch(url).catch(() => null);
-    if (r?.ok) setValor(extrairRef.current(await r.json()));
+    if (r?.ok) {
+      const valor = extrairRef.current(await r.json());
+      setLido({ url, valor });
+    }
   }, [url]);
+  // O servidor mandou outro valor inicial (uma navegação que refez a página): ele vale.
+  useEffect(() => setLido({ url, valor: inicialValor }), [inicialValor]);
   useEffect(() => {
-    setValor(inicialValor);
+    void ler();
     const intervalo = setInterval(ler, intervaloMs);
     document.addEventListener('visibilitychange', ler);
     return () => {
       clearInterval(intervalo);
       document.removeEventListener('visibilitychange', ler);
     };
-    // O valor inicial vem do servidor a cada navegação: troca junto com a URL.
-  }, [url, intervaloMs, ler]);
-  return [valor, ler] as const;
+  }, [ler, intervaloMs]);
+  return [lido.valor, ler, lido.url === url] as const;
 }
 
-export function Chat({
+/** O filtro, o estado e a página que estão na URL, e o endereço de uma conversa com eles. */
+function useEnderecoDaAba(aba: keyof typeof ABAS) {
+  const busca = useSearchParams();
+  const ehTriagem = aba === 'triagem';
+  const filtro = lerFiltro(busca.get('filtro'));
+  const estado = ehTriagem ? lerEstado(busca.get('estado')) : undefined;
+  const pagina = lerPagina(busca.get('pagina'));
+  const endereco = (c: string) => (ehTriagem ? naTriagem(c, { estado, pagina }) : comFiltro(c, filtro));
+  return { filtro, estado, pagina, endereco };
+}
+
+/**
+ * A moldura do CHAT, com a lista de uma aba à esquerda e a conversa (ou o convite para escolher uma)
+ * à direita. Mora no layout da aba: abrir outra conversa não refaz a lista, e a rolagem fica.
+ */
+export function ListaDoChat({
   aba,
-  estado,
   listaInicial,
-  conversaInicial,
-  permissoes,
+  children,
 }: {
   aba: keyof typeof ABAS;
-  /** O filtro da Triagem, que vem da URL e já foi aplicado na lista. */
-  estado?: EstadoTriagem;
+  /** A primeira página da aba, sem filtro: o layout não lê a URL. */
   listaInicial: ListaDaAba;
-  conversaInicial: ConversaDaTela | null;
-  permissoes: string[];
+  children: ReactNode;
 }) {
-  const id = conversaInicial?.id ?? null;
-  const { titulo, caminho: raiz, api, vazia, dica } = ABAS[aba];
+  const { id } = useParams<{ id?: string }>();
+  const { titulo, caminho: raiz, api, vazia } = ABAS[aba];
   const ehTriagem = aba === 'triagem';
-  const [dados, lerLista] = usePolling(
-    naTriagem(api, { estado, pagina: listaInicial.pagina }),
+  const { filtro, estado, pagina: paginaDaUrl, endereco } = useEnderecoDaAba(aba);
+  const [dados, lerLista, atual] = usePolling(
+    ehTriagem ? naTriagem(api, { estado, pagina: paginaDaUrl }) : api,
     INTERVALO_LISTA_MS,
     listaInicial,
     (c) => c as ListaDaAba,
   );
-  const lista = dados.conversas;
-  const [conversa, lerConversa] = usePolling(
-    id ? `/api/conversas/${id}` : null,
-    INTERVALO_CONVERSA_MS,
-    conversaInicial,
-    (c) => (c as { conversa: ConversaDaTela }).conversa,
-  );
-  const atualizar = useCallback(() => Promise.all([lerLista(), lerConversa()]), [lerLista, lerConversa]);
-
-  // Abrir a conversa marca os avisos de handoff dela como vistos, inclusive os que chegarem
-  // com ela aberta.
-  const naoVistos = conversa?.avisosNaoVistos ?? 0;
   useEffect(() => {
-    if (!id || naoVistos === 0) return;
-    void fetch(`/api/conversas/${id}/vista`, { method: 'POST' }).then(() => {
-      window.dispatchEvent(new Event(EVENTO_AVISOS));
-      void lerLista();
-    });
-  }, [id, naoVistos, lerLista]);
+    const ler = () => void lerLista();
+    window.addEventListener(EVENTO_LISTA, ler);
+    return () => window.removeEventListener(EVENTO_LISTA, ler);
+  }, [lerLista]);
+  const lista = dados.conversas;
 
   // O filtro mora na URL. Trocar pelo histórico não refaz a página no servidor.
   const caminho = usePathname();
-  const filtro = lerFiltro(useSearchParams().get('filtro'));
   const filtrar = (f: Filtro) => window.history.replaceState(null, '', comFiltro(caminho, f));
   const contagem = contarPorFiltro(lista);
   const visiveis = ehTriagem ? lista : filtrarConversas(lista, filtro);
   const pagina = dados.pagina ?? 1;
   const paginas = dados.paginas ?? 1;
-  // O filtro ou a página seguem no endereço de quem abre uma conversa e volta para a lista.
-  const endereco = (c: string) => (ehTriagem ? naTriagem(c, { estado, pagina }) : comFiltro(c, filtro));
-
-  // Assumida, a conversa deixa a Triagem: a tela vai com ela para a aba Conversas.
-  const router = useRouter();
-  const aoAssumir = () => {
-    if (ehTriagem && id) router.push(`${ABAS.conversas.caminho}/${id}`);
-  };
 
   return (
     <div className="grid h-[min(42rem,calc(100dvh-7rem))] min-h-[30rem] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-border bg-card shadow-soft md:grid-cols-[20rem_minmax(0,1fr)]">
       <aside
         aria-label="Lista de conversas"
-        className={cn('flex min-h-0 min-w-0 flex-col border-border md:border-r', conversa && 'max-md:hidden')}
+        aria-busy={!atual}
+        className={cn('flex min-h-0 min-w-0 flex-col border-border md:border-r', id && 'max-md:hidden')}
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <h2 className="text-xl leading-tight">{titulo}</h2>
@@ -209,8 +211,14 @@ export function Chat({
             ))}
           </nav>
         )}
-        <ul className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
-          {visiveis.length === 0 && (
+        {/* Até chegar a lista da URL, a anterior fica, apagada, no lugar. */}
+        <ul
+          className={cn(
+            'min-h-0 flex-1 divide-y divide-border overflow-y-auto transition-opacity',
+            !atual && 'opacity-50',
+          )}
+        >
+          {atual && visiveis.length === 0 && (
             <li className="px-5 py-14 text-center text-sm text-muted-foreground">
               {lista.length === 0 && !estado ? vazia : 'Nenhuma conversa neste filtro.'}
             </li>
@@ -245,22 +253,69 @@ export function Chat({
           </nav>
         )}
       </aside>
-
-      {conversa ? (
-        <Conversa
-          conversa={conversa}
-          permissoes={permissoes}
-          voltar={endereco(raiz)}
-          aoMudar={atualizar}
-          aoAssumir={aoAssumir}
-        />
-      ) : (
-        <div className="hidden flex-col items-center justify-center gap-2 bg-surface/60 px-8 text-center md:flex">
-          <p className="font-display text-2xl">Escolha uma conversa.</p>
-          <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{dica}</p>
-        </div>
-      )}
+      {children}
     </div>
+  );
+}
+
+/** O lado direito sem conversa aberta. */
+export function SemConversa({ aba }: { aba: keyof typeof ABAS }) {
+  return (
+    <div className="hidden flex-col items-center justify-center gap-2 bg-surface/60 px-8 text-center md:flex">
+      <p className="font-display text-2xl">Escolha uma conversa.</p>
+      <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{ABAS[aba].dica}</p>
+    </div>
+  );
+}
+
+/** A conversa aberta, lida de novo a cada poucos segundos. Mora na página da conversa. */
+export function ConversaDoChat({
+  aba,
+  conversaInicial,
+  permissoes,
+}: {
+  aba: keyof typeof ABAS;
+  conversaInicial: ConversaDaTela;
+  permissoes: string[];
+}) {
+  const id = conversaInicial.id;
+  const [conversa, lerConversa] = usePolling(
+    `/api/conversas/${id}`,
+    INTERVALO_CONVERSA_MS,
+    conversaInicial,
+    (c) => (c as { conversa: ConversaDaTela }).conversa,
+  );
+  const atualizar = useCallback(async () => {
+    window.dispatchEvent(new Event(EVENTO_LISTA));
+    await lerConversa();
+  }, [lerConversa]);
+
+  // Abrir a conversa marca os avisos de handoff dela como vistos, inclusive os que chegarem
+  // com ela aberta.
+  const naoVistos = conversa.avisosNaoVistos;
+  useEffect(() => {
+    if (naoVistos === 0) return;
+    void fetch(`/api/conversas/${id}/vista`, { method: 'POST' }).then(() => {
+      window.dispatchEvent(new Event(EVENTO_AVISOS));
+      window.dispatchEvent(new Event(EVENTO_LISTA));
+    });
+  }, [id, naoVistos]);
+
+  const { endereco } = useEnderecoDaAba(aba);
+  // Assumida, a conversa deixa a Triagem: a tela vai com ela para a aba Conversas.
+  const router = useRouter();
+  const aoAssumir = () => {
+    if (aba === 'triagem') router.push(`${ABAS.conversas.caminho}/${id}`);
+  };
+
+  return (
+    <Conversa
+      conversa={conversa}
+      permissoes={permissoes}
+      voltar={endereco(ABAS[aba].caminho)}
+      aoMudar={atualizar}
+      aoAssumir={aoAssumir}
+    />
   );
 }
 
