@@ -717,7 +717,8 @@ class Semeador {
         dataEnvioLembrete: envio,
         dataEnvioVerificacao1: envio,
         dataEnvioVerificacao2: envio,
-        createdAt: this.antes(60),
+        // Agendada antes de acontecer: a lista mostra quando foi marcada.
+        createdAt: passada ? new Date(v.dataHora.getTime() - 3 * DIA) : this.antes(60),
         updatedAt: this.agora,
       },
     });
