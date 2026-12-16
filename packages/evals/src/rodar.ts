@@ -1,5 +1,5 @@
 // Roda as evals: cada caso, em cada produto, N vezes, no agente real. O agente roda no banco local
-// das evals, apagado a cada caso, e o resultado vai para o banco de staging.
+// das evals, apagado a cada caso, e o resultado vai para o banco de desenvolvimento.
 // Uso: npm run evals [-- --suite regras_duras] [--caso "humano"] [--produto torre-bela-vista] [--repeticoes 3]
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';

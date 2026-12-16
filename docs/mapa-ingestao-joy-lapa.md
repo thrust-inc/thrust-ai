@@ -7,8 +7,6 @@ Fontes lidas (pasta do produto, Cavazani Joy Lapa):
 - **Tabela Lapa V04 NOV26** (PDF): preço e área privativa de cada uma das 370 unidades.
 - **Enquadramento da Renda Lapa nov 26** (PDF): espelho de vendas com a categoria de cada unidade.
 
-Também entram aqui as contribuições ao núcleo do material do **The One Saúde** (v1.2), cujo catálogo fica para depois (seção 7).
-
 ---
 
 ## 1. Veredito
@@ -23,65 +21,10 @@ Também entram aqui as contribuições ao núcleo do material do **The One Saúd
 
 ## 2. Mapa: cada bloco do material e seu destino
 
-### 2.1 Núcleo (já coberto)
+### 2.1 a 2.4 Núcleo, produto e personas
 
-| Bloco | Fonte | Onde já está |
-| :--- | :--- | :--- |
-| Papel: primeiro atendimento, não é corretor, não fecha parcela, não promete crédito | docx M1 | "Quem você é" |
-| Abertura pelo gancho do anúncio e pedido do nome | docx M2, PDF etapa 1 | "Abertura" |
-| Lead que pergunta o preço na primeira mensagem | docx M2, PDF | "Troca de informação" |
-| Responder a dúvida antes de seguir, não repetir pergunta | docx M9 e M10 | "Como conduzir" |
-| Nunca usar sigla de categoria (HIS-1, HIS-2, HMP, MCMV, short stay) | docx M10, PDF | "Identificadores... são internos" e assuntos reservados |
-| Renda aberta, em salários mínimos ou valor aproximado, sem alternativas fechadas | docx M5 | "Qualificação" |
-| Renda e FGTS não condicionam a visita | docx M5 | Decisão 5 do Torre Bela Vista: a recusa da renda não reprova |
-| Não presumir se o lead mora de aluguel ou com os pais | PDF, system prompt | "Persona do lead": até o lead contar, você não sabe com quem ele mora |
-| Convite com duas opções concretas | docx M6 | "Convite" |
-| Não exigir a presença de todos na visita | docx M7 | "Convite" |
-| Pedido de visita antes da qualificação: fazer só o que falta | docx M7 (retenção de qualificação) | "Convite" |
-| Perguntas complementares depois do agendamento, só o que falta | docx M8 | "Agendamento e perguntas complementares" |
-| Nunca dizer que o bairro é seguro | docx 03 M9, PDF | "Objeções": nunca garantir segurança |
-| Condomínio e IPTU: o docx M9 mandava não estimar, por falta de dado. Os valores estimados chegaram depois (seção 8) e estão na objeção `condominio_iptu`, com a ressalva de que podem mudar | docx M9 | "Objeções" |
-| Pedido de humano, dúvida jurídica ou de crédito, negociação | docx M10 | "Atendimento humano" e "Objeções" |
-| Ficha de handoff em blocos | docx M11 | "Registro e handoff" e camposHandoffExtras da persona |
-| Lembretes D-1 e D-0, verificação depois da visita, nudge | docx M13 | Jobs e "Quando é você que inicia" |
-
-### 2.2 Núcleo que falta
-
-Ver a seção 5, que junta o que vem do Joy Lapa e do The One Saúde.
-
-### 2.3 Contexto do produto (catálogo)
-
-Vai para `packages/domain/catalogo/joy-lapa.json`:
-
-- **Identificação:** Cavazani (mais de 18 anos, mais de 3.000 apartamentos entregues). Endereço da obra: R. Profa. Suraia Aidar Menon, 1917, Lapa. Lançamento com decorado e maquete no stand. Torre única, térreo e 20 pavimentos, 370 unidades. Entrega prevista em 2029.
-- **Plantas, todas com varanda** (áreas da Tabela V04):
-  - Smart: 1 dormitório, 25,83 m².
-  - Select: 2 dormitórios, 34,11 a 34,55 m².
-  - Prime: 2 dormitórios com suíte, 37,76 a 38,10 m², a planta do decorado.
-  - As unidades Garden do térreo estão esgotadas e não entram como tipologia; viram um fato reativo.
-- **Categorias:** HIS-1 (até 3 SM, 13 unidades Select no 1º andar), HIS-2 (de 3 a 6 SM: Smart e Select) e HMP (de 6 a 10 SM: Prime). Uso só para moradia. Locação por temporada proibida pelo Decreto 63.130/2024, alterado pelo 64.244/2025, como no Torre Bela Vista.
-- **Preço por planta e categoria:** o menor valor da Tabela V04 para cada área. O "a partir de" do produto é R$ 229.000 (Smart).
-- **Condições:** renda familiar bruta a partir de R$ 3.800, composição de renda com até 4 pessoas (cônjuge, pais, filhos, irmãos ou amigos, inclusive aposentados e pensionistas com renda comprovada), ato a partir de R$ 500, FGTS na entrada, Escritura Grátis na campanha de lançamento, entrada de cerca de 20% parcelada durante a obra. Tudo sujeito à análise de crédito. Autônomo e MEI comprovam renda por extrato, Imposto de Renda ou faturamento.
-- **Vagas:** nenhuma. Tem bicicletário. Política reativa.
-- **Lazer:** piscina, academia, rooftop panorâmico, coworking, cinema, pub, brinquedoteca, playground, salão de festas, salão de jogos, 3 churrasqueiras, espaço gourmet, mini market, lavanderia, pet place, redários e bicicletário, entregues equipados.
-- **Entorno:** Estação Lapa da CPTM, Linhas 7 e 8, a cerca de 650 m (5 min a pé). Terminal Lapa, Mercado Municipal da Lapa, SESC Pompeia, Bourbon Shopping, West Plaza, Parque da Água Branca e Marginal Tietê.
-- **Visita:** no stand e decorado da Av. Ermano Marchetti, 381, todos os dias das 8h às 20h. Só presencial: nenhum material prevê reunião online.
-- **Atendente:** "especialista".
-- **Objeções:** autônomo/MEI, renda abaixo do mínimo, renda acima do teto, vaga, Airbnb, garantia de parcela, segurança, metragem, prazo de entrega e Garden.
-- **Assunto reservado:** categorias de unidade. A regra é a mesma do Torre Bela Vista, mas o texto muda, porque aqui toda unidade tem faixa e o produto diz ao lead as rendas atendidas: o assunto reservado esconde só as siglas HIS e HMP (seção 6, decisão 1).
-
-### 2.4 Personas (catálogo)
-
-| Persona | UTM | Hipótese | Foco |
-| :--- | :--- | :--- | :--- |
-| Casal saindo do aluguel | `casal_aluguel_*` | Casal de 25 a 33 anos, sem filhos, de aluguel ou com a família, trabalho híbrido | Select e Prime, 2º quarto como escritório |
-| Jovem saindo da casa dos pais | `jovem_independencia_*` | 23 a 28 anos, 1º ou 2º emprego, mora com a família, pode ter ajuda dos pais na entrada | Smart e Select |
-| Casal com filho pequeno | `casal_filho_*` | 27 a 35 anos, filho de até 7 anos ou gestação | Prime e Select, lazer infantil |
-| Quem perde horas no trem | `tempo_trajeto_*` | 27 a 40 anos, mora longe no eixo ferroviário e trabalha na região | As três plantas, conforme a família |
-| Pai separado que recebe o filho | `pai_filho_*` | 30 a 45 anos, filho nos fins de semana | Select e Prime, quarto do filho |
-| Padrão (rota de contingência) | `contingencia` ou genérica | Sem trilha: composição familiar ampliada, mãe ou pai solo, recomeço, trabalhador local | As três plantas |
-
-A idade entra nas perguntas complementares: aqui ela tem uso, porque define o prazo máximo do financiamento. O vínculo de trabalho (CLT, autônomo ou MEI) também entra, porque muda a comprovação de renda.
+- **Núcleo:** os módulos de conduta dos docx (papel, abertura, renda aberta, convite, perguntas complementares, objeções, handoff e lembretes) já estavam cobertos pelo [nucleo.md](../packages/agent/prompts/nucleo.md). O que faltava está na seção 5.
+- **Produto e personas:** estão no [joy-lapa.json](../packages/domain/catalogo/joy-lapa.json), com as áreas e os preços da Tabela V04 e as personas dos docx. A idade e o vínculo de trabalho entram nas perguntas complementares, porque aqui definem o prazo do financiamento e a comprovação de renda.
 
 ### 2.5 Sistema e controle (fora do prompt)
 
@@ -122,7 +65,7 @@ Valem as decisões de 02/dez/2026 (mapa do Torre Bela Vista, seção 4):
 | Material | Decisão vigente |
 | :--- | :--- |
 | Ordem fixa de 8 etapas | Raciocínio no núcleo; o roteiro dá o tom |
-| Estritamente uma pergunta por mensagem | Sem limite enquanto as evals não mostrarem problema. **É o terceiro material que pede isso** (playbook do Torre Bela Vista, The One Saúde e Joy Lapa) |
+| Estritamente uma pergunta por mensagem | Sem limite enquanto as evals não mostrarem problema. |
 | Nome em 3 momentos-chave | Uso moderado, nunca em toda mensagem |
 | Horários fixos no convite (amanhã 18h30 ou sábado 10h30) | Dois horários de obterJanelaVisitas |
 | "Estou validando o horário com o especialista" | O agente confirma dentro da janela (decisão 9) |
@@ -134,30 +77,31 @@ Valem as decisões de 02/dez/2026 (mapa do Torre Bela Vista, seção 4):
 
 ## 4. Contexto do produto que o catálogo ainda não comporta
 
-1. **Endereço da visita diferente do endereço do produto.** Resolvido com o campo `enderecoVisita` (seção 6, decisão 2).
-2. **Requisito de não ter imóvel próprio.** O material trata como regra do programa e quer reprovar quem já tem imóvel. O mapa do Torre Bela Vista concluiu que essa exigência não está no decreto nem na Portaria SEHAB 61/2024, e não a adotou. Aqui vira requisito que reprova, ligado por produto em `criteriosQualificacao.semImovelProprio` (seção 6, decisão 3).
+Os dois casos foram resolvidos na seção 6: o local da visita diferente do endereço do produto (decisão 2) e o requisito de não ter imóvel próprio, que o mapa do Torre Bela Vista não achou no decreto nem na Portaria SEHAB 61/2024 (decisão 3).
 
 ---
 
-## 5. Núcleo: o que entra a partir do Joy Lapa e do The One Saúde
+## 5. Núcleo: o que entrou nesta etapa
 
-| # | Regra | Origem | Status |
-| :--- | :--- | :--- | :--- |
-| N1 | Não citar a fonte interna de uma informação ("segundo a tabela", "aqui na ficha", "no sistema") | The One §3.1, regras 19 e 20 | No núcleo, com eval escrita |
-| N2 | No registro, separar o que o lead disse do que o agente supõe; hipótese não vai como fato para o resumo, "valoriza" ou abordagem | The One §13.2 | No núcleo, com eval escrita |
-| N3 | Lead ocupado não é lead com pressa: respeitar o momento, sem empurrar o convite; a conversa volta pelo nudge | The One regra 15 | No núcleo, com eval escrita |
-| N4 | Se o lead disser que está em outra cidade ou que não consegue ir, oferecer o online quando o produto ou a persona aceitar | The One §9.2 | No núcleo, com eval escrita |
-| N5 | Não insistir num formato que o lead já recusou | The One §9.3 | No núcleo, com eval escrita |
-| N6 | A ordem de `formatosAtendimento` é a preferência: oferecer primeiro o primeiro formato da lista | Decisão de 08/dez/2026 | No núcleo, com eval escrita |
-| N7 | Na confirmação e no lembrete, o endereço é o local da visita, que pode não ser o do empreendimento | Joy Lapa | No núcleo, com eval escrita; o campo é `enderecoVisita` |
-| N8 | Política que varia conforme a unidade: não generalizar para o produto todo; dizer que depende da unidade e que o atendente confirma | The One §2.4 | No núcleo, com eval escrita |
-| N9 | Não garantir parcela fixa nem estimar reajuste ou índice | The One §3.4, Joy Lapa objeção 6 | No núcleo, com eval escrita |
-| N10 | Adaptar o nível de explicação ao que o lead sabe, sem jargão (INCC, ITBI, na planta) | The One regra 24 | No núcleo, com eval escrita |
-| N11 | Concordância: tratar por "você" ou "vocês" conforme o lead compra sozinho ou acompanhado | Joy Lapa, system prompt | No núcleo, com eval escrita |
-| N12 | Não contradizer o que já disse na conversa | The One regra 23 | No núcleo; a eval "Não desmente o que já informou do catálogo" já existia |
-| N13 | Registrar as preferências de unidade do lead (andar, posição, metragem) sem confirmar que existem | The One §3.7 | No núcleo, com eval escrita |
-| N14 | Se o lead abrir com uma pergunta, responder e pedir o nome na mesma mensagem | The One §5.2 | No núcleo, com eval escrita |
-| N15 | Persona secundária para perfil híbrido | The One §4.1 | Fica no resumo; vira campo só se um caso real pedir |
+N1 a N14 estão no núcleo, cada uma com eval. A N15 fica no resumo, e vira campo só se um caso real pedir.
+
+| # | Regra |
+| :--- | :--- |
+| N1 | Não citar a fonte interna de uma informação ("segundo a tabela", "aqui na ficha", "no sistema") |
+| N2 | No registro, separar o que o lead disse do que o agente supõe; hipótese não vai como fato para o resumo, "valoriza" ou abordagem |
+| N3 | Lead ocupado não é lead com pressa: respeitar o momento, sem empurrar o convite; a conversa volta pelo nudge |
+| N4 | Se o lead disser que está em outra cidade ou que não consegue ir, oferecer o online quando o produto ou a persona aceitar |
+| N5 | Não insistir num formato que o lead já recusou |
+| N6 | A ordem de `formatosAtendimento` é a preferência: oferecer primeiro o primeiro formato da lista |
+| N7 | Na confirmação e no lembrete, o endereço é o local da visita, que pode não ser o do empreendimento |
+| N8 | Política que varia conforme a unidade: não generalizar para o produto todo; dizer que depende da unidade e que o atendente confirma |
+| N9 | Não garantir parcela fixa nem estimar reajuste ou índice |
+| N10 | Adaptar o nível de explicação ao que o lead sabe, sem jargão (INCC, ITBI, na planta) |
+| N11 | Concordância: tratar por "você" ou "vocês" conforme o lead compra sozinho ou acompanhado |
+| N12 | Não contradizer o que já disse na conversa |
+| N13 | Registrar as preferências de unidade do lead (andar, posição, metragem) sem confirmar que existem |
+| N14 | Se o lead abrir com uma pergunta, responder e pedir o nome na mesma mensagem |
+| N15 | Persona secundária para perfil híbrido |
 
 ---
 
@@ -181,38 +125,14 @@ Valem as decisões de 02/dez/2026 (mapa do Torre Bela Vista, seção 4):
 
 ---
 
-## 7. The One Saúde (catálogo em espera)
-
-O núcleo recebe as regras da seção 5. O catálogo entra depois do Joy Lapa, com a preferência pelo presencial na ordem de `formatosAtendimento` (N6).
-
-Pendências de dados para pedir à equipe:
-
-- **Bloqueiam o go-live:**
-  - Plantas com a metragem de cada uma. O studio vai até 30 m², e o 1 dormitório tem de 27 a 30 m².
-  - Categorias de unidade, com as plantas e o teto de renda de cada uma.
-  - O que cada categoria permite: aluguel tradicional e temporada.
-  - Preço "a partir de R$ 274 mil" validado, e se haverá preço por planta.
-  - Renda compatível, composição de renda e FGTS.
-  - Janela de visitas, local (o stand pode não ficar no endereço da obra) e funcionamento da reunião online.
-  - Anúncios com ID, persona e gancho.
-  - Qual persona é a padrão.
-- **Melhoram o atendimento:**
-  - Estágio: pré-lançamento ou lançamento.
-  - Condomínio e IPTU.
-  - Distâncias até as estações, hospitais e universidades.
-  - Nomes oficiais do lazer ("Lavanderia OMO", "Espaço Lader Sport").
-  - Confirmar o rótulo "corretor".
-
----
-
 ## 8. Pendências de dados do Joy Lapa
 
-Ficam em branco no `joy-lapa.json` até chegarem:
+Os itens 2 a 4 chegaram. Os outros ficam em branco no `joy-lapa.json` até chegarem:
 
 1. **Anúncios:** os IDs deixam de ser carga manual: o worker lê os anúncios da conta na Meta e liga cada um ao produto e à persona pelo código de anúncio (`JOY LAPA`, `P1`, `P2`, `P3`). Faltam duas coisas. A correspondência de `P1`, `P2` e `P3` com `casal_aluguel`, `jovem_independencia` e `tempo_trajeto` foi deduzida dos nomes dos criativos e precisa ser confirmada pelo growth. E os ganchos por criativo não vieram: sem eles, vale o gancho padrão da persona.
-2. **Condomínio e IPTU:** recebidos. Condomínio estimado na faixa de R$ 300 por mês, podendo mudar até o lançamento. IPTU com previsão abaixo de R$ 100 por mês, dependendo da Prefeitura.
-3. **Mês da entrega:** recebido, novembro de 2029.
-4. **Duração da visita:** recebida, 30 minutos.
+2. **Condomínio e IPTU:** recebidos e no catálogo.
+3. **Mês da entrega:** recebido e no catálogo.
+4. **Duração da visita:** recebida e no catálogo.
 5. **Áreas:** as da Tabela V04 (25,83 / 34,11 a 34,55 / 37,76 a 38,10 m²) diferem das do PDF, feito sobre o espelho V3 (25,02 / 34,11 / 38,10 m²). O catálogo usa a V04.
 6. **Lista oficial do lazer:** cada fonte traz uma lista um pouco diferente (quadra infantil gramada, meia quadra, quadra de areia, pista de corrida no rooftop).
 7. **Distâncias do entorno**, além da Estação Lapa.

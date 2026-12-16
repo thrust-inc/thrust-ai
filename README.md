@@ -72,12 +72,14 @@ Para mudar a produção, edite a cópia local (ou o console) e traga a mudança 
 
 ## Preview de PR
 
-O workflow [.github/workflows/preview.yml](.github/workflows/preview.yml) mantém um preview ativo por vez, no app `thrust-preview` ([.do/app.preview.yaml](.do/app.preview.yaml)). O estado fica nas labels do PR:
+O workflow [.github/workflows/preview.yml](.github/workflows/preview.yml) mantém um preview ativo por vez, no app `thrust-preview` ([.do/app.preview.yaml](.do/app.preview.yaml)). Só o PR com a label `preview` ganha preview: posta na abertura (`gh pr create --label preview`) ou depois, no PR já aberto. PR sem a label não dispara nada. Tirar a label tem o mesmo efeito que fechar o PR.
 
-- `preview:ativo`: o PR que tem o app. O primeiro PR aberto sem outro ativo recebe a label, e cada push nele refaz o deploy, mantendo o banco.
-- `preview:fila`: os PRs abertos enquanto outro está ativo. Push neles não faz deploy.
+O estado fica nas labels do PR:
 
-Quando o PR ativo fecha, com merge ou não, o app é apagado junto com o banco. O PR da fila de menor número passa a ativo e ganha um app novo, com banco vazio. O comentário do PR traz a URL, ou os logs quando o deploy falha. Para refazer o deploy à mão, rode o workflow com o número do PR ativo (`gh workflow run preview.yml -f pr=<número>`).
+- `preview:ativo`: o PR que tem o app. O PR com `preview`, quando não há outro ativo, recebe a label, e cada push nele refaz o deploy, mantendo o banco.
+- `preview:fila`: os PRs com `preview` enquanto outro está ativo. Push neles não faz deploy.
+
+Quando o PR ativo fecha, com merge ou não, ou perde a label `preview`, o app é apagado junto com o banco. O PR da fila de menor número passa a ativo e ganha um app novo, com banco vazio. O comentário do PR traz a URL, ou os logs quando o deploy falha. Para refazer o deploy à mão, rode o workflow com o número do PR ativo (`gh workflow run preview.yml -f pr=<número>`).
 
 O preview tem:
 
@@ -92,4 +94,4 @@ Configuração no GitHub:
 
 - Secrets: `DIGITALOCEAN_ACCESS_TOKEN`, `META_APP_SECRET`, `PREVIEW_META_ACCESS_TOKEN` (system user com a WABA de teste e `ads_read` na conta de anúncios, sem a WABA da produção), `PREVIEW_META_VERIFY_TOKEN`, `PREVIEW_OPENAI_API_KEY` (projeto da OpenAI separado do da produção), `PREVIEW_SPACES_KEY`, `PREVIEW_SPACES_SECRET`, `PREVIEW_BETTER_AUTH_SECRET`, `PREVIEW_ADMIN_EMAIL`, `PREVIEW_ADMIN_NOME`, `PREVIEW_ADMIN_SENHA`.
 - Variáveis: `PREVIEW_META_WABA_ID`, `PREVIEW_META_PHONE_NUMBER_ID`, `PREVIEW_META_AD_ACCOUNT_ID`.
-- Labels: `preview:ativo` e `preview:fila`.
+- Labels: `preview`, `preview:ativo` e `preview:fila`.

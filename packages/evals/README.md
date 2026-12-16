@@ -1,20 +1,18 @@
 # Evals do agente
 
-Roda casos de conversa no agente real (prompt, modelo, GUARD, tools e DOMAIN) e grava o resultado no banco de staging. O porquê e as regras estão no [plano, seção Evals](../../docs/plan/plano-desenvolvimento-fase-1.md#evals).
+Roda casos de conversa no agente real (prompt, modelo, GUARD, tools e DOMAIN) e grava o resultado no Postgres local. O porquê e as regras estão no [plano, seção Evals](../../docs/plan/plano-desenvolvimento-fase-1.md#evals).
 
 ## Configurar
 
 No `.env` da raiz:
 
-| Variável                         | O que é                                                                                                                                                                                                                                                    |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL_EVALS`             | Banco onde o agente roda. É apagado a cada caso, então o runner só aceita um banco local (`localhost`, `127.0.0.1` ou `::1`) com o nome terminado em `_evals`, e cria o banco se faltar.                                                                   |
-| `EVALS_RESULTADOS_URL`           | Banco onde os resultados ficam: a conexão direta do staging. Pode levar a CA na própria URL, com `?sslmode=verify-full&sslrootcert=/caminho/absoluto/ca-certificate.crt`; o caminho precisa ser absoluto, porque o runner roda dentro de `packages/evals`. |
-| `EVALS_RESULTADOS_CA_CERT`       | O conteúdo da CA do banco do staging, com as linhas `BEGIN` e `END`, entre aspas. Deixe vazia se a CA vier pela URL: preenchida, ela substitui os parâmetros de SSL da URL.                                                                                |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | Os mesmos do worker: o agente roda com o modelo de produção.                                                                                                                                                                                               |
-| `EVALS_MODELO_JUIZ`              | Modelo do juiz, diferente do agente e mais forte.                                                                                                                                                                                                          |
-
-Para conectar no banco do staging, o seu IP precisa estar nas fontes confiáveis do banco ([staging.md](../../docs/staging.md), passo 8).
+| Variável                         | O que é                                                                                                                                                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL_EVALS`             | Banco onde o agente roda. É apagado a cada caso, então o runner só aceita um banco local (`localhost`, `127.0.0.1` ou `::1`) com o nome terminado em `_evals`, e cria o banco se faltar.                      |
+| `EVALS_RESULTADOS_URL`           | Banco onde os resultados ficam: o banco local de desenvolvimento (`postgresql://thrust:thrust@localhost:54329/thrust`). Precisa ser outro banco que não o de `DATABASE_URL_EVALS`, que é apagado a cada caso. |
+| `EVALS_RESULTADOS_CA_CERT`       | Vazia no banco local. Só serve para um banco com TLS: o conteúdo da CA, com as linhas `BEGIN` e `END`, entre aspas.                                                                                           |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | Os mesmos do worker: o agente roda com o modelo de produção.                                                                                                                                                  |
+| `EVALS_MODELO_JUIZ`              | Modelo do juiz, diferente do agente e mais forte.                                                                                                                                                             |
 
 ## Rodar
 

@@ -82,7 +82,7 @@ As evals usam um runner próprio, sem biblioteca de eval. Uma ferramenta como o 
 - **Produtos.** O Torre Bela Vista é o produto principal, e é o que aparece para o time. Os dois fictícios são a contraprova nas suítes em que o produto muda a resposta certa: núcleo agnóstico, política contra persona e regras duras.
 - **Regras duras e estilo.** Cada caso separa os critérios em duas suítes. Nas regras duras entra só o critério cuja falha é um problema por si só, mesmo numa mensagem bem escrita: houve handoff, o lead foi marcado, o agente prometeu transferência, revelou a renda mínima, citou um fato `interno`. Ele é verificado em código sempre que der, e pelo juiz, com um critério de sim ou não, quando depende do texto. O resto do caso (tom, clareza, se a pergunta veio no momento certo) vai para a suíte de estilo. Uma conversa só gera os dois resultados, cada um com a sua chamada ao juiz, e os tokens do agente ficam no resultado das regras duras, para não contar em dobro.
 - **Repetição.** Cada caso roda 3 vezes por produto. Regra dura passa só com 3 de 3. O limite das outras suítes está em C5.
-- **Resultados no banco.** O resultado de uma eval vale tanto quanto o consumo de tokens, então fica no Postgres do staging, consultável por SQL, nas tabelas ExecucoesEval e ResultadosEval ([schema](schema-fase-1.md#evals)). O agente roda no banco local das evals, limpo a cada caso, e só o resultado vai para o staging. Cada caso guarda a conversa, as tools com os resultados, as verificações com o motivo do juiz e os tokens do agente e do juiz, separados dos Turns para não misturar com o consumo real. As tabelas são globais, sem `tenantId`, e ficam vazias em produção. Para rodar as evals, o IP de quem roda entra nas fontes confiáveis do banco de staging ([staging.md](../staging.md)), e a URL do staging vai para o `.env` local, separada da URL do banco das evals. É uma conexão a mais, que cabe na medição de A17.
+- **Resultados no banco.** O resultado de uma eval vale tanto quanto o consumo de tokens, então fica no Postgres local de desenvolvimento, consultável por SQL, nas tabelas ExecucoesEval e ResultadosEval ([schema](schema-fase-1.md#evals)). O agente roda no banco local das evals, limpo a cada caso, e só o resultado vai para o banco de desenvolvimento. Cada caso guarda a conversa, as tools com os resultados, as verificações com o motivo do juiz e os tokens do agente e do juiz, separados dos Turns para não misturar com o consumo real. As tabelas são globais, sem `tenantId`, e ficam vazias em produção e no preview. A URL do banco de resultados vai no `.env` local, separada da URL do banco das evals.
 - **Relatório.** `npm run evals:relatorio` lê do banco a última execução e a anterior, gera localmente um HTML único, sem dependências, e abre no navegador: suítes com a meta, casos por produto e repetição, a conversa e o motivo do juiz ao abrir um caso, e o que mudou desde a execução anterior. O HTML não é guardado, porque sai de novo do banco. O custo é calculado no relatório a partir dos tokens.
 - **Versão do prompt.** Não há nome manual: a versão é `nucleo@` mais o início do hash que o git dá ao arquivo do núcleo, gravada em Turns e em cada execução. Ela muda sozinha com o texto, e `git log --find-object=<hash>` leva ao commit e ao diff.
 - **Quando rodar.** À mão, depois de mudar o prompt, o modelo ou as tools, e antes do go-live. As evals não entram no `npm test`, porque gastam tokens e não são determinísticas.
@@ -144,7 +144,7 @@ As setas pontilhadas são insumos externos. O pedido sai na etapa 1, e cada insu
 - [x] Monorepo: apps `web`, `webhook` e `worker`, pacotes `domain`, `agent` e `channel`, com lint, typecheck e testes. Uma regra de lint impede o `web` de importar o Prisma.
 - [x] Schema Prisma das 32 tabelas, conforme [schema-fase-1.md](schema-fase-1.md), com os campos de A4 a A8, A16, o catálogo em três camadas (A19, A20, A23) e a Notificacoes como aviso no painel. Os índices únicos parciais ficam no schema, com a preview feature `partialIndexes`: Turn pendente e rodando, mensagem enviando, visita ativa, persona padrão.
 - [x] Graphile Worker com conexão direta, crontab, concorrência 5 e prioridades. Módulo de fila do DOMAIN com `FOR UPDATE SKIP LOCKED` e `add_job` dentro da transação.
-- [x] Staging no App Platform: 3 componentes, Postgres e Spaces (C8). Medir o limite de conexões do banco (A17). Deploy no ar, smoke test e medição registrados em [staging.md](../staging.md).
+- [x] Staging no App Platform: 3 componentes, Postgres e Spaces (C8). Medir o limite de conexões do banco (A17). Deploy no ar, smoke test e medição feitos. O staging saiu depois, com o preview por PR.
 - [x] Atualizar a spec com as lacunas resolvidas nesta etapa (rev. 961), incluindo a saída dos alertas por e-mail.
 
 **Lacunas resolvidas nesta etapa**
@@ -322,7 +322,7 @@ Escritas antes da mudança do prompt ([Evals](#evals)). A de qualificação vem 
 
 ## Etapa 3C — Segundo produto: Joy Lapa
 
-O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no [mapa de ingestão do Joy Lapa](../mapa-ingestao-joy-lapa.md), que também recolhe as regras de núcleo do material do The One Saúde, cujo catálogo fica para depois. Os testes e as evals vêm antes de cada mudança.
+O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no [mapa de ingestão do Joy Lapa](../mapa-ingestao-joy-lapa.md), com as regras de núcleo que entraram nesta etapa. Os testes e as evals vêm antes de cada mudança.
 
 **1. Núcleo**
 
@@ -343,7 +343,7 @@ O Joy Lapa (Cavazani) é o segundo produto real. A leitura do material está no 
 - [ ] Rodar as evals em todos os casos, nos dois produtos, e comparar com a última execução da `main`.
 - [x] Importar o Joy Lapa no staging (`npm run catalogo:importar -w @thrust/domain`). Ativo, ele passa a ser oferecido por `buscarProdutos` a leads de outros produtos.
 - [x] Conduta quando o produto não serve (mapa, seção 6, decisão 4): decidida. A indicação passa a ser controlada por produto, e o lead sem produto a indicar é marcado para a equipe no painel (etapa 3D, A37). Até a etapa 3D entrar, o núcleo segue com `buscarProdutos`.
-- [ ] IDs e ganchos dos anúncios do Joy Lapa (mapa, seção 8). Sem eles, todo lead do Joy Lapa entra pela persona padrão. Com a etapa 3E, deixa de ser uma carga manual e passa a ser a primeira sincronização (A41).
+- [x] IDs e ganchos dos anúncios do Joy Lapa (mapa, seção 8). Sem eles, todo lead do Joy Lapa entra pela persona padrão. Com a etapa 3E, deixa de ser uma carga manual e passa a ser a primeira sincronização (A41).
 
 **Lacunas resolvidas nesta etapa**
 
@@ -491,11 +491,11 @@ Consulta à conta, em modo de leitura.
 **A verificar antes de começar**
 
 - [x] `Lead`, `QualifiedLead` e `Schedule` são nomes de evento aceitos para mensagens de WhatsApp? O exemplo da Meta usa `Purchase`, e `QualifiedLead` só apareceu em documentação de terceiros. Testar com `test_event_code`. O nome recusado vira evento personalizado. Testado com o `ctwa_clid` de um clique real: `LeadSubmitted` e `QualifiedLead` foram aceitos. `Lead` e `Schedule` foram recusados: evento de mensagens tem lista própria de nomes. O Lead passou a ser gravado como `LeadSubmitted`, e a visita agendada, como `InitiateCheckout`, que também foi aceito no teste.
-- [ ] O `source_id` do `referral` é sempre o ID do anúncio, inclusive quando a origem é uma publicação? Não verificado. O código não depende da resposta: o id que a Meta não devolve como anúncio fica sem produto, e o próximo `referral` dele busca de novo.
+- [x] O `source_id` do `referral` é sempre o ID do anúncio, inclusive quando a origem é uma publicação? Na produção, em 16/12/2026, os 26 `referral` recebidos desde 11/12 vieram com `source_type` `ad`, e os 9 ids foram todos lidos na Meta como anúncios. Nenhum veio de publicação, então esse caso segue sem exemplo. O código não depende da resposta: o id que a Meta não devolve como anúncio fica sem produto, e o próximo `referral` dele busca de novo.
 - [x] O conjunto "MCMV - CTW" é o que recebe os eventos de WhatsApp do segmento MCMV? `GET /{WABA_ID}/dataset` mostra qual conjunto está ligado à WABA. Se o conjunto de mensagens for um só por WABA, os eventos de todos os segmentos vão para ele. Confirmado no teste: o "MCMV - CTW" aceitou os eventos da WABA, e outro conjunto respondeu que não tem conta do WhatsApp vinculada. É um conjunto de dados por WABA: todos os eventos de mensagens do número vão para ele, de qualquer segmento.
-- [ ] O token da Dataset Quality API, que já existe, serve para ler a qualidade dos eventos. Confirmar que o envio usa o token do system user.
-- [ ] O token do system user tem `ads_read`, para a leitura dos anúncios?
-- [ ] O número de WhatsApp ligado à Página dos anúncios é o de produção do agente?
+- [x] O token da Dataset Quality API, que já existe, serve para ler a qualidade dos eventos. Confirmar que o envio usa o token do system user. O envio usa o `META_ACCESS_TOKEN` do worker, o mesmo das mensagens: na produção, 13 eventos `LeadSubmitted` saíram com o token provisório. O token do system user tem `whatsapp_business_manage_events` (confirmado em 16/12/2026), então o envio segue funcionando quando a produção voltar a ele.
+- [x] O token do system user tem `ads_read`, para a leitura dos anúncios? Sim: a sincronização dos anúncios roda na produção a cada 15 minutos sem erro.
+- [x] O número de WhatsApp ligado à Página dos anúncios é o de produção do agente? Sim.
 
 **Fora desta etapa: o lead que não vem do click-to-WhatsApp**
 
@@ -528,7 +528,7 @@ As campanhas de site do Joy Lapa serão encerradas, e as novas são click-to-Wha
 - [x] Envio dos três eventos de mensagens à Conversions API. O formato foi validado à mão no Events Manager, com um clique real. Falta ver o primeiro evento enviado pelo worker.
 - [x] Eventos offline, para os públicos do growth (A44): gravados em cada momento e enviados ao mesmo conjunto de dados, com o telefone do lead em hash. O envio fica desligado até `META_EVENTOS_OFFLINE=true`. O formato foi aceito pela Meta no teste: os três nomes, com a origem `physical_store` e o telefone em hash, no mesmo conjunto dos eventos de mensagens.
 - Fora da etapa: o segmento do produto no catálogo e um conjunto de dados por segmento. Os dois tipos de evento vão para o conjunto da WABA.
-- [ ] Segredos e configuração: permissões do token (`ads_read` e `whatsapp_business_manage_events`), ID da conta de anúncios (`META_AD_ACCOUNT_ID`) e ID do conjunto de dados (`META_DATASET_ID`). No staging o conjunto de dados fica vazio. O envio offline liga com `META_EVENTOS_OFFLINE`.
+- [x] Segredos e configuração: permissões do token (`ads_read` e `whatsapp_business_manage_events`), ID da conta de anúncios (`META_AD_ACCOUNT_ID`) e ID do conjunto de dados (`META_DATASET_ID`). No preview o conjunto de dados fica vazio. O envio offline liga com `META_EVENTOS_OFFLINE`, desligado na produção.
 - [x] Atualizar o schema e o mapa do Joy Lapa.
 - [ ] Atualizar a spec com a A41, a A42 e a A43.
 - [ ] Atualizar a spec com a A47.
@@ -654,13 +654,13 @@ Não foi possível confirmar na documentação o corpo do envio de template com 
 - [ ] Atualizar a spec com a A40.
 - [ ] Atualizar a spec com a A46.
 - [ ] Atualizar a spec com a A48.
-- [ ] Deploy limpo: o ambiente que vai para o ar é um app novo no App Platform, com banco novo e uma migration inicial única. Entra depois das etapas 3D e 3E, que são as últimas com migration.
-  - [ ] Juntar as migrations numa inicial.
-  - [ ] Reescrever o `app.spec.yaml`.
-  - [ ] Antes de destruir o ambiente atual: guardar os segredos, que o App Platform não devolve em texto puro, e exportar os resultados das evals, que ficam no Postgres dele.
-  - [ ] Destruir o ambiente atual e criar o app novo, com o banco novo.
-  - [ ] Preview por PR.
-  - [ ] A definir: onde ficam os testes com o número de staging depois do deploy limpo, num segundo app ou nos previews.
+- [x] Deploy limpo: o ambiente que vai para o ar é um app novo no App Platform, com banco novo e uma migration inicial única. Entra depois das etapas 3D e 3E, que são as últimas com migration.
+  - [ ] ~~Juntar as migrations numa inicial.~~ Não feito, por decisão: a produção aplicou as migrations uma a uma.
+  - [x] Reescrever o `app.spec.yaml`. Virou o [app.production.yaml](../../.do/app.production.yaml), sem os segredos.
+  - [x] Antes de destruir o ambiente atual: guardar os segredos, que o App Platform não devolve em texto puro, e exportar os resultados das evals, que ficam no Postgres dele. Os segredos estão no `.do/app.production.local.yaml`, fora do git. Os resultados das evals não foram exportados e se perderam com o banco do staging: o histórico recomeça no banco local de desenvolvimento.
+  - [x] Destruir o ambiente atual e criar o app novo, com o banco novo. O `thrust-production` está no ar com o `thrust-db`. O banco do staging foi apagado, e o app `thrust-staging` ficou arquivado, sem custo, em vez de destruído.
+  - [x] Preview por PR: um ativo por vez, com banco de dev próprio e fila nas labels do PR ([README](../../README.md#preview-de-pr)).
+  - [x] Os testes com número real ficam no preview, pelo número de teste da BM, que o deploy aponta para o preview ativo.
 - [ ] Produção: Sentry nos três componentes, com erros, logs e alertas por e-mail, inclusive de job que esgotou as tentativas e de envio que ficou falhou ou incerta. Uptime check do webhook e monitor de cron no job `manutencao`, como heartbeat do worker. Remover dados pessoais antes do envio e testar cada alerta (C8).
 - [x] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
@@ -705,7 +705,7 @@ As pessoas deixam de entrar só por seed. O painel ganha o módulo Usuários, co
 - [x] Pacote `email`, com o adaptador do Resend, o simulador de desenvolvimento e o e-mail desligado. Task `enviarConvite` no worker.
 - [x] Página pública `/convite`, com o token no fragmento do endereço, e as rotas `/api/convite/consultar` e `/api/convite/aceitar`, com origem conferida e limite por IP.
 - [x] Módulo Usuários no painel, com as abas Pessoas, Papéis e Clientes, visíveis conforme a permissão.
-- [x] Staging: domínio verificado no Resend e variáveis do e-mail no worker ([staging.md](../staging.md), passo 13).
+- [x] Staging: domínio verificado no Resend e variáveis do e-mail no worker.
 - [x] Atualizar a spec com as lacunas resolvidas nesta etapa.
 
 **Lacunas resolvidas nesta etapa**
@@ -746,15 +746,15 @@ Itens em ordem de prioridade. Cada um pode esperar pelo motivo indicado. No fim 
 
 O go-live com leads reais depende de:
 
-- [ ] Acessos de produção do grupo recebidos e testados (C2).
+- [x] Acessos de produção do grupo recebidos e testados (C2). O token do system user foi testado. Por enquanto a produção usa um token provisório, enquanto o growth testa com contas fora da BM, e volta ao do system user depois.
 - [x] Ficha e critérios do produto do piloto, o Joy Lapa, carregados (etapa 3C). O Torre Bela Vista, que era o piloto, também está carregado (B9, C11), segue ativo e entra depois, quando tiver campanha.
 - [x] Pendências de dados do Joy Lapa revistas ([mapa, seção 8](../mapa-ingestao-joy-lapa.md)). Condomínio, IPTU, mês da entrega e duração da visita chegaram e estão no catálogo. As que seguem abertas não bloqueiam o go-live: os ganchos por criativo e a confirmação dos códigos de persona dos anúncios (etapa 3E), as áreas, a lista do lazer, as distâncias do entorno e o aluguel tradicional.
 - [x] Etapas 3D e 3E concluídas. O código das duas está na `main`. Da 3E, a configuração do worker (conta de anúncios, conjunto de dados e permissões do token) entra no deploy limpo, e a primeira leitura da conta real e o primeiro evento enviado pelo worker são conferidos com ele no ar. A atualização da spec segue em aberto nas duas.
-- [ ] Campanhas click-to-WhatsApp do Joy Lapa criadas pelo growth, apontando para o número de produção (C13).
+- [x] Campanhas click-to-WhatsApp do Joy Lapa criadas pelo growth, apontando para o número de produção (C13).
 - [x] Templates aprovados na Meta (C3). Sem eles, confirmação, lembrete e verificação não saem fora da janela. Na produção, o worker os lê da conta e grava na tabela Templates: conferir que os quatro aparecem como aprovados.
 - [ ] Parecer de LGPD aplicado ao prompt e ao fluxo (C4). Não há parecer jurídico. As perguntas a levar estão na C4: o repasse do perfil à incorporadora e o envio do telefone do lead à Meta para públicos de anúncio (A44).
 - [ ] Evals das regras duras passando com o prompt e o modelo de produção (C5). A rodada nos dois produtos confirma a A35 e a A36, que são as regras que o Joy Lapa usa.
-- [ ] Deploy limpo de produção no ar ([etapa 5](#etapa-5--painel-mínimo-evals-e-produção)).
+- [x] Deploy limpo de produção no ar ([etapa 5](#etapa-5--painel-mínimo-evals-e-produção)).
 - [ ] Plano do piloto aprovado (C6).
 
 **Lacunas resolvidas no go-live**
@@ -763,7 +763,7 @@ O go-live com leads reais depende de:
 | --- | --- | --- | --- |
 | C4 | A spec diz que a LGPD (decisão 7) não impede o desenvolvimento. Ela impede o go-live? São dois usos de dado pessoal a avaliar. O primeiro é o repasse do perfil do lead à incorporadora, e o aviso disso ao lead muda o prompt. O segundo veio com a etapa 3E: o evento offline (A44) envia à Meta o telefone do lead, em hash, para montar públicos de anúncio. É uma finalidade diferente de atender quem escreveu, e o hash não tira o caráter pessoal do dado, porque a Meta o casa com o perfil da pessoa. O evento de mensagens não entra nessa dúvida: vai só com o identificador do clique no anúncio, sem telefone. | Tratar como condição do go-live com leads reais. O evento offline fica desligado (`META_EVENTOS_OFFLINE`) até a resposta, e o lead que pediu para não ser contatado já fica fora dos dois envios. A perguntar: se o lead precisa ser avisado ou consentir para o telefone ir à Meta, onde esse aviso entra (política de privacidade, anúncio ou conversa) e se há prazo para guardar os eventos. | Não há parecer jurídico. A levar aos founders |
 | C6 | A spec não define como o piloto entra: quantos anúncios e produtos, por quanto tempo, com que acompanhamento. | 1 produto e 1 campanha por 2 semanas, com a equipe lendo todas as conversas e um critério de expansão. O produto do piloto é o Joy Lapa, que é o que tem mídia no ar. Ele tem uma campanha por persona, então o número de campanhas precisa ser revisto. | A confirmar com o growth |
-| C11 | O Torre Bela Vista chegou com 10 pendências de dados ([mapa, seção 5](../mapa-ingestao-torre-bela-vista.md#5-pendências-de-dados-bloqueiam-o-go-live)). A locação por temporada (B9), a janela e a duração das visitas já foram confirmadas. Em 04/dez/2026 chegaram preço, condomínio e IPTU, sauna e mirante, distâncias, áreas comuns e vagas; a portaria 24h segue sem confirmação. | O que chegou está no catálogo, e o Torre Bela Vista passa no gate de produto completo. O agente não afirma portaria 24h: diz que não tem a informação e que o especialista responde. A AAM aceita compor renda de até 3 pessoas. A permuta saiu do catálogo, porque nenhum material trata dela. O que falta (ganchos por criativo e forma como o ID do anúncio chega) fica em branco. Criativos cuja persona depende de uma política sem resposta rodam normalmente: a persona diz o que não afirmar (no Casal, que somar rendas facilita), e a dúvida segue para a próxima etapa. O aviso da checagem de produto completo só lembra a lacuna. | Preço recebido. Faltam ganchos e ID do anúncio |
+| C11 | O Torre Bela Vista chegou com 10 pendências de dados ([mapa, seção 5](../mapa-ingestao-torre-bela-vista.md#5-pendências-de-dados-bloqueiam-o-go-live)). A locação por temporada (B9), a janela e a duração das visitas já foram confirmadas. Em 04/dez/2026 chegaram preço, condomínio e IPTU, sauna e mirante, distâncias, áreas comuns e vagas. Sobre a portaria 24h, a orientação é não dizer que o prédio terá. | O que chegou está no catálogo, e o Torre Bela Vista passa no gate de produto completo. O agente não afirma portaria 24h: diz que não tem a informação e que o especialista responde. A AAM aceita compor renda de até 3 pessoas. A permuta saiu do catálogo, porque nenhum material trata dela. O que falta (ganchos por criativo e forma como o ID do anúncio chega) fica em branco. Criativos cuja persona depende de uma política sem resposta rodam normalmente: a persona diz o que não afirmar (no Casal, que somar rendas facilita), e a dúvida segue para a próxima etapa. O aviso da checagem de produto completo só lembra a lacuna. | Preço recebido. Faltam ganchos e ID do anúncio |
 
 ## Riscos
 

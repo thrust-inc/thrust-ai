@@ -21,7 +21,7 @@ Para mudar um texto, basta criar o template novo na Meta, sem deploy:
 - O template só pode usar as variáveis da tabela abaixo, como parâmetros nomeados. Com qualquer outra, o Agendador não envia e registra `envio_visita_sem_template` em Eventos.
 - O template que sai da Meta fica na tabela como `removido`.
 
-Idioma `pt_BR`, categoria `UTILITY`. Os quatro saem só fora da janela de 24 h. Dentro dela, o Agendador cria um Turn, e o agente escreve a mensagem.
+Idioma `pt_BR`, categoria `UTILITY`. Os quatro saem fora da janela de 24 h e, dentro dela, quando a conversa está `com_humano`, porque aí o agente não fala. Com a janela aberta e a conversa com o agente, o Agendador cria um Turn, e o agente escreve a mensagem.
 
 ### Variáveis
 

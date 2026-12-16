@@ -6,7 +6,7 @@ Convenções da spec:
 - Tabelas em PascalCase. Campos em camelCase, também no banco, sem `@map`. Valores de enum em snake_case.
 - Todas as tabelas têm `createdAt` e `updatedAt`, omitidos nos diagramas.
 - Produtos, Tipologias, CategoriasUnidade, PoliticasProduto, PerfisComprador, NotasProduto e JanelasVisita também têm `createdBy` e `updatedBy`, opcionais.
-- As tabelas do Graphile Worker ficam no schema `graphile_worker`, fora do Prisma.
+- As tabelas do Graphile Worker ficam fora do Prisma, no schema de `GRAPHILE_WORKER_SCHEMA`: `graphile_worker` na produção e `public` no preview, cujo banco de dev não deixa criar schema.
 
 ## Visão geral
 
@@ -209,7 +209,7 @@ erDiagram
   WaAccounts {
     string id PK
     string wabaId "plano"
-    string phoneNumberId UK "plano, um número por ambiente"
+    string phoneNumberId UK "plano, o número do agente no ambiente"
     string datasetId "dataset da Conversions API"
     boolean portao "A46, chave do portão para a conversa sem produto"
     string perguntaPortao "A46, a pergunta geral"
@@ -308,6 +308,8 @@ erDiagram
     string descricao "A8, o que o agente lê"
     string_array moderacao "categorias que a Moderation marcou na imagem"
     datetime moderadaEm "vazio = a imagem não passou pela Moderation"
+    datetime buscaPedidaEm "a equipe pediu no painel o arquivo que o turno não guardou"
+    datetime buscaFalhouEm "a última busca pedida não trouxe o arquivo"
   }
 ```
 
@@ -389,7 +391,7 @@ erDiagram
 
 Notificacoes é o registro dos avisos no painel, e não mais de e-mails (B5). O aviso `indicacao_pendente` marca o lead sem produto a indicar (A37): o payload traz o motivo (`produto_nao_serve`, `pediu_outro_produto` ou `sem_produto`) e o produto de origem, e há um só aviso não visto por conversa e motivo.
 
-Templates acompanha a Meta sozinha (B8, C3): o worker lista os templates da conta na subida e a cada 5 minutos, e o Agendador lê nome, corpo e variáveis da linha aprovada. Cada ambiente tem o próprio número, com a própria linha em WaAccounts; os dois ficam na mesma WABA.
+Templates acompanha a Meta sozinha (B8, C3): o worker lista os templates da conta na subida e a cada 5 minutos, e o Agendador lê nome, corpo e variáveis da linha aprovada. Cada ambiente tem o próprio número e o próprio banco, com a linha dele em WaAccounts: a produção usa o número do agente, e o preview, o número de teste da BM, em outra WABA.
 
 ## Produto
 
@@ -651,7 +653,7 @@ A qualificação junta a compatibilidade, calculada pelo DOMAIN, com o interesse
 
 ## Evals
 
-Resultados das evals do agente ([plano, seção Evals](plano-desenvolvimento-fase-1.md#evals)). As evals gravam só no staging, e em produção as tabelas ficam vazias. São tabelas globais, sem `tenantId`: a eval é do sistema, não de um cliente, e fica fora do escopo por `ctx`. O produto é guardado pelo nome do arquivo do catálogo, e não por FK, porque o agente roda num banco local das evals, com outros ids.
+Resultados das evals do agente ([plano, seção Evals](plano-desenvolvimento-fase-1.md#evals)). As evals gravam só no banco local de desenvolvimento, e em produção as tabelas ficam vazias. São tabelas globais, sem `tenantId`: a eval é do sistema, não de um cliente, e fica fora do escopo por `ctx`. O produto é guardado pelo nome do arquivo do catálogo, e não por FK, porque o agente roda num banco local das evals, com outros ids.
 
 ```mermaid
 erDiagram
@@ -705,6 +707,8 @@ Os índices únicos parciais ficam no `schema.prisma`, com `@@unique(..., where:
 | Turns | Único parcial em `conversaId` onde status = `rodando` | No máximo um Turn rodando por conversa |
 | Mensagens | Único parcial em `conversaId` onde status = `enviando` | Uma mensagem saindo por vez por conversa |
 | Mensagens | Único em `waMessageId` | Dedupe de evento repetido da Meta |
+| Leads | Únicos em `telefone` e em `bsuid` | Um lead por telefone e por identificador da Meta |
+| Users | Único em `email` | Uma pessoa por e-mail no login |
 | Visitas | Único parcial em (`leadId`, `produtoId`) onde status = `agendada` (A5) | Uma visita ativa por lead e produto |
 | Qualificacoes | Único em (`leadId`, `produtoId`) | Upsert da qualificação |
 | EventosMeta | Único em `eventId` | Um evento por atribuição, destino e nome |
@@ -721,6 +725,9 @@ Os índices únicos parciais ficam no `schema.prisma`, com `@@unique(..., where:
 | Sessoes | Único em `token`, índice em `userId` | Achar a sessão pelo cookie e encerrar as de um usuário |
 | Contas | Único em (`provedorId`, `contaId`), índice em `userId` | Uma conta de e-mail e senha por usuário |
 | LimitesTaxa | Único em `chave` | Um contador por IP e rota |
+| Produtos | Únicos em `codigo` e em `codigoAnuncio` | Chave do import (C7) e o produto no nome da campanha (A41) |
+| AnunciosMeta | Único em `sourceId` | Um anúncio por id do referral |
+| PerfisComprador | Único em (`produtoId`, `codigoAnuncio`) | A persona no nome do anúncio aponta para uma só persona do produto (A41) |
 | PerfisComprador | Único em (`produtoId`, `codigo`) | O código é o valor do enum de `definirPerfilComprador`, e se repete entre produtos (A19) |
 | PerfisComprador | Único em (`produtoId`, `id`) | FK composta de AnunciosMeta e Qualificacoes: a persona é sempre do mesmo produto (A20, A23) |
 | PerfisComprador | Único parcial em `produtoId` onde `padrao` = true (A19) | Uma persona padrão por produto |

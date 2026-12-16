@@ -10,7 +10,7 @@ export function lerConfig(env: NodeJS.ProcessEnv) {
   // Banco local onde o agente roda, apagado a cada caso.
   const urlEvals = exigir('DATABASE_URL_EVALS');
   conferirUrlEvals(urlEvals);
-  // Banco onde os resultados ficam: o do staging.
+  // Banco onde os resultados ficam: o local de desenvolvimento.
   const urlResultados = exigir('EVALS_RESULTADOS_URL');
   if (
     new URL(urlResultados).pathname === new URL(urlEvals).pathname &&
