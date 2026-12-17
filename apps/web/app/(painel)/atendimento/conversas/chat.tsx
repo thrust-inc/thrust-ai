@@ -172,6 +172,19 @@ export function ListaDoChat({
     setFechados(novo);
   };
 
+  // O título da Triagem fica preso no pé, e o que ele abre, abaixo do que se vê: com a lista dela na
+  // tela, rola uma vez até o grupo. Só a área da lista: scrollIntoView rolaria a página inteira.
+  const rolagem = useRef<HTMLDivElement>(null);
+  const inicioDaTriagem = useRef<HTMLDivElement>(null);
+  const rolou = useRef(false);
+  useEffect(() => {
+    if (!naUrl.aberta) rolou.current = false;
+    if (!naUrl.aberta || !triagemAtual || rolou.current) return;
+    rolou.current = true;
+    const [area, inicio] = [rolagem.current, inicioDaTriagem.current];
+    if (area && inicio) area.scrollTop += inicio.getBoundingClientRect().top - area.getBoundingClientRect().top;
+  }, [naUrl.aberta, triagemAtual]);
+
   // Quem pode assumir manda a conversa para a Triagem (A49). As que já estão lá não têm o menu.
   const podeEnviarParaTriagem = permissoes.includes('conversas.assumir');
   async function enviarParaTriagem(conversaId: string) {
@@ -201,7 +214,7 @@ export function ListaDoChat({
         <h2 className="border-b border-border px-5 py-4 text-xl leading-tight">Conversas</h2>
         {/* Os títulos dos grupos são irmãos das listas, para cada um ficar preso no topo enquanto o
             grupo dele rola, e o da Triagem, no pé. */}
-        <div role="region" aria-label="Lista por grupo" className="min-h-0 flex-1 overflow-y-auto">
+        <div ref={rolagem} role="region" aria-label="Lista por grupo" className="min-h-0 flex-1 overflow-y-auto">
           {agrupar(dados.conversas).map((g) => {
             const aberto = !fechados.has(g.id);
             const situacoes = g.conversas.map((c) => situacaoDaConversa(c, agora));
@@ -234,6 +247,7 @@ export function ListaDoChat({
             );
           })}
 
+          <div ref={inicioDaTriagem} />
           <TituloDoGrupo
             rotulo="Triagem"
             total={totalDaTriagem}
