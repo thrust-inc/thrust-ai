@@ -221,6 +221,11 @@ test('a equipe manda uma conversa de volta para a Triagem pelo menu do item (A49
   assert.equal(await grupoTriagem().getAttribute('aria-expanded'), 'false');
   await grupoTriagem().click();
   await item.waitFor();
+  // A lista rola até o grupo aberto: sem isso, ele abriria abaixo do que se vê.
+  const regiao = (await lista().getByRole('region', { name: 'Lista por grupo' }).boundingBox())!;
+  await pagina.waitForTimeout(300);
+  const doItem = (await item.boundingBox())!;
+  assert.ok(doItem.y + doItem.height <= regiao.y + regiao.height, 'a Triagem deveria abrir à vista');
   assert.equal(await item.getByRole('button', { name: 'Ações da conversa' }).count(), 0);
   await grupoTriagem().click();
   await item.waitFor({ state: 'detached' });
