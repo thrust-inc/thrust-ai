@@ -30,7 +30,7 @@ Vêm das apresentações de features do site (agente de campanhas, atendimento, 
 
 | Componente | Uso |
 | --- | --- |
-| `CabecalhoPainel` | Topo de um painel: avatar redondo, título, linha de estado em rótulo e ações à direita. |
+| `CabecalhoPainel` | Topo de um painel: título, linha de estado e ações à direita. O avatar redondo é opcional: só o simulador usa. |
 | `Bolha` e `Digitando` | Conversa. `nosso` é o lado de quem está na tela (preto, à direita) e `deles`, o outro (cinza, à esquerda). No CHAT, o nosso lado é o agente e a equipe. No simulador, é o lead. |
 | `Ponto` | Indicador pulsante: algo acontece agora ou espera alguém. |
 | `FaixaMetricas` | Números lado a lado no topo de uma lista. |
@@ -41,7 +41,7 @@ Vêm das apresentações de features do site (agente de campanhas, atendimento, 
 
 ## Estrutura de um módulo
 
-Barra lateral à esquerda, com um item por módulo. O topo da barra leva só a palavra "thrust", sem o ícone. Dentro do módulo: título e abas, nessa ordem. O conteúdo vai até 100rem de largura, e o CHAT ocupa a altura da janela que sobra abaixo das abas, sem a página rolar. O Atendimento (`/atendimento`) é o primeiro, com as abas Triagem, Conversas, Visitas, Leads e, quando ligado, Simulador. Ele abre em Conversas. Triagem e Conversas usam a mesma tela: a primeira tem páginas e filtro por estado, que rodam no banco e ficam na URL (`?estado=` e `?pagina=`), e a segunda, filtros na tela.
+Barra lateral à esquerda, com um item por módulo. O topo da barra leva só a palavra "thrust", sem o ícone. Dentro do módulo: título e abas, nessa ordem. O conteúdo vai até 100rem de largura, e o CHAT ocupa a altura da janela que sobra abaixo das abas, sem a página rolar. O Atendimento (`/atendimento`) é o primeiro, com as abas Triagem, Conversas, Visitas, Leads e, quando ligado, Simulador. Ele abre em Conversas. Na lista do CHAT, cada conversa tem a situação em texto, com uma bolinha: laranja na que espera a equipe e cinza nas outras. Não há etiqueta na lista nem no topo da conversa, e a marca de conversa real (A45) fica no painel do lead. Triagem e Conversas usam a mesma tela: a primeira tem páginas e filtro por estado, que rodam no banco e ficam na URL (`?estado=` e `?pagina=`), e a segunda, filtros na tela.
 
 O módulo Usuários (`/usuarios`) tem as abas Pessoas, Papéis e Clientes. O item da barra lateral e cada aba só aparecem para quem tem a permissão (`lib/modulos.ts`), e a página confere a permissão de novo: esconder o item não protege nada. No painel, o tenant é chamado de cliente. A Thrust escolhe o cliente que a página mostra por `?cliente=`, e o DOMAIN confere se ela pode.
 
