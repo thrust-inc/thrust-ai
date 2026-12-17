@@ -20,7 +20,12 @@ export function lerConfig(env: NodeJS.ProcessEnv) {
   const offline = env.META_EVENTOS_OFFLINE === 'true';
   if (offline && !env.META_DATASET_ID) throw new Error('META_EVENTOS_OFFLINE exige META_DATASET_ID');
   const eventosMeta = env.META_DATASET_ID ? { datasetId: env.META_DATASET_ID, offline } : null;
+  // Chave geral do agente (A51). Outro valor não sobe o worker: um "sim" ou "1" não pode deixar o
+  // agente respondendo quando a intenção era pausar.
+  const pausa = env.AGENTE_PAUSADO ?? '';
+  if (!['', 'true', 'false'].includes(pausa)) throw new Error('AGENTE_PAUSADO tem de ser "true" ou "false"');
   return {
+    agentePausado: pausa === 'true',
     whatsapp,
     contaAnuncios,
     eventosMeta,
