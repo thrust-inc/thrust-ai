@@ -110,12 +110,22 @@ export const NA_ABA = {
   },
 } satisfies Record<string, Prisma.ConversasWhereInput>;
 
-/** Conversas com a equipe no topo; dentro de cada grupo, a de atividade mais recente primeiro. */
+/** A conversa espera a equipe: o lead escreveu por último, ou ela chegou e ninguém abriu. */
+const esperaEquipe = (c: ConversaNaLista) =>
+  c.status === 'com_humano' && (c.aguardandoResposta || c.avisosNaoVistos > 0);
+
+/**
+ * Primeiro as que esperam a equipe, com a espera mais longa no topo; depois as outras que estão com
+ * ela; e por fim o resto. Nos dois últimos grupos, a de atividade mais recente vem antes.
+ */
 export async function listarConversas(db: Db, ctx: CtxUsuario, relogio: Relogio): Promise<ConversaNaLista[]> {
   const where = { ...(await filtroDeConversa(db, ctx)), ...NA_ABA.conversas };
   const lista = await lerConversas(db, ctx, relogio, { where, take: LIMITE_LISTA_PAINEL });
-  const peso = (c: ConversaNaLista) => (c.status === 'com_humano' ? 0 : 1);
-  return lista.sort((a, b) => peso(a) - peso(b) || b.ultimaAtividade.getTime() - a.ultimaAtividade.getTime());
+  const grupo = (c: ConversaNaLista) => (esperaEquipe(c) ? 0 : c.status === 'com_humano' ? 1 : 2);
+  return lista.sort((a, b) => {
+    const recentes = b.ultimaAtividade.getTime() - a.ultimaAtividade.getTime();
+    return grupo(a) - grupo(b) || (grupo(a) === 0 ? -recentes : recentes);
+  });
 }
 
 /** Conversas da Triagem em cada página. */
