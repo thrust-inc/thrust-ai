@@ -65,7 +65,7 @@ async function entrar(pessoa: { email: string; senha: string }) {
   await pagina.getByLabel('E-mail').fill(pessoa.email);
   await pagina.getByLabel('Senha').fill(pessoa.senha);
   await pagina.getByRole('button', { name: 'Entrar' }).click();
-  await pagina.waitForURL(`${BASE}/atendimento/conversas`);
+  await pagina.waitForURL(`${BASE}/atendimento/hoje`);
 }
 
 /** Envia o convite pendente como o worker enviaria e devolve o link que chegou no e-mail. */

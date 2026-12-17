@@ -82,7 +82,7 @@ before(async () => {
   await pagina.getByLabel('E-mail').fill(ADMIN.email);
   await pagina.getByLabel('Senha').fill(ADMIN.senha);
   await pagina.getByRole('button', { name: 'Entrar' }).click();
-  await pagina.waitForURL(`${BASE}/atendimento/conversas`);
+  await pagina.waitForURL(`${BASE}/atendimento/hoje`);
 });
 
 after(async () => {

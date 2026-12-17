@@ -115,7 +115,12 @@ test('o handoff aparece no CHAT, a equipe responde e devolve ao agente', async (
   await pagina.getByLabel('E-mail').fill(ADMIN.email);
   await pagina.getByLabel('Senha').fill(ADMIN.senha);
   await pagina.getByRole('button', { name: 'Entrar' }).click();
-  await pagina.waitForURL(`${BASE}/atendimento/conversas`);
+  // O painel abre na fila do dia, com a conversa que o agente passou.
+  await pagina.waitForURL(`${BASE}/atendimento/hoje`);
+  const fila = pagina.getByRole('region', { name: 'Quem precisa da equipe' });
+  await fila.getByRole('heading', { name: 'Responder Marina' }).waitFor();
+  assert.equal(await fila.locator('li').count(), 1);
+  await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
 
   // No topo, a conversa que espera a equipe, com o aviso que ninguém abriu.
   const itens = pagina.getByRole('complementary', { name: 'Lista de conversas' }).locator('li');
@@ -184,12 +189,12 @@ test('o lead marcado para indicação aparece na aba Leads, e abrir a conversa m
   await pagina.goto(`${BASE}/atendimento/leads`, { waitUntil: 'networkidle' });
   const abaLeads = pagina.getByRole('navigation', { name: 'Atendimento' }).getByRole('link', { name: /Leads/ });
   await abaLeads.getByLabel('1 aviso não visto').waitFor();
-  const lista = pagina.getByRole('region', { name: 'Para indicação' });
-  const linha = lista.locator('li');
-  assert.equal(await linha.count(), 1);
-  assert.match(await linha.innerText(), /Paulo[\s\S]*Nenhum produto serviu[\s\S]*Chegou sem anúncio de produto/);
+  const linha = pagina.getByRole('region', { name: 'Leads' }).getByRole('row', { name: /Paulo/ });
+  assert.match(await linha.innerText(), /Para indicar[\s\S]*Nenhum produto serviu/);
 
-  await linha.getByRole('link', { name: 'Abrir conversa' }).click();
+  await linha.getByRole('button', { name: 'Paulo' }).click();
+  const painel = pagina.getByRole('complementary', { name: 'Qualificação do lead' });
+  await painel.getByRole('link', { name: 'Abrir conversa' }).click();
   await pagina.waitForURL(`${BASE}/atendimento/conversas/${paulo.id}`);
   await pagina.getByRole('region', { name: 'Conversa' }).getByText('qual o valor do condomínio?').waitFor();
   await abaLeads.getByLabel('1 aviso não visto').waitFor({ state: 'detached' });
@@ -206,7 +211,7 @@ test('a conversa que não virou real fica na Triagem, e assumir a leva para Conv
   const paulo = await conversaDoLead(db.pool, TELEFONE_OUTRO);
   await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
   const abas = pagina.getByRole('navigation', { name: 'Atendimento' });
-  assert.match((await abas.getByRole('link').allInnerTexts())[0] ?? '', /^Triagem/);
+  assert.match((await abas.getByRole('link').allInnerTexts()).join(' '), /^Hoje Triagem Conversas/);
   await abas.getByRole('link', { name: 'Triagem' }).click();
   await pagina.waitForURL(`${BASE}/atendimento/triagem`);
   const itens = pagina.getByRole('complementary', { name: 'Lista de conversas' }).locator('li');
@@ -251,4 +256,33 @@ test('a Triagem filtra pelo estado do portão, e a equipe libera a conversa para
   await pagina.getByText('O agente vai responder agora.').waitFor();
   await conversa.getByRole('button', { name: /Liberar/ }).waitFor({ state: 'detached' });
   assert.equal((await conversaDoLead(db.pool, telefone)).etapaPortao, 'aberto');
+});
+
+test('a visita que passou aparece em Hoje, e a equipe diz como foi na aba Visitas', async () => {
+  const marina = await conversaDoLead(db.pool);
+  const produto = (await db.pool.query(`SELECT id FROM "Produtos" LIMIT 1`)).rows[0];
+  const visitaId = (
+    await db.pool.query(
+      `INSERT INTO "Visitas" (id, "leadId", "produtoId", "conversaId", "dataHora", "updatedAt")
+       VALUES (gen_random_uuid(), $1, $2, $3, now() - interval '20 hours', now()) RETURNING id`,
+      [marina.leadId, produto.id, marina.id],
+    )
+  ).rows[0].id;
+
+  await pagina.goto(`${BASE}/atendimento/hoje`, { waitUntil: 'networkidle' });
+  const fila = pagina.getByRole('region', { name: 'Quem precisa da equipe' });
+  await fila.getByRole('link', { name: 'Registrar: Dizer como foi a visita de Marina' }).click();
+  await pagina.waitForURL(`${BASE}/atendimento/visitas`);
+
+  const falta = pagina.getByRole('region', { name: 'Falta dizer como foi' });
+  await falta.getByRole('button', { name: 'Aconteceu' }).click();
+  await falta.getByRole('button', { name: 'Com dúvida' }).click();
+  await falta.getByRole('button', { name: 'Registrar' }).click();
+  await falta.waitFor({ state: 'detached' });
+  await pagina.getByRole('region', { name: 'Anteriores' }).getByText('Aconteceu').waitFor();
+  const { rows } = await db.pool.query(
+    `SELECT v.status, r.origem, r.impressao, r."relatadoPor" FROM "Visitas" v JOIN "ResultadosVisita" r ON r."visitaId" = v.id WHERE v.id = $1`,
+    [visitaId],
+  );
+  assert.deepEqual(rows, [{ status: 'realizada', origem: 'equipe', impressao: 'duvida', relatadoPor: adminId }]);
 });
