@@ -15,7 +15,5 @@ export default async function PaginaConversa({ params }: { params: Promise<{ id:
   if (!ehUuid(id)) notFound();
   const conversa = await obterConversa(db(), sessao.ctx, id, relogioDoSistema);
   if (!conversa) notFound();
-  return (
-    <ConversaDoChat aba="conversas" conversaInicial={comoJson(conversa)} permissoes={[...sessao.ctx.permissoes]} />
-  );
+  return <ConversaDoChat conversaInicial={comoJson(conversa)} permissoes={[...sessao.ctx.permissoes]} />;
 }

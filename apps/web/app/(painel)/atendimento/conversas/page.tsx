@@ -6,5 +6,5 @@ export const metadata = { title: 'Conversas — Thrust' };
 
 export default async function PaginaConversas() {
   await exigirSessao();
-  return <SemConversa aba="conversas" />;
+  return <SemConversa />;
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { listarConversas, relogioDoSistema } from '@thrust/domain';
+import { contarTriagem, listarConversas, relogioDoSistema } from '@thrust/domain';
 import { db } from '../../../../lib/db.ts';
 import { exigirSessao } from '../../../../lib/sessao.ts';
 import { ListaDoChat } from './chat.tsx';
@@ -11,13 +11,12 @@ export const dynamic = 'force-dynamic';
 // rolagem, continua onde estava.
 export default async function LayoutConversas({ children }: { children: ReactNode }) {
   const sessao = await exigirSessao();
-  const conversas = await listarConversas(db(), sessao.ctx, relogioDoSistema);
+  const [conversas, triagem] = await Promise.all([
+    listarConversas(db(), sessao.ctx, relogioDoSistema),
+    contarTriagem(db(), sessao.ctx),
+  ]);
   return (
-    <ListaDoChat
-      aba="conversas"
-      listaInicial={{ conversas: comoJson(conversas) }}
-      permissoes={[...sessao.ctx.permissoes]}
-    >
+    <ListaDoChat listaInicial={{ conversas: comoJson(conversas), triagem }} permissoes={[...sessao.ctx.permissoes]}>
       {children}
     </ListaDoChat>
   );
