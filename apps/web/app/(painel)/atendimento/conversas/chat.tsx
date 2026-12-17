@@ -34,7 +34,7 @@ import { formatarDataHora, formatarHora, formatarTelefone } from '@/lib/formato'
 import { avisoDaModeracao } from '@/lib/moderacao';
 import { cn } from '@/lib/utils';
 import { agrupar } from './grupos.ts';
-import { ESTADOS, naTriagem } from './paginas.ts';
+import { estadosDo, FILTROS_TRIAGEM, naTriagem, ROTULO_TRIAGEM } from './paginas.ts';
 import { PainelDoLead } from './painel-do-lead.tsx';
 import { alternarGrupo, usePreferencias } from './preferencias.ts';
 import { ROTULO_STATUS, situacaoDaConversa, type Situacao } from './situacao.ts';
@@ -145,11 +145,11 @@ export function ListaDoChat({
     (c) => c as ListaDoChatNaTela,
   );
   // Só é lida com o grupo aberto.
-  const [{ fechados, estado }, mudarPreferencias] = usePreferencias();
+  const [{ fechados, filtro }, mudarPreferencias] = usePreferencias();
   const triagemAberta = !fechados.includes('triagem');
   const [pagina, setPagina] = useState(1);
   const [triagem, lerTriagemDeNovo, triagemAtual] = usePolling(
-    triagemAberta ? naTriagem('/api/triagem', { estado, pagina }) : null,
+    triagemAberta ? naTriagem('/api/triagem', { filtro, pagina }) : null,
     INTERVALO_LISTA_MS,
     TRIAGEM_VAZIA,
     (c) => c as TriagemNaTela,
@@ -263,24 +263,27 @@ export function ListaDoChat({
           />
           {triagemAberta && (
             <>
-              <div
-                role="group"
-                aria-label="Filtrar a triagem"
-                className="flex flex-wrap gap-1 border-b border-border px-3 py-2.5"
-              >
-                {[{ id: undefined, rotulo: 'Todos' }, ...ESTADOS].map((e) => (
+              <div role="group" aria-label="Filtrar a triagem" className="flex justify-between gap-2 border-b border-border px-5">
+                {[{ id: undefined, rotulo: 'Todos' }, ...FILTROS_TRIAGEM].map((f) => (
                   <button
-                    key={e.rotulo}
+                    key={f.rotulo}
                     type="button"
-                    aria-pressed={e.id === estado}
+                    aria-pressed={f.id === filtro}
                     onClick={() => {
                       setPagina(1);
-                      mudarPreferencias((p) => ({ ...p, estado: e.id }));
+                      mudarPreferencias((p) => ({ ...p, filtro: f.id }));
                     }}
-                    className={pilula(e.id === estado)}
+                    className={cn(
+                      '-mb-px min-h-11 cursor-pointer border-b-2 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      f.id === filtro
+                        ? 'border-foreground font-semibold'
+                        : 'border-transparent text-muted-foreground hover:text-foreground',
+                    )}
                   >
-                    {e.rotulo}
-                    <Contagem ativo={e.id === estado} valor={contarNaTriagem(dados.triagem, e.id)} />
+                    {f.rotulo}{' '}
+                    <span className="font-normal text-muted-foreground tabular-nums">
+                      {contarNaTriagem(dados.triagem, estadosDo(f.id))}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -288,8 +291,8 @@ export function ListaDoChat({
                 <Vazio>
                   {!triagemAtual
                     ? 'Carregando…'
-                    : estado
-                      ? 'Nenhuma conversa neste estado.'
+                    : filtro
+                      ? 'Nenhuma conversa neste filtro.'
                       : 'Nenhuma conversa na triagem.'}
                 </Vazio>
               )}
@@ -457,24 +460,9 @@ export function ConversaDoChat({
   );
 }
 
-const pilula = (ativo: boolean) =>
-  cn(
-    'flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-xs tracking-tight transition-colors',
-    ativo
-      ? 'border-primary bg-primary text-primary-foreground'
-      : 'border-border text-foreground/70 hover:bg-surface hover:text-foreground',
-  );
-
-function Contagem({ ativo, valor }: { ativo: boolean; valor: number }) {
-  return (
-    <span className={cn('tabular-nums', ativo ? 'text-primary-foreground/70' : 'text-muted-foreground')}>{valor}</span>
-  );
-}
-
-const ROTULO_TRIAGEM = Object.fromEntries(ESTADOS.map((e) => [e.id, e.rotulo])) as Record<EstadoTriagem, string>;
-
-const contarNaTriagem = (contagem: Record<EstadoTriagem, number>, estado?: EstadoTriagem) =>
-  ESTADOS.reduce((soma, e) => soma + (!estado || e.id === estado ? contagem[e.id] : 0), 0);
+/** Quantas conversas há nestes estados. Sem eles, na Triagem inteira. */
+const contarNaTriagem = (contagem: Record<EstadoTriagem, number>, estados?: readonly EstadoTriagem[]) =>
+  (estados ?? (Object.keys(contagem) as EstadoTriagem[])).reduce((soma, e) => soma + contagem[e], 0);
 
 /** Seta de uma página para a outra. Sem ter para onde ir, fica desligada. */
 function Seta({ ir, rotulo, children }: { ir: (() => void) | null; rotulo: string; children: ReactNode }) {
