@@ -279,6 +279,21 @@ test('a lista de leads tem uma linha por lead, com a etapa em que ele está', as
   assert.equal(lista[5]?.motivoIndicacao, 'produto_nao_serve');
 });
 
+test('o lead da Triagem marcado para indicação entra na lista, menos o que a equipe mandou para lá', async () => {
+  const marcar = async (nome: string) => {
+    const l = await lead(nome, { ultimaDoLead: -1, real: false });
+    await inserirAviso(pool, { tenantId: ctx.tenantId, conversaId: l.conversaId, tipo: 'indicacao_pendente' });
+    return l;
+  };
+  await marcar('Paulo');
+  const devolvido = await marcar('Devolvido');
+  await pool.query(`UPDATE "Conversas" SET "dataEnvioTriagem" = now() WHERE id = $1`, [devolvido.conversaId]);
+  assert.deepEqual(
+    (await listarLeads(db, ctx, relogio)).map((l) => [l.lead.nome, l.etapa]),
+    [['Paulo', 'para_indicar']],
+  );
+});
+
 test('a visita que passou sem resultado segue em com visita, à espera do registro', async () => {
   const l = await lead('Helena', { ultimaDoLead: -30 });
   await inserirVisita(pool, { ...l, dataHora: em(-20) });
