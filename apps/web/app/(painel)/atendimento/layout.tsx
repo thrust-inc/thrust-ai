@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function LayoutAtendimento({ children }: { children: ReactNode }) {
   await exigirSessao();
   const abas: Aba[] = [
+    { href: '/atendimento/hoje', rotulo: 'Hoje' },
     { href: '/atendimento/triagem', rotulo: 'Triagem' },
     { href: '/atendimento/conversas', rotulo: 'Conversas', aviso: 'handoffs' },
     { href: '/atendimento/visitas', rotulo: 'Visitas', aviso: 'visitas' },
