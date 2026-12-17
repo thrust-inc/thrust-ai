@@ -263,7 +263,11 @@ export function ListaDoChat({
           />
           {triagemAberta && (
             <>
-              <div role="group" aria-label="Filtrar a triagem" className="flex justify-between gap-2 border-b border-border px-5">
+              <div
+                role="group"
+                aria-label="Filtrar a triagem"
+                className="flex justify-between gap-2 border-b border-border px-5"
+              >
                 {[{ id: undefined, rotulo: 'Todos' }, ...FILTROS_TRIAGEM].map((f) => (
                   <button
                     key={f.rotulo}
