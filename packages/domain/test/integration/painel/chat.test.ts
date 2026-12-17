@@ -213,6 +213,34 @@ test('a lista traz as conversas com a equipe no topo, com o contador de avisos d
   assert.equal(lista[0]?.janelaAberta, true);
 });
 
+test('entre as conversas com a equipe, quem espera há mais tempo vem primeiro, e as respondidas depois', async () => {
+  /** Uma conversa com a equipe, com a última mensagem do lead ou nossa há tantos minutos. */
+  const comEquipe = async (telefone: string, direcao: 'entrada' | 'saida', min: number) => {
+    const { conversaId: id } = await inserirLeadComConversa(pool, canal.waAccountId, telefone);
+    const em = new Date(T0.getTime() - min * 60_000);
+    await pool.query(`UPDATE "Conversas" SET status = 'com_humano', "dataUltimaEntrada" = $2 WHERE id = $1`, [id, em]);
+    await pool.query(
+      `INSERT INTO "Mensagens" (id, "conversaId", direcao, origem, texto, "createdAt", "updatedAt")
+       VALUES (gen_random_uuid(), $1, $2, $3, 'oi', $4, now())`,
+      [id, direcao, direcao === 'entrada' ? 'lead' : 'humano', em],
+    );
+    return id;
+  };
+  await real(); // a do agente, a mais recente de todas
+  const respondida = await comEquipe('5511999990001', 'saida', 1);
+  const esperaPouco = await comEquipe('5511999990002', 'entrada', 5);
+  const esperaMuito = await comEquipe('5511999990003', 'entrada', 120);
+  const respondidaAntes = await comEquipe('5511999990004', 'saida', 60);
+  // Chegou à equipe e ninguém abriu: a última mensagem é a do agente, e ela também espera.
+  const naoAberta = await comEquipe('5511999990005', 'saida', 30);
+  await inserirAviso(pool, { tenantId: ctx.tenantId, conversaId: naoAberta, tipo: 'handoff' });
+
+  assert.deepEqual(
+    (await listarConversas(db, ctx, relogio)).map((c) => c.id),
+    [esperaMuito, naoAberta, esperaPouco, respondida, respondidaAntes, conversaId],
+  );
+});
+
 test('a conversa aberta traz as mensagens na ordem, a hora em que a janela fecha e se dá para responder', async () => {
   await comHumano();
   const r = await responderComoHumano(db, ctx, conversaId, 'Oi, Marina!', relogio);
