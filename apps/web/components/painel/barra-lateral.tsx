@@ -24,10 +24,9 @@ function Logo() {
     <Link
       href="/atendimento"
       aria-label="Thrust — início"
-      className="flex items-center gap-2.5 transition-opacity hover:opacity-80"
+      className="flex items-center transition-opacity hover:opacity-80"
     >
-      <img src="/icon.svg" alt="" className="size-8 rounded-lg" />
-      <Marca className="text-[1.5rem]" />
+      <Marca />
     </Link>
   );
 }

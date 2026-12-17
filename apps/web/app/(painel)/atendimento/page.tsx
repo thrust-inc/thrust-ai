@@ -3,8 +3,8 @@ import { exigirSessao } from '../../../lib/sessao.ts';
 
 export const dynamic = 'force-dynamic';
 
-// O Atendimento abre nas conversas: é onde aparece primeiro quem está esperando a equipe.
+// O Atendimento abre em Hoje: a fila do que espera a equipe, do mais urgente para o menos.
 export default async function Atendimento() {
   await exigirSessao();
-  redirect('/atendimento/conversas');
+  redirect('/atendimento/hoje');
 }

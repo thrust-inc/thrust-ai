@@ -86,7 +86,7 @@ function janela(dataUltimaEntrada: Date | null, agora: Date) {
 }
 
 /**
- * As duas abas do Atendimento (A48), uma o contrário da outra. Em Conversas fica a que virou real
+ * As duas partes da aba Conversas (A48), uma o contrário da outra: as conversas e o grupo Triagem. Em Conversas fica a que virou real
  * alguma vez, a que está ou já esteve com a equipe e a que tem visita, em qualquer status. O resto é
  * Triagem. O status entra além da data: uma conversa que espera a equipe não pode sumir da aba. A
  * conversa que a equipe mandou de volta para a Triagem (A49) fica nela, mesmo com as datas.
@@ -110,12 +110,22 @@ export const NA_ABA = {
   },
 } satisfies Record<string, Prisma.ConversasWhereInput>;
 
-/** Conversas com a equipe no topo; dentro de cada grupo, a de atividade mais recente primeiro. */
+/** A conversa espera a equipe: o lead escreveu por último, ou ela chegou e ninguém abriu. */
+const esperaEquipe = (c: ConversaNaLista) =>
+  c.status === 'com_humano' && (c.aguardandoResposta || c.avisosNaoVistos > 0);
+
+/**
+ * Primeiro as que esperam a equipe, com a espera mais longa no topo; depois as outras que estão com
+ * ela; e por fim o resto. Nos dois últimos grupos, a de atividade mais recente vem antes.
+ */
 export async function listarConversas(db: Db, ctx: CtxUsuario, relogio: Relogio): Promise<ConversaNaLista[]> {
   const where = { ...(await filtroDeConversa(db, ctx)), ...NA_ABA.conversas };
   const lista = await lerConversas(db, ctx, relogio, { where, take: LIMITE_LISTA_PAINEL });
-  const peso = (c: ConversaNaLista) => (c.status === 'com_humano' ? 0 : 1);
-  return lista.sort((a, b) => peso(a) - peso(b) || b.ultimaAtividade.getTime() - a.ultimaAtividade.getTime());
+  const grupo = (c: ConversaNaLista) => (esperaEquipe(c) ? 0 : c.status === 'com_humano' ? 1 : 2);
+  return lista.sort((a, b) => {
+    const recentes = b.ultimaAtividade.getTime() - a.ultimaAtividade.getTime();
+    return grupo(a) - grupo(b) || (grupo(a) === 0 ? -recentes : recentes);
+  });
 }
 
 /** Conversas da Triagem em cada página. */
@@ -145,10 +155,22 @@ export type PaginaDaTriagem = {
   conversas: ConversaNaLista[];
   pagina: number;
   paginas: number;
-  /** Conversas no estado pedido, ou na aba inteira. */
+  /** Conversas nos estados pedidos. */
   total: number;
   contagem: Record<EstadoTriagem, number>;
 };
+
+/** Quantas conversas há na Triagem, em cada estado. */
+export async function contarTriagem(db: Db, ctx: CtxUsuario): Promise<Record<EstadoTriagem, number>> {
+  const grupos = await db.cliente(ctx).conversas.groupBy({
+    by: ['etapaPortao', 'tentativasPortao'],
+    where: { ...(await filtroDeConversa(db, ctx)), ...NA_ABA.triagem },
+    _count: { _all: true },
+  });
+  const contagem = { chegou: 0, aguardando_resposta: 0, aguardando_nome: 0, parou: 0, sem_conversa: 0 };
+  for (const g of grupos) contagem[estadoNaTriagem(g.etapaPortao, g.tentativasPortao)] += g._count._all;
+  return contagem;
+}
 
 /**
  * As conversas que ainda não viraram reais, pela última mensagem do lead, da mais recente para a mais
@@ -159,16 +181,13 @@ export async function listarTriagem(
   ctx: CtxUsuario,
   relogio: Relogio,
   pagina = 1,
-  estado?: EstadoTriagem,
+  /** Só as conversas nestes estados. Sem eles, a Triagem inteira. */
+  estados: readonly EstadoTriagem[] = ESTADOS_TRIAGEM,
 ): Promise<PaginaDaTriagem> {
   const naAba = { ...(await filtroDeConversa(db, ctx)), ...NA_ABA.triagem };
-  const grupos = await db
-    .cliente(ctx)
-    .conversas.groupBy({ by: ['etapaPortao', 'tentativasPortao'], where: naAba, _count: { _all: true } });
-  const contagem = { chegou: 0, aguardando_resposta: 0, aguardando_nome: 0, parou: 0, sem_conversa: 0 };
-  for (const g of grupos) contagem[estadoNaTriagem(g.etapaPortao, g.tentativasPortao)] += g._count._all;
-  const total = estado ? contagem[estado] : Object.values(contagem).reduce((a, b) => a + b, 0);
-  const where = { ...naAba, ...(estado ? NO_ESTADO[estado] : {}) };
+  const contagem = await contarTriagem(db, ctx);
+  const total = estados.reduce((soma, e) => soma + contagem[e], 0);
+  const where = { AND: [naAba, { OR: estados.map((e) => NO_ESTADO[e]) }] };
   const paginas = Math.max(1, Math.ceil(total / CONVERSAS_POR_PAGINA));
   const atual = Number.isInteger(pagina) ? Math.min(Math.max(pagina, 1), paginas) : 1;
   const conversas = await lerConversas(db, ctx, relogio, {
@@ -180,7 +199,7 @@ export async function listarTriagem(
 }
 
 /** Linhas da lista, pela última mensagem do lead. Quem só reagiu não tem essa data e fica no fim. */
-async function lerConversas(
+export async function lerConversas(
   db: Db,
   ctx: CtxUsuario,
   relogio: Relogio,

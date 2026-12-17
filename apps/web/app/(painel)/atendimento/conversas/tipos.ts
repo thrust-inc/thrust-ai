@@ -15,14 +15,10 @@ export type ConversaDaTela = ComoJson<ConversaAberta>;
 export type MensagemDaTela = ConversaDaTela['mensagens'][number];
 export type LeadDaTela = ComoJson<LeadDaConversa>;
 
-/** A lista de uma aba. Só a da Triagem vem em páginas. */
-export type ListaDaAba = {
-  conversas: ConversaDaLista[];
-  pagina?: number;
-  paginas?: number;
-  total?: number;
-  contagem?: Record<EstadoTriagem, number>;
-};
+/** As conversas da lista e quantas há em cada estado da Triagem. */
+export type ListaDoChatNaTela = { conversas: ConversaDaLista[]; triagem: Record<EstadoTriagem, number> };
+/** Uma página da Triagem, lida só com o grupo aberto. */
+export type TriagemNaTela = { conversas: ConversaDaLista[]; pagina: number; paginas: number };
 
 /** Do servidor para o componente de cliente: as datas viram texto, como na API. */
 export function comoJson<T>(valor: T): ComoJson<T> {

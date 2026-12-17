@@ -1,5 +1,6 @@
 // Listas do painel na etapa 5 (B5, B6): visitas e leads qualificados, para o repasse à
 // incorporadora, e os leads marcados para indicação (A37). Só leitura.
+import { FINALIDADE } from '../agendador/index.ts';
 import type { CtxUsuario, Db } from '../base/index.ts';
 import type { NivelIntencao, StatusVisita } from '../generated/prisma/enums.ts';
 import { MOTIVOS_INDICACAO, type MotivoIndicacao } from '../indicacao/index.ts';
@@ -21,6 +22,12 @@ function leadNaLista(l: Nomes & { id: string; telefone: string | null }): LeadNa
   return { id: l.id, nome: nomeDe(l), telefone: l.telefone };
 }
 
+/**
+ * Em que pé está a confirmação, que sai 24 h antes. O lead responde em texto livre, então "respondeu"
+ * diz só que ele escreveu depois dela, e não que vai. A visita marcada com menos de 24 h não tem envio.
+ */
+export type EstadoConfirmacao = 'a_enviar' | 'sem_resposta' | 'respondeu' | 'nao_enviada';
+
 export type VisitaNaLista = {
   id: string;
   conversaId: string;
@@ -35,7 +42,36 @@ export type VisitaNaLista = {
   /** Outras visitas agendadas no mesmo produto e horário: acima de zero, é a "2ª visita neste horário". */
   outrasNoMesmoHorario: number;
   agendadaEm: Date;
+  confirmacao: EstadoConfirmacao;
+  /** O que o agente anotou sobre o lead neste produto, para quem vai receber. */
+  resumo: string | null;
+  pontosVerificar: string[];
 };
+
+/** Por quanto tempo a visita que passou fica à espera de alguém dizer como foi. */
+export const PRAZO_RESULTADO_MS = 14 * 24 * 3600_000;
+
+/** A visita passou, e nem o lead nem a equipe disse como foi. */
+export function precisaDeResultado(v: { status: StatusVisita; dataHora: Date }, agora: Date): boolean {
+  const passou = agora.getTime() - v.dataHora.getTime();
+  return (v.status === 'agendada' || v.status === 'sem_resultado') && passou > 0 && passou <= PRAZO_RESULTADO_MS;
+}
+
+/**
+ * A marca do envio não prova que ele saiu: ela também é preenchida quando a hora já tinha passado.
+ * O Agendador grava a marca e o Turn, ou a mensagem do template, com a mesma hora.
+ */
+function estadoDaConfirmacao(v: {
+  dataEnvioConfirmacao: Date | null;
+  turns: { createdAt: Date }[];
+  conversa: { dataUltimaEntrada: Date | null; mensagens: { createdAt: Date }[] };
+}): EstadoConfirmacao {
+  const marca = v.dataEnvioConfirmacao;
+  if (!marca) return 'a_enviar';
+  const saiu = [...v.turns, ...v.conversa.mensagens].some((e) => e.createdAt.getTime() === marca.getTime());
+  if (!saiu) return 'nao_enviada';
+  return v.conversa.dataUltimaEntrada && v.conversa.dataUltimaEntrada > marca ? 'respondeu' : 'sem_resposta';
+}
 
 /** Quantas visitas o painel lista de uma vez. A paginação entra com o DASH, na etapa 6. */
 export const LIMITE_LISTA_PAINEL = 200;
@@ -45,7 +81,8 @@ export async function listarVisitas(db: Db, ctx: CtxUsuario): Promise<VisitaNaLi
   const cliente = db.cliente(ctx);
   const visitas = await cliente.visitas.findMany({
     where: await filtroDeProduto(db, ctx),
-    orderBy: [{ dataHora: 'asc' }, { id: 'asc' }],
+    // Acima do limite, ficam de fora as mais antigas, e não as próximas.
+    orderBy: [{ dataHora: 'desc' }, { id: 'desc' }],
     take: LIMITE_LISTA_PAINEL,
     select: {
       id: true,
@@ -54,7 +91,23 @@ export async function listarVisitas(db: Db, ctx: CtxUsuario): Promise<VisitaNaLi
       dataHora: true,
       status: true,
       createdAt: true,
-      lead: LEAD,
+      dataEnvioConfirmacao: true,
+      turns: { where: { trigger: 'confirmacao', status: { not: 'falhou' } }, select: { createdAt: true } },
+      conversa: {
+        select: {
+          dataUltimaEntrada: true,
+          mensagens: {
+            where: { template: { finalidade: FINALIDADE.confirmacao }, status: { not: 'falhou' } },
+            select: { createdAt: true },
+          },
+        },
+      },
+      lead: {
+        select: {
+          ...LEAD.select,
+          qualificacoes: { select: { produtoId: true, resumo: true, pontosVerificar: true } },
+        },
+      },
       produto: { select: { nome: true, fusoHorario: true } },
       notificacoes: {
         where: { tenantId: ctx.tenantId, tipo: 'visita_nova', vistaEm: null },
@@ -64,6 +117,8 @@ export async function listarVisitas(db: Db, ctx: CtxUsuario): Promise<VisitaNaLi
     },
   });
 
+  visitas.reverse();
+
   // A marca de 2ª visita é calculada na leitura, com as visitas que estão agendadas agora:
   // o número gravado no aviso é o do momento do agendamento e envelhece quando uma é cancelada.
   const agendadasPorHorario = new Map<string, number>();
@@ -72,6 +127,7 @@ export async function listarVisitas(db: Db, ctx: CtxUsuario): Promise<VisitaNaLi
     if (v.status === 'agendada') agendadasPorHorario.set(chave(v), (agendadasPorHorario.get(chave(v)) ?? 0) + 1);
   }
 
+  const qualificacao = (v: (typeof visitas)[number]) => v.lead.qualificacoes.find((q) => q.produtoId === v.produtoId);
   const lista = visitas.map((v) => ({
     id: v.id,
     conversaId: v.conversaId,
@@ -83,6 +139,9 @@ export async function listarVisitas(db: Db, ctx: CtxUsuario): Promise<VisitaNaLi
     nova: v.notificacoes.length > 0,
     outrasNoMesmoHorario: v.status === 'agendada' ? (agendadasPorHorario.get(chave(v)) ?? 1) - 1 : 0,
     agendadaEm: v.createdAt,
+    confirmacao: estadoDaConfirmacao(v),
+    resumo: qualificacao(v)?.resumo ?? null,
+    pontosVerificar: qualificacao(v)?.pontosVerificar ?? [],
   }));
   // A ordenação é estável: dentro de cada grupo fica a ordem por data que veio do banco.
   return lista.sort((a, b) => Number(b.nova) - Number(a.nova));

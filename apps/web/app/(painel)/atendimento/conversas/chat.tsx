@@ -2,18 +2,26 @@
 // CHAT da equipe: a lista à esquerda, com as conversas que esperam a equipe no topo, e a
 // conversa aberta à direita. As duas são lidas de novo a cada poucos segundos (A18). A lista mora
 // no layout da aba, e a conversa, na página: abrir outra conversa não refaz a lista.
-// A mesma tela serve às abas Conversas e Triagem (A48): mudam a lista e o que fica acima dela.
+// A lista tem um grupo para cada situação, e o último é a Triagem (A48), que começa fechado: é onde
+// fica o volume, e ela nunca se mistura com as outras.
 import type { EstadoTriagem } from '@thrust/domain';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import Link from 'next/link';
-import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useParams, usePathname, useSearchParams } from 'next/navigation';
 import { ArrowLeft, ArrowUp, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Bolha, Digitando } from '@/components/painel/bolha';
 import { CabecalhoPainel } from '@/components/painel/cabecalho-painel';
 import { EVENTO_AVISOS } from '@/components/painel/avisos';
-import { Ponto } from '@/components/painel/ponto';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -22,47 +30,36 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Textarea } from '@/components/ui/textarea';
-import { formatarDataHora, formatarHora, formatarTelefone, inicial } from '@/lib/formato';
+import { formatarDataHora, formatarHora, formatarTelefone } from '@/lib/formato';
 import { avisoDaModeracao } from '@/lib/moderacao';
 import { cn } from '@/lib/utils';
-import { comFiltro, contarPorFiltro, filtrarConversas, FILTROS, lerFiltro, type Filtro } from './filtros.ts';
-import { ESTADOS, lerEstado, lerPagina, naTriagem } from './paginas.ts';
+import { agrupar } from './grupos.ts';
+import { estadosDo, FILTROS_TRIAGEM, naTriagem, ROTULO_TRIAGEM } from './paginas.ts';
 import { PainelDoLead } from './painel-do-lead.tsx';
-import type { ListaDaAba, ConversaDaLista, ConversaDaTela, LeadDaTela, MensagemDaTela } from './tipos.ts';
+import { alternarGrupo, usePreferencias } from './preferencias.ts';
+import { ROTULO_STATUS, situacaoDaConversa, type Situacao } from './situacao.ts';
+import type {
+  ListaDoChatNaTela,
+  TriagemNaTela,
+  ConversaDaLista,
+  ConversaDaTela,
+  LeadDaTela,
+  MensagemDaTela,
+} from './tipos.ts';
 
 const INTERVALO_LISTA_MS = 5000;
 const INTERVALO_CONVERSA_MS = 3000;
 const INTERVALO_LEAD_MS = 10_000;
 
-const ABAS = {
-  conversas: {
-    titulo: 'Conversas',
-    caminho: '/atendimento/conversas',
-    api: '/api/conversas',
-    vazia: 'Nenhuma conversa ainda.',
-    dica: 'As que estão com a equipe ficam no topo da lista, com o número de avisos que ninguém abriu.',
-  },
-  triagem: {
-    titulo: 'Triagem',
-    caminho: '/atendimento/triagem',
-    api: '/api/triagem',
-    vazia: 'Nenhuma conversa na triagem.',
-    dica: 'Aqui ficam os leads que ainda não conversaram de fato. Quando a conversa vira real, ela passa para a aba Conversas.',
-  },
-} as const;
-
-const ROTULO_STATUS: Record<ConversaDaLista['status'], string> = {
-  ativa: 'Com o agente',
-  com_humano: 'Com a equipe',
-  encerrada: 'Encerrada',
-};
+const RAIZ = '/atendimento/conversas';
+const TRIAGEM_VAZIA: TriagemNaTela = { conversas: [], pagina: 1, paginas: 1 };
 
 const ROTULO_ORIGEM: Record<string, string> = {
-  agente: 'agente',
-  humano: 'equipe',
-  sistema: 'aviso automático',
-  fallback: 'fallback',
-  template: 'template',
+  agente: 'Agente',
+  humano: 'Equipe',
+  sistema: 'Aviso automático',
+  fallback: 'Fallback',
+  template: 'Template',
 };
 
 const ROTULO_ENVIO: Record<string, string> = {
@@ -128,189 +125,287 @@ function usePolling<T>(url: string | null, intervaloMs: number, inicialValor: T,
 }
 
 /**
- * O filtro, o estado e a página que estão na URL, e o endereço de uma conversa com eles. O painel do
- * lead (?lead=1) segue aberto de uma conversa para a outra, e não na volta para a lista.
- */
-function useEnderecoDaAba(aba: keyof typeof ABAS) {
-  const busca = useSearchParams();
-  const ehTriagem = aba === 'triagem';
-  const filtro = lerFiltro(busca.get('filtro'));
-  const estado = ehTriagem ? lerEstado(busca.get('estado')) : undefined;
-  const pagina = lerPagina(busca.get('pagina'));
-  const comLead = busca.get('lead') === '1';
-  const endereco = (c: string) => (ehTriagem ? naTriagem(c, { estado, pagina }) : comFiltro(c, filtro));
-  const daConversa = (c: string) => {
-    const e = endereco(c);
-    return comLead ? `${e}${e.includes('?') ? '&' : '?'}lead=1` : e;
-  };
-  return { filtro, estado, pagina, comLead, endereco, daConversa };
-}
-
-/**
- * A moldura do CHAT, com a lista de uma aba à esquerda e a conversa (ou o convite para escolher uma)
- * à direita. Mora no layout da aba: abrir outra conversa não refaz a lista, e a rolagem fica.
+ * A moldura do CHAT, com a lista à esquerda e a conversa (ou o convite para escolher uma) à direita.
+ * Mora no layout da aba: abrir outra conversa não refaz a lista, e a rolagem fica.
  */
 export function ListaDoChat({
-  aba,
   listaInicial,
   permissoes,
   children,
 }: {
-  aba: keyof typeof ABAS;
-  /** A primeira página da aba, sem filtro: o layout não lê a URL. */
-  listaInicial: ListaDaAba;
+  listaInicial: ListaDoChatNaTela;
   permissoes: string[];
   children: ReactNode;
 }) {
   const { id } = useParams<{ id?: string }>();
-  const { titulo, caminho: raiz, api, vazia } = ABAS[aba];
-  const ehTriagem = aba === 'triagem';
-  const { filtro, estado, pagina: paginaDaUrl, daConversa } = useEnderecoDaAba(aba);
-  const [dados, lerLista, atual] = usePolling(
-    ehTriagem ? naTriagem(api, { estado, pagina: paginaDaUrl }) : api,
+  const [dados, lerLista] = usePolling(
+    '/api/conversas',
     INTERVALO_LISTA_MS,
     listaInicial,
-    (c) => c as ListaDaAba,
+    (c) => c as ListaDoChatNaTela,
   );
+  // Só é lida com o grupo aberto.
+  const [{ fechados, filtro }, mudarPreferencias] = usePreferencias();
+  const triagemAberta = !fechados.includes('triagem');
+  const [pagina, setPagina] = useState(1);
+  const [triagem, lerTriagemDeNovo, triagemAtual] = usePolling(
+    triagemAberta ? naTriagem('/api/triagem', { filtro, pagina }) : null,
+    INTERVALO_LISTA_MS,
+    TRIAGEM_VAZIA,
+    (c) => c as TriagemNaTela,
+  );
+  const lerTudo = useCallback(async () => {
+    await Promise.all([lerLista(), lerTriagemDeNovo()]);
+  }, [lerLista, lerTriagemDeNovo]);
   useEffect(() => {
-    const ler = () => void lerLista();
+    const ler = () => void lerTudo();
     window.addEventListener(EVENTO_LISTA, ler);
     return () => window.removeEventListener(EVENTO_LISTA, ler);
-  }, [lerLista]);
-  const lista = dados.conversas;
+  }, [lerTudo]);
 
-  // O filtro mora na URL. Trocar pelo histórico não refaz a página no servidor.
+  // O título da Triagem fica preso no pé, e o que ele abre, abaixo do que se vê: com a lista dela na
+  // tela, rola uma vez até o grupo. Só para quem acabou de abrir: se ele já estava aberto quando a tela
+  // veio, a lista começa do topo. Só a área da lista: scrollIntoView rolaria a página inteira.
+  const rolagem = useRef<HTMLDivElement>(null);
+  const inicioDaTriagem = useRef<HTMLDivElement>(null);
+  const rolarAteTriagem = useRef(false);
+  useEffect(() => {
+    if (!triagemAberta || !triagemAtual || !rolarAteTriagem.current) return;
+    rolarAteTriagem.current = false;
+    const [area, inicio] = [rolagem.current, inicioDaTriagem.current];
+    if (area && inicio) area.scrollTop += inicio.getBoundingClientRect().top - area.getBoundingClientRect().top;
+  }, [triagemAberta, triagemAtual]);
+
+  // O endereço da antiga aba Triagem chega com ?triagem=1: abre o grupo e limpa o endereço.
   const caminho = usePathname();
-  const filtrar = (f: Filtro) => window.history.replaceState(null, '', comFiltro(caminho, f));
-  const contagem = contarPorFiltro(lista);
-  const visiveis = ehTriagem ? lista : filtrarConversas(lista, filtro);
-  const pagina = dados.pagina ?? 1;
-  const paginas = dados.paginas ?? 1;
-  // Só da aba Conversas, e para quem pode assumir: a conversa volta para a Triagem (A49).
-  const podeEnviarParaTriagem = !ehTriagem && permissoes.includes('conversas.assumir');
+  const busca = useSearchParams();
+  useEffect(() => {
+    if (busca.get('triagem') !== '1') return;
+    rolarAteTriagem.current = true;
+    mudarPreferencias((p) => ({ ...p, fechados: p.fechados.filter((g) => g !== 'triagem') }));
+    const resto = new URLSearchParams(busca);
+    resto.delete('triagem');
+    window.history.replaceState(null, '', resto.size > 0 ? `${caminho}?${resto}` : caminho);
+  }, [busca, caminho, mudarPreferencias]);
 
+  // Quem pode assumir manda a conversa para a Triagem (A49). As que já estão lá não têm o menu.
+  const podeEnviarParaTriagem = permissoes.includes('conversas.assumir');
   async function enviarParaTriagem(conversaId: string) {
     const r = await fetch(`/api/conversas/${conversaId}/triagem`, { method: 'POST' }).catch(() => null);
     if (r?.ok) toast.success('A conversa foi para a Triagem.');
     else toast.error((r && (await mensagemDoErro(r))) ?? 'Não deu certo. Tente de novo.');
-    await lerLista();
+    await lerTudo();
   }
 
+  const parametros = busca.size > 0 ? `?${busca}` : '';
+  const daConversa = (c: ConversaDaLista) => ({
+    conversa: c,
+    aberta: c.id === id,
+    href: `${RAIZ}/${c.id}${parametros}`,
+  });
+  const agora = new Date();
+  const totalDaTriagem = contarNaTriagem(dados.triagem);
+
   return (
-    <div className="grid h-[min(42rem,calc(100dvh-7rem))] min-h-[30rem] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-border bg-card shadow-soft md:grid-cols-[20rem_minmax(0,1fr)]">
+    // Em tela média ou maior, o CHAT ocupa a altura que sobra: 10.5rem são o cabeçalho do módulo, as
+    // abas e as margens da página. Em tela pequena, a página rola e o CHAT enche a tela.
+    <div className="grid h-[calc(100dvh-7rem)] min-h-[30rem] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-border bg-card shadow-soft md:h-[calc(100dvh-10.5rem)] md:grid-cols-[20rem_minmax(0,1fr)]">
       <aside
         aria-label="Lista de conversas"
-        aria-busy={!atual}
         className={cn('flex min-h-0 min-w-0 flex-col border-border md:border-r', id && 'max-md:hidden')}
       >
-        <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <h2 className="text-xl leading-tight">{titulo}</h2>
-          {ehTriagem && <span className="label-mono tabular-nums">{dados.total ?? 0}</span>}
-          {!ehTriagem && contagem.humano > 0 && (
-            <span className="label-mono flex items-center gap-1.5">
-              <Ponto tom="atencao" />
-              {contagem.humano} com a equipe
-            </span>
+        <h2 className="border-b border-border px-5 py-4 text-xl leading-tight">Conversas</h2>
+        {/* Os títulos dos grupos são irmãos das listas, para cada um ficar preso no topo enquanto o
+            grupo dele rola, e o da Triagem, no pé. */}
+        <div ref={rolagem} role="region" aria-label="Lista por grupo" className="min-h-0 flex-1 overflow-y-auto">
+          {agrupar(dados.conversas).map((g) => {
+            const aberto = !fechados.includes(g.id);
+            const situacoes = g.conversas.map((c) => situacaoDaConversa(c, agora));
+            const esperando = situacoes.filter((s) => s.atencao).length;
+            return (
+              <Fragment key={g.id}>
+                <TituloDoGrupo
+                  rotulo={g.rotulo}
+                  total={g.conversas.length}
+                  nota={esperando > 0 ? `${esperando} esperando` : undefined}
+                  aberto={aberto}
+                  alternar={() => mudarPreferencias((p) => alternarGrupo(p, g.id))}
+                />
+                {aberto && g.conversas.length === 0 && <Vazio>{g.vazio}</Vazio>}
+                {aberto && g.conversas.length > 0 && (
+                  <ul className="divide-y divide-border border-b border-border">
+                    {g.conversas.map((c, i) => (
+                      <ItemDaLista
+                        key={c.id}
+                        {...daConversa(c)}
+                        situacao={situacoes[i]!}
+                        aoEnviarParaTriagem={
+                          podeEnviarParaTriagem && c.status !== 'encerrada' ? () => enviarParaTriagem(c.id) : undefined
+                        }
+                      />
+                    ))}
+                  </ul>
+                )}
+              </Fragment>
+            );
+          })}
+
+          <div ref={inicioDaTriagem} />
+          <TituloDoGrupo
+            rotulo="Triagem"
+            total={totalDaTriagem}
+            aberto={triagemAberta}
+            alternar={() => {
+              rolarAteTriagem.current = !triagemAberta;
+              mudarPreferencias((p) => alternarGrupo(p, 'triagem'));
+            }}
+            noPe
+          />
+          {triagemAberta && (
+            <>
+              <div
+                role="group"
+                aria-label="Filtrar a triagem"
+                className="flex justify-between gap-2 border-b border-border px-5"
+              >
+                {[{ id: undefined, rotulo: 'Todos' }, ...FILTROS_TRIAGEM].map((f) => (
+                  <button
+                    key={f.rotulo}
+                    type="button"
+                    aria-pressed={f.id === filtro}
+                    onClick={() => {
+                      setPagina(1);
+                      mudarPreferencias((p) => ({ ...p, filtro: f.id }));
+                    }}
+                    className={cn(
+                      '-mb-px min-h-11 cursor-pointer border-b-2 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      f.id === filtro
+                        ? 'border-foreground font-semibold'
+                        : 'border-transparent text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {f.rotulo}{' '}
+                    <span className="font-normal text-muted-foreground tabular-nums">
+                      {contarNaTriagem(dados.triagem, estadosDo(f.id))}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {triagem.conversas.length === 0 && (
+                <Vazio>
+                  {!triagemAtual
+                    ? 'Carregando…'
+                    : filtro
+                      ? 'Nenhuma conversa neste filtro.'
+                      : 'Nenhuma conversa na triagem.'}
+                </Vazio>
+              )}
+              {/* Até chegar a lista da URL, a anterior fica, apagada, no lugar. */}
+              <ul
+                aria-busy={!triagemAtual}
+                className={cn('divide-y divide-border transition-opacity', !triagemAtual && 'opacity-50')}
+              >
+                {triagem.conversas.map((c) => (
+                  <ItemDaLista
+                    key={c.id}
+                    {...daConversa(c)}
+                    situacao={{ texto: ROTULO_TRIAGEM[c.triagem], atencao: false }}
+                  />
+                ))}
+              </ul>
+              {triagem.paginas > 1 && (
+                <nav
+                  aria-label="Páginas da triagem"
+                  className="flex items-center justify-between border-t border-border px-3 py-2"
+                >
+                  <Seta rotulo="Página anterior" ir={triagem.pagina > 1 ? () => setPagina(triagem.pagina - 1) : null}>
+                    <ChevronLeft strokeWidth={1.5} />
+                  </Seta>
+                  <span className="label-mono tabular-nums">
+                    {triagem.pagina} de {triagem.paginas}
+                  </span>
+                  <Seta
+                    rotulo="Próxima página"
+                    ir={triagem.pagina < triagem.paginas ? () => setPagina(triagem.pagina + 1) : null}
+                  >
+                    <ChevronRight strokeWidth={1.5} />
+                  </Seta>
+                </nav>
+              )}
+            </>
           )}
         </div>
-        {!ehTriagem && (
-          <div role="group" aria-label="Filtrar conversas" className={FAIXA_DE_FILTROS}>
-            {FILTROS.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                aria-pressed={f.id === filtro}
-                onClick={() => filtrar(f.id)}
-                className={pilula(f.id === filtro)}
-              >
-                {f.rotulo}
-                <Contagem ativo={f.id === filtro} valor={contagem[f.id]} />
-              </button>
-            ))}
-          </div>
-        )}
-        {ehTriagem && (
-          <nav aria-label="Filtrar a triagem" className={FAIXA_DE_FILTROS}>
-            {[{ id: undefined, rotulo: 'Todos' }, ...ESTADOS].map((e) => (
-              <Link
-                key={e.rotulo}
-                href={naTriagem(raiz, { estado: e.id })}
-                aria-current={e.id === estado ? 'true' : undefined}
-                className={pilula(e.id === estado)}
-              >
-                {e.rotulo}
-                <Contagem ativo={e.id === estado} valor={contarNaTriagem(dados.contagem, e.id)} />
-              </Link>
-            ))}
-          </nav>
-        )}
-        {/* Até chegar a lista da URL, a anterior fica, apagada, no lugar. */}
-        <ul
-          className={cn(
-            'min-h-0 flex-1 divide-y divide-border overflow-y-auto transition-opacity',
-            !atual && 'opacity-50',
-          )}
-        >
-          {atual && visiveis.length === 0 && (
-            <li className="px-5 py-14 text-center text-sm text-muted-foreground">
-              {lista.length === 0 && !estado ? vazia : 'Nenhuma conversa neste filtro.'}
-            </li>
-          )}
-          {visiveis.map((c) => (
-            <ItemDaLista
-              key={c.id}
-              conversa={c}
-              aberta={c.id === id}
-              href={daConversa(`${raiz}/${c.id}`)}
-              rotulo={ehTriagem ? ROTULO_TRIAGEM[c.triagem] : ROTULO_STATUS[c.status]}
-              aoEnviarParaTriagem={
-                podeEnviarParaTriagem && c.status !== 'encerrada' ? () => enviarParaTriagem(c.id) : undefined
-              }
-            />
-          ))}
-        </ul>
-        {paginas > 1 && (
-          <nav
-            aria-label="Páginas da triagem"
-            className="flex items-center justify-between border-t border-border px-3 py-2"
-          >
-            <Seta href={pagina > 1 ? naTriagem(raiz, { estado, pagina: pagina - 1 }) : null} rotulo="Página anterior">
-              <ChevronLeft strokeWidth={1.5} />
-            </Seta>
-            <span className="label-mono tabular-nums">
-              {pagina} de {paginas}
-            </span>
-            <Seta
-              href={pagina < paginas ? naTriagem(raiz, { estado, pagina: pagina + 1 }) : null}
-              rotulo="Próxima página"
-            >
-              <ChevronRight strokeWidth={1.5} />
-            </Seta>
-          </nav>
-        )}
       </aside>
       {children}
     </div>
   );
 }
 
+/** O título de um grupo abre e fecha a lista dele. */
+function TituloDoGrupo({
+  rotulo,
+  total,
+  nota,
+  aberto,
+  alternar,
+  noPe = false,
+}: {
+  rotulo: string;
+  total: number;
+  nota?: string;
+  aberto: boolean;
+  alternar: () => void;
+  /** Fica à vista no pé da lista mesmo quando o grupo está abaixo do que aparece. */
+  noPe?: boolean;
+}) {
+  return (
+    <h3
+      className={cn('sticky top-0 z-10 font-sans tracking-normal', noPe && 'bottom-0 shadow-[0_-1px_0_var(--border)]')}
+    >
+      <button
+        type="button"
+        aria-expanded={aberto}
+        onClick={alternar}
+        className="flex min-h-11 w-full cursor-pointer items-center gap-2 border-b border-border bg-surface px-5 text-left text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      >
+        {rotulo} <span className="font-normal text-muted-foreground tabular-nums">{total}</span>
+        {nota && (
+          <span className="ml-auto flex items-center gap-1.5 text-xs font-normal">
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />
+            {nota}
+          </span>
+        )}
+        <ChevronDown
+          strokeWidth={1.5}
+          className={cn('size-4 shrink-0 transition-transform', !nota && 'ml-auto', aberto && 'rotate-180')}
+        />
+      </button>
+    </h3>
+  );
+}
+
+function Vazio({ children }: { children: ReactNode }) {
+  return <p className="border-b border-border px-5 py-5 text-sm text-muted-foreground">{children}</p>;
+}
+
 /** O lado direito sem conversa aberta. */
-export function SemConversa({ aba }: { aba: keyof typeof ABAS }) {
+export function SemConversa() {
   return (
     <div className="hidden flex-col items-center justify-center gap-2 bg-surface/60 px-8 text-center md:flex">
       <p className="font-display text-2xl">Escolha uma conversa.</p>
-      <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{ABAS[aba].dica}</p>
+      <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+        Quem espera a equipe há mais tempo fica no topo. Na Triagem, no pé da lista, estão os leads que ainda não
+        conversaram de fato.
+      </p>
     </div>
   );
 }
 
 /** A conversa aberta, lida de novo a cada poucos segundos. Mora na página da conversa. */
 export function ConversaDoChat({
-  aba,
   conversaInicial,
   permissoes,
 }: {
-  aba: keyof typeof ABAS;
   conversaInicial: ConversaDaTela;
   permissoes: string[];
 }) {
@@ -337,22 +432,17 @@ export function ConversaDoChat({
     });
   }, [id, naoVistos]);
 
-  const { endereco, comLead } = useEnderecoDaAba(aba);
-  // Assumida, a conversa deixa a Triagem: a tela vai com ela para a aba Conversas.
-  const router = useRouter();
-  const aoAssumir = () => {
-    if (aba === 'triagem') router.push(`${ABAS.conversas.caminho}/${id}${comLead ? '?lead=1' : ''}`);
-  };
-
   // O painel do lead mora na URL, para ficar aberto quando a conversa é lida de novo.
   const caminho = usePathname();
   const busca = useSearchParams();
-  const mostrarLead = (abrir: boolean) => {
+  const comLead = busca.get('lead') === '1';
+  const comOLead = (abrir: boolean) => {
     const p = new URLSearchParams(busca);
     if (abrir) p.set('lead', '1');
     else p.delete('lead');
-    window.history.replaceState(null, '', p.size > 0 ? `${caminho}?${p}` : caminho);
+    return p.size > 0 ? `?${p}` : '';
   };
+  const mostrarLead = (abrir: boolean) => window.history.replaceState(null, '', `${caminho}${comOLead(abrir)}`);
   const [lead] = usePolling<LeadDaTela | null>(
     comLead ? `/api/conversas/${id}/lead` : null,
     INTERVALO_LEAD_MS,
@@ -365,47 +455,23 @@ export function ConversaDoChat({
       <Conversa
         conversa={conversa}
         permissoes={permissoes}
-        voltar={endereco(ABAS[aba].caminho)}
+        voltar={`${RAIZ}${comOLead(false)}`}
         aoMudar={atualizar}
-        aoAssumir={aoAssumir}
         abrirLead={() => mostrarLead(!comLead)}
       />
-      {comLead && <PainelDoLead lead={lead} fechar={() => mostrarLead(false)} />}
+      {comLead && <PainelDoLead lead={lead} conversaReal={conversa.conversaReal} fechar={() => mostrarLead(false)} />}
     </div>
   );
 }
 
-const FAIXA_DE_FILTROS = 'flex shrink-0 gap-1 overflow-x-auto border-b border-border px-3 py-2.5';
+/** Quantas conversas há nestes estados. Sem eles, na Triagem inteira. */
+const contarNaTriagem = (contagem: Record<EstadoTriagem, number>, estados?: readonly EstadoTriagem[]) =>
+  (estados ?? (Object.keys(contagem) as EstadoTriagem[])).reduce((soma, e) => soma + contagem[e], 0);
 
-const pilula = (ativo: boolean) =>
-  cn(
-    'flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-xs tracking-tight transition-colors',
-    ativo
-      ? 'border-primary bg-primary text-primary-foreground'
-      : 'border-border text-foreground/70 hover:bg-surface hover:text-foreground',
-  );
-
-function Contagem({ ativo, valor }: { ativo: boolean; valor: number }) {
+/** Seta de uma página para a outra. Sem ter para onde ir, fica desligada. */
+function Seta({ ir, rotulo, children }: { ir: (() => void) | null; rotulo: string; children: ReactNode }) {
   return (
-    <span className={cn('tabular-nums', ativo ? 'text-primary-foreground/70' : 'text-muted-foreground')}>{valor}</span>
-  );
-}
-
-const ROTULO_TRIAGEM = Object.fromEntries(ESTADOS.map((e) => [e.id, e.rotulo])) as Record<EstadoTriagem, string>;
-
-const contarNaTriagem = (contagem: ListaDaAba['contagem'], estado?: EstadoTriagem) =>
-  ESTADOS.reduce((soma, e) => soma + (!estado || e.id === estado ? (contagem?.[e.id] ?? 0) : 0), 0);
-
-/** Seta de uma página para a outra. Sem endereço, não há para onde ir. */
-function Seta({ href, rotulo, children }: { href: string | null; rotulo: string; children: ReactNode }) {
-  return href ? (
-    <Button asChild variant="ghost" size="icon-sm">
-      <Link href={href} aria-label={rotulo}>
-        {children}
-      </Link>
-    </Button>
-  ) : (
-    <Button variant="ghost" size="icon-sm" disabled aria-label={rotulo}>
+    <Button variant="ghost" size="icon-sm" disabled={!ir} aria-label={rotulo} onClick={ir ?? undefined}>
       {children}
     </Button>
   );
@@ -415,55 +481,49 @@ function ItemDaLista({
   conversa: c,
   aberta,
   href,
-  rotulo,
+  situacao,
   aoEnviarParaTriagem,
 }: {
   conversa: ConversaDaLista;
   aberta: boolean;
   href: string;
-  /** O estado na triagem ou com quem a conversa está. */
-  rotulo: string;
+  /** O estado na triagem, com quem a conversa está ou há quanto tempo ela espera a equipe. */
+  situacao: Situacao;
   /** Sem ela, o item não tem menu. */
   aoEnviarParaTriagem?: () => Promise<void>;
 }) {
-  const comEquipe = c.status === 'com_humano';
   return (
     <li className="group relative">
       <Link
         href={href}
         aria-current={aberta ? 'page' : undefined}
-        className={cn(
-          'flex items-start gap-3 px-5 py-3.5 transition-colors hover:bg-surface/60',
-          aberta && 'bg-surface',
-          comEquipe && !aberta && 'bg-warning-surface/40',
-        )}
+        className={cn('block space-y-1 px-5 py-3.5 transition-colors hover:bg-surface/60', aberta && 'bg-surface')}
       >
-        <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-primary font-display text-sm text-primary-foreground">
-          {inicial(c.lead.nome)}
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="truncate text-sm font-semibold">{c.lead.nome ?? formatarTelefone(c.lead.telefone)}</span>
+          <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+            {formatarHora(c.ultimaAtividade)}
+          </span>
         </span>
-        <span className="min-w-0 flex-1 space-y-1">
-          <span className="flex items-baseline justify-between gap-2">
-            <span className="truncate text-sm font-medium">{c.lead.nome ?? formatarTelefone(c.lead.telefone)}</span>
-            <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
-              {formatarHora(c.ultimaAtividade)}
+        <span className="block truncate text-xs text-muted-foreground">
+          {c.ultimaMensagem?.direcao === 'saida' && 'Nós: '}
+          {c.ultimaMensagem?.texto ?? 'Sem mensagens'}
+        </span>
+        <span className="flex items-center gap-2 text-xs">
+          <span
+            aria-hidden="true"
+            className={cn('size-1.5 shrink-0 rounded-full', situacao.atencao ? 'bg-warning' : 'bg-border-strong')}
+          />
+          {/* O tempo de espera pode virar o minuto entre o servidor e o navegador. */}
+          <span suppressHydrationWarning>{situacao.texto}</span>
+          {c.avisosNaoVistos > 0 && (
+            <span
+              className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-medium text-primary-foreground tabular-nums"
+              aria-label={`${c.avisosNaoVistos} ${c.avisosNaoVistos === 1 ? 'aviso não visto' : 'avisos não vistos'}`}
+            >
+              {c.avisosNaoVistos}
             </span>
-          </span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {c.ultimaMensagem?.direcao === 'saida' && 'Nós: '}
-            {c.ultimaMensagem?.texto ?? 'Sem mensagens'}
-          </span>
-          <span className="flex items-center gap-1.5 pt-0.5">
-            <Badge variant={comEquipe ? 'warning' : 'secondary'}>{rotulo}</Badge>
-            {c.conversaReal && <MarcaReal />}
-            {c.avisosNaoVistos > 0 && (
-              <span
-                className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-medium text-primary-foreground tabular-nums"
-                aria-label={`${c.avisosNaoVistos} ${c.avisosNaoVistos === 1 ? 'aviso não visto' : 'avisos não vistos'}`}
-              >
-                {c.avisosNaoVistos}
-              </span>
-            )}
-          </span>
+          )}
         </span>
       </Link>
       {aoEnviarParaTriagem && (
@@ -489,26 +549,11 @@ function ItemDaLista({
   );
 }
 
-/** A marca atual de conversa real (A45): o agente julga que o lead conversou de fato. */
-function MarcaReal({ className }: { className?: string }) {
-  return (
-    <Badge
-      variant="success"
-      aria-label="Conversa real"
-      title="O agente julga que o lead conversou de fato. Só a conversa real recebe nudge."
-      className={className}
-    >
-      Real
-    </Badge>
-  );
-}
-
 function Conversa({
   conversa,
   permissoes,
   voltar,
   aoMudar,
-  aoAssumir,
   abrirLead,
 }: {
   conversa: ConversaDaTela;
@@ -516,7 +561,6 @@ function Conversa({
   /** Endereço da lista de onde a conversa foi aberta. */
   voltar: string;
   aoMudar: () => Promise<unknown>;
-  aoAssumir: () => void;
   /** Abre ou fecha o painel do lead. */
   abrirLead: () => void;
 }) {
@@ -594,24 +638,21 @@ function Conversa({
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Conversa">
       <CabecalhoPainel
-        avatar={inicial(conversa.lead.nome)}
         titulo={
+          <button
+            type="button"
+            onClick={abrirLead}
+            title="Ver a qualificação do lead"
+            className="cursor-pointer rounded-sm underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            {conversa.lead.nome ?? 'Lead sem nome'}
+          </button>
+        }
+        estado={
           <>
-            <button
-              type="button"
-              onClick={abrirLead}
-              title="Ver a qualificação do lead"
-              className="cursor-pointer rounded-sm underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-            >
-              {conversa.lead.nome ?? 'Lead sem nome'}
-            </button>{' '}
-            <span className="font-mono text-xs font-normal text-muted-foreground">
-              {formatarTelefone(conversa.lead.telefone)}
-            </span>
-            {conversa.conversaReal && <MarcaReal className="ml-2 align-middle" />}
+            <span className="font-mono">{formatarTelefone(conversa.lead.telefone)}</span> · {estado}
           </>
         }
-        estado={estado}
         className="max-md:px-3"
       >
         <Button asChild variant="ghost" size="icon-sm" className="order-first md:hidden">
@@ -625,7 +666,7 @@ function Conversa({
           </Button>
         )}
         {podeAssumir && conversa.status === 'ativa' && (
-          <Button size="sm" disabled={ocupado} onClick={async () => (await acao('assumir')) && aoAssumir()}>
+          <Button size="sm" disabled={ocupado} onClick={() => acao('assumir')}>
             Assumir
           </Button>
         )}
@@ -636,7 +677,7 @@ function Conversa({
         )}
       </CabecalhoPainel>
 
-      <div ref={rolagem} aria-live="polite" className="min-h-0 flex-1 overflow-y-auto bg-surface/60 p-4 md:px-6">
+      <div ref={rolagem} aria-live="polite" className="min-h-0 flex-1 overflow-y-auto p-4 md:px-6">
         <div className="flex min-h-full flex-col justify-end gap-2">
           {conversa.mensagens.map((m) => (
             <Mensagem

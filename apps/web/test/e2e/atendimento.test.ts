@@ -82,7 +82,7 @@ before(async () => {
   await pagina.getByLabel('E-mail').fill(ADMIN.email);
   await pagina.getByLabel('Senha').fill(ADMIN.senha);
   await pagina.getByRole('button', { name: 'Entrar' }).click();
-  await pagina.waitForURL(`${BASE}/atendimento/conversas`);
+  await pagina.waitForURL(`${BASE}/atendimento/hoje`);
 });
 
 after(async () => {
@@ -92,6 +92,8 @@ after(async () => {
   await db?.fechar();
 });
 
+/** O grupo Triagem, no pé da lista. Começa fechado. */
+const grupoTriagem = () => lista().getByRole('button', { name: /^Triagem/ });
 const lista = () => pagina.getByRole('complementary', { name: 'Lista de conversas' });
 
 test('abrir uma conversa no fim da lista não leva a lista de volta ao topo', async () => {
@@ -100,7 +102,7 @@ test('abrir uma conversa no fim da lista não leva a lista de volta ao topo', as
   await itens.last().getByText(lead(TOTAL).nome, { exact: true }).waitFor();
   assert.equal(await itens.count(), TOTAL);
 
-  const rolagem = lista().locator('ul');
+  const rolagem = lista().getByRole('region', { name: 'Lista por grupo' });
   await rolagem.evaluate((ul) => (ul.scrollTop = ul.scrollHeight));
   const antes = await rolagem.evaluate((ul) => ul.scrollTop);
   assert.ok(antes > 0, 'a lista deveria rolar');
@@ -123,25 +125,72 @@ test('abrir uma conversa no fim da lista não leva a lista de volta ao topo', as
   assert.equal(await rolagem.evaluate((ul) => ul.scrollTop), antes);
 });
 
-test('a conversa que o agente julga real tem a marca na lista e no cabeçalho, e a que não é real não tem', async () => {
+test('o CHAT vai até o pé da janela, sem os cards de indicadores e sem a página rolar', async () => {
+  await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
+  await lista().waitFor();
+  assert.equal(await pagina.getByLabel('Indicadores de hoje').count(), 0);
+  try {
+    for (const tamanho of [
+      { width: 1280, height: 800 },
+      { width: 1920, height: 1200 },
+    ]) {
+      await pagina.setViewportSize(tamanho);
+      const rotulo = `${tamanho.width}x${tamanho.height}`;
+      const caixa = await lista().boundingBox();
+      assert.ok(caixa);
+      const sobra = tamanho.height - (caixa.y + caixa.height);
+      assert.ok(sobra >= 16 && sobra <= 48, `em ${rotulo}, sobram ${sobra} px abaixo do CHAT`);
+      const rola = await pagina.evaluate(
+        () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+      );
+      assert.equal(rola, 0, `em ${rotulo}, a página não deveria rolar`);
+    }
+  } finally {
+    await pagina.setViewportSize({ width: 1280, height: 800 });
+  }
+});
+
+test('a barra lateral mostra a marca só com a palavra, sem o ícone', async () => {
+  const marca = pagina.getByRole('link', { name: 'Thrust — início' }).filter({ visible: true });
+  assert.equal(await marca.innerText(), 'thrust');
+  assert.equal(await marca.locator('img').count(), 0);
+});
+
+test('a lista diz a situação em texto, sem etiqueta, e a marca de conversa real fica no painel do lead', async () => {
   // O Lead 02 foi real um dia, mas o agente tirou a marca: continua em Conversas, sem ela.
   await db.pool.query(
     `UPDATE "Conversas" c SET "conversaReal" = false FROM "Leads" l WHERE l.id = c."leadId" AND l.telefone = $1`,
     [lead(2).telefone],
   );
-  await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
-  const item = (i: number) =>
-    lista()
-      .locator('li')
-      .filter({ has: pagina.getByText(lead(i).nome, { exact: true }) });
-  await item(1).getByLabel('Conversa real').waitFor();
-  assert.equal(await item(2).getByLabel('Conversa real').count(), 0);
+  // O Lead 04 está com a equipe, e a última mensagem é dele.
+  const passar = (status: string) =>
+    db.pool.query(
+      `UPDATE "Conversas" c SET status = $2::"StatusConversa" FROM "Leads" l WHERE l.id = c."leadId" AND l.telefone = $1`,
+      [lead(4).telefone, status],
+    );
+  await passar('com_humano');
+  try {
+    await pagina.goto(`${BASE}/atendimento/conversas?lead=1`, { waitUntil: 'networkidle' });
+    const item = (i: number) =>
+      lista()
+        .locator('li')
+        .filter({ has: pagina.getByText(lead(i).nome, { exact: true }) });
+    await item(4)
+      .getByText(/^Espera resposta há \d+ min$/)
+      .waitFor();
+    await item(1).getByText('Com o agente', { exact: true }).waitFor();
+    assert.equal(await lista().getByText('Real', { exact: true }).count(), 0);
 
-  await item(1).getByRole('link').click();
-  await pagina.getByRole('region', { name: 'Conversa' }).getByLabel('Conversa real').waitFor();
-  await item(2).getByRole('link').click();
-  await pagina.getByRole('region', { name: 'Conversa' }).getByText('mensagem do lead 2').waitFor();
-  assert.equal(await pagina.getByRole('region', { name: 'Conversa' }).getByLabel('Conversa real').count(), 0);
+    const painel = pagina.getByRole('complementary', { name: 'Qualificação do lead' });
+    await item(1).getByRole('link').click();
+    await painel.getByText('Conversa real').waitFor();
+    assert.match(await painel.innerText(), /Conversa real\s+Sim/);
+    await item(2).getByRole('link').click();
+    await pagina.getByRole('region', { name: 'Conversa' }).getByText('mensagem do lead 2').waitFor();
+    assert.match(await painel.innerText(), /Conversa real\s+Não/);
+  } finally {
+    await passar('ativa');
+  }
 });
 
 test('a equipe manda uma conversa de volta para a Triagem pelo menu do item (A49)', async () => {
@@ -168,11 +217,52 @@ test('a equipe manda uma conversa de volta para a Triagem pelo menu do item (A49
   assert.equal(rows[0].conversaReal, false);
   assert.ok(rows[0].dataEnvioTriagem);
 
-  await pagina.getByRole('navigation', { name: 'Atendimento' }).getByRole('link', { name: 'Triagem' }).click();
-  await pagina.waitForURL(`${BASE}/atendimento/triagem`);
-  await lista().locator('li').getByText(lead(1).nome, { exact: true }).waitFor();
-  // Na Triagem, o item não tem o menu.
-  assert.equal(await lista().getByRole('button', { name: 'Ações da conversa' }).count(), 0);
+  // Vai para o grupo Triagem, na mesma lista, e lá o item não tem o menu.
+  assert.equal(await grupoTriagem().getAttribute('aria-expanded'), 'false');
+  await grupoTriagem().click();
+  await item.waitFor();
+  // A lista rola até o grupo aberto: sem isso, ele abriria abaixo do que se vê.
+  const regiao = (await lista().getByRole('region', { name: 'Lista por grupo' }).boundingBox())!;
+  await pagina.waitForTimeout(300);
+  const doItem = (await item.boundingBox())!;
+  assert.ok(doItem.y + doItem.height <= regiao.y + regiao.height, 'a Triagem deveria abrir à vista');
+  assert.equal(await item.getByRole('button', { name: 'Ações da conversa' }).count(), 0);
+  await grupoTriagem().click();
+  await item.waitFor({ state: 'detached' });
+});
+
+test('os grupos continuam como a pessoa deixou ao trocar de aba, abrir conversa e recarregar', async () => {
+  await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
+  const abas = pagina.getByRole('navigation', { name: 'Atendimento' });
+  const grupo = (nome: RegExp) => lista().getByRole('button', { name: nome });
+  const parados = () =>
+    lista()
+      .getByRole('group', { name: 'Filtrar a triagem' })
+      .getByRole('button', { name: /^Parados/ });
+  const comoDeixou = async (quando: string) => {
+    await grupo(/^Com o agente/).waitFor();
+    await parados().waitFor();
+    assert.equal(await grupo(/^Com a equipe/).getAttribute('aria-expanded'), 'true', quando);
+    assert.equal(await grupo(/^Com o agente/).getAttribute('aria-expanded'), 'false', quando);
+    assert.equal(await parados().getAttribute('aria-pressed'), 'true', quando);
+  };
+  await grupo(/^Triagem/).click();
+  await parados().click();
+  await grupo(/^Com o agente/).click();
+  await comoDeixou('ao clicar');
+
+  await abas.getByRole('link', { name: 'Visitas' }).click();
+  await pagina.waitForURL(`${BASE}/atendimento/visitas`);
+  await abas.getByRole('link', { name: 'Conversas' }).click();
+  await pagina.waitForURL(`${BASE}/atendimento/conversas`);
+  await comoDeixou('ao trocar de aba');
+
+  await pagina.reload({ waitUntil: 'networkidle' });
+  await comoDeixou('ao recarregar');
+
+  // Volta ao começo, para os outros testes.
+  await grupo(/^Com o agente/).click();
+  await grupo(/^Triagem/).click();
 });
 
 test('clicar no nome do lead abre a qualificação dele à direita, e o X fecha', async () => {

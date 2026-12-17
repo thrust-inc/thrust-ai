@@ -11,11 +11,10 @@ export default async function LayoutUsuarios({ children }: { children: ReactNode
   const sessao = await exigirSessao();
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-3xl leading-tight font-medium">Usuários</h1>
-        <p className="text-muted-foreground">Quem acessa o painel, com que papel, e os convites em aberto.</p>
+      <header className="space-y-2">
+        <h1 className="text-2xl leading-8 font-medium">Usuários</h1>
+        <Abas itens={abasDeUsuarios(sessao.ctx.permissoes)} rotulo="Usuários" manter={['cliente']} />
       </header>
-      <Abas itens={abasDeUsuarios(sessao.ctx.permissoes)} rotulo="Usuários" manter={['cliente']} />
       {children}
     </div>
   );

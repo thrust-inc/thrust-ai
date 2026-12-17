@@ -1,18 +1,31 @@
-// Página e estado da Triagem. Os dois ficam na URL (?estado= e ?pagina=), para valer também ao abrir
-// uma conversa, e o filtro roda no banco: a tela só tem as conversas da página.
+// Filtro e página da Triagem, como vão no endereço da API. O filtro roda no banco: a tela só tem as
+// conversas da página.
 import type { EstadoTriagem } from '@thrust/domain';
 
-export const ESTADOS = [
-  { id: 'chegou', rotulo: 'Chegou agora' },
-  { id: 'aguardando_resposta', rotulo: 'Aguardando resposta' },
-  { id: 'aguardando_nome', rotulo: 'Aguardando nome' },
-  { id: 'parou', rotulo: 'Parou' },
-  { id: 'sem_conversa', rotulo: 'Sem conversa' },
-] as const satisfies readonly { id: EstadoTriagem; rotulo: string }[];
+export const ROTULO_TRIAGEM: Record<EstadoTriagem, string> = {
+  chegou: 'Chegou agora',
+  aguardando_resposta: 'Aguardando resposta',
+  aguardando_nome: 'Aguardando nome',
+  parou: 'Parou',
+  sem_conversa: 'Sem conversa',
+};
 
-/** O estado da URL. Valor desconhecido ou ausente mostra a aba inteira. */
-export function lerEstado(valor: string | null | undefined): EstadoTriagem | undefined {
-  return ESTADOS.find((e) => e.id === valor)?.id;
+/** Quem ainda está respondendo ao portão, e quem travou e talvez valha resgatar. */
+export const FILTROS_TRIAGEM = [
+  { id: 'andamento', rotulo: 'Em andamento', estados: ['chegou', 'aguardando_resposta', 'aguardando_nome'] },
+  { id: 'parados', rotulo: 'Parados', estados: ['parou', 'sem_conversa'] },
+] as const satisfies readonly { id: string; rotulo: string; estados: readonly EstadoTriagem[] }[];
+
+export type FiltroTriagem = (typeof FILTROS_TRIAGEM)[number]['id'];
+
+/** O filtro da URL. Valor desconhecido ou ausente mostra a Triagem inteira. */
+export function lerFiltro(valor: string | null | undefined): FiltroTriagem | undefined {
+  return FILTROS_TRIAGEM.find((f) => f.id === valor)?.id;
+}
+
+/** Os estados que o filtro mostra. Sem filtro, nada: valem todos. */
+export function estadosDo(filtro: FiltroTriagem | undefined): readonly EstadoTriagem[] | undefined {
+  return FILTROS_TRIAGEM.find((f) => f.id === filtro)?.estados;
 }
 
 /** A página da URL. Valor ausente ou que não é um número de página vira a primeira. */
@@ -21,13 +34,13 @@ export function lerPagina(valor: string | null | undefined): number {
   return Number.isSafeInteger(n) && n >= 1 ? n : 1;
 }
 
-/** O caminho com o estado e a página na URL. A primeira página e a aba inteira não aparecem. */
+/** O caminho com o filtro e a página na URL. A primeira página e a Triagem inteira não aparecem. */
 export function naTriagem(
   caminho: string,
-  { estado, pagina = 1 }: { estado?: EstadoTriagem; pagina?: number },
+  { filtro, pagina = 1 }: { filtro?: FiltroTriagem; pagina?: number },
 ): string {
   const p = new URLSearchParams();
-  if (estado) p.set('estado', estado);
+  if (filtro) p.set('filtro', filtro);
   if (pagina > 1) p.set('pagina', String(pagina));
   return p.size > 0 ? `${caminho}?${p}` : caminho;
 }

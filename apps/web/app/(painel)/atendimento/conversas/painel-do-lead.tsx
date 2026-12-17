@@ -46,7 +46,21 @@ function renda(d: NonNullable<LeadDaTela['dados']>): string | null {
   return d.rendaRecusada ? 'Prefere não informar' : null;
 }
 
-export function PainelDoLead({ lead, fechar }: { lead: LeadDaTela | null; fechar: () => void }) {
+export function PainelDoLead({
+  lead,
+  conversaReal,
+  fechar,
+  titulo = 'Qualificação',
+  rodape,
+}: {
+  lead: LeadDaTela | null;
+  /** A marca atual de conversa real (A45): o agente julga que o lead conversou de fato. */
+  conversaReal?: boolean;
+  fechar: () => void;
+  titulo?: string;
+  /** Ações, abaixo dos dados. */
+  rodape?: ReactNode;
+}) {
   const d = lead?.dados;
   const dados: [string, ReactNode][] = d
     ? [
@@ -74,7 +88,7 @@ export function PainelDoLead({ lead, fechar }: { lead: LeadDaTela | null; fechar
       className="absolute inset-y-0 right-0 z-20 flex w-[min(20rem,100%)] flex-col border-l border-border bg-card shadow-soft lg:static lg:shadow-none"
     >
       <div className="flex items-center justify-between border-b border-border px-5 py-4">
-        <h2 className="text-xl leading-tight">Qualificação</h2>
+        <h2 className="min-w-0 truncate text-xl leading-tight">{titulo}</h2>
         <Button variant="ghost" size="icon-sm" aria-label="Fechar" onClick={fechar}>
           <X strokeWidth={1.5} />
         </Button>
@@ -84,6 +98,11 @@ export function PainelDoLead({ lead, fechar }: { lead: LeadDaTela | null; fechar
           <p className="text-muted-foreground">Carregando…</p>
         ) : (
           <>
+            {conversaReal !== undefined && (
+              <div title="O agente julga se o lead conversou de fato. Só a conversa real recebe nudge.">
+                <Campos itens={[['Conversa real', simNao(conversaReal)]]} />
+              </div>
+            )}
             <Secao titulo="Dados">
               {preenchidos.length === 0 ? (
                 <Vazio>O lead ainda não contou nada sobre ele.</Vazio>
@@ -132,6 +151,7 @@ export function PainelDoLead({ lead, fechar }: { lead: LeadDaTela | null; fechar
           </>
         )}
       </div>
+      {rodape && <div className="border-t border-border px-5 py-4">{rodape}</div>}
     </aside>
   );
 }
