@@ -35,14 +35,13 @@ Vêm das apresentações de features do site (agente de campanhas, atendimento, 
 | `Ponto` | Indicador pulsante: algo acontece agora ou espera alguém. |
 | `FaixaMetricas` | Números lado a lado no topo de uma lista. |
 | `BarraLateral` | Marca, módulos da plataforma e, embaixo, quem está logado com o botão de sair. Em tela pequena vira uma faixa no topo. |
-| `Indicadores` | Cards de números do dia no topo de um módulo: rótulo, valor e legenda. A borda de atenção marca o que pede ação. |
-| `Abas` | Abas de um módulo, abaixo dos indicadores, com o contador de avisos não vistos. Cada aba é uma rota. |
+| `Abas` | Abas de um módulo, abaixo do título, com o contador de avisos não vistos. Cada aba é uma rota. |
 | `useAvisos` | Lê os avisos não vistos que as abas contam: handoffs em Conversas, visitas em Visitas e indicações em Leads. |
 | `Marca` | A palavra "thrust" como no site. |
 
 ## Estrutura de um módulo
 
-Barra lateral à esquerda, com um item por módulo. Dentro do módulo: título, cards de indicadores e abas, nessa ordem. O Atendimento (`/atendimento`) é o primeiro, com as abas Triagem, Conversas, Visitas, Leads e, quando ligado, Simulador. Ele abre em Conversas. Triagem e Conversas usam a mesma tela: a primeira tem páginas e filtro por estado, que rodam no banco e ficam na URL (`?estado=` e `?pagina=`), e a segunda, filtros na tela.
+Barra lateral à esquerda, com um item por módulo. O topo da barra leva só a palavra "thrust", sem o ícone. Dentro do módulo: título e abas, nessa ordem. O conteúdo vai até 100rem de largura, e o CHAT ocupa a altura da janela que sobra abaixo das abas, sem a página rolar. O Atendimento (`/atendimento`) é o primeiro, com as abas Triagem, Conversas, Visitas, Leads e, quando ligado, Simulador. Ele abre em Conversas. Triagem e Conversas usam a mesma tela: a primeira tem páginas e filtro por estado, que rodam no banco e ficam na URL (`?estado=` e `?pagina=`), e a segunda, filtros na tela.
 
 O módulo Usuários (`/usuarios`) tem as abas Pessoas, Papéis e Clientes. O item da barra lateral e cada aba só aparecem para quem tem a permissão (`lib/modulos.ts`), e a página confere a permissão de novo: esconder o item não protege nada. No painel, o tenant é chamado de cliente. A Thrust escolhe o cliente que a página mostra por `?cliente=`, e o DOMAIN confere se ela pode.
 
@@ -54,7 +53,7 @@ A página `/convite` é pública, aberta pelo link do e-mail, e segue a tela de 
 
 - Tela nova usa os tokens (`bg-card`, `text-muted-foreground`, `border-border`). Cor em hexadecimal e `style` inline não entram.
 - A lógica fica no DOMAIN. A tela chama as funções de `@thrust/domain` em Server Components e Route Handlers, sempre com o `ctx` da sessão.
-- O que muda sozinho é lido de novo só com a aba visível (A18): a conversa aberta a cada 3 s, a lista do CHAT e o contador de avisos a cada 5 s, e os indicadores a cada 15 s. O simulador lê a cada 2 s, mesmo com a aba escondida.
+- O que muda sozinho é lido de novo só com a aba visível (A18): a conversa aberta a cada 3 s, e a lista do CHAT e o contador de avisos a cada 5 s. O simulador lê a cada 2 s, mesmo com a aba escondida.
 - Filtro de lista (Todos, IA, Humano e Aguardando, nas Conversas) é aplicado na tela, sobre a lista que já chegou, e fica na URL (`?filtro=`). A regra de cada filtro tem teste unitário.
 - A tela de login é a entrada da plataforma toda, e não leva texto do módulo de atendimento.
 - Ação que muda dados (convidar, trocar papel, remover) vai por `fetch` a um Route Handler, e a lista é lida de novo com `router.refresh()`. O erro vem como código e vira mensagem na tela (`usuarios/acoes.ts`). Confirmação de ação que tira acesso usa `Dialog`.
