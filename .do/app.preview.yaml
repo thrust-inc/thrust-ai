@@ -92,6 +92,7 @@ workers:
       - { key: OPENAI_MODEL, scope: RUN_TIME, value: 'gpt-6.1-terra' }
       - { key: OPENAI_MODEL_VISAO, scope: RUN_TIME, value: 'gpt-6-luna' }
       - { key: OPENAI_MODEL_TRANSCRICAO, scope: RUN_TIME, value: 'gpt-transcribe' }
+      - { key: AGENTE_PAUSADO, scope: RUN_TIME, value: 'false' } # 'true' pausa o agente (A51)
       # Número de teste da BM, numa WABA própria. O token é de um system user sem acesso à WABA da
       # produção: o preview nunca manda mensagem pelo número dos leads.
       - { key: META_ACCESS_TOKEN, scope: RUN_TIME, type: SECRET, value: '${PREVIEW_META_ACCESS_TOKEN}' }

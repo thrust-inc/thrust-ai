@@ -169,3 +169,16 @@ test('o conjunto de dados dos eventos é opcional e exige a configuração da Me
   );
   assert.throws(() => lerConfig({ ...BASE, ...META, META_EVENTOS_OFFLINE: 'true' }), /META_EVENTOS_OFFLINE/);
 });
+
+test('AGENTE_PAUSADO=true pausa o agente; vazia ou false, o agente atende (A51)', () => {
+  assert.equal(lerConfig(BASE).agentePausado, false);
+  assert.equal(lerConfig({ ...BASE, AGENTE_PAUSADO: '' }).agentePausado, false);
+  assert.equal(lerConfig({ ...BASE, AGENTE_PAUSADO: 'false' }).agentePausado, false);
+  assert.equal(lerConfig({ ...BASE, AGENTE_PAUSADO: 'true' }).agentePausado, true);
+});
+
+test('com outro valor em AGENTE_PAUSADO, o worker não sobe: um erro de digitação não religa o agente', () => {
+  for (const valor of ['sim', '1', 'TRUE']) {
+    assert.throws(() => lerConfig({ ...BASE, AGENTE_PAUSADO: valor }), /AGENTE_PAUSADO/, valor);
+  }
+});

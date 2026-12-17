@@ -330,3 +330,10 @@ test('a visita de outro lead no mesmo produto não bloqueia o nudge (A38)', asyn
   await rodar();
   assert.equal(await nudges(), 1);
 });
+
+test('com o agente pausado, nenhum nudge sai (A51)', async () => {
+  relogio.avancar(2 * HORA);
+  await executarAgendador(db, relogio, { agentePausado: true });
+  assert.equal(await nudges(), 0);
+  assert.equal((await conversa()).nudgesEnviados, 0);
+});

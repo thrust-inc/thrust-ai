@@ -28,14 +28,14 @@ after(async () => {
 });
 
 /** Recebe a mensagem, espera o debounce, pega o Turn e roda o Controle. */
-async function turnoCom(texto: string) {
+async function turnoCom(texto: string, opcoes: { agentePausado?: boolean } = {}) {
   await receberTexto(db, relogio, texto);
   const conversa = await conversaDoLead(pool);
   relogio.avancar(5000);
   const pego = await pegarTurnPendente(db, { conversaId: conversa.id, workerId: 'A', relogio });
   assert.ok(pego);
   const turno: TurnoEmCurso = { turnId: pego.id, workerId: 'A' };
-  return { turno, conversaId: conversa.id as string, decisao: await controlarTurno(db, turno, relogio) };
+  return { turno, conversaId: conversa.id as string, decisao: await controlarTurno(db, turno, relogio, opcoes) };
 }
 
 async function avisosSistema(conversaId: string) {
@@ -196,4 +196,53 @@ test('palavra-chave no meio de uma frase não é opt-out: o agente decide', asyn
   const { decisao } = await turnoCom('quero sair do aluguel, por isso estou procurando');
   assert.equal(decisao.acao, 'agente');
   assert.equal((await conversaDoLead(pool)).dataPedidoOptOut, null);
+});
+
+// ---------- Agente pausado (A51) ----------
+
+const pausado = { agentePausado: true };
+
+test('com o agente pausado, a conversa ativa passa para a equipe e a mensagem fica no CHAT', async () => {
+  const { turno, conversaId, decisao } = await turnoCom('oi, quero saber do apartamento', pausado);
+  assert.deepEqual(decisao, { acao: 'pular', motivo: 'agente_pausado' });
+  const c = await conversaDoLead(pool);
+  assert.equal(c.status, 'com_humano', 'a conversa vai para o topo da aba Conversas, aguardando resposta');
+  assert.equal(c.dataPrimeiraPassagem.getTime(), relogio.agora().getTime());
+  assert.equal(c.dataEnvioTriagem, null);
+  assert.equal(c.etapaPortao, 'aberto', 'quem a equipe atendeu não volta às perguntas do portão (A46)');
+  const turn = (await turnsDa(pool, conversaId)).find((t) => t.id === turno.turnId);
+  assert.equal(turn.status, 'ok');
+  assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0, 'nada sai para o lead');
+  assert.equal((await mensagensDa(pool, conversaId, 'entrada')).length, 1);
+  const { rows: eventos } = await pool.query(
+    `SELECT tipo, ator, dados FROM "Eventos" WHERE "entidadeId" = $1 AND tipo = 'conversa_assumida'`,
+    [conversaId],
+  );
+  assert.deepEqual(eventos, [{ tipo: 'conversa_assumida', ator: 'sistema', dados: { motivo: 'agente_pausado' } }]);
+});
+
+test('com o agente pausado, a conversa encerrada também passa para a equipe quando o lead volta', async () => {
+  await receberTexto(db, relogio, 'oi');
+  const conversa = await conversaDoLead(pool);
+  await pool.query(`UPDATE "Conversas" SET status = 'encerrada' WHERE id = $1`, [conversa.id]);
+  await pool.query(`UPDATE "Turns" SET status = 'ok'`);
+  relogio.avancar(60_000);
+  const { decisao } = await turnoCom('voltei', pausado);
+  assert.deepEqual(decisao, { acao: 'pular', motivo: 'agente_pausado' });
+  assert.equal((await conversaDoLead(pool)).status, 'com_humano');
+});
+
+test('com o agente pausado, o opt-out por palavra-chave continua valendo', async () => {
+  const { conversaId, decisao } = await turnoCom('Parar', pausado);
+  assert.deepEqual(decisao, { acao: 'pular', motivo: 'opt_out' });
+  assert.deepEqual(
+    (await avisosSistema(conversaId)).map((m) => m.texto),
+    [TEXTOS_FIXOS.confirmacaoOptOut],
+  );
+});
+
+test('sem a chave, o agente volta a ser chamado nas conversas que continuam ativas', async () => {
+  const { decisao } = await turnoCom('oi', { agentePausado: false });
+  assert.equal(decisao.acao, 'agente');
+  assert.equal((await conversaDoLead(pool)).status, 'ativa');
 });

@@ -92,6 +92,11 @@ console.log(
     ? `eventos da Meta: enviados${config.eventosMeta.offline ? ', com os offline' : ', sem os offline'}`
     : 'eventos da Meta: desligados, sem conjunto de dados',
 );
+console.log(
+  config.agentePausado
+    ? 'agente PAUSADO (AGENTE_PAUSADO=true): as conversas passam para a equipe'
+    : 'agente: respondendo',
+);
 
 const workerId = `${hostname()}:${process.pid}:${crypto.randomUUID().slice(0, 8)}`;
 
@@ -114,6 +119,7 @@ const runner = await run({
     anuncios,
     eventosMeta,
     eventosOffline: config.eventosMeta?.offline ?? false,
+    agentePausado: config.agentePausado,
     workerId,
   }),
   crontab: CRONTAB,

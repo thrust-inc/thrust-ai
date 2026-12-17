@@ -61,6 +61,8 @@ export type Dependencias = {
   eventosMeta?: EnvioEventosMeta;
   /** Liga o evento offline, que leva o telefone do lead em hash (A44). */
   eventosOffline?: boolean;
+  /** Chave geral (A51): o agente não responde, e a conversa em que o lead escreve passa para a equipe. */
+  agentePausado?: boolean;
   workerId: string;
 };
 
@@ -150,7 +152,7 @@ export function criarTasks(deps: Dependencias): TaskList {
     },
 
     async agendador() {
-      await executarAgendador(deps.db, deps.relogio);
+      await executarAgendador(deps.db, deps.relogio, { agentePausado: deps.agentePausado });
     },
 
     async manutencao() {
@@ -197,7 +199,7 @@ async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobH
   const desligando = helpers.abortSignal;
   if (desligando?.aborted) return devolverTurno(db, turno, relogio);
 
-  const decisao = await controlarTurno(db, turno, relogio);
+  const decisao = await controlarTurno(db, turno, relogio, { agentePausado: deps.agentePausado });
   if (decisao.acao === 'pular') return; // o Controle encerrou o turno, e o "digitando" não sai (A3)
 
   const cancelar = new AbortController();
