@@ -86,7 +86,7 @@ function janela(dataUltimaEntrada: Date | null, agora: Date) {
 }
 
 /**
- * As duas abas do Atendimento (A48), uma o contrário da outra. Em Conversas fica a que virou real
+ * As duas partes da aba Conversas (A48), uma o contrário da outra: as conversas e o grupo Triagem. Em Conversas fica a que virou real
  * alguma vez, a que está ou já esteve com a equipe e a que tem visita, em qualquer status. O resto é
  * Triagem. O status entra além da data: uma conversa que espera a equipe não pode sumir da aba. A
  * conversa que a equipe mandou de volta para a Triagem (A49) fica nela, mesmo com as datas.
@@ -160,6 +160,18 @@ export type PaginaDaTriagem = {
   contagem: Record<EstadoTriagem, number>;
 };
 
+/** Quantas conversas há na Triagem, em cada estado. */
+export async function contarTriagem(db: Db, ctx: CtxUsuario): Promise<Record<EstadoTriagem, number>> {
+  const grupos = await db.cliente(ctx).conversas.groupBy({
+    by: ['etapaPortao', 'tentativasPortao'],
+    where: { ...(await filtroDeConversa(db, ctx)), ...NA_ABA.triagem },
+    _count: { _all: true },
+  });
+  const contagem = { chegou: 0, aguardando_resposta: 0, aguardando_nome: 0, parou: 0, sem_conversa: 0 };
+  for (const g of grupos) contagem[estadoNaTriagem(g.etapaPortao, g.tentativasPortao)] += g._count._all;
+  return contagem;
+}
+
 /**
  * As conversas que ainda não viraram reais, pela última mensagem do lead, da mais recente para a mais
  * antiga. É onde fica o volume, por isso vem em páginas. Página que não existe vira a mais próxima.
@@ -172,11 +184,7 @@ export async function listarTriagem(
   estado?: EstadoTriagem,
 ): Promise<PaginaDaTriagem> {
   const naAba = { ...(await filtroDeConversa(db, ctx)), ...NA_ABA.triagem };
-  const grupos = await db
-    .cliente(ctx)
-    .conversas.groupBy({ by: ['etapaPortao', 'tentativasPortao'], where: naAba, _count: { _all: true } });
-  const contagem = { chegou: 0, aguardando_resposta: 0, aguardando_nome: 0, parou: 0, sem_conversa: 0 };
-  for (const g of grupos) contagem[estadoNaTriagem(g.etapaPortao, g.tentativasPortao)] += g._count._all;
+  const contagem = await contarTriagem(db, ctx);
   const total = estado ? contagem[estado] : Object.values(contagem).reduce((a, b) => a + b, 0);
   const where = { ...naAba, ...(estado ? NO_ESTADO[estado] : {}) };
   const paginas = Math.max(1, Math.ceil(total / CONVERSAS_POR_PAGINA));

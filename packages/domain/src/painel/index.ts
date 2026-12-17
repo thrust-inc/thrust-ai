@@ -19,6 +19,7 @@ export type { ResultadoDaEquipe } from './resultado.ts';
 export {
   listarConversas,
   listarTriagem,
+  contarTriagem,
   CONVERSAS_POR_PAGINA,
   obterConversa,
   arquivoDaMidia,
