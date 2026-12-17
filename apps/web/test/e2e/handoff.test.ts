@@ -236,7 +236,7 @@ test('a conversa que não virou real fica no grupo Triagem, e assumir a leva par
   assert.equal(await item.count(), 1);
 });
 
-test('a Triagem filtra pelo estado do portão, e a equipe libera a conversa para o agente (A46)', async () => {
+test('a Triagem separa quem está em andamento de quem parou, e a equipe libera a conversa para o agente (A46)', async () => {
   const telefone = '5511966665555';
   await receberTexto(db, relogioDoSistema, 'sei lá', { telefone, nome: 'Rita' });
   const { id } = await conversaDoLead(db.pool, telefone);
@@ -247,10 +247,10 @@ test('a Triagem filtra pelo estado do portão, e a equipe libera a conversa para
   await pagina.goto(`${BASE}/atendimento/triagem`, { waitUntil: 'networkidle' });
   await pagina.waitForURL(`${BASE}/atendimento/conversas`);
   const lista = pagina.getByRole('complementary', { name: 'Lista de conversas' });
-  const estados = lista.getByRole('group', { name: 'Filtrar a triagem' });
-  await estados.getByRole('button', { name: /^Aguardando nome/ }).click();
-  await lista.getByText('Nenhuma conversa neste estado.').waitFor();
-  await estados.getByRole('button', { name: /^Parou/ }).click();
+  const filtros = lista.getByRole('group', { name: 'Filtrar a triagem' });
+  await filtros.getByRole('button', { name: /^Em andamento/ }).click();
+  await lista.getByText('Nenhuma conversa neste filtro.').waitFor();
+  await filtros.getByRole('button', { name: /^Parados/ }).click();
   await lista.locator('li').filter({ hasText: 'Rita' }).getByRole('link').click();
   await pagina.waitForURL(`${BASE}/atendimento/conversas/${id}`);
 

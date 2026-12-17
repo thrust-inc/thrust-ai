@@ -235,19 +235,19 @@ test('os grupos continuam como a pessoa deixou ao trocar de aba, abrir conversa 
   await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
   const abas = pagina.getByRole('navigation', { name: 'Atendimento' });
   const grupo = (nome: RegExp) => lista().getByRole('button', { name: nome });
-  const parou = () =>
+  const parados = () =>
     lista()
       .getByRole('group', { name: 'Filtrar a triagem' })
-      .getByRole('button', { name: /^Parou/ });
+      .getByRole('button', { name: /^Parados/ });
   const comoDeixou = async (quando: string) => {
     await grupo(/^Com o agente/).waitFor();
-    await parou().waitFor();
+    await parados().waitFor();
     assert.equal(await grupo(/^Com a equipe/).getAttribute('aria-expanded'), 'true', quando);
     assert.equal(await grupo(/^Com o agente/).getAttribute('aria-expanded'), 'false', quando);
-    assert.equal(await parou().getAttribute('aria-pressed'), 'true', quando);
+    assert.equal(await parados().getAttribute('aria-pressed'), 'true', quando);
   };
   await grupo(/^Triagem/).click();
-  await parou().click();
+  await parados().click();
   await grupo(/^Com o agente/).click();
   await comoDeixou('ao clicar');
 

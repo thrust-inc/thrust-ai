@@ -131,7 +131,7 @@ test('cada conversa da Triagem tem um estado, e o filtro e a contagem saem do ba
   const contagem = { chegou: 1, aguardando_resposta: 2, aguardando_nome: 1, parou: 2, sem_conversa: 1 };
   assert.deepEqual(todas.contagem, contagem);
   for (const [estado, quantas] of Object.entries(contagem)) {
-    const r = await listarTriagem(db, ctx, relogio, 1, estado as keyof typeof contagem);
+    const r = await listarTriagem(db, ctx, relogio, 1, [estado as keyof typeof contagem]);
     assert.deepEqual([r.total, r.conversas.length], [quantas, quantas], estado);
     assert.ok(r.conversas.every((c) => c.triagem === estado));
     assert.deepEqual(r.contagem, contagem, 'a contagem é de todos os estados, com qualquer filtro');
