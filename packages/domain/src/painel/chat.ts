@@ -190,7 +190,7 @@ export async function listarTriagem(
 }
 
 /** Linhas da lista, pela última mensagem do lead. Quem só reagiu não tem essa data e fica no fim. */
-async function lerConversas(
+export async function lerConversas(
   db: Db,
   ctx: CtxUsuario,
   relogio: Relogio,

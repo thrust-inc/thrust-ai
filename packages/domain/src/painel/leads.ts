@@ -1,11 +1,11 @@
-// A aba Leads: uma linha por lead da aba Conversas, com a etapa em que ele está. A etapa é
-// calculada na leitura, com as visitas, as qualificações e os avisos dele.
+// A aba Leads: uma linha por lead da aba Conversas, e os da Triagem que o agente marcou para
+// indicação (A37), com a etapa em que cada um está. A etapa é calculada na leitura, com as visitas, as qualificações e os avisos dele.
 import type { CtxUsuario, Db, Relogio } from '../base/index.ts';
 import type { NivelIntencao, StatusVisita } from '../generated/prisma/enums.ts';
 import type { MotivoIndicacao } from '../indicacao/index.ts';
-import { listarConversas, type ConversaNaLista } from './chat.ts';
-import { filtroDeProduto } from './escopo.ts';
-import { listarIndicacoesPendentes, precisaDeResultado, type LeadNaLista } from './listas.ts';
+import { lerConversas, NA_ABA, type ConversaNaLista } from './chat.ts';
+import { filtroDeConversa, filtroDeProduto } from './escopo.ts';
+import { LIMITE_LISTA_PAINEL, listarIndicacoesPendentes, precisaDeResultado, type LeadNaLista } from './listas.ts';
 
 export const ETAPAS_DO_LEAD = [
   'em_conversa',
@@ -34,8 +34,17 @@ export type LeadEmAberto = {
 /** Do contato mais recente para o mais antigo. */
 export async function listarLeads(db: Db, ctx: CtxUsuario, relogio: Relogio): Promise<LeadEmAberto[]> {
   const agora = relogio.agora();
+  const veAvisos = ctx.permissoes.includes('alertas.ver');
+  // A conversa que a equipe mandou para a Triagem (A49) fica só lá, mesmo com a marcação.
+  const marcada = {
+    dataEnvioTriagem: null,
+    notificacoes: { some: { tenantId: ctx.tenantId, tipo: 'indicacao_pendente' as const } },
+  };
+  const where = {
+    AND: [await filtroDeConversa(db, ctx), { OR: [NA_ABA.conversas, ...(veAvisos ? [marcada] : [])] }],
+  };
   const porLead = new Map<string, ConversaNaLista>();
-  for (const c of await listarConversas(db, ctx, relogio)) {
+  for (const c of await lerConversas(db, ctx, relogio, { where, take: LIMITE_LISTA_PAINEL })) {
     const outra = porLead.get(c.lead.id);
     if (!outra || c.ultimaAtividade > outra.ultimaAtividade) porLead.set(c.lead.id, c);
   }
@@ -58,7 +67,7 @@ export async function listarLeads(db: Db, ctx: CtxUsuario, relogio: Relogio): Pr
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       select: { leadId: true, status: true, nivelIntencao: true, resumo: true, produto: { select: { nome: true } } },
     }),
-    ctx.permissoes.includes('alertas.ver') ? listarIndicacoesPendentes(db, ctx) : [],
+    veAvisos ? listarIndicacoesPendentes(db, ctx) : [],
   ]);
 
   return [...porLead.values()]

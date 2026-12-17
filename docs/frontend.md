@@ -46,7 +46,7 @@ Barra lateral à esquerda, com um item por módulo. O topo da barra leva só a p
 
 **Hoje** é a fila do que espera a equipe, do mais urgente para o menos: lead sem resposta, janela de 24 h que fecha em até 3 h, visita sem resposta à confirmação, visita sem resultado (por até 14 dias), conversa parada com a equipe e lead sem produto a indicar que ninguém abriu. Nada da fila é gravado: cada item sai do estado do banco e some quando é resolvido.
 
-**Leads** tem uma linha por lead da aba Conversas, com a etapa e o próximo passo, calculados na leitura. Clicar no nome abre o mesmo painel do CHAT.
+**Leads** tem uma linha por lead da aba Conversas, e os da Triagem marcados para indicação, com a etapa e o próximo passo, calculados na leitura. Clicar no nome abre o mesmo painel do CHAT.
 
 **Visitas** mostra primeiro as que passaram e ninguém disse como foram, depois as próximas, por dia, e no fim as anteriores. O relato da equipe entra em `ResultadosVisita` com origem `equipe`, e o do lead vale mais. "O lead respondeu" diz só que ele escreveu depois da confirmação, e não que vai. Abrir a aba marca os avisos de visita nova como vistos.
 
