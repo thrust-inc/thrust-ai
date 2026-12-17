@@ -231,6 +231,40 @@ test('a equipe manda uma conversa de volta para a Triagem pelo menu do item (A49
   await item.waitFor({ state: 'detached' });
 });
 
+test('os grupos continuam como a pessoa deixou ao trocar de aba, abrir conversa e recarregar', async () => {
+  await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
+  const abas = pagina.getByRole('navigation', { name: 'Atendimento' });
+  const grupo = (nome: RegExp) => lista().getByRole('button', { name: nome });
+  const parou = () =>
+    lista()
+      .getByRole('group', { name: 'Filtrar a triagem' })
+      .getByRole('button', { name: /^Parou/ });
+  const comoDeixou = async (quando: string) => {
+    await grupo(/^Com o agente/).waitFor();
+    await parou().waitFor();
+    assert.equal(await grupo(/^Com a equipe/).getAttribute('aria-expanded'), 'true', quando);
+    assert.equal(await grupo(/^Com o agente/).getAttribute('aria-expanded'), 'false', quando);
+    assert.equal(await parou().getAttribute('aria-pressed'), 'true', quando);
+  };
+  await grupo(/^Triagem/).click();
+  await parou().click();
+  await grupo(/^Com o agente/).click();
+  await comoDeixou('ao clicar');
+
+  await abas.getByRole('link', { name: 'Visitas' }).click();
+  await pagina.waitForURL(`${BASE}/atendimento/visitas`);
+  await abas.getByRole('link', { name: 'Conversas' }).click();
+  await pagina.waitForURL(`${BASE}/atendimento/conversas`);
+  await comoDeixou('ao trocar de aba');
+
+  await pagina.reload({ waitUntil: 'networkidle' });
+  await comoDeixou('ao recarregar');
+
+  // Volta ao começo, para os outros testes.
+  await grupo(/^Com o agente/).click();
+  await grupo(/^Triagem/).click();
+});
+
 test('clicar no nome do lead abre a qualificação dele à direita, e o X fecha', async () => {
   const { rows } = await db.pool.query(`SELECT l.id FROM "Leads" l WHERE l.telefone = $1`, [lead(3).telefone]);
   await db.pool.query(

@@ -27,13 +27,3 @@ test('o endereço leva o estado e a página, e o que é padrão não aparece', (
   assert.equal(naTriagem(t, { pagina: 2 }), `${t}?pagina=2`);
   assert.equal(naTriagem(t, { estado: 'parou', pagina: 2 }), `${t}?estado=parou&pagina=2`);
 });
-
-test('a triagem aberta fica na URL, com o estado e a página, e os outros parâmetros continuam', () => {
-  const busca = new URLSearchParams('lead=1');
-  const aberta = comTriagem(busca, { aberta: true, estado: 'parou', pagina: 2 });
-  assert.equal(aberta, '?lead=1&triagem=1&estado=parou&pagina=2');
-  assert.deepEqual(lerTriagem(new URLSearchParams(aberta)), { aberta: true, estado: 'parou', pagina: 2 });
-  assert.equal(comTriagem(new URLSearchParams(aberta), { aberta: false }), '?lead=1');
-  assert.equal(comTriagem(new URLSearchParams(), { aberta: false }), '');
-  assert.deepEqual(lerTriagem(new URLSearchParams()), { aberta: false, estado: undefined, pagina: 1 });
-});

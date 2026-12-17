@@ -223,7 +223,7 @@ test('a conversa que não virou real fica no grupo Triagem, e assumir a leva par
   assert.equal(await item.count(), 0);
   await grupo(/^Triagem/).click();
   await item.getByRole('link').click();
-  await pagina.waitForURL(`${BASE}/atendimento/conversas/${paulo.id}?triagem=1`);
+  await pagina.waitForURL(`${BASE}/atendimento/conversas/${paulo.id}`);
 
   const conversa = pagina.getByRole('region', { name: 'Conversa' });
   await conversa.getByText('qual o valor do condomínio?').waitFor();
@@ -245,16 +245,14 @@ test('a Triagem filtra pelo estado do portão, e a equipe libera a conversa para
 
   // O endereço da antiga aba leva ao grupo aberto.
   await pagina.goto(`${BASE}/atendimento/triagem`, { waitUntil: 'networkidle' });
-  await pagina.waitForURL(`${BASE}/atendimento/conversas?triagem=1`);
+  await pagina.waitForURL(`${BASE}/atendimento/conversas`);
   const lista = pagina.getByRole('complementary', { name: 'Lista de conversas' });
   const estados = lista.getByRole('group', { name: 'Filtrar a triagem' });
   await estados.getByRole('button', { name: /^Aguardando nome/ }).click();
-  await pagina.waitForURL(/estado=aguardando_nome/);
   await lista.getByText('Nenhuma conversa neste estado.').waitFor();
   await estados.getByRole('button', { name: /^Parou/ }).click();
-  await pagina.waitForURL(/estado=parou/);
   await lista.locator('li').filter({ hasText: 'Rita' }).getByRole('link').click();
-  await pagina.waitForURL(`${BASE}/atendimento/conversas/${id}?triagem=1&estado=parou`);
+  await pagina.waitForURL(`${BASE}/atendimento/conversas/${id}`);
 
   const conversa = pagina.getByRole('region', { name: 'Conversa' });
   await conversa.getByText(/responde às perguntas da triagem/).waitFor();
