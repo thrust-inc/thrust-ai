@@ -46,7 +46,16 @@ function renda(d: NonNullable<LeadDaTela['dados']>): string | null {
   return d.rendaRecusada ? 'Prefere não informar' : null;
 }
 
-export function PainelDoLead({ lead, fechar }: { lead: LeadDaTela | null; fechar: () => void }) {
+export function PainelDoLead({
+  lead,
+  conversaReal,
+  fechar,
+}: {
+  lead: LeadDaTela | null;
+  /** A marca atual de conversa real (A45): o agente julga que o lead conversou de fato. */
+  conversaReal: boolean;
+  fechar: () => void;
+}) {
   const d = lead?.dados;
   const dados: [string, ReactNode][] = d
     ? [
@@ -84,6 +93,9 @@ export function PainelDoLead({ lead, fechar }: { lead: LeadDaTela | null; fechar
           <p className="text-muted-foreground">Carregando…</p>
         ) : (
           <>
+            <div title="O agente julga se o lead conversou de fato. Só a conversa real recebe nudge.">
+              <Campos itens={[['Conversa real', simNao(conversaReal)]]} />
+            </div>
             <Secao titulo="Dados">
               {preenchidos.length === 0 ? (
                 <Vazio>O lead ainda não contou nada sobre ele.</Vazio>

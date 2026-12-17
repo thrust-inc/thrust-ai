@@ -12,8 +12,6 @@ import { toast } from 'sonner';
 import { Bolha, Digitando } from '@/components/painel/bolha';
 import { CabecalhoPainel } from '@/components/painel/cabecalho-painel';
 import { EVENTO_AVISOS } from '@/components/painel/avisos';
-import { Ponto } from '@/components/painel/ponto';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -22,12 +20,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Textarea } from '@/components/ui/textarea';
-import { formatarDataHora, formatarHora, formatarTelefone, inicial } from '@/lib/formato';
+import { formatarDataHora, formatarHora, formatarTelefone } from '@/lib/formato';
 import { avisoDaModeracao } from '@/lib/moderacao';
 import { cn } from '@/lib/utils';
 import { comFiltro, contarPorFiltro, filtrarConversas, FILTROS, lerFiltro, type Filtro } from './filtros.ts';
 import { ESTADOS, lerEstado, lerPagina, naTriagem } from './paginas.ts';
 import { PainelDoLead } from './painel-do-lead.tsx';
+import { ROTULO_STATUS, situacaoDaConversa, type Situacao } from './situacao.ts';
 import type { ListaDaAba, ConversaDaLista, ConversaDaTela, LeadDaTela, MensagemDaTela } from './tipos.ts';
 
 const INTERVALO_LISTA_MS = 5000;
@@ -51,18 +50,12 @@ const ABAS = {
   },
 } as const;
 
-const ROTULO_STATUS: Record<ConversaDaLista['status'], string> = {
-  ativa: 'Com o agente',
-  com_humano: 'Com a equipe',
-  encerrada: 'Encerrada',
-};
-
 const ROTULO_ORIGEM: Record<string, string> = {
-  agente: 'agente',
-  humano: 'equipe',
-  sistema: 'aviso automático',
-  fallback: 'fallback',
-  template: 'template',
+  agente: 'Agente',
+  humano: 'Equipe',
+  sistema: 'Aviso automático',
+  fallback: 'Fallback',
+  template: 'Template',
 };
 
 const ROTULO_ENVIO: Record<string, string> = {
@@ -208,12 +201,6 @@ export function ListaDoChat({
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <h2 className="text-xl leading-tight">{titulo}</h2>
           {ehTriagem && <span className="label-mono tabular-nums">{dados.total ?? 0}</span>}
-          {!ehTriagem && contagem.humano > 0 && (
-            <span className="label-mono flex items-center gap-1.5">
-              <Ponto tom="atencao" />
-              {contagem.humano} com a equipe
-            </span>
-          )}
         </div>
         {!ehTriagem && (
           <div role="group" aria-label="Filtrar conversas" className={FAIXA_DE_FILTROS}>
@@ -264,7 +251,9 @@ export function ListaDoChat({
               conversa={c}
               aberta={c.id === id}
               href={daConversa(`${raiz}/${c.id}`)}
-              rotulo={ehTriagem ? ROTULO_TRIAGEM[c.triagem] : ROTULO_STATUS[c.status]}
+              situacao={
+                ehTriagem ? { texto: ROTULO_TRIAGEM[c.triagem], atencao: false } : situacaoDaConversa(c, new Date())
+              }
               aoEnviarParaTriagem={
                 podeEnviarParaTriagem && c.status !== 'encerrada' ? () => enviarParaTriagem(c.id) : undefined
               }
@@ -372,7 +361,7 @@ export function ConversaDoChat({
         aoAssumir={aoAssumir}
         abrirLead={() => mostrarLead(!comLead)}
       />
-      {comLead && <PainelDoLead lead={lead} fechar={() => mostrarLead(false)} />}
+      {comLead && <PainelDoLead lead={lead} conversaReal={conversa.conversaReal} fechar={() => mostrarLead(false)} />}
     </div>
   );
 }
@@ -417,55 +406,49 @@ function ItemDaLista({
   conversa: c,
   aberta,
   href,
-  rotulo,
+  situacao,
   aoEnviarParaTriagem,
 }: {
   conversa: ConversaDaLista;
   aberta: boolean;
   href: string;
-  /** O estado na triagem ou com quem a conversa está. */
-  rotulo: string;
+  /** O estado na triagem, com quem a conversa está ou há quanto tempo ela espera a equipe. */
+  situacao: Situacao;
   /** Sem ela, o item não tem menu. */
   aoEnviarParaTriagem?: () => Promise<void>;
 }) {
-  const comEquipe = c.status === 'com_humano';
   return (
     <li className="group relative">
       <Link
         href={href}
         aria-current={aberta ? 'page' : undefined}
-        className={cn(
-          'flex items-start gap-3 px-5 py-3.5 transition-colors hover:bg-surface/60',
-          aberta && 'bg-surface',
-          comEquipe && !aberta && 'bg-warning-surface/40',
-        )}
+        className={cn('block space-y-1 px-5 py-3.5 transition-colors hover:bg-surface/60', aberta && 'bg-surface')}
       >
-        <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-primary font-display text-sm text-primary-foreground">
-          {inicial(c.lead.nome)}
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="truncate text-sm font-semibold">{c.lead.nome ?? formatarTelefone(c.lead.telefone)}</span>
+          <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+            {formatarHora(c.ultimaAtividade)}
+          </span>
         </span>
-        <span className="min-w-0 flex-1 space-y-1">
-          <span className="flex items-baseline justify-between gap-2">
-            <span className="truncate text-sm font-medium">{c.lead.nome ?? formatarTelefone(c.lead.telefone)}</span>
-            <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
-              {formatarHora(c.ultimaAtividade)}
+        <span className="block truncate text-xs text-muted-foreground">
+          {c.ultimaMensagem?.direcao === 'saida' && 'Nós: '}
+          {c.ultimaMensagem?.texto ?? 'Sem mensagens'}
+        </span>
+        <span className="flex items-center gap-2 text-xs">
+          <span
+            aria-hidden="true"
+            className={cn('size-1.5 shrink-0 rounded-full', situacao.atencao ? 'bg-warning' : 'bg-border-strong')}
+          />
+          {/* O tempo de espera pode virar o minuto entre o servidor e o navegador. */}
+          <span suppressHydrationWarning>{situacao.texto}</span>
+          {c.avisosNaoVistos > 0 && (
+            <span
+              className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-medium text-primary-foreground tabular-nums"
+              aria-label={`${c.avisosNaoVistos} ${c.avisosNaoVistos === 1 ? 'aviso não visto' : 'avisos não vistos'}`}
+            >
+              {c.avisosNaoVistos}
             </span>
-          </span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {c.ultimaMensagem?.direcao === 'saida' && 'Nós: '}
-            {c.ultimaMensagem?.texto ?? 'Sem mensagens'}
-          </span>
-          <span className="flex items-center gap-1.5 pt-0.5">
-            <Badge variant={comEquipe ? 'warning' : 'secondary'}>{rotulo}</Badge>
-            {c.conversaReal && <MarcaReal />}
-            {c.avisosNaoVistos > 0 && (
-              <span
-                className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-medium text-primary-foreground tabular-nums"
-                aria-label={`${c.avisosNaoVistos} ${c.avisosNaoVistos === 1 ? 'aviso não visto' : 'avisos não vistos'}`}
-              >
-                {c.avisosNaoVistos}
-              </span>
-            )}
-          </span>
+          )}
         </span>
       </Link>
       {aoEnviarParaTriagem && (
@@ -488,20 +471,6 @@ function ItemDaLista({
         </DropdownMenu>
       )}
     </li>
-  );
-}
-
-/** A marca atual de conversa real (A45): o agente julga que o lead conversou de fato. */
-function MarcaReal({ className }: { className?: string }) {
-  return (
-    <Badge
-      variant="success"
-      aria-label="Conversa real"
-      title="O agente julga que o lead conversou de fato. Só a conversa real recebe nudge."
-      className={className}
-    >
-      Real
-    </Badge>
   );
 }
 
@@ -596,24 +565,21 @@ function Conversa({
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Conversa">
       <CabecalhoPainel
-        avatar={inicial(conversa.lead.nome)}
         titulo={
+          <button
+            type="button"
+            onClick={abrirLead}
+            title="Ver a qualificação do lead"
+            className="cursor-pointer rounded-sm underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            {conversa.lead.nome ?? 'Lead sem nome'}
+          </button>
+        }
+        estado={
           <>
-            <button
-              type="button"
-              onClick={abrirLead}
-              title="Ver a qualificação do lead"
-              className="cursor-pointer rounded-sm underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-            >
-              {conversa.lead.nome ?? 'Lead sem nome'}
-            </button>{' '}
-            <span className="font-mono text-xs font-normal text-muted-foreground">
-              {formatarTelefone(conversa.lead.telefone)}
-            </span>
-            {conversa.conversaReal && <MarcaReal className="ml-2 align-middle" />}
+            <span className="font-mono">{formatarTelefone(conversa.lead.telefone)}</span> · {estado}
           </>
         }
-        estado={estado}
         className="max-md:px-3"
       >
         <Button asChild variant="ghost" size="icon-sm" className="order-first md:hidden">
@@ -638,7 +604,7 @@ function Conversa({
         )}
       </CabecalhoPainel>
 
-      <div ref={rolagem} aria-live="polite" className="min-h-0 flex-1 overflow-y-auto bg-surface/60 p-4 md:px-6">
+      <div ref={rolagem} aria-live="polite" className="min-h-0 flex-1 overflow-y-auto p-4 md:px-6">
         <div className="flex min-h-full flex-col justify-end gap-2">
           {conversa.mensagens.map((m) => (
             <Mensagem

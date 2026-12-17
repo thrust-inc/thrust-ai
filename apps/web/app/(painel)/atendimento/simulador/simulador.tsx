@@ -110,7 +110,7 @@ export function Simulador() {
         <CabecalhoPainel
           avatar={(nome.trim()[0] ?? 'L').toUpperCase()}
           titulo={nome || 'Lead de teste'}
-          estado={conversa ? `conversa ${ROTULO_STATUS[conversa.status] ?? conversa.status}` : 'sem conversa'}
+          estado={conversa ? `Conversa ${ROTULO_STATUS[conversa.status] ?? conversa.status}` : 'Sem conversa'}
         >
           {conversa?.digitando && (
             <span className="label-mono flex items-center gap-1.5">

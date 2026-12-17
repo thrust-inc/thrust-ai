@@ -34,7 +34,7 @@ export function Bolha({
       >
         {children}
       </p>
-      {rodape && <span className="label-mono text-[10px] text-muted-foreground">{rodape}</span>}
+      {rodape && <span className="text-[11px] text-muted-foreground">{rodape}</span>}
     </div>
   );
 }
