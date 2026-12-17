@@ -734,7 +734,7 @@ Itens em ordem de prioridade. Cada um pode esperar pelo motivo indicado. No fim 
 | Item | Por que pode esperar |
 | --- | --- |
 | Tela no painel para corrigir o produto e a persona de um anúncio | A convenção de nomes resolve a maior parte na etapa 3E (A41). Até lá, o anúncio que ela não resolve é corrigido no banco. |
-| Ações da equipe no CHAT: editar dados do lead, qualificação manual, agendar pela equipe, marcar resultado da visita | No começo, a equipe resolve isso conversando com o lead pelo CHAT. |
+| Ações da equipe no CHAT: editar dados do lead, qualificação manual e agendar pela equipe. Marcar o resultado da visita já está feito, na aba Visitas | No começo, a equipe resolve isso conversando com o lead pelo CHAT. |
 | DASH: alertas (inclusive o de lead desqualificado com visita futura), métricas, relatório de visitas, qualificações manuais (B6) | Turns, Eventos e ResultadosVisita guardam os dados. Até lá, consulta por SQL. |
 | Remarketing: rotina diária, `motivoParada` (A11) e exportação | O motivo pode ser calculado a qualquer momento a partir do histórico. |
 | Restante das 14 suítes de eval e calibração dos parâmetros (C5) | As regras duras já são cobertas na etapa 5. |

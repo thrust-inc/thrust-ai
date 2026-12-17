@@ -36,12 +36,19 @@ Vêm das apresentações de features do site (agente de campanhas, atendimento, 
 | `FaixaMetricas` | Números lado a lado no topo de uma lista. |
 | `BarraLateral` | Marca, módulos da plataforma e, embaixo, quem está logado com o botão de sair. Em tela pequena vira uma faixa no topo. |
 | `Abas` | Abas de um módulo, abaixo do título, com o contador de avisos não vistos. Cada aba é uma rota. |
+| `Atualizar` | Refaz a página no servidor a cada 15 s, com a aba visível. Para tela montada no servidor, sem rota de API própria. |
 | `useAvisos` | Lê os avisos não vistos que as abas contam: handoffs em Conversas, visitas em Visitas e indicações em Leads. |
 | `Marca` | A palavra "thrust" como no site. |
 
 ## Estrutura de um módulo
 
-Barra lateral à esquerda, com um item por módulo. O topo da barra leva só a palavra "thrust", sem o ícone. Dentro do módulo: título e abas, nessa ordem. O conteúdo vai até 100rem de largura, e o CHAT ocupa a altura da janela que sobra abaixo das abas, sem a página rolar. O Atendimento (`/atendimento`) é o primeiro, com as abas Triagem, Conversas, Visitas, Leads e, quando ligado, Simulador. Ele abre em Conversas. Na lista do CHAT, cada conversa tem a situação em texto, com uma bolinha: laranja na que espera a equipe e cinza nas outras. Não há etiqueta na lista nem no topo da conversa, e a marca de conversa real (A45) fica no painel do lead. Triagem e Conversas usam a mesma tela: a primeira tem páginas e filtro por estado, que rodam no banco e ficam na URL (`?estado=` e `?pagina=`), e a segunda, filtros na tela.
+Barra lateral à esquerda, com um item por módulo. O topo da barra leva só a palavra "thrust", sem o ícone. Dentro do módulo: título e abas, nessa ordem. O conteúdo vai até 100rem de largura, e o CHAT ocupa a altura da janela que sobra abaixo das abas, sem a página rolar. O Atendimento (`/atendimento`) é o primeiro, com as abas Hoje, Triagem, Conversas, Visitas, Leads e, quando ligado, Simulador. Ele abre em Hoje. Na lista do CHAT, cada conversa tem a situação em texto, com uma bolinha: laranja na que espera a equipe e cinza nas outras. Não há etiqueta na lista nem no topo da conversa, e a marca de conversa real (A45) fica no painel do lead. Triagem e Conversas usam a mesma tela: a primeira tem páginas e filtro por estado, que rodam no banco e ficam na URL (`?estado=` e `?pagina=`), e a segunda, filtros na tela.
+
+**Hoje** é a fila do que espera a equipe, do mais urgente para o menos: lead sem resposta, janela de 24 h que fecha em até 3 h, visita sem resposta à confirmação, visita sem resultado (por até 14 dias), conversa parada com a equipe e lead sem produto a indicar que ninguém abriu. Nada da fila é gravado: cada item sai do estado do banco e some quando é resolvido.
+
+**Leads** tem uma linha por lead da aba Conversas, com a etapa e o próximo passo, calculados na leitura. Clicar no nome abre o mesmo painel do CHAT.
+
+**Visitas** mostra primeiro as que passaram e ninguém disse como foram, depois as próximas, por dia, e no fim as anteriores. O relato da equipe entra em `ResultadosVisita` com origem `equipe`, e o do lead vale mais. "O lead respondeu" diz só que ele escreveu depois da confirmação, e não que vai. Abrir a aba marca os avisos de visita nova como vistos.
 
 O módulo Usuários (`/usuarios`) tem as abas Pessoas, Papéis e Clientes. O item da barra lateral e cada aba só aparecem para quem tem a permissão (`lib/modulos.ts`), e a página confere a permissão de novo: esconder o item não protege nada. No painel, o tenant é chamado de cliente. A Thrust escolhe o cliente que a página mostra por `?cliente=`, e o DOMAIN confere se ela pode.
 
