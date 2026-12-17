@@ -155,7 +155,7 @@ export type PaginaDaTriagem = {
   conversas: ConversaNaLista[];
   pagina: number;
   paginas: number;
-  /** Conversas no estado pedido, ou na aba inteira. */
+  /** Conversas nos estados pedidos. */
   total: number;
   contagem: Record<EstadoTriagem, number>;
 };
@@ -181,12 +181,13 @@ export async function listarTriagem(
   ctx: CtxUsuario,
   relogio: Relogio,
   pagina = 1,
-  estado?: EstadoTriagem,
+  /** Só as conversas nestes estados. Sem eles, a Triagem inteira. */
+  estados: readonly EstadoTriagem[] = ESTADOS_TRIAGEM,
 ): Promise<PaginaDaTriagem> {
   const naAba = { ...(await filtroDeConversa(db, ctx)), ...NA_ABA.triagem };
   const contagem = await contarTriagem(db, ctx);
-  const total = estado ? contagem[estado] : Object.values(contagem).reduce((a, b) => a + b, 0);
-  const where = { ...naAba, ...(estado ? NO_ESTADO[estado] : {}) };
+  const total = estados.reduce((soma, e) => soma + contagem[e], 0);
+  const where = { AND: [naAba, { OR: estados.map((e) => NO_ESTADO[e]) }] };
   const paginas = Math.max(1, Math.ceil(total / CONVERSAS_POR_PAGINA));
   const atual = Number.isInteger(pagina) ? Math.min(Math.max(pagina, 1), paginas) : 1;
   const conversas = await lerConversas(db, ctx, relogio, {

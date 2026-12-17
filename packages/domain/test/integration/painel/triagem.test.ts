@@ -136,6 +136,9 @@ test('cada conversa da Triagem tem um estado, e o filtro e a contagem saem do ba
     assert.ok(r.conversas.every((c) => c.triagem === estado));
     assert.deepEqual(r.contagem, contagem, 'a contagem é de todos os estados, com qualquer filtro');
   }
+  const parados = await listarTriagem(db, ctx, relogio, 1, ['parou', 'sem_conversa']);
+  assert.equal(parados.total, 3);
+  assert.deepEqual([...new Set(parados.conversas.map((c) => c.triagem))].sort(), ['parou', 'sem_conversa']);
 });
 
 test('o nome na lista é o completo, depois o preferido e depois o do perfil (A46)', async () => {
