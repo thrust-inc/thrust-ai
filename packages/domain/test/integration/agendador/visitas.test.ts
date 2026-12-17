@@ -167,6 +167,14 @@ test('em com_humano, o envio sai como template mesmo com a janela aberta', async
   assert.equal((await templates()).length, 1);
 });
 
+test('com o agente pausado, o envio sai como template mesmo com a janela aberta (A51)', async () => {
+  irPara(-24 * HORA);
+  await leadEscreveuHa(1);
+  await executarAgendador(db, relogio, { agentePausado: true });
+  assert.deepEqual(await turns(), []);
+  assert.equal((await templates()).length, 1);
+});
+
 test('sem template aprovado, o envio fora da janela é marcado como feito, com registro em Eventos', async () => {
   await pool.query(`UPDATE "Templates" SET "statusAprovacao" = 'pendente'`);
   irPara(-24 * HORA);
