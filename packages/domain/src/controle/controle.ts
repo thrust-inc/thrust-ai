@@ -1,12 +1,13 @@
 // Controle: decide o caminho do turno por regras determinísticas, sem LLM. A ordem é retomar a
-// conversa, opt-out por palavra-chave, com_humano, limite por conversa e, então, o agente.
+// conversa, opt-out por palavra-chave, agente pausado, com_humano, limite por conversa e, então, o agente.
 // Quando pula o agente, o próprio Controle encerra o turno, e o indicador de digitação não sai (A3).
 import type { Db, Relogio, Transacao } from '../base/index.ts';
 import type { AlvoDigitando } from '../canal/index.ts';
 import { comoDono, encerrarTurno, type TurnoDono, type TurnoEmCurso } from '../turnos/index.ts';
 import { enfileirarEnvio } from '../saida/index.ts';
 import { TEXTOS_FIXOS } from './textos.ts';
-import { estaNoPortao } from '../portao/index.ts';
+import { aberturaDoPortao, estaNoPortao } from '../portao/index.ts';
+import { registrarEvento } from '../auditoria/index.ts';
 import { ehConfirmacaoOptOut, ehPalavraChaveOptOut } from './opt-out.ts';
 
 /** Mensagens do lead por hora antes do aviso e da pausa. Padrão a calibrar nas evals. */
@@ -23,11 +24,26 @@ export type DecisaoControle =
       /** O portão de triagem ainda vai decidir (A46): o indicador espera, porque pode não sair nada. */
       noPortao: boolean;
     }
-  | { acao: 'pular'; motivo: 'com_humano' | 'limite_conversa' | 'opt_out' };
+  | { acao: 'pular'; motivo: MotivoPular };
 
-export async function controlarTurno(db: Db, turno: TurnoEmCurso, relogio: Relogio): Promise<DecisaoControle> {
+type MotivoPular = 'agente_pausado' | 'com_humano' | 'limite_conversa' | 'opt_out';
+
+export type OpcoesControle = {
+  /**
+   * Chave geral (A51): nenhum turno chega ao portão nem ao agente. A conversa em que o lead escreve
+   * passa para a equipe, como no "assumir" do CHAT, e continua com ela quando a chave é desligada.
+   */
+  agentePausado?: boolean;
+};
+
+export async function controlarTurno(
+  db: Db,
+  turno: TurnoEmCurso,
+  relogio: Relogio,
+  opcoes: OpcoesControle = {},
+): Promise<DecisaoControle> {
   return comoDono(db, turno, relogio, async (tx, turn, agora) => {
-    const pular = async (motivo: 'com_humano' | 'limite_conversa' | 'opt_out') => {
+    const pular = async (motivo: MotivoPular) => {
       await encerrarTurno(tx, turn, { status: 'ok' }, agora);
       return { acao: 'pular', motivo } as const;
     };
@@ -71,6 +87,24 @@ export async function controlarTurno(db: Db, turno: TurnoEmCurso, relogio: Relog
       }
     }
 
+    if (opcoes.agentePausado) {
+      if (ultima && conversa.status !== 'com_humano') {
+        await passarParaEquipe(tx, conversa, agora);
+        await registrarEvento(
+          tx,
+          {
+            tipo: 'conversa_assumida',
+            entidade: 'Conversas',
+            entidadeId: conversa.id,
+            ator: 'sistema',
+            dados: { motivo: 'agente_pausado' },
+          },
+          relogio,
+        );
+      }
+      return pular('agente_pausado');
+    }
+
     // Em com_humano, a mensagem já gravada aparece no CHAT, e a equipe responde.
     if (conversa.status === 'com_humano') return pular('com_humano');
 
@@ -102,6 +136,28 @@ export async function controlarTurno(db: Db, turno: TurnoEmCurso, relogio: Relog
         ? { phoneNumberId: conversa.waAccount.phoneNumberId, waMessageId: ultima.waMessageId }
         : null,
     };
+  });
+}
+
+/**
+ * Com o agente pausado, a conversa vai para a equipe com os mesmos campos do "assumir" do CHAT: entra
+ * na aba Conversas, sai da Triagem (A49) e não volta às perguntas do portão (A46).
+ */
+async function passarParaEquipe(
+  tx: Transacao,
+  c: { id: string; status: string; dataPrimeiraPassagem: Date | null; etapaPortao: string },
+  agora: Date,
+): Promise<void> {
+  const noMeioDoPortao = c.etapaPortao === 'pergunta' || c.etapaPortao === 'nome';
+  await tx.conversas.update({
+    where: { id: c.id },
+    data: {
+      status: 'com_humano',
+      dataPrimeiraPassagem: c.dataPrimeiraPassagem ?? agora,
+      dataEnvioTriagem: null,
+      ...(noMeioDoPortao ? aberturaDoPortao('equipe', agora) : { etapaPortao: 'aberto' as const }),
+      updatedAt: agora,
+    },
   });
 }
 

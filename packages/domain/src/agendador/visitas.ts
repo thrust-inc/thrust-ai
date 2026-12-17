@@ -1,7 +1,7 @@
 // Agendador, envios de visita (spec, "Visitas" e "Pipeline de entrada"). Os horários não ficam
 // guardados como jobs: a cada passada, o envio vence quando o horário calculado passou e a marca
 // em Visitas está vazia. Com a janela aberta e a conversa ativa, vira um Turn e o agente escreve.
-// Com a janela fechada ou em com_humano, sai um template. A marca e o job nascem na mesma transação.
+// Com a janela fechada, em com_humano ou com o agente pausado (A51), sai um template. A marca e o job nascem na mesma transação.
 import { CTX_SISTEMA, type Db, type Relogio, type Transacao } from '../base/index.ts';
 import { registrarEvento } from '../auditoria/index.ts';
 import { enfileirarTurno } from '../entrada/index.ts';
@@ -99,7 +99,11 @@ export function dataEHoraPorExtenso(d: Date, fuso: string): { data: string; hora
   };
 }
 
-export async function agendarEnviosDeVisita(db: Db, relogio: Relogio): Promise<void> {
+export async function agendarEnviosDeVisita(
+  db: Db,
+  relogio: Relogio,
+  opcoes: { agentePausado?: boolean } = {},
+): Promise<void> {
   const agora = relogio.agora();
   const cliente = db.cliente(CTX_SISTEMA);
   // Visitas com algum envio ainda sem marca, da confirmação (24 h antes) até o fim da segunda verificação.
@@ -115,7 +119,7 @@ export async function agendarEnviosDeVisita(db: Db, relogio: Relogio): Promise<v
   for (const c of candidatas) {
     await cliente.$transaction(async (tx) => {
       await travarConversa(tx, c.conversaId);
-      await agendarEnviosDaVisita(tx, c.id, relogio);
+      await agendarEnviosDaVisita(tx, c.id, relogio, opcoes.agentePausado ?? false);
     });
   }
 
@@ -146,7 +150,12 @@ export async function agendarEnviosDeVisita(db: Db, relogio: Relogio): Promise<v
 }
 
 /** Com a conversa travada. No máximo um envio sai por passada; os que perderam a hora só são marcados. */
-async function agendarEnviosDaVisita(tx: Transacao, visitaId: string, relogio: Relogio): Promise<void> {
+async function agendarEnviosDaVisita(
+  tx: Transacao,
+  visitaId: string,
+  relogio: Relogio,
+  agentePausado: boolean,
+): Promise<void> {
   const agora = relogio.agora();
   const visita = await tx.visitas.findUniqueOrThrow({
     where: { id: visitaId },
@@ -176,7 +185,7 @@ async function agendarEnviosDaVisita(tx: Transacao, visitaId: string, relogio: R
     // Nada iniciado pela Thrust sai com opt-out. A marca fica vazia: se o lead agendar de novo, volta a valer.
     if (conversa.dataOptOut || conversa.dataPedidoOptOut) return;
 
-    if (conversa.status === 'ativa' && validarEnvio(conversa, 'thrust', agora).ok) {
+    if (!agentePausado && conversa.status === 'ativa' && validarEnvio(conversa, 'thrust', agora).ok) {
       // O Agendador não cria Turn com outro pendente ou rodando na conversa: tenta no minuto seguinte (A2).
       const emCurso = await tx.turns.findFirst({
         where: { conversaId: conversa.id, status: { in: ['pendente', 'rodando'] } },
