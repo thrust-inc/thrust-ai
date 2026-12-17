@@ -4,6 +4,7 @@ const TOM = {
   neutro: 'bg-primary',
   atencao: 'bg-warning',
   sucesso: 'bg-success',
+  apagado: 'bg-border-strong',
 } as const;
 
 /** Ponto indicador. Pulsando, diz que algo está acontecendo agora ou espera por alguém. */
