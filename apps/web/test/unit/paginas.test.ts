@@ -1,12 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  comTriagem,
-  naTriagem,
-  lerEstado,
-  lerPagina,
-  lerTriagem,
-} from '../../app/(painel)/atendimento/conversas/paginas.ts';
+import { naTriagem, lerEstado, lerPagina } from '../../app/(painel)/atendimento/conversas/paginas.ts';
 
 test('a página da URL é um número inteiro a partir de 1; o resto vira a primeira', () => {
   assert.equal(lerPagina('3'), 3);
