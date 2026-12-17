@@ -154,25 +154,41 @@ test('a barra lateral mostra a marca só com a palavra, sem o ícone', async () 
   assert.equal(await marca.locator('img').count(), 0);
 });
 
-test('a conversa que o agente julga real tem a marca na lista e no cabeçalho, e a que não é real não tem', async () => {
+test('a lista diz a situação em texto, sem etiqueta, e a marca de conversa real fica no painel do lead', async () => {
   // O Lead 02 foi real um dia, mas o agente tirou a marca: continua em Conversas, sem ela.
   await db.pool.query(
     `UPDATE "Conversas" c SET "conversaReal" = false FROM "Leads" l WHERE l.id = c."leadId" AND l.telefone = $1`,
     [lead(2).telefone],
   );
-  await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
-  const item = (i: number) =>
-    lista()
-      .locator('li')
-      .filter({ has: pagina.getByText(lead(i).nome, { exact: true }) });
-  await item(1).getByLabel('Conversa real').waitFor();
-  assert.equal(await item(2).getByLabel('Conversa real').count(), 0);
+  // O Lead 04 está com a equipe, e a última mensagem é dele.
+  const passar = (status: string) =>
+    db.pool.query(
+      `UPDATE "Conversas" c SET status = $2::"StatusConversa" FROM "Leads" l WHERE l.id = c."leadId" AND l.telefone = $1`,
+      [lead(4).telefone, status],
+    );
+  await passar('com_humano');
+  try {
+    await pagina.goto(`${BASE}/atendimento/conversas?lead=1`, { waitUntil: 'networkidle' });
+    const item = (i: number) =>
+      lista()
+        .locator('li')
+        .filter({ has: pagina.getByText(lead(i).nome, { exact: true }) });
+    await item(4)
+      .getByText(/^Espera resposta há \d+ min$/)
+      .waitFor();
+    await item(1).getByText('Com o agente', { exact: true }).waitFor();
+    assert.equal(await lista().getByText('Real', { exact: true }).count(), 0);
 
-  await item(1).getByRole('link').click();
-  await pagina.getByRole('region', { name: 'Conversa' }).getByLabel('Conversa real').waitFor();
-  await item(2).getByRole('link').click();
-  await pagina.getByRole('region', { name: 'Conversa' }).getByText('mensagem do lead 2').waitFor();
-  assert.equal(await pagina.getByRole('region', { name: 'Conversa' }).getByLabel('Conversa real').count(), 0);
+    const painel = pagina.getByRole('complementary', { name: 'Qualificação do lead' });
+    await item(1).getByRole('link').click();
+    await painel.getByText('Conversa real').waitFor();
+    assert.match(await painel.innerText(), /Conversa real\s+Sim/);
+    await item(2).getByRole('link').click();
+    await pagina.getByRole('region', { name: 'Conversa' }).getByText('mensagem do lead 2').waitFor();
+    assert.match(await painel.innerText(), /Conversa real\s+Não/);
+  } finally {
+    await passar('ativa');
+  }
 });
 
 test('a equipe manda uma conversa de volta para a Triagem pelo menu do item (A49)', async () => {
