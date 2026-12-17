@@ -207,29 +207,33 @@ test('o lead marcado para indicação aparece na aba Leads, e abrir a conversa m
   assert.equal(paulo.status, 'ativa');
 });
 
-test('a conversa que não virou real fica na Triagem, e assumir a leva para Conversas (A48)', async () => {
+test('a conversa que não virou real fica no grupo Triagem, e assumir a leva para Com a equipe (A48)', async () => {
   const paulo = await conversaDoLead(db.pool, TELEFONE_OUTRO);
   await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
   const abas = pagina.getByRole('navigation', { name: 'Atendimento' });
-  assert.match((await abas.getByRole('link').allInnerTexts()).join(' '), /^Hoje Triagem Conversas/);
-  await abas.getByRole('link', { name: 'Triagem' }).click();
-  await pagina.waitForURL(`${BASE}/atendimento/triagem`);
-  const itens = pagina.getByRole('complementary', { name: 'Lista de conversas' }).locator('li');
-  await itens.first().getByText('Paulo').waitFor();
-  assert.equal(await itens.count(), 1);
+  assert.deepEqual(
+    (await abas.getByRole('link').allInnerTexts()).map((t) => t.split('\n')[0]),
+    ['Hoje', 'Conversas', 'Visitas', 'Leads'],
+  );
+  const lista = pagina.getByRole('complementary', { name: 'Lista de conversas' });
+  const grupo = (nome: RegExp) => lista.getByRole('button', { name: nome });
+  const item = lista.locator('li').filter({ hasText: 'Paulo' });
+  // Fechada, a Triagem mostra só quantas são.
+  await grupo(/^Triagem 1/).waitFor();
+  assert.equal(await item.count(), 0);
+  await grupo(/^Triagem/).click();
+  await item.getByRole('link').click();
+  await pagina.waitForURL(`${BASE}/atendimento/conversas/${paulo.id}?triagem=1`);
 
-  await itens.first().getByRole('link').click();
-  await pagina.waitForURL(`${BASE}/atendimento/triagem/${paulo.id}`);
   const conversa = pagina.getByRole('region', { name: 'Conversa' });
   await conversa.getByText('qual o valor do condomínio?').waitFor();
+  await grupo(/^Com a equipe 0/).waitFor();
   await conversa.getByRole('button', { name: 'Assumir' }).click();
-  await pagina.waitForURL(`${BASE}/atendimento/conversas/${paulo.id}`);
   await conversa.getByLabel('Resposta ao lead').waitFor();
-  assert.equal(await itens.count(), 2);
-
-  await abas.getByRole('link', { name: 'Triagem' }).click();
-  await pagina.waitForURL(`${BASE}/atendimento/triagem`);
-  await pagina.getByText('Nenhuma conversa na triagem.').waitFor();
+  await grupo(/^Com a equipe 1/).waitFor();
+  await grupo(/^Triagem 0/).waitFor();
+  await lista.getByText('Nenhuma conversa na triagem.').waitFor();
+  assert.equal(await item.count(), 1);
 });
 
 test('a Triagem filtra pelo estado do portão, e a equipe libera a conversa para o agente (A46)', async () => {
@@ -239,16 +243,18 @@ test('a Triagem filtra pelo estado do portão, e a equipe libera a conversa para
   await db.pool.query(`UPDATE "Turns" SET status = 'ok' WHERE "conversaId" = $1`, [id]);
   await db.pool.query(`UPDATE "Conversas" SET "etapaPortao" = 'nome', "tentativasPortao" = 2 WHERE id = $1`, [id]);
 
+  // O endereço da antiga aba leva ao grupo aberto.
   await pagina.goto(`${BASE}/atendimento/triagem`, { waitUntil: 'networkidle' });
+  await pagina.waitForURL(`${BASE}/atendimento/conversas?triagem=1`);
   const lista = pagina.getByRole('complementary', { name: 'Lista de conversas' });
-  await lista.getByRole('link', { name: /^Aguardando nome/ }).click();
+  const estados = lista.getByRole('group', { name: 'Filtrar a triagem' });
+  await estados.getByRole('button', { name: /^Aguardando nome/ }).click();
   await pagina.waitForURL(/estado=aguardando_nome/);
-  await lista.getByText('Nenhuma conversa neste filtro.').waitFor();
-  await lista.getByRole('link', { name: /^Parou/ }).click();
+  await lista.getByText('Nenhuma conversa neste estado.').waitFor();
+  await estados.getByRole('button', { name: /^Parou/ }).click();
   await pagina.waitForURL(/estado=parou/);
-  await lista.locator('li').getByText('Rita').waitFor();
-  await lista.locator('li').getByRole('link').click();
-  await pagina.waitForURL(`${BASE}/atendimento/triagem/${id}?estado=parou`);
+  await lista.locator('li').filter({ hasText: 'Rita' }).getByRole('link').click();
+  await pagina.waitForURL(`${BASE}/atendimento/conversas/${id}?triagem=1&estado=parou`);
 
   const conversa = pagina.getByRole('region', { name: 'Conversa' });
   await conversa.getByText(/responde às perguntas da triagem/).waitFor();

@@ -92,6 +92,8 @@ after(async () => {
   await db?.fechar();
 });
 
+/** O grupo Triagem, no pé da lista. Começa fechado. */
+const grupoTriagem = () => lista().getByRole('button', { name: /^Triagem/ });
 const lista = () => pagina.getByRole('complementary', { name: 'Lista de conversas' });
 
 test('abrir uma conversa no fim da lista não leva a lista de volta ao topo', async () => {
@@ -100,7 +102,7 @@ test('abrir uma conversa no fim da lista não leva a lista de volta ao topo', as
   await itens.last().getByText(lead(TOTAL).nome, { exact: true }).waitFor();
   assert.equal(await itens.count(), TOTAL);
 
-  const rolagem = lista().locator('ul');
+  const rolagem = lista().getByRole('region', { name: 'Lista por grupo' });
   await rolagem.evaluate((ul) => (ul.scrollTop = ul.scrollHeight));
   const antes = await rolagem.evaluate((ul) => ul.scrollTop);
   assert.ok(antes > 0, 'a lista deveria rolar');
@@ -215,11 +217,13 @@ test('a equipe manda uma conversa de volta para a Triagem pelo menu do item (A49
   assert.equal(rows[0].conversaReal, false);
   assert.ok(rows[0].dataEnvioTriagem);
 
-  await pagina.getByRole('navigation', { name: 'Atendimento' }).getByRole('link', { name: 'Triagem' }).click();
-  await pagina.waitForURL(`${BASE}/atendimento/triagem`);
-  await lista().locator('li').getByText(lead(1).nome, { exact: true }).waitFor();
-  // Na Triagem, o item não tem o menu.
-  assert.equal(await lista().getByRole('button', { name: 'Ações da conversa' }).count(), 0);
+  // Vai para o grupo Triagem, na mesma lista, e lá o item não tem o menu.
+  assert.equal(await grupoTriagem().getAttribute('aria-expanded'), 'false');
+  await grupoTriagem().click();
+  await item.waitFor();
+  assert.equal(await item.getByRole('button', { name: 'Ações da conversa' }).count(), 0);
+  await grupoTriagem().click();
+  await item.waitFor({ state: 'detached' });
 });
 
 test('clicar no nome do lead abre a qualificação dele à direita, e o X fecha', async () => {
