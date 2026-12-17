@@ -34,8 +34,9 @@ import { formatarDataHora, formatarHora, formatarTelefone } from '@/lib/formato'
 import { avisoDaModeracao } from '@/lib/moderacao';
 import { cn } from '@/lib/utils';
 import { agrupar } from './grupos.ts';
-import { comTriagem, ESTADOS, lerTriagem, naTriagem, type TriagemNaUrl } from './paginas.ts';
+import { ESTADOS, naTriagem } from './paginas.ts';
 import { PainelDoLead } from './painel-do-lead.tsx';
+import { alternarGrupo, usePreferencias } from './preferencias.ts';
 import { ROTULO_STATUS, situacaoDaConversa, type Situacao } from './situacao.ts';
 import type {
   ListaDoChatNaTela,
@@ -144,10 +145,11 @@ export function ListaDoChat({
     (c) => c as ListaDoChatNaTela,
   );
   // Só é lida com o grupo aberto.
-  const busca = useSearchParams();
-  const naUrl = lerTriagem(busca);
+  const [{ fechados, estado }, mudarPreferencias] = usePreferencias();
+  const triagemAberta = !fechados.includes('triagem');
+  const [pagina, setPagina] = useState(1);
   const [triagem, lerTriagemDeNovo, triagemAtual] = usePolling(
-    naUrl.aberta ? naTriagem('/api/triagem', naUrl) : null,
+    triagemAberta ? naTriagem('/api/triagem', { estado, pagina }) : null,
     INTERVALO_LISTA_MS,
     TRIAGEM_VAZIA,
     (c) => c as TriagemNaTela,
@@ -161,29 +163,30 @@ export function ListaDoChat({
     return () => window.removeEventListener(EVENTO_LISTA, ler);
   }, [lerTudo]);
 
-  // A Triagem mora na URL. Trocar pelo histórico não refaz a página no servidor.
-  const caminho = usePathname();
-  const mudarTriagem = (t: TriagemNaUrl) =>
-    window.history.replaceState(null, '', `${caminho}${comTriagem(new URLSearchParams(busca), t)}`);
-  const [fechados, setFechados] = useState<ReadonlySet<string>>(new Set(['encerrada']));
-  const alternar = (grupo: string) => {
-    const novo = new Set(fechados);
-    if (!novo.delete(grupo)) novo.add(grupo);
-    setFechados(novo);
-  };
-
   // O título da Triagem fica preso no pé, e o que ele abre, abaixo do que se vê: com a lista dela na
-  // tela, rola uma vez até o grupo. Só a área da lista: scrollIntoView rolaria a página inteira.
+  // tela, rola uma vez até o grupo. Só para quem acabou de abrir: se ele já estava aberto quando a tela
+  // veio, a lista começa do topo. Só a área da lista: scrollIntoView rolaria a página inteira.
   const rolagem = useRef<HTMLDivElement>(null);
   const inicioDaTriagem = useRef<HTMLDivElement>(null);
-  const rolou = useRef(false);
+  const rolarAteTriagem = useRef(false);
   useEffect(() => {
-    if (!naUrl.aberta) rolou.current = false;
-    if (!naUrl.aberta || !triagemAtual || rolou.current) return;
-    rolou.current = true;
+    if (!triagemAberta || !triagemAtual || !rolarAteTriagem.current) return;
+    rolarAteTriagem.current = false;
     const [area, inicio] = [rolagem.current, inicioDaTriagem.current];
     if (area && inicio) area.scrollTop += inicio.getBoundingClientRect().top - area.getBoundingClientRect().top;
-  }, [naUrl.aberta, triagemAtual]);
+  }, [triagemAberta, triagemAtual]);
+
+  // O endereço da antiga aba Triagem chega com ?triagem=1: abre o grupo e limpa o endereço.
+  const caminho = usePathname();
+  const busca = useSearchParams();
+  useEffect(() => {
+    if (busca.get('triagem') !== '1') return;
+    rolarAteTriagem.current = true;
+    mudarPreferencias((p) => ({ ...p, fechados: p.fechados.filter((g) => g !== 'triagem') }));
+    const resto = new URLSearchParams(busca);
+    resto.delete('triagem');
+    window.history.replaceState(null, '', resto.size > 0 ? `${caminho}?${resto}` : caminho);
+  }, [busca, caminho, mudarPreferencias]);
 
   // Quem pode assumir manda a conversa para a Triagem (A49). As que já estão lá não têm o menu.
   const podeEnviarParaTriagem = permissoes.includes('conversas.assumir');
@@ -216,7 +219,7 @@ export function ListaDoChat({
             grupo dele rola, e o da Triagem, no pé. */}
         <div ref={rolagem} role="region" aria-label="Lista por grupo" className="min-h-0 flex-1 overflow-y-auto">
           {agrupar(dados.conversas).map((g) => {
-            const aberto = !fechados.has(g.id);
+            const aberto = !fechados.includes(g.id);
             const situacoes = g.conversas.map((c) => situacaoDaConversa(c, agora));
             const esperando = situacoes.filter((s) => s.atencao).length;
             return (
@@ -226,7 +229,7 @@ export function ListaDoChat({
                   total={g.conversas.length}
                   nota={esperando > 0 ? `${esperando} esperando` : undefined}
                   aberto={aberto}
-                  alternar={() => alternar(g.id)}
+                  alternar={() => mudarPreferencias((p) => alternarGrupo(p, g.id))}
                 />
                 {aberto && g.conversas.length === 0 && <Vazio>{g.vazio}</Vazio>}
                 {aberto && g.conversas.length > 0 && (
@@ -251,11 +254,14 @@ export function ListaDoChat({
           <TituloDoGrupo
             rotulo="Triagem"
             total={totalDaTriagem}
-            aberto={naUrl.aberta}
-            alternar={() => mudarTriagem({ aberta: !naUrl.aberta })}
+            aberto={triagemAberta}
+            alternar={() => {
+              rolarAteTriagem.current = !triagemAberta;
+              mudarPreferencias((p) => alternarGrupo(p, 'triagem'));
+            }}
             noPe
           />
-          {naUrl.aberta && (
+          {triagemAberta && (
             <>
               <div
                 role="group"
@@ -266,12 +272,15 @@ export function ListaDoChat({
                   <button
                     key={e.rotulo}
                     type="button"
-                    aria-pressed={e.id === naUrl.estado}
-                    onClick={() => mudarTriagem({ aberta: true, estado: e.id })}
-                    className={pilula(e.id === naUrl.estado)}
+                    aria-pressed={e.id === estado}
+                    onClick={() => {
+                      setPagina(1);
+                      mudarPreferencias((p) => ({ ...p, estado: e.id }));
+                    }}
+                    className={pilula(e.id === estado)}
                   >
                     {e.rotulo}
-                    <Contagem ativo={e.id === naUrl.estado} valor={contarNaTriagem(dados.triagem, e.id)} />
+                    <Contagem ativo={e.id === estado} valor={contarNaTriagem(dados.triagem, e.id)} />
                   </button>
                 ))}
               </div>
@@ -279,7 +288,7 @@ export function ListaDoChat({
                 <Vazio>
                   {!triagemAtual
                     ? 'Carregando…'
-                    : naUrl.estado
+                    : estado
                       ? 'Nenhuma conversa neste estado.'
                       : 'Nenhuma conversa na triagem.'}
                 </Vazio>
@@ -302,10 +311,7 @@ export function ListaDoChat({
                   aria-label="Páginas da triagem"
                   className="flex items-center justify-between border-t border-border px-3 py-2"
                 >
-                  <Seta
-                    rotulo="Página anterior"
-                    ir={triagem.pagina > 1 ? () => mudarTriagem({ ...naUrl, pagina: triagem.pagina - 1 }) : null}
-                  >
+                  <Seta rotulo="Página anterior" ir={triagem.pagina > 1 ? () => setPagina(triagem.pagina - 1) : null}>
                     <ChevronLeft strokeWidth={1.5} />
                   </Seta>
                   <span className="label-mono tabular-nums">
@@ -313,11 +319,7 @@ export function ListaDoChat({
                   </span>
                   <Seta
                     rotulo="Próxima página"
-                    ir={
-                      triagem.pagina < triagem.paginas
-                        ? () => mudarTriagem({ ...naUrl, pagina: triagem.pagina + 1 })
-                        : null
-                    }
+                    ir={triagem.pagina < triagem.paginas ? () => setPagina(triagem.pagina + 1) : null}
                   >
                     <ChevronRight strokeWidth={1.5} />
                   </Seta>
