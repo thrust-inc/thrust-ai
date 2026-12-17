@@ -71,6 +71,8 @@ Continua um evento por atribuição: o `eventId` é `{atribuicao}:LeadSubmitted`
 
 ## A48. Aba Conversas e aba Triagem
 
+> A aba Triagem virou um grupo da aba Conversas, no pé da lista e fechado por padrão. A divisão entre as duas, descrita abaixo, é a mesma. Mudou só o lugar, e o grupo mostra quantas conversas tem.
+
 **Conversas** mostra a conversa que atende a pelo menos uma destas condições:
 
 - tem `dataConversaReal`;
