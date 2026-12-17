@@ -123,6 +123,37 @@ test('abrir uma conversa no fim da lista não leva a lista de volta ao topo', as
   assert.equal(await rolagem.evaluate((ul) => ul.scrollTop), antes);
 });
 
+test('o CHAT vai até o pé da janela, sem os cards de indicadores e sem a página rolar', async () => {
+  await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
+  await lista().waitFor();
+  assert.equal(await pagina.getByLabel('Indicadores de hoje').count(), 0);
+  try {
+    for (const tamanho of [
+      { width: 1280, height: 800 },
+      { width: 1920, height: 1200 },
+    ]) {
+      await pagina.setViewportSize(tamanho);
+      const rotulo = `${tamanho.width}x${tamanho.height}`;
+      const caixa = await lista().boundingBox();
+      assert.ok(caixa);
+      const sobra = tamanho.height - (caixa.y + caixa.height);
+      assert.ok(sobra >= 16 && sobra <= 48, `em ${rotulo}, sobram ${sobra} px abaixo do CHAT`);
+      const rola = await pagina.evaluate(
+        () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+      );
+      assert.equal(rola, 0, `em ${rotulo}, a página não deveria rolar`);
+    }
+  } finally {
+    await pagina.setViewportSize({ width: 1280, height: 800 });
+  }
+});
+
+test('a barra lateral mostra a marca só com a palavra, sem o ícone', async () => {
+  const marca = pagina.getByRole('link', { name: 'Thrust — início' }).filter({ visible: true });
+  assert.equal(await marca.innerText(), 'thrust');
+  assert.equal(await marca.locator('img').count(), 0);
+});
+
 test('a conversa que o agente julga real tem a marca na lista e no cabeçalho, e a que não é real não tem', async () => {
   // O Lead 02 foi real um dia, mas o agente tirou a marca: continua em Conversas, sem ela.
   await db.pool.query(
