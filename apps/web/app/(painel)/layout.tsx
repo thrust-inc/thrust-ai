@@ -13,7 +13,7 @@ export default async function LayoutPainel({ children }: { children: ReactNode }
     <div className="flex min-h-dvh flex-col md:flex-row">
       <BarraLateral nome={sessao.nome} email={sessao.email} permissoes={[...sessao.ctx.permissoes]} />
       <div className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-[76rem] px-4 py-6 md:px-10 md:py-9">{children}</div>
+        <div className="mx-auto w-full max-w-[100rem] px-4 py-6 md:px-10 md:py-7">{children}</div>
       </div>
       <Toaster />
     </div>

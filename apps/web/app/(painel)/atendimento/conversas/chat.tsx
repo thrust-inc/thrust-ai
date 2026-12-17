@@ -197,7 +197,9 @@ export function ListaDoChat({
   }
 
   return (
-    <div className="grid h-[min(42rem,calc(100dvh-7rem))] min-h-[30rem] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-border bg-card shadow-soft md:grid-cols-[20rem_minmax(0,1fr)]">
+    // Em tela média ou maior, o CHAT ocupa a altura que sobra: 10.5rem são o cabeçalho do módulo, as
+    // abas e as margens da página. Em tela pequena, a página rola e o CHAT enche a tela.
+    <div className="grid h-[calc(100dvh-7rem)] min-h-[30rem] md:h-[calc(100dvh-10.5rem)] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-border bg-card shadow-soft md:grid-cols-[20rem_minmax(0,1fr)]">
       <aside
         aria-label="Lista de conversas"
         aria-busy={!atual}
