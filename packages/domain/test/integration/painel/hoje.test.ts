@@ -5,6 +5,7 @@ import { criarBase } from '../fixtures.ts';
 import { ctxAdmin, inserirAviso, inserirLeadComConversa, inserirQualificacao, inserirVisita } from './apoio.ts';
 import {
   criarDb,
+  contarComAgente,
   relogioFixo,
   listarLeads,
   listarPendencias,
@@ -133,6 +134,14 @@ test('a conversa que chegou à equipe e ninguém abriu pede resposta, mesmo com 
   const l = await lead('Marina', { status: 'com_humano', ultimaDoLead: -1, ultimaNossa: -0.9 });
   await inserirAviso(pool, { tenantId: ctx.tenantId, conversaId: l.conversaId, tipo: 'handoff' });
   assert.deepEqual(await resumo(), [['responder', 'Marina']]);
+});
+
+test('o resumo conta só o que o agente tocou nas últimas 24 h, por aba', async () => {
+  await lead('Ativa', { ultimaDoLead: -1 });
+  await lead('Antiga', { ultimaDoLead: -30 });
+  await lead('Da equipe', { status: 'com_humano', ultimaDoLead: -1 });
+  await lead('Na triagem', { ultimaDoLead: -1, real: false });
+  assert.deepEqual(await contarComAgente(db, ctx, relogio), { conversas: 1, triagem: 1 });
 });
 
 test('quem pediu para não receber mensagens não entra na fila de conversa', async () => {

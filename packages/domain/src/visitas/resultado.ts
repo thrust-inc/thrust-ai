@@ -1,4 +1,4 @@
-// registrarResultadoVisita: o relato do lead sobre a visita, a fonte principal (spec, "Visitas e
+// registrarResultadoVisita: o relato do lead, a fonte principal, ou o da equipe, pelo painel (spec, "Visitas e
 // resultado da visita"). O status de Visitas é derivado dos relatos: vale o do lead, depois o da
 // equipe; nao_informado do lead, sem relato da equipe, deixa a visita sem_resultado.
 import type { Relogio, Transacao } from '../base/index.ts';
@@ -12,6 +12,8 @@ export type ArgsResultadoVisita = {
   resultado: Resultado;
   impressao?: Impressao;
   motivo?: string;
+  /** Quem da equipe relatou. Sem ele, o relato é o do lead, pelo agente. */
+  relatadoPor?: string;
 };
 
 const erro = (codigo: ErroTool['codigo'], orientacao: string): ErroTool => ({ ok: false, codigo, orientacao });
@@ -46,7 +48,8 @@ export async function registrarResultadoVisita(
   await tx.resultadosVisita.create({
     data: {
       visitaId: visita.id,
-      origem: 'lead',
+      origem: p.relatadoPor ? 'equipe' : 'lead',
+      relatadoPor: p.relatadoPor ?? null,
       resultado: p.resultado,
       impressao: p.impressao ?? null,
       motivo: p.motivo?.trim() || null,
@@ -68,7 +71,8 @@ export async function registrarResultadoVisita(
       tipo: 'resultado_visita',
       entidade: 'Visitas',
       entidadeId: visita.id,
-      ator: 'agente',
+      ator: p.relatadoPor ? 'usuario' : 'agente',
+      userId: p.relatadoPor,
       dados: { resultado: p.resultado, status },
     },
     relogio,
