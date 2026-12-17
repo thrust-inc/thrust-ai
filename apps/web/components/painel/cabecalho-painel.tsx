@@ -27,7 +27,7 @@ export function CabecalhoPainel({
       )}
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{titulo}</p>
-        {estado && <p className="truncate text-xs text-muted-foreground">{estado}</p>}
+        {estado && <p className="text-xs text-muted-foreground">{estado}</p>}
       </div>
       {children}
     </div>
