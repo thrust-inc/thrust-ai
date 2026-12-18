@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { lerArquivoProduto } from '@thrust/domain';
 import { INSTRUCOES, DEFINICOES_TOOLS, PROMPT_VERSION, lerNucleo, versaoDoNucleo } from '../../src/index.ts';
 
@@ -39,7 +39,7 @@ test('sem o arquivo do núcleo, ou com ele vazio, a leitura falha e o worker nã
 
 test('a versão do prompt é o hash que o git dá ao arquivo do núcleo, sem nome manual', () => {
   const arquivo = new URL('../../prompts/nucleo.md', import.meta.url);
-  const blob = execFileSync('git', ['hash-object', arquivo.pathname], { encoding: 'utf8' }).trim();
+  const blob = execFileSync('git', ['hash-object', fileURLToPath(arquivo)], { encoding: 'utf8' }).trim();
   assert.equal(PROMPT_VERSION, `nucleo@${blob.slice(0, 7)}`);
 });
 
