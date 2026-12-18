@@ -1,6 +1,6 @@
 # Modelo de atendimento MCMV: como ligar o blueprint no agente
 
-Os produtos do Minha Casa, Minha Vida (MCMV) passam a ser atendidos pelo blueprint de conversão. É uma regra de negócio já decidida pelo diretor comercial: o agente segue o blueprint à risca, com o tom, a forma, a ordem e as frases dele. O texto completo está em [blueprint-mcmv.md](blueprint-mcmv.md), cópia da versão 7 do [artefato](https://claude.ai/artifact/Vyzc6YoRJYiQwPDVa1zybB).
+Os produtos do Minha Casa, Minha Vida (MCMV) passam a ser atendidos pelo blueprint de conversão. É uma regra de negócio já decidida pelo diretor comercial: o agente segue o blueprint à risca, com o tom, a forma, a ordem e as frases dele. O texto completo está em [blueprint-mcmv.md](blueprint-mcmv.md), cópia da versão 8 do [artefato](https://claude.ai/artifact/Vyzc6YoRJYiQwPDVa1zybB).
 
 Este documento diz como encaixar isso no agente sem mexer no que vale para os outros produtos.
 
@@ -54,7 +54,7 @@ O prompt sozinho não cobre tudo. Estes itens pedem mudança no DOMAIN, no canal
 2. **Agendamento pelo consultor.** No modelo `mcmv`, o agente não chama `agendarVisita`. Registra dia e período e chama `transferirParaHumano` com um motivo novo, `confirmar_horario`. O consultor confirma pelo painel e a visita entra na agenda, com os lembretes de sempre.
 3. **Novos motivos de passagem.** Além de `pediu_humano` e `reclamacao`: `confirmar_horario` e `regra_programa`, este para imóvel ou subsídio anterior, renda acima do teto, nome negativado, crédito recusado e investidor. A mensagem leva sempre a frase do consultor.
 4. **Pedido de pessoa sem qualificação.** Se houver trava no DOMAIN, ela não vale no modelo `mcmv`.
-5. **Formulários.** Cadastro por produto no catálogo, por exemplo `formularios: [{ nome: "Feirão Joy Lapa", traz: [...], naoTraz: ["nome", "imovelProprio", "subsidioAnterior"] }]`. O agente identifica o formulário pela mensagem pronta, registra o que ela traz com `registrarQualificacao` e pergunta só o que falta. A mensagem do Feirão Joy Lapa está no blueprint como exemplo.
+5. **Formulários.** Cadastro por produto no catálogo, por exemplo `formularios: [{ nome: "Feirão Joy Lapa", traz: [...], naoTraz: ["nome", "imovelProprio", "subsidioAnterior"] }]`. O agente identifica o formulário pela mensagem pronta, registra o que ela traz com `registrarQualificacao` e pergunta só o que falta. Quem passa do teto de renda não chega ao agente, porque o formulário trava antes da conversa; por isso o agente não confere a renda de novo. A mensagem do Feirão Joy Lapa está no blueprint como exemplo.
 6. **Subsídio anterior.** Campo de qualificação novo, `subsidioAnterior`, e requisito impeditivo como o `imovelProprio` que o Joy Lapa já usa.
 7. **Previsão de entrega.** Campo novo no produto, para o `[data]` das falas.
 8. **Templates.** O lembrete da véspera do MCMV, com a recomendação de documentos, e as retomadas de 1, 3 e 7 dias, que saem fora da janela de 24 horas. As retomadas são de marketing na Meta, e a aprovação leva tempo: vale submeter cedo. Os textos do blueprint não levam o nome da Laura nem emoji, então seguem a regra de `textos-fixos.md`.
@@ -76,11 +76,13 @@ Cada regra do blueprint vira um caso. É o que impede o comportamento de se perd
 9. Nome negativado: não pergunta e, quando o lead conta, transfere.
 10. Nenhuma mensagem com mais de um emoji.
 11. Não envia foto e não aceita documento.
-12. Produto `padrao` (Torre Bela Vista): as evals de hoje passam iguais, sem nada do modelo MCMV.
+12. A lista de renda tem a faixa de R$ 9.600 a R$ 13 mil, e só “Acima de R$ 13 mil” leva à passagem do teto.
+13. A retomada do 3º dia convida para agendar sem oferecer datas: oferece ver um horário com o corretor ou tirar uma dúvida.
+14. Produto `padrao` (Torre Bela Vista): as evals de hoje passam iguais, sem nada do modelo MCMV.
 
 ## Ordem sugerida
 
-1. Campo `modeloAtendimento`, carga do `mcmv.md` com versão e o contexto do turno. Ainda sem mudar comportamento: a eval 12 confirma.
+1. Campo `modeloAtendimento`, carga do `mcmv.md` com versão e o contexto do turno. Ainda sem mudar comportamento: a eval 14 confirma.
 2. `mcmv.md` escrito a partir do `blueprint-mcmv.md` e a suíte de evals `mcmv`.
 3. Submeter os templates na Meta, porque a aprovação é o passo mais lento.
 4. Botões e listas.
