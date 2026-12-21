@@ -18,3 +18,10 @@ export { calcularAndamento, avaliarRegistro } from './motor.ts';
 export type { Andamento, AvaliacaoRegistro, PassagemDevida } from './motor.ts';
 export { andamentoDaConversa } from './conversa.ts';
 export type { AndamentoDaConversa } from './conversa.ts';
+export {
+  registrarRespostaDoLead,
+  atendimentoParaAgente,
+  ORIENTACAO_REGISTRO,
+  OBJETIVOS_DA_CONVERSA_REAL,
+} from './registro.ts';
+export type { AtendimentoParaAgente, ResultadoRegistro } from './registro.ts';
