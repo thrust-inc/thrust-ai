@@ -546,6 +546,7 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     const nome = texto(r, 'nome', onde, true) ?? '';
     const distancia = numero(r, 'distanciaM', onde);
     const minutos = numero(r, 'minutos', onde);
+    const endereco = texto(r, 'endereco', onde);
     const modo = typeof r.modo === 'string' ? (MODOS[r.modo] ?? r.modo.replaceAll('_', ' ')) : null;
     semCampo(r, onde);
     nota({
@@ -555,8 +556,10 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       texto:
         [
           nome,
+          endereco,
           distancia !== null ? `a ${distancia} m${modo ? ` ${modo}` : ''}` : null,
-          minutos !== null ? `cerca de ${minutos} minutos` : null,
+          // Sem a distância, o modo acompanha os minutos.
+          minutos !== null ? `cerca de ${minutos} minutos${distancia === null && modo ? ` ${modo}` : ''}` : null,
         ]
           .filter(Boolean)
           .join(', ') + '.',

@@ -35,7 +35,10 @@ export function avaliarProdutoCompleto(c: CargaProduto): ProdutoCompleto {
   for (const cat of c.categorias) {
     if (!cat.usosPermitidos.length) faltando.push(`usos permitidos da categoria ${cat.codigo}`);
   }
-  if (!produto.faixasRenda.some((f) => f.recusa)) faltando.push('faixa de renda "prefiro não informar"');
+  // No produto conduzido por um modelo de atendimento, a recusa da renda é conduzida pelo modelo.
+  if (!produto.modeloAtendimento && !produto.faixasRenda.some((f) => f.recusa)) {
+    faltando.push('faixa de renda "prefiro não informar"');
+  }
   if (!produto.criteriosQualificacao.obrigatorios.length) faltando.push('critérios de qualificação');
   if (!c.janelas.length) faltando.push('pelo menos uma janela de visita');
   if (!produto.formatosAtendimento.length) faltando.push('pelo menos um formato de atendimento');

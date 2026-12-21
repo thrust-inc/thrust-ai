@@ -123,6 +123,20 @@ N1 a N14 estão no núcleo, cada uma com eval. A N15 fica no resumo, e vira camp
    - **Nove tipologias** por planta, área e categoria, com o menor preço da Tabela V04. As Garden ficam fora e viram fato reativo.
    - **Personas J2, J3 e J5 do PDF** sem trilha própria: as composições familiares estão na persona padrão, como nos docx, e o casal do Prime não ganhou docx.
 
+## 7. Decisões de 21/dez/2026: o Joy Lapa no modelo de atendimento MCMV
+
+O atendimento do Joy Lapa passa a ser conduzido pelo modelo MCMV ([plano dos modelos de atendimento](plan/modelos-de-atendimento.md)). No `joy-lapa.json`, isso mudou:
+
+- **Modelo de atendimento.** `modeloAtendimento: "mcmv"`.
+- **Nome do programa.** "MCMV" e "Minha Casa Minha Vida" saíram dos termos reservados. As siglas das faixas (HIS, HMP) continuam reservadas. O fato `renda_atendida` deu lugar ao fato `programa`, que diz que o Joy Lapa é pelo Minha Casa, Minha Vida e que dá para somar a renda de até 4 pessoas. As decisões 1 e 3 da seção 6 deixam de valer para o Joy Lapa: a agente não informa renda mínima nem teto, e quem tem imóvel próprio vai para o especialista.
+- **Renda.** A renda mínima de R$ 3.800 saiu. As faixas são as do quiz, em reais, e só a de acima de R$ 9.000 é marcada como a que leva ao especialista. Não há faixa "prefiro não informar": a recusa é conduzida pelo modelo.
+- **Objeções retiradas.** `renda_acima_do_teto` e `imovel_proprio` diziam ao lead que ele não se encaixava. Nos dois casos, a conversa agora vai para o especialista.
+- **Dúvidas frequentes.** Três objeções marcadas para o convite: `entrada` (Valor da entrada, que substitui a objeção `parcela`), `fgts` (Usar o FGTS) e `parcela_obra` (Parcela na obra), com o texto aprovado no plano.
+- **Papéis.** Quem atende na visita é o corretor (`rotuloAtendente`), e os textos que citavam o especialista na visita foram ajustados. O especialista é o atendente da equipe, na conversa.
+- **Pontos de referência.** Entraram os sete locais do plano, com o endereço.
+
+Ficou como estava, à espera de decisão: o fato `condicoes_lancamento` e a objeção `prazo_entrega` ainda dizem que a entrada é de cerca de 20%. As personas, os critérios de qualificação e a pergunta do portão continuam no arquivo e não têm efeito no atendimento conduzido.
+
 ---
 
 ## 8. Pendências de dados do Joy Lapa
