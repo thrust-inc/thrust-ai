@@ -513,3 +513,46 @@ test('faixa de renda em reais, com a marca da que leva ao especialista', () => {
       e.problemas.includes('produto.faixasRenda[1]: ateReais deve ser maior que deReais'),
   );
 });
+
+test('dúvida frequente: a objeção pode trazer o rótulo do botão, a marca do convite e os limites da resposta', () => {
+  const a = copia();
+  a.produto.objecoes.push({
+    tema: 'fgts',
+    respostaAprovada: 'O FGTS pode entrar na entrada.',
+    rotuloBotao: 'Usar o FGTS',
+    oferecerNoConvite: true,
+    naoDizer: 'Quanto o FGTS cobre',
+    quandoOferecer: 'Quem trabalha com carteira assinada',
+  });
+  const notas = lerArquivoProduto(a).notas;
+  const fgts = notas.find((n) => n.tipo === 'objecao' && n.tema === 'fgts')!;
+  assert.equal(fgts.rotuloBotao, 'Usar o FGTS');
+  assert.equal(fgts.oferecerNoConvite, true);
+  assert.equal(fgts.naoDizer, 'Quanto o FGTS cobre');
+  assert.equal(fgts.quandoOferecer, 'Quem trabalha com carteira assinada');
+  const outra = notas.find((n) => n.tipo === 'objecao' && n.tema !== 'fgts')!;
+  assert.deepEqual(
+    [outra.rotuloBotao, outra.oferecerNoConvite, outra.naoDizer, outra.quandoOferecer],
+    [null, false, null, null],
+  );
+});
+
+test('dúvida frequente: o rótulo tem até 20 caracteres, e a que vai ao convite precisa de rótulo e de resposta', () => {
+  const a = copia();
+  a.produto.objecoes.push(
+    { tema: 'longo', respostaAprovada: 'x', rotuloBotao: 'Um rótulo comprido demais', oferecerNoConvite: true },
+    { tema: 'sem_rotulo', respostaAprovada: 'x', oferecerNoConvite: true },
+    { tema: 'sem_resposta', rotuloBotao: 'Sem resposta', oferecerNoConvite: true },
+  );
+  const n = a.produto.objecoes.length;
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) =>
+      e instanceof ErroArquivoProduto &&
+      e.problemas.includes(
+        `produto.objecoes[${n - 3}].rotuloBotao: até 20 caracteres, o limite do botão do WhatsApp`,
+      ) &&
+      e.problemas.includes(`produto.objecoes[${n - 2}]: a dúvida oferecida no convite precisa de rotuloBotao`) &&
+      e.problemas.includes(`produto.objecoes[${n - 1}]: a dúvida oferecida no convite precisa de respostaAprovada`),
+  );
+});

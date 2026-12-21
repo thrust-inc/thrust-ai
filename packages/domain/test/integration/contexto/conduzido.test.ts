@@ -11,6 +11,7 @@ import {
   lerModelosDeAtendimento,
   registrarRespostaDoLead,
   montarContextoConduzido,
+  consultarProduto,
 } from '../../../src/index.ts';
 import { urlDoProduto } from '../../catalogo.ts';
 
@@ -101,4 +102,19 @@ test('com passagem devida, o contexto diz o motivo e só sobra a ferramenta de p
 test('o motivo do turno vem do gatilho: no nudge, é a Thrust que inicia', async () => {
   const { contexto: c } = await contexto({ trigger: 'nudge', visitaId: null });
   assert.deepEqual(c.motivoDoTurno, { tipo: 'nudge' });
+});
+
+test('as dúvidas frequentes do produto marcadas para o convite vêm no contexto, e a consulta traz o que não dizer', async () => {
+  await pool.query(
+    `INSERT INTO "NotasProduto" (id, "produtoId", tipo, tema, titulo, texto, exposicao, "rotuloBotao", "oferecerNoConvite", "naoDizer", "quandoOferecer", "updatedAt")
+     VALUES (gen_random_uuid(), $1, 'objecao', 'fgts', 'fgts', 'O FGTS pode entrar na entrada.', 'reativo', 'Usar o FGTS', true, 'Quanto o FGTS cobre', 'Quem tem carteira assinada', now())`,
+    [produtoId],
+  );
+  const { contexto: c } = await contexto();
+  assert.deepEqual(c.duvidasFrequentes, [
+    { rotulo: 'Usar o FGTS', tema: 'fgts', quandoOferecer: 'Quem tem carteira assinada' },
+  ]);
+  const r = await consultarProduto(db.cliente(CTX_AGENTE), { produtoId, tema: 'fgts' });
+  assert.ok(r.ok && r.tipo === 'tema');
+  assert.equal(r.itens[0]!.naoDizer, 'Quanto o FGTS cobre');
 });
