@@ -20,6 +20,8 @@ export interface ItemProduto {
   /** O tema existe, mas não tem resposta aprovada: o agente não improvisa, o especialista confirma. */
   semResposta?: true;
   perguntaAntes?: string;
+  /** Dúvida frequente: o que a resposta não pode dizer. */
+  naoDizer?: string;
   tipologia?: string;
   detalhes?: Record<string, unknown>;
 }
@@ -150,6 +152,7 @@ export async function consultarProduto(
         resposta: n.texto ? trocarCodigos(n.texto) : null,
         ...(n.texto ? {} : { semResposta: true as const }),
         ...(n.perguntaAntes ? { perguntaAntes: trocarCodigos(n.perguntaAntes) } : {}),
+        ...(n.naoDizer ? { naoDizer: n.naoDizer } : {}),
         ...(n.tipologia ? { tipologia: n.tipologia.nome } : {}),
         proativo: n.exposicao === 'proativo',
         comRenda: n.exposicao === 'com_renda',

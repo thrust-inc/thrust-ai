@@ -141,6 +141,14 @@ export interface CargaProduto {
     /** Vazio = o tema existe, mas não tem resposta: o agente diz que o especialista confirma. */
     texto: string;
     perguntaAntes: string | null;
+    /** Dúvida frequente: o rótulo no botão, até 20 caracteres. */
+    rotuloBotao: string | null;
+    /** Dúvida frequente: o agente a oferece no convite. */
+    oferecerNoConvite: boolean;
+    /** Dúvida frequente: o limite da resposta. */
+    naoDizer: string | null;
+    /** Dúvida frequente: para quem ela faz mais sentido. */
+    quandoOferecer: string | null;
     exposicao: Exposicao;
     tipologia: string | null;
     fonte: string | null;
@@ -201,6 +209,9 @@ const CAMPOS_DE_CONTROLE = new Set(['exposicao', 'textoCliente', 'observacao']);
 const DIAS: Record<string, number> = { dom: 0, seg: 1, ter: 2, qua: 3, qui: 4, sex: 5, sab: 6 };
 const MODOS: Record<string, string> = { a_pe: 'a pé', de_carro: 'de carro', de_metro: 'de metrô' };
 const PERSONA_PADRAO = 'padrao';
+
+/** Limite do rótulo de um botão de resposta do WhatsApp. */
+export const LIMITE_ROTULO_BOTAO = 20;
 
 type Obj = Record<string, unknown>;
 const ehObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -471,6 +482,10 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     notas.push({
       tema: null,
       perguntaAntes: null,
+      rotuloBotao: null,
+      oferecerNoConvite: false,
+      naoDizer: null,
+      quandoOferecer: null,
       exposicao: 'reativo',
       tipologia: null,
       fonte: null,
@@ -498,6 +513,20 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     const tema = texto(o, 'tema', onde, true) ?? '';
     semCampo(o, onde);
     semCampo(o, onde, 'fatosUsados');
+    // Dúvida frequente: a objeção que o agente oferece no convite, pelo rótulo do botão.
+    const rotuloBotao = texto(o, 'rotuloBotao', onde);
+    const oferecerNoConvite = o.oferecerNoConvite === true;
+    if (o.oferecerNoConvite !== undefined && typeof o.oferecerNoConvite !== 'boolean') {
+      problemas.push(`${onde}.oferecerNoConvite: deve ser true ou false`);
+    }
+    if (rotuloBotao && [...rotuloBotao].length > LIMITE_ROTULO_BOTAO) {
+      problemas.push(`${onde}.rotuloBotao: até ${LIMITE_ROTULO_BOTAO} caracteres, o limite do botão do WhatsApp`);
+    }
+    if (oferecerNoConvite && !rotuloBotao)
+      problemas.push(`${onde}: a dúvida oferecida no convite precisa de rotuloBotao`);
+    if (oferecerNoConvite && !texto(o, 'respostaAprovada', onde)) {
+      problemas.push(`${onde}: a dúvida oferecida no convite precisa de respostaAprovada`);
+    }
     // Objeção sem resposta é gravada vazia: o agente não improvisa, e a lacuna fica visível.
     nota({
       tipo: 'objecao',
@@ -505,6 +534,10 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       titulo: tema,
       texto: texto(o, 'respostaAprovada', onde) ?? '',
       perguntaAntes: texto(o, 'perguntaAntes', onde),
+      rotuloBotao,
+      oferecerNoConvite,
+      naoDizer: texto(o, 'naoDizer', onde),
+      quandoOferecer: texto(o, 'quandoOferecer', onde),
       exposicao: exposicao(o.exposicao, onde, 'reativo'),
     });
   });

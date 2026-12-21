@@ -526,6 +526,10 @@ erDiagram
     string titulo
     string texto "nas objeções, a resposta aprovada"
     string perguntaAntes "A19, objeções"
+    string rotuloBotao "dúvida frequente: rótulo do botão, até 20 caracteres"
+    boolean oferecerNoConvite "dúvida frequente: o agente oferece no convite"
+    string naoDizer "dúvida frequente: limite da resposta"
+    string quandoOferecer "dúvida frequente: para quem faz mais sentido"
     enum exposicao "A19, proativo, reativo, interno, com_renda"
     string fonte
   }

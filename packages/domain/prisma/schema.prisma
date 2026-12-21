@@ -972,20 +972,24 @@ model PerfisComprador {
 }
 
 model NotasProduto {
-  id            String    @id @default(uuid(7)) @db.Uuid
-  produtoId     String    @db.Uuid
-  tipologiaId   String?   @db.Uuid
-  tipo          TipoNota
-  tema          String? // ex.: seguranca, localizacao, vaga
-  titulo        String
-  texto         String // nas objeções, a resposta aprovada
-  perguntaAntes String? // A19, objeções: o que perguntar antes de responder
-  exposicao     Exposicao
-  fonte         String?
-  createdBy     String?   @db.Uuid
-  updatedBy     String?   @db.Uuid
-  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+  id                String    @id @default(uuid(7)) @db.Uuid
+  produtoId         String    @db.Uuid
+  tipologiaId       String?   @db.Uuid
+  tipo              TipoNota
+  tema              String? // ex.: seguranca, localizacao, vaga
+  titulo            String
+  texto             String // nas objeções, a resposta aprovada
+  perguntaAntes     String? // A19, objeções: o que perguntar antes de responder
+  rotuloBotao       String? // dúvida frequente: o rótulo no botão, até 20 caracteres
+  oferecerNoConvite Boolean   @default(false) // dúvida frequente: o agente a oferece no convite
+  naoDizer          String? // dúvida frequente: o limite da resposta
+  quandoOferecer    String? // dúvida frequente: para quem ela faz mais sentido
+  exposicao         Exposicao
+  fonte             String?
+  createdBy         String?   @db.Uuid
+  updatedBy         String?   @db.Uuid
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
 
   produto   Produtos    @relation(fields: [produtoId], references: [id])
   tipologia Tipologias? @relation(fields: [produtoId, tipologiaId], references: [produtoId, id], onDelete: Restrict, onUpdate: Restrict)

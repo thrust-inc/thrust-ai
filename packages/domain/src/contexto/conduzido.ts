@@ -25,6 +25,8 @@ export interface ContextoConduzido {
   /** Como o lead pediu para ser chamado. O nome do perfil do WhatsApp não entra. */
   lead: { nome: string | null };
   produtoAtivo: NonNullable<Awaited<ReturnType<typeof resumo>>> & { id: string };
+  /** As dúvidas frequentes do produto que o agente oferece no convite. A resposta sai de consultarProduto, pelo tema. */
+  duvidasFrequentes: { rotulo: string; tema: string; quandoOferecer: string | null }[];
   /** O anúncio pelo qual o lead chegou: um dado sobre a origem. */
   anuncio: AnuncioResolvido['anuncio'];
   gancho: string | null;
@@ -65,6 +67,11 @@ export async function montarContextoConduzido(
   const produto = await db.produtos.findUniqueOrThrow({ where: { id: p.produtoId }, select: { fusoHorario: true } });
   const resumoProduto = await resumo(db, p.produtoId, []);
   if (!resumoProduto) throw new Error(`produto ${p.produtoId} sem resumo: não está ativo`);
+  const duvidas = await db.notasProduto.findMany({
+    where: { produtoId: p.produtoId, tipo: 'objecao', oferecerNoConvite: true, tema: { not: null } },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: { rotuloBotao: true, tema: true, quandoOferecer: true },
+  });
   const anuncio = await resolverAnuncio(db, p.conversaId);
   const perfil = await calcularPerfil(db, p.conversaId, agora);
   const andamento = calcularAndamento(modelo.definicao, await lerRespostas(db, p.conversaId));
@@ -93,6 +100,11 @@ export async function montarContextoConduzido(
       atendimento: atendimentoParaAgente(modelo.definicao, andamento),
       lead: { nome: conversa.lead.nomePreferido },
       produtoAtivo: { id: p.produtoId, ...resumoProduto },
+      duvidasFrequentes: duvidas.map((d) => ({
+        rotulo: d.rotuloBotao ?? d.tema!,
+        tema: d.tema!,
+        quandoOferecer: d.quandoOferecer,
+      })),
       anuncio: anuncio.anuncio,
       gancho: anuncio.gancho,
       visitaEmFoco: foco ? { id: foco.id, produto: foco.produto, dataHora: foco.dataHora } : null,
