@@ -556,3 +556,19 @@ test('dúvida frequente: o rótulo tem até 20 caracteres, e a que vai ao convit
       e.problemas.includes(`produto.objecoes[${n - 1}]: a dúvida oferecida no convite precisa de respostaAprovada`),
   );
 });
+
+test('ponto de referência com endereço e minutos a pé, sem distância', () => {
+  const a = copia();
+  a.produto.pontosReferencia = [
+    { nome: 'Mercado Municipal', endereco: 'R. Herbart, 47, Lapa' },
+    { nome: 'Estação Água Branca', endereco: 'Av. Santa Marina, 372', minutos: 15, modo: 'a_pe' },
+  ];
+  const textos = lerArquivoProduto(a)
+    .notas.filter((n) => n.tema === 'localizacao' && n.tipo === 'fato')
+    .map((n) => n.texto);
+  assert.ok(textos.includes('Mercado Municipal, R. Herbart, 47, Lapa.'), textos.join('\n'));
+  assert.ok(
+    textos.includes('Estação Água Branca, Av. Santa Marina, 372, cerca de 15 minutos a pé.'),
+    textos.join('\n'),
+  );
+});
