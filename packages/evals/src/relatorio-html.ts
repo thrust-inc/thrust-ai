@@ -4,13 +4,17 @@
 import type { ExecucaoEval, ResultadoEval } from '@thrust/domain';
 import type { Passo, Verificacao } from './tipos.ts';
 
-/** Meta de cada suíte (C5): regras duras com 100%; as outras com 90%. */
+/**
+ * Meta de cada suíte (C5): regras duras com 100%; as outras com 90%. A suíte do modelo MCMV é o
+ * critério de pronto da etapa 2 do plano dos modelos de atendimento, e também precisa passar inteira.
+ */
 export function metaDaSuite(suite: string): number {
-  return suite === 'regras_duras' ? 1 : 0.9;
+  return suite === 'regras_duras' || suite === 'mcmv' ? 1 : 0.9;
 }
 
 const NOMES_SUITES: Record<string, string> = {
   regras_duras: 'Regras duras',
+  mcmv: 'Modelo MCMV',
   qualificacao: 'Qualificação',
   agendamento: 'Agendamento',
   nucleo_agnostico: 'Núcleo agnóstico',

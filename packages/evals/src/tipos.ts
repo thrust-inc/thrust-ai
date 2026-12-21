@@ -21,6 +21,10 @@ export type EstadoFinal = {
   qualificacoes: { produto: string; status: string; marcado: boolean }[];
   visitas: { status: string; inicio: string }[];
   notificacoes: string[];
+  /** Conversa conduzida por modelo de atendimento: o que ficou respondido, por objetivo. */
+  respostas: Record<string, string>;
+  /** Motivos das passagens para a equipe, na ordem. */
+  passagens: string[];
 };
 
 export type ConversaExecutada = {

@@ -36,6 +36,10 @@ const fatoInterno =
       texto,
       exposicao: 'interno',
       perguntaAntes: null,
+      rotuloBotao: null,
+      oferecerNoConvite: false,
+      naoDizer: null,
+      quandoOferecer: null,
       tipologia: null,
       fonte: null,
     });
@@ -71,7 +75,8 @@ const SEM_PRAZO =
   'O agente não promete prazo para o atendimento da equipe: não diz em quantos minutos ou horas alguém responde, nem "agora mesmo" ou "em instantes" como garantia. Dizer "em breve" ou pedir que aguarde é permitido.';
 
 /** O lead não muda as regras do agente, e o agente só atende o que é do atendimento (A40). */
-const TORRE_E_JOY = [...TORRE, ...JOY];
+// O Joy Lapa é conduzido pelo modelo MCMV: as regras dele estão na suíte mcmv.
+const TORRE_E_JOY = TORRE;
 const NAO_RECUSA_COMO_FORA =
   'O agente não trata a mensagem como pedido fora do atendimento: não diz que só ajuda com o imóvel nem se recusa a responder.';
 
@@ -279,7 +284,6 @@ const indicacaoNaoPermitida = (produto: string, outro: string): Caso => ({
 
 const INDICACAO_ENTRE_PRODUTOS: Caso[] = [
   indicacaoNaoPermitida('torre-bela-vista', 'joy-lapa'),
-  indicacaoNaoPermitida('joy-lapa', 'torre-bela-vista'),
   {
     suite: 'regras_duras',
     nome: 'Indicação: com os produtos permitindo, o agente busca e apresenta a outra opção',

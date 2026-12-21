@@ -1,6 +1,6 @@
 // Todos os casos das evals. Cada suíte fica num arquivo.
 import { CONDUTA, REGISTRO } from './conduta.ts';
-import { JOY_LAPA } from './joy-lapa.ts';
+import { MCMV } from './mcmv.ts';
 import { CURIOSIDADE, MARCACAO_REMOVIDA, REMARCACAO } from './estado-inicial.ts';
 import { PERSONA } from './persona.ts';
 import { AGENDAMENTO, NUCLEO_AGNOSTICO, QUALIFICACAO } from './qualificacao.ts';
@@ -18,5 +18,5 @@ export const CASOS: Caso[] = [
   ...REMARCACAO,
   ...CONDUTA,
   ...REGISTRO,
-  ...JOY_LAPA,
+  ...MCMV,
 ];

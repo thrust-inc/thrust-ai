@@ -13,6 +13,8 @@ const CONVERSA: ConversaExecutada = {
     qualificacoes: [],
     visitas: [],
     notificacoes: [],
+    respostas: {},
+    passagens: [],
   },
   tokens: { entrada: 1000, saida: 100, cacheLido: 800, cacheGravado: 50, entradaJuiz: 0, saidaJuiz: 0 },
 };

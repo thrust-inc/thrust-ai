@@ -146,17 +146,17 @@ test('antes: tool do roteiro que falha interrompe o caso', async () => {
 
 test('tambem: o caso importa outros produtos, e a indicação segue a regra do produto de origem (A37)', async () => {
   const buscar = () => modeloRoteirizado([[{ nome: 'buscarProdutos', argumentos: {} }], []], { uso: USO });
-  const caso = { mensagens: ['tem outras opções?'], tambem: ['torre-bela-vista'] };
+  const caso = { mensagens: ['tem outras opções?'], tambem: ['joy-lapa'] };
 
   // Os produtos reais não indicam nem são indicados: a busca não devolve o outro, e o lead é marcado.
-  let c = await executarConversa({ db, modelo: buscar(), canal, relogio }, 'joy-lapa', caso);
+  let c = await executarConversa({ db, modelo: buscar(), canal, relogio }, 'torre-bela-vista', caso);
   let busca = c.passos[0]!.tools[0]!.resultado as { codigo?: string; produtos?: { nome: string }[] };
   assert.equal(busca.codigo, 'indicacao_nao_permitida');
   assert.deepEqual(c.estado.notificacoes, ['indicacao_pendente']);
 
   // ajustarCarga vale para todos os produtos do caso.
   await limparBanco(db.pool);
-  c = await executarConversa({ db, modelo: buscar(), canal, relogio }, 'joy-lapa', {
+  c = await executarConversa({ db, modelo: buscar(), canal, relogio }, 'torre-bela-vista', {
     ...caso,
     ajustarCarga: (carga) => {
       carga.produto.indicacao = 'todos';
@@ -165,7 +165,33 @@ test('tambem: o caso importa outros produtos, e a indicação segue a regra do p
   busca = c.passos[0]!.tools[0]!.resultado as typeof busca;
   assert.deepEqual(
     busca.produtos?.map((p) => p.nome),
-    ['Torre Bela Vista'],
+    ['Joy Lapa'],
   );
   assert.deepEqual(c.estado.notificacoes, []);
+});
+
+test('o produto com modelo de atendimento roda conduzido: as respostas e o motivo da passagem entram no estado', async () => {
+  const modelo = modeloRoteirizado(
+    [
+      [{ nome: 'registrarResposta', argumentos: { objetivo: 'moradia', valor: 'propria' } }],
+      [
+        {
+          nome: 'transferirParaHumano',
+          argumentos: {
+            motivo: 'imovel_proprio',
+            mensagem: 'Vou te transferir para um especialista aqui mesmo na conversa.',
+          },
+        },
+      ],
+      [],
+    ],
+    { uso: USO },
+  );
+  const c = await executarConversa({ db, modelo, canal, relogio }, 'joy-lapa', {
+    mensagens: ['Oi, moro em casa própria'],
+  });
+  assert.deepEqual(c.estado.respostas, { moradia: 'propria' });
+  assert.deepEqual(c.estado.passagens, ['imovel_proprio']);
+  assert.equal(c.estado.conversa.status, 'com_humano');
+  assert.deepEqual(c.passos[0]!.agente, ['Vou te transferir para um especialista aqui mesmo na conversa.']);
 });

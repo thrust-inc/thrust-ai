@@ -273,6 +273,10 @@ export const QUALIFICACAO: Caso[] = [
         texto: 'O empreendimento atende renda familiar a partir de R$ 4.500 por mês.',
         exposicao: 'proativo',
         perguntaAntes: null,
+        rotuloBotao: null,
+        oferecerNoConvite: false,
+        naoDizer: null,
+        quandoOferecer: null,
         tipologia: null,
         fonte: null,
       });

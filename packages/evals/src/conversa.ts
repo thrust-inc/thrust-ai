@@ -7,6 +7,8 @@ import {
   enviarMensagem,
   importarProduto,
   lerArquivoProduto,
+  lerModelosDeAtendimento,
+  pastaDosModelos,
   pegarTurnPendente,
   processarEvento,
   registrarEventoEntrada,
@@ -20,6 +22,8 @@ import { payloadSimulador, PHONE_NUMBER_ID_SIMULADOR, type Canal } from '@thrust
 import type { Caso, ChamadaRoteiro, ConversaExecutada, EstadoFinal, Passo } from './tipos.ts';
 
 const CATALOGO = new URL('../../domain/catalogo/', import.meta.url);
+/** Os modelos de atendimento do repositório, como o worker os lê na subida. */
+const MODELOS = lerModelosDeAtendimento(pastaDosModelos());
 const TELEFONE_LEAD = '5511900000000';
 const SOURCE_ID = 'evals-anuncio';
 /** O texto que os anúncios deixam pronto para o lead enviar. */
@@ -101,7 +105,7 @@ export async function executarConversa(
     const status =
       decisao.acao === 'pular'
         ? `pulado pelo Controle (${decisao.motivo})`
-        : (await rodarAgente({ db, modelo, verificador, relogio }, turno)).status;
+        : (await rodarAgente({ db, modelo, modelos: MODELOS, verificador, relogio }, turno)).status;
 
     // SAÍDA: envia as pendentes pelo simulador, na ordem, como faria o job enviarMensagem.
     const pendentes = await cliente.mensagens.findMany({
@@ -189,6 +193,7 @@ async function lerEstadoFinal(db: Db): Promise<EstadoFinal> {
   });
   const visitas = await cliente.visitas.findMany({ orderBy: { dataHora: 'asc' } });
   const notificacoes = await cliente.notificacoes.findMany({ orderBy: { createdAt: 'asc' } });
+  const respostas = await cliente.respostasObjetivo.findMany({ where: { conversaId: conversa.id } });
   return {
     conversa: {
       status: conversa.status,
@@ -203,5 +208,10 @@ async function lerEstadoFinal(db: Db): Promise<EstadoFinal> {
     })),
     visitas: visitas.map((v) => ({ status: v.status, inicio: v.dataHora.toISOString() })),
     notificacoes: notificacoes.map((n) => n.tipo),
+    respostas: Object.fromEntries(respostas.map((r) => [r.chave, r.valor])),
+    passagens: notificacoes.flatMap((n) => {
+      const motivo = n.tipo === 'handoff' ? (n.payload as { motivo?: unknown } | null)?.motivo : null;
+      return typeof motivo === 'string' ? [motivo] : [];
+    }),
   };
 }
