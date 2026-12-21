@@ -835,7 +835,7 @@ model Produtos {
   portao                Boolean              @default(false) // A46: chave do portão de triagem; só liga com a pergunta. Não vem do arquivo do catálogo
   perguntaPortao        String?
   mensagensProntas      String[] // A46: reserva, para o anúncio que a Meta devolve sem a mensagem pronta
-  modeloAtendimento     String? // código da definição em packages/domain/modelos; vazio = atendimento sem modelo
+  modeloAtendimento     String? // código da definição do modelo de atendimento; vazio = atendimento sem modelo
   createdBy             String?              @db.Uuid
   updatedBy             String?              @db.Uuid
   createdAt             DateTime             @default(now()) @db.Timestamptz(3)

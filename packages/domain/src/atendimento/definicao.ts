@@ -1,4 +1,4 @@
-// Definição de um modelo de atendimento: um arquivo por público, em packages/domain/modelos.
+// Definição de um modelo de atendimento: um arquivo por público, numa pasta de modelos.
 // Função pura na leitura do arquivo: confere tudo e recusa com todos os problemas, como o arquivo
 // de produto. Esta versão lê só o que o motor usa: objetivos, ferramentas e travas. As outras
 // seções do plano (docs/plan/modelos-de-atendimento.md) entram junto com quem as consome.
@@ -166,8 +166,6 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
   return { codigo, nome, objetivos, ferramentas, travas };
 }
 
-const PASTA_MODELOS = new URL('../../modelos/', import.meta.url);
-
 /** Versão do modelo: o código e os 7 primeiros caracteres do hash de blob do git, sobre os bytes do arquivo. */
 export function versaoDoModelo(arquivo: URL): string {
   const bytes = readFileSync(arquivo);
@@ -183,8 +181,10 @@ export function versaoDoModelo(arquivo: URL): string {
  * Lê todos os modelos da pasta, por código. Arquivo inválido lança: quem chama na subida não sobe
  * com uma definição quebrada. Pasta ausente ou vazia não tem modelos, e o produto sem modelo segue
  * no atendimento de hoje.
+ * A pasta vem de quem chama, e não de um caminho fixo neste módulo: o DOMAIN também é empacotado
+ * pelo app web, e o empacotador resolve na compilação todo `new URL(..., import.meta.url)`.
  */
-export function lerModelosDeAtendimento(pasta: URL = PASTA_MODELOS): Map<string, ModeloDeAtendimento> {
+export function lerModelosDeAtendimento(pasta: URL): Map<string, ModeloDeAtendimento> {
   const modelos = new Map<string, ModeloDeAtendimento>();
   if (!existsSync(pasta)) return modelos;
   const arquivos = readdirSync(pasta)
