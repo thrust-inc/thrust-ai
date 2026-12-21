@@ -24,6 +24,7 @@ import {
   type EnvioEventosMeta,
   type Db,
   type EmailSaida,
+  type ModelosDeAtendimento,
   type Relogio,
   type TemplateDaMeta,
   type TurnoEmCurso,
@@ -37,6 +38,8 @@ export type Dependencias = {
   relogio: Relogio;
   canal: Canal;
   modelo: Modelo;
+  /** Modelos de atendimento lidos na subida. O produto que aponta para um deles é conduzido pelo motor. */
+  modelos?: ModelosDeAtendimento;
   /** URL assinada do arquivo no storage, para a Meta baixar a mídia do produto. */
   urlDaMidia?: (storageKey: string) => Promise<string>;
   /** Leitura de mídia e Moderation, antes do agente. */
@@ -195,7 +198,7 @@ function avisarSemVinculo(helpers: JobHelpers, a: AnuncioSemVinculo): void {
 }
 
 async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobHelpers): Promise<void> {
-  const { db, relogio, canal, modelo, entrada, verificador } = deps;
+  const { db, relogio, canal, modelo, modelos, entrada, verificador } = deps;
   const desligando = helpers.abortSignal;
   if (desligando?.aborted) return devolverTurno(db, turno, relogio);
 
@@ -224,7 +227,7 @@ async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobH
 
   try {
     const avisar = (aviso: string) => helpers.logger.warn(aviso);
-    const fim = await rodarAgente({ db, modelo, relogio, entrada, verificador, avisar }, turno, {
+    const fim = await rodarAgente({ db, modelo, modelos, relogio, entrada, verificador, avisar }, turno, {
       signal: cancelar.signal,
       aoAtender,
     });

@@ -1,7 +1,16 @@
 // Worker: Graphile Worker com conexão direta (o LISTEN não funciona no pool em modo transaction).
 import { hostname } from 'node:os';
 import { run } from 'graphile-worker';
-import { criarDb, criarPool, garantirNumero, lerSchemaFila, relogioDoSistema } from '@thrust/domain';
+import {
+  conferirModelosDosProdutos,
+  criarDb,
+  criarPool,
+  garantirNumero,
+  lerModelosDeAtendimento,
+  lerSchemaFila,
+  pastaDosModelos,
+  relogioDoSistema,
+} from '@thrust/domain';
 import {
   criarLeitorDeMidiaOpenAI,
   criarModeloOpenAI,
@@ -27,6 +36,16 @@ const pool = criarPool(config.url, config.poolMax, config.ca);
 const db = criarDb(pool);
 
 const modelo = criarModeloOpenAI(config.openai);
+
+// Modelos de atendimento: lidos uma vez, na subida. Definição inválida, ou produto ativo que aponta
+// para um modelo que não existe, impede o worker de subir.
+const modelos = lerModelosDeAtendimento(pastaDosModelos());
+await conferirModelosDosProdutos(db.cliente(), modelos);
+console.log(
+  modelos.size
+    ? `modelos de atendimento: ${[...modelos.values()].map((m) => m.versao).join(', ')}`
+    : 'modelos de atendimento: nenhum',
+);
 const verificador = criarVerificadorOpenAI({ apiKey: config.openai.apiKey, modelo: config.openai.modeloPortao });
 
 // O simulador sempre atende. O número real entra quando a configuração da Meta está completa.
@@ -110,6 +129,7 @@ const runner = await run({
     relogio: relogioDoSistema,
     canal,
     modelo,
+    modelos,
     verificador,
     entrada,
     urlDaMidia,

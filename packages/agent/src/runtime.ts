@@ -140,7 +140,11 @@ export async function rodarAgente(
     }
     // O produto com modelo de atendimento é conduzido pelo motor, do começo: não passa pelo portão.
     const conduzido = await modeloDaConversa(db.cliente(CTX_AGENTE), turn.conversaId, modelos);
-    if (conduzido) promptVersion = versaoDoAtendimento(conduzido.modelo);
+    if (conduzido) {
+      promptVersion = versaoDoAtendimento(conduzido.modelo);
+      // Sem portão, o lead vai receber a resposta do agente: é a hora do indicador de digitação.
+      if (turn.trigger === 'mensagem_lead') opcoes.aoAtender?.();
+    }
     // Duas perguntas fixas antes do agente (A46). Fora do portão, o turno segue direto.
     if (!conduzido && turn.trigger === 'mensagem_lead') {
       const fimDoPortao = await passarPeloPortao({ db, relogio, verificador, avisar }, turno, opcoes);

@@ -23,7 +23,7 @@ export { registrarResposta, lerRespostas } from './respostas.ts';
 export type { Respostas } from './respostas.ts';
 export { calcularAndamento, avaliarRegistro } from './motor.ts';
 export type { Andamento, AvaliacaoRegistro, PassagemDevida } from './motor.ts';
-export { andamentoDaConversa, modeloDaConversa } from './conversa.ts';
+export { andamentoDaConversa, conferirModelosDosProdutos, modeloDaConversa } from './conversa.ts';
 export type { AndamentoDaConversa, ModelosDeAtendimento } from './conversa.ts';
 export {
   registrarRespostaDoLead,

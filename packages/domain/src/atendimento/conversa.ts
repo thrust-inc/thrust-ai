@@ -59,3 +59,22 @@ export async function andamentoDaConversa(
   const respostas = await lerRespostas(db, conversaId);
   return { modelo: modelo.definicao.codigo, versao: modelo.versao, ...calcularAndamento(modelo.definicao, respostas) };
 }
+
+/**
+ * Confere, na subida, se todo produto ativo que aponta para um modelo aponta para um que foi lido.
+ * Sem isso, o erro só apareceria no turno do primeiro lead do produto.
+ */
+export async function conferirModelosDosProdutos(
+  db: Cliente | Transacao,
+  modelos: ModelosDeAtendimento,
+): Promise<void> {
+  const produtos = await db.produtos.findMany({
+    where: { status: 'ativo', modeloAtendimento: { not: null } },
+    select: { codigo: true, nome: true, modeloAtendimento: true },
+  });
+  const semModelo = produtos.filter((p) => !modelos.has(p.modeloAtendimento!));
+  if (semModelo.length) {
+    const lista = semModelo.map((p) => `${p.codigo ?? p.nome} → "${p.modeloAtendimento}"`).join(', ');
+    throw new Error(`produto ativo com modelo de atendimento que não existe: ${lista}`);
+  }
+}

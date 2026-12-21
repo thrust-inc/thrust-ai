@@ -11,6 +11,7 @@ import {
   lerModelosDeAtendimento,
   registrarResposta,
   andamentoDaConversa,
+  conferirModelosDosProdutos,
   modeloDaConversa,
 } from '../../../src/index.ts';
 
@@ -122,4 +123,17 @@ test('as opções que a definição pede ao produto são as faixas de renda do p
   await responder('renda', 'acima_9000');
   const a = await andamentoDaConversa(db.cliente(CTX_AGENTE), conversaId, comFaixas);
   assert.equal(a?.passagem?.motivo, 'renda_acima_do_teto');
+});
+
+test('na subida, produto ativo que aponta para um modelo que não existe é recusado pelo nome', async () => {
+  await ativar('teste');
+  await conferirModelosDosProdutos(db.cliente(), modelos);
+  await ativar('nao_existe');
+  await assert.rejects(
+    conferirModelosDosProdutos(db.cliente(), modelos),
+    /modelo de atendimento que não existe: .*"nao_existe"/,
+  );
+  // Produto que não está ativo não impede a subida.
+  await pool.query(`UPDATE "Produtos" SET status = 'pausado' WHERE id = $1`, [produtoId]);
+  await conferirModelosDosProdutos(db.cliente(), modelos);
 });
