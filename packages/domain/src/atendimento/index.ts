@@ -3,6 +3,7 @@
 export {
   lerDefinicaoModelo,
   lerModelosDeAtendimento,
+  pastaDosModelos,
   resolverDefinicao,
   versaoDoModelo,
   ErroDefinicaoModelo,

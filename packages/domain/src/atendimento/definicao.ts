@@ -6,6 +6,8 @@
 // então muda sozinha com o texto.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { FaixaRenda } from '../catalogo/index.ts';
 import { TOOLS_DO_AGENTE, type NomeTool } from '../visitas/index.ts';
 
@@ -349,6 +351,16 @@ export function versaoDoModelo(arquivo: URL): string {
     .pop()!
     .replace(/\.json$/, '');
   return `${codigo}@${hash.slice(0, 7)}`;
+}
+
+/**
+ * A pasta dos modelos do repositório, packages/domain/modelos, para quem roda o código do pacote
+ * direto no Node: o worker, as evals e os scripts. Montada em tempo de execução, e não com
+ * `new URL(..., import.meta.url)`, que o empacotador do app web tentaria resolver na compilação.
+ */
+export function pastaDosModelos(): URL {
+  const aqui = dirname(fileURLToPath(import.meta.url));
+  return pathToFileURL(`${join(aqui, '..', '..', 'modelos')}/`);
 }
 
 /**
