@@ -137,3 +137,14 @@ test('na subida, produto ativo que aponta para um modelo que não existe é recu
   await pool.query(`UPDATE "Produtos" SET status = 'pausado' WHERE id = $1`, [produtoId]);
   await conferirModelosDosProdutos(db.cliente(), modelos);
 });
+
+test('na subida, o produto ativo sem o que a definição pede a ele também é recusado', async () => {
+  const arquivo = JSON.parse(
+    readFileSync(new URL('../../unit/atendimento/modelos/teste.json', import.meta.url), 'utf8'),
+  );
+  delete arquivo.objetivos[2].opcoes;
+  arquivo.objetivos[2].opcoesDoProduto = { fonte: 'faixasRenda' };
+  const comFaixas = new Map([['teste', { definicao: lerDefinicaoModelo(arquivo), versao: 'teste@0000000' }]]);
+  await ativar('teste');
+  await assert.rejects(conferirModelosDosProdutos(db.cliente(), comFaixas), /o produto não tem faixas de renda/);
+});

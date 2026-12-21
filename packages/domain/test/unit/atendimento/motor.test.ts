@@ -164,3 +164,24 @@ test('qualificado é quem respondeu os objetivos da qualificação sem resposta 
 test('o andamento conta quantos objetivos foram respondidos', () => {
   assert.equal(calcularAndamento(definicao, { renda: 'ate_4000', nome: 'Marina', fgts: 'sim' }).respondidos.length, 2);
 });
+
+test('a passagem que já aconteceu não é devida de novo: a conversa devolvida ao agente segue o roteiro', () => {
+  const respostas = { nome: 'Marina', moradia: 'propria' };
+  const a = calcularAndamento(definicao, respostas, ['imovel_proprio']);
+  assert.equal(a.passagem, null);
+  assert.equal(a.objetivoDaVez?.chave, 'renda');
+  assert.ok(a.ferramentas.includes('responder'));
+  // A resposta que levou ao especialista continua sem qualificar.
+  assert.equal(
+    calcularAndamento(definicao, { ...respostas, renda: 'ate_4000' }, ['imovel_proprio']).qualificado,
+    false,
+  );
+});
+
+test('a passagem da conclusão que já aconteceu também não se repete', () => {
+  const tudo = { nome: 'Marina', moradia: 'aluguel', renda: 'ate_4000', convite: 'aceitou' };
+  const a = calcularAndamento(definicao, tudo, ['confirmar_horario']);
+  assert.equal(a.passagem, null);
+  assert.equal(a.objetivoDaVez, null);
+  assert.ok(a.ferramentas.includes('responder'));
+});

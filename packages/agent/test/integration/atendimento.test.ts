@@ -24,6 +24,7 @@ import {
   rodarAgente,
   modeloRoteirizado,
   instrucoesDoAtendimento,
+  definicoesDasTools,
   versaoDoAtendimento,
   INSTRUCOES,
   type PassoRoteiro,
@@ -102,11 +103,10 @@ test('as ferramentas da conversa conduzida não pedem conversaReal e trazem os m
   const responder = tools.find((t) => t.nome === 'responder')!;
   assert.deepEqual(Object.keys(responder.parametros.properties), ['texto']);
   const transferir = tools.find((t) => t.nome === 'transferirParaHumano')!;
-  assert.deepEqual(transferir.parametros.properties.motivo!.enum, [
-    'imovel_proprio',
-    'pediu_pessoa',
-    'confirmar_horario',
-  ]);
+  // Só os motivos que o agente decide: os outros, o sistema dispara por resposta ou conclusão.
+  assert.deepEqual(transferir.parametros.properties.motivo!.enum, ['pediu_pessoa']);
+  const consultar = definicoesDasTools(['consultarProduto'], TESTE)[0]!;
+  assert.deepEqual(Object.keys(consultar.parametros.properties), ['tema']);
   const registrar = tools.find((t) => t.nome === 'registrarResposta')!;
   assert.deepEqual(registrar.parametros.required, ['objetivo', 'valor']);
 });
@@ -173,6 +173,9 @@ test('a resposta que leva ao especialista deixa só a passagem, e a conversa vai
     [],
   ]);
   assert.deepEqual(nomes(modelo.pedidos[1]!.tools), ['transferirParaHumano']);
+  // Com a passagem devida, o motivo dela entra nas opções da ferramenta.
+  const motivos = modelo.pedidos[1]!.tools[0]!.parametros.properties.motivo!.enum;
+  assert.deepEqual(motivos, ['pediu_pessoa', 'imovel_proprio']);
   assert.equal(chamadas.at(-1)!.result.ok, true);
   assert.equal((await conversaDoLead(pool)).status, 'com_humano');
   const aviso = (await pool.query(`SELECT payload FROM "Notificacoes"`)).rows[0];
@@ -208,4 +211,37 @@ test('o turno grava a versão do núcleo do atendimento junto com a da definiç�
   const [turn] = await turnsDa(pool, conversaId);
   assert.equal(turn.promptVersion, versaoDoAtendimento(TESTE));
   assert.match(turn.promptVersion, /^atendimento@[0-9a-f]{7}\+teste@[0-9a-f]{7}$/);
+});
+
+test('o agente não usa um motivo que só o sistema dispara: confirmar horário sem os objetivos respondidos é recusado', async () => {
+  const { chamadas } = await rodar([
+    [{ nome: 'transferirParaHumano', argumentos: { motivo: 'confirmar_horario', mensagem: 'Já te transfiro.' } }],
+    [],
+  ]);
+  assert.equal(chamadas[0]!.result.codigo, 'parametro_invalido');
+  assert.equal((await conversaDoLead(pool)).status, 'ativa');
+});
+
+test('depois que a equipe devolve a conversa, a passagem que já aconteceu não se repete, e o agente volta a responder', async () => {
+  await rodar([
+    [{ nome: 'registrarResposta', argumentos: { objetivo: 'moradia', valor: 'propria' } }],
+    [{ nome: 'transferirParaHumano', argumentos: { motivo: 'imovel_proprio', mensagem: 'Já te transfiro.' } }],
+    [],
+  ]);
+  assert.equal((await conversaDoLead(pool)).status, 'com_humano');
+  // A equipe devolve, e o lead escreve de novo.
+  await pool.query(`UPDATE "Conversas" SET status = 'ativa' WHERE id = $1`, [conversaId]);
+  relogio.avancar(60_000);
+  await receberTexto(db, relogio, 'oi, voltei');
+  relogio.avancar(5000);
+  const pego = await pegarTurnPendente(db, { conversaId, workerId: 'A', relogio });
+  assert.ok(pego);
+  turno = { turnId: pego.id, workerId: 'A' };
+  const { modelo } = await rodar([[{ nome: 'responder', argumentos: { texto: 'Oi! Como posso te chamar?' } }], []]);
+  const [pedido] = modelo.pedidos;
+  assert.ok(nomes(pedido!.tools).includes('responder'));
+  assert.equal(contextoDe(pedido!).atendimento.passagem, null);
+  assert.equal(contextoDe(pedido!).atendimento.objetivoDaVez.chave, 'nome');
+  assert.equal((await saidas()).at(-1), 'Oi! Como posso te chamar?');
+  assert.equal((await conversaDoLead(pool)).status, 'ativa');
 });
