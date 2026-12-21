@@ -66,9 +66,9 @@ Um arquivo no repositório, por público, com versão própria pelo hash do arqu
 | --- | --- | --- |
 | Identidade e tom | Nome do agente, jeito de falar, limite de emoji | Laura; prosa animada, palavras simples, um emoji por mensagem |
 | Ritmo | Quão direto o agente é ao pedir informação | Direto: explica o motivo e pergunta |
-| Objetivos | Lista em ordem, cada um com o dado a coletar, a fala de exemplo e botões ou lista | Nome, moradia, quem compra, renda em faixas, imóvel ou subsídio anterior, convite, dia e período |
+| Objetivos | Lista em ordem, cada um com o dado a coletar, a fala de exemplo e botões ou lista. As opções de resposta ficam na definição ou vêm do produto | Nome, moradia, quem compra, renda nas faixas do produto, imóvel ou subsídio anterior, convite, dia e período |
 | Travas | O que não pode acontecer antes de quê | Não convidar antes de renda e de imóvel ou subsídio; só o especialista diz "marcado" |
-| Passagens | Respostas que levam ao especialista, com o motivo | Imóvel próprio, subsídio anterior, renda acima de R$ 9.000, prazo de entrega que não serve, nome negativado, crédito recusado, investidor, pedido de pessoa, reclamação |
+| Passagens | Respostas que levam ao especialista, com o motivo | Imóvel próprio, subsídio anterior, renda na faixa que o produto marca como acima do teto, prazo de entrega que não serve, nome negativado, crédito recusado, investidor, pedido de pessoa, reclamação |
 | Qualificação | O que conta como lead qualificado | Respondeu todos os objetivos até o convite e nenhuma resposta levou ao especialista |
 | Objeções | Orientação de resposta para as mais comuns | As seis objeções e os desvios do blueprint |
 | Regras de conteúdo | O que o agente nunca diz | Não promete aprovação, não aceita documento, não envia foto ou planta |
@@ -92,6 +92,9 @@ O catálogo continua sendo a fonte dos dados e não muda o jeito de conversar. O
 - `perguntaPortao` e `rotuloAtendente` saem.
 - As personas ficam como dado do anúncio, sem efeito no atendimento: a lista de personas do arquivo e a tabela PerfisComprador continuam, e o anúncio continua apontando para a persona.
 - Os critérios de qualificação e os impeditivos saem do produto: passam a ser travas e passagens da definição.
+- As faixas de renda continuam no produto, agora em reais, e uma delas pode ser marcada como a que leva ao especialista. O teto depende do preço e da cidade do imóvel, então dois empreendimentos do mesmo modelo podem ter faixas diferentes.
+
+A divisão é a mesma das dúvidas frequentes. O modelo de atendimento diz que a renda é perguntada em faixas, em que ponto da ordem, e que a faixa marcada leva ao especialista, com o motivo. O produto diz quais são as faixas e qual delas é a marcada.
 
 ### O que sai
 
@@ -133,7 +136,7 @@ Torre Bela Vista está com o atendimento desligado e não precisa ser preservado
 **Joy Lapa**
 
 - É atendido pelo modelo MCMV. Os termos "MCMV" e "Minha Casa Minha Vida" saem dos assuntos reservados; os demais continuam.
-- A renda mínima de R$ 3.800 sai. Valem as faixas de renda do quiz, em reais, no lugar das do blueprint: até R$ 2.500, de R$ 2.500 a R$ 4.000, de R$ 4.000 a R$ 6.000, de R$ 6.000 a R$ 9.000 e acima de R$ 9.000. Só a última leva ao especialista.
+- A renda mínima de R$ 3.800 sai. As faixas de renda do produto passam a ser as do quiz, em reais, no lugar das do blueprint: até R$ 2.500, de R$ 2.500 a R$ 4.000, de R$ 4.000 a R$ 6.000, de R$ 6.000 a R$ 9.000 e acima de R$ 9.000. Só a última é marcada no catálogo como a que leva ao especialista.
 - Quem já tem imóvel, quem já recebeu subsídio e quem não aceita o prazo de entrega vão para o especialista.
 - **Entrada.** Não há valor de entrada para informar. A Laura pode dizer que os apartamentos partem de R$ 229 mil e que o banco financia até 80% do valor. Ela não calcula a entrada a partir desses dois números. Os R$ 500 do anúncio são o valor pago no ato para firmar o acordo, não a entrada: além dele há a entrada, que pode ser parcelada, e as parcelas do financiamento. O valor de cada caso sai na análise de crédito, na visita.
 - **O que tem perto.** A ideia de citar linha de ônibus foi abandonada. A lista abaixo entra em `pontosReferencia`:
@@ -310,7 +313,7 @@ Cada etapa começa pelos testes, como no plano da Fase 1, e está pronta quando 
 - Validadores de saída, no padrão da recusa por assunto reservado.
 - Remoção do portão, dos sinais de interesse e da desqualificação pelo agente.
 - Persona fora do atendimento: saem `definirPerfilComprador`, a persona no contexto do turno e o tom por persona. As personas ficam como dado do anúncio, sem efeito no atendimento.
-- Catálogo do Joy Lapa ajustado: termos reservados, renda, pontos de referência, rótulos e as dúvidas frequentes, com os campos novos da objeção.
+- Catálogo do Joy Lapa ajustado: termos reservados, faixas de renda em reais com a marca da que leva ao especialista, pontos de referência, rótulos e as dúvidas frequentes, com os campos novos da objeção.
 
 **Pronta quando:** as evals da suíte `mcmv` passam.
 
