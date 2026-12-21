@@ -1,6 +1,6 @@
 # Schema do banco — módulo de atendimento (Fase 1)
 
-As 30 tabelas da [especificação](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH) (rev. 935), mais CategoriasUnidade e PoliticasProduto (A19), as quatro do login (Sessoes, Contas, Verificacoes e LimitesTaxa, B2), Convites (B10) e as duas tabelas das evals, 39 no total, com os campos das lacunas resolvidas no [plano](plano-desenvolvimento-fase-1.md). Os campos vindos de lacunas trazem o número delas no comentário (por exemplo, `A5`). O comentário "plano" marca um campo que o plano precisou e que a spec não lista.
+As 30 tabelas da [especificação](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH) (rev. 935), mais CategoriasUnidade e PoliticasProduto (A19), as quatro do login (Sessoes, Contas, Verificacoes e LimitesTaxa, B2), Convites (B10) as duas tabelas das evals e RespostasObjetivo (do [plano dos modelos de atendimento](modelos-de-atendimento.md)), 40 no total, com os campos das lacunas resolvidas no [plano](plano-desenvolvimento-fase-1.md). Os campos vindos de lacunas trazem o número delas no comentário (por exemplo, `A5`). O comentário "plano" marca um campo que o plano precisou e que a spec não lista.
 
 Convenções da spec:
 - Tabelas em PascalCase. Campos em camelCase, também no banco, sem `@map`. Valores de enum em snake_case.
@@ -32,6 +32,7 @@ erDiagram
   AnunciosMeta ||--o{ AtribuicoesAnuncio : ""
   Conversas }o--o| AtribuicoesAnuncio : "atribuição ativa"
   Conversas }o--o| Produtos : "produto ativo"
+  Conversas ||--o{ RespostasObjetivo : ""
   Conversas ||--o{ Mensagens : ""
   Templates |o--o{ Mensagens : ""
   Mensagens |o--o{ Midias : ""
@@ -203,6 +204,7 @@ erDiagram
   Leads ||--o{ AcessosLead : ""
   Conversas ||--o{ AtribuicoesAnuncio : ""
   AnunciosMeta ||--o{ AtribuicoesAnuncio : ""
+  Conversas ||--o{ RespostasObjetivo : ""
   Conversas ||--o{ Mensagens : ""
   Mensagens |o--o{ Midias : ""
 
@@ -267,6 +269,12 @@ erDiagram
     string titulo "A41, headline do referral"
     string corpo "A41, body do referral"
     datetime dataReferral
+  }
+  RespostasObjetivo {
+    string id PK
+    string conversaId FK "UK com chave"
+    string chave "objetivo na definição do modelo de atendimento"
+    string valor "valor da opção ou o texto da resposta livre"
   }
   Mensagens {
     string id PK

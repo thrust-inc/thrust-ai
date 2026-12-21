@@ -2,3 +2,5 @@
 // (docs/plan/modelos-de-atendimento.md).
 export { lerDefinicaoModelo, lerModelosDeAtendimento, versaoDoModelo, ErroDefinicaoModelo } from './definicao.ts';
 export type { DefinicaoModelo, ModeloDeAtendimento, Objetivo, OpcaoObjetivo, Trava } from './definicao.ts';
+export { registrarResposta, lerRespostas } from './respostas.ts';
+export type { Respostas } from './respostas.ts';

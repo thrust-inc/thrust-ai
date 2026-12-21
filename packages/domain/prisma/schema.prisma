@@ -580,8 +580,24 @@ model Conversas {
   eventosMeta  EventosMeta[]
   notificacoes Notificacoes[]
   visitas      Visitas[]
+  respostas    RespostasObjetivo[]
 
   @@unique([leadId, waAccountId])
+}
+
+/// O que a conversa já respondeu, por objetivo do modelo de atendimento. A chave é a do objetivo na
+/// definição; a que saiu da definição fica gravada e o motor a ignora.
+model RespostasObjetivo {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  conversaId String   @db.Uuid
+  chave      String
+  valor      String // o valor da opção escolhida ou, no objetivo de resposta livre, o texto
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+
+  conversa Conversas @relation(fields: [conversaId], references: [id])
+
+  @@unique([conversaId, chave])
 }
 
 model AtribuicoesAnuncio {

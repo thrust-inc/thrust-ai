@@ -1,0 +1,28 @@
+// Estado da conversa no modelo de atendimento: o que já foi respondido, por objetivo.
+// Guarda e lê, sem conferir a definição: quem confere é o motor, antes de gravar. A chave que saiu
+// da definição continua gravada, para a versão nova da definição não perder o que o lead já disse.
+import type { Cliente, Relogio, Transacao } from '../base/index.ts';
+
+/** Chave do objetivo → valor respondido. */
+export type Respostas = Record<string, string>;
+
+/** Grava a resposta do objetivo. Responder de novo troca o valor. */
+export async function registrarResposta(
+  tx: Transacao,
+  p: { conversaId: string; chave: string; valor: string },
+  relogio: Relogio,
+): Promise<void> {
+  const valor = p.valor.trim();
+  if (!valor) throw new Error(`resposta vazia para o objetivo "${p.chave}"`);
+  const agora = relogio.agora();
+  await tx.respostasObjetivo.upsert({
+    where: { conversaId_chave: { conversaId: p.conversaId, chave: p.chave } },
+    create: { conversaId: p.conversaId, chave: p.chave, valor, createdAt: agora, updatedAt: agora },
+    update: { valor, updatedAt: agora },
+  });
+}
+
+export async function lerRespostas(db: Cliente | Transacao, conversaId: string): Promise<Respostas> {
+  const linhas = await db.respostasObjetivo.findMany({ where: { conversaId }, select: { chave: true, valor: true } });
+  return Object.fromEntries(linhas.map((l) => [l.chave, l.valor]));
+}
