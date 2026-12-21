@@ -8,10 +8,7 @@ import { criarCanal } from '../conversa.ts';
 import { inserirLeadComConversa, inserirQualificacao, inserirVisita } from '../painel/apoio.ts';
 
 const pool = novoPool();
-const SQL = new URL(
-  '../../../prisma/migrations/20261214010000_preencher_conversa_real/migration.sql',
-  import.meta.url,
-);
+const SQL = new URL('../../../prisma/migrations/20261214010000_preencher_conversa_real/migration.sql', import.meta.url);
 const dia = (n: number) => new Date(Date.UTC(2026, 11, n, 12));
 let canal: Awaited<ReturnType<typeof criarCanal>>;
 let telefone = 5511900000000;

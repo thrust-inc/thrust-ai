@@ -179,6 +179,20 @@ test('a indicação do arquivo é gravada no produto, e o arquivo sem o campo gr
   assert.equal(await indicacaoDe(produtoId), 'nenhum');
 });
 
+test('o modelo de atendimento do arquivo é gravado no produto, e sai quando some do arquivo', async () => {
+  const modeloDe = async (id: string) =>
+    (await pool.query(`SELECT "modeloAtendimento" FROM "Produtos" WHERE id = $1`, [id])).rows[0].modeloAtendimento;
+  const a = structuredClone(TBV);
+  const { produtoId } = await importarProduto(db, lerArquivoProduto(a), relogio);
+  assert.equal(await modeloDe(produtoId), null);
+  a.produto.modeloAtendimento = 'mcmv';
+  await importarProduto(db, lerArquivoProduto(a), relogio);
+  assert.equal(await modeloDe(produtoId), 'mcmv');
+  delete a.produto.modeloAtendimento;
+  await importarProduto(db, lerArquivoProduto(a), relogio);
+  assert.equal(await modeloDe(produtoId), null);
+});
+
 test('o código de anúncio do produto e da persona é gravado, e sai quando some do arquivo (A41)', async () => {
   const codigos = async () => ({
     produto: (await pool.query(`SELECT "codigoAnuncio" FROM "Produtos"`)).rows[0].codigoAnuncio,

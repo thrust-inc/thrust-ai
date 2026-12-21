@@ -465,3 +465,15 @@ test('o Joy Lapa declara o código de anúncio do produto e das três personas q
     ],
   );
 });
+
+test('modelo de atendimento: o campo é opcional e traz o código de uma definição', () => {
+  const a = copia();
+  assert.equal(lerArquivoProduto(a).produto.modeloAtendimento, null);
+  a.produto.modeloAtendimento = 'mcmv';
+  assert.equal(lerArquivoProduto(a).produto.modeloAtendimento, 'mcmv');
+  a.produto.modeloAtendimento = 'Modelo MCMV';
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) => e instanceof ErroArquivoProduto && e.problemas.join('\n').includes('produto.modeloAtendimento'),
+  );
+});
