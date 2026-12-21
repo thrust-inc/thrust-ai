@@ -65,7 +65,9 @@ test('o papel não cria schema, como o usuário do banco de dev', async () => {
 test('a fila instala no public sem criar schema, e instalar de novo não muda nada', async () => {
   await instalarFila(pool, 'public');
   await instalarFila(pool, 'public');
-  const { rows } = await pool.query(`SELECT to_regclass('public._private_jobs') AS jobs, to_regclass('public.migrations') AS m`);
+  const { rows } = await pool.query(
+    `SELECT to_regclass('public._private_jobs') AS jobs, to_regclass('public.migrations') AS m`,
+  );
   assert.deepEqual(rows[0], { jobs: '_private_jobs', m: 'migrations' });
 });
 
