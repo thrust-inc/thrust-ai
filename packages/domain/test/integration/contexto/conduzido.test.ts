@@ -16,7 +16,7 @@ import { urlDoProduto } from '../../catalogo.ts';
 
 const db = criarDb(novoPool());
 const pool = novoPool();
-// Terça-feira, 01/12/2026, 2h10 UTC: ainda segunda-feira em São Paulo.
+// Terça-feira, 01/12/2026, 2h10 UTC: ainda segunda-feira, 22h10, em Manaus, o fuso do produto.
 const AGORA = new Date('2026-12-01T02:10:00Z');
 const relogio = relogioFixo(AGORA);
 const modelo = lerModelosDeAtendimento(new URL('../../unit/atendimento/modelos/', import.meta.url)).get('teste')!;
@@ -62,7 +62,7 @@ const responder = (chave: string, valor: string) =>
 
 test('o contexto conduzido traz o objetivo da vez, o produto e a data, sem persona nem qualificação', async () => {
   const { contexto: c, ferramentas, leadId: lead, produtoAtivoId } = await contexto();
-  assert.deepEqual(c.agora, { data: '2026-11-30', hora: '23:10', diaSemana: 'segunda-feira', fuso: c.agora.fuso });
+  assert.deepEqual(c.agora, { data: '2026-11-30', hora: '22:10', diaSemana: 'segunda-feira', fuso: 'America/Manaus' });
   assert.deepEqual(c.motivoDoTurno, { tipo: 'mensagem_lead' });
   assert.equal(c.atendimento.objetivoDaVez?.chave, 'nome');
   assert.equal(c.atendimento.depois?.chave, 'moradia');

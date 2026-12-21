@@ -1,0 +1,101 @@
+// Contexto do turno na conversa conduzida por um modelo de atendimento. Traz o que o agente precisa
+// para o turno: a data, por que o turno roda, o andamento (objetivo da vez, o que já foi respondido,
+// a passagem devida), o produto e as visitas. Persona, qualificação e triagem não entram: o tom e a
+// ordem vêm da definição, e quem qualifica é o DOMAIN.
+import {
+  atendimentoParaAgente,
+  calcularAndamento,
+  lerRespostas,
+  type Andamento,
+  type AtendimentoParaAgente,
+  type ModeloDeAtendimento,
+} from '../atendimento/index.ts';
+import type { Cliente, Transacao } from '../base/index.ts';
+import { resolverAnuncio, type AnuncioResolvido } from '../catalogo/index.ts';
+import { calcularPerfil, formatarNoFuso, type NomeTool, type PerfilDoTurno } from '../visitas/index.ts';
+import { resumo, type MotivoDoTurno } from './contexto.ts';
+
+export interface ContextoConduzido {
+  agora: { data: string; hora: string; diaSemana: string; fuso: string };
+  /** Por que o turno roda. Fora de mensagem_lead, o lead não escreveu: é a Thrust que inicia. */
+  motivoDoTurno: { tipo: MotivoDoTurno; visitaId?: string };
+  /** Categorias que a Moderation marcou nas mensagens do lead deste turno. Só vem quando há alguma. */
+  moderacao?: string[];
+  atendimento: AtendimentoParaAgente;
+  /** Como o lead pediu para ser chamado. O nome do perfil do WhatsApp não entra. */
+  lead: { nome: string | null };
+  produtoAtivo: NonNullable<Awaited<ReturnType<typeof resumo>>> & { id: string };
+  /** O anúncio pelo qual o lead chegou: um dado sobre a origem. */
+  anuncio: AnuncioResolvido['anuncio'];
+  gancho: string | null;
+  visitaEmFoco: { id: string; produto: string; dataHora: string } | null;
+  visitas: { id: string; produto: string; dataHora: string; status: string }[];
+}
+
+/** Ferramentas de visita que só cabem quando a conversa tem a visita certa. */
+const SO_COM_VISITA: readonly NomeTool[] = ['alterarVisita', 'registrarResultadoVisita'];
+
+/** As ferramentas que o motor liberou, menos as de visita que o momento da conversa não comporta. */
+export function ferramentasDoTurno(andamento: Andamento, perfil: PerfilDoTurno): NomeTool[] {
+  return andamento.ferramentas.filter((f) => !SO_COM_VISITA.includes(f) || perfil.tools.includes(f));
+}
+
+export async function montarContextoConduzido(
+  db: Cliente | Transacao,
+  p: { conversaId: string; produtoId: string },
+  modelo: ModeloDeAtendimento,
+  agora: Date,
+  turn?: { trigger: MotivoDoTurno; visitaId: string | null },
+): Promise<{
+  contexto: ContextoConduzido;
+  ferramentas: NomeTool[];
+  perfil: PerfilDoTurno;
+  leadId: string;
+  produtoAtivoId: string;
+}> {
+  const conversa = await db.conversas.findUniqueOrThrow({
+    where: { id: p.conversaId },
+    select: { leadId: true, lead: { select: { nomePreferido: true } } },
+  });
+  const produto = await db.produtos.findUniqueOrThrow({ where: { id: p.produtoId }, select: { fusoHorario: true } });
+  const resumoProduto = await resumo(db, p.produtoId, []);
+  if (!resumoProduto) throw new Error(`produto ${p.produtoId} sem resumo: não está ativo`);
+  const anuncio = await resolverAnuncio(db, p.conversaId);
+  const perfil = await calcularPerfil(db, p.conversaId, agora);
+  const andamento = calcularAndamento(modelo.definicao, await lerRespostas(db, p.conversaId));
+
+  const visitas = await db.visitas.findMany({
+    where: { conversaId: p.conversaId, status: { not: 'cancelada' } },
+    include: { produto: { select: { nome: true, fusoHorario: true } } },
+    orderBy: { dataHora: 'desc' },
+    take: 5,
+  });
+  const visitasCtx = visitas.map((v) => ({
+    id: v.id,
+    produto: v.produto.nome,
+    dataHora: formatarNoFuso(v.dataHora, v.produto.fusoHorario).iso,
+    status: v.status,
+  }));
+  const foco = perfil.visitaEmFoco ? visitasCtx.find((v) => v.id === perfil.visitaEmFoco!.id) : undefined;
+  const f = formatarNoFuso(agora, produto.fusoHorario);
+  return {
+    contexto: {
+      agora: { data: f.data, hora: f.hora, diaSemana: f.diaSemana, fuso: produto.fusoHorario },
+      motivoDoTurno: {
+        tipo: turn?.trigger ?? 'mensagem_lead',
+        ...(turn?.visitaId ? { visitaId: turn.visitaId } : {}),
+      },
+      atendimento: atendimentoParaAgente(modelo.definicao, andamento),
+      lead: { nome: conversa.lead.nomePreferido },
+      produtoAtivo: { id: p.produtoId, ...resumoProduto },
+      anuncio: anuncio.anuncio,
+      gancho: anuncio.gancho,
+      visitaEmFoco: foco ? { id: foco.id, produto: foco.produto, dataHora: foco.dataHora } : null,
+      visitas: visitasCtx,
+    },
+    ferramentas: ferramentasDoTurno(andamento, perfil),
+    perfil,
+    leadId: conversa.leadId,
+    produtoAtivoId: p.produtoId,
+  };
+}

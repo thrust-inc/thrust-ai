@@ -77,7 +77,7 @@ export interface ContextoTurno {
   visitas: { id: string; produto: string; dataHora: string; status: string }[];
 }
 
-async function resumo(db: Cliente | Transacao, produtoId: string, politicasDasPersonas: string[]) {
+export async function resumo(db: Cliente | Transacao, produtoId: string, politicasDasPersonas: string[]) {
   const r = await consultarProduto(db, { produtoId });
   if (!r.ok || r.tipo !== 'resumo') return null;
   const comTexto = (i: ItemProduto) => i.resposta !== null || i.detalhes !== undefined;
