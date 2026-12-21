@@ -60,7 +60,7 @@ Todo o resto é mecanismo no DOMAIN e regra na definição. O DOMAIN sabe fazer 
 
 ### Definição de um modelo de atendimento
 
-Um arquivo no repositório, por público, com versão própria pelo hash do arquivo, gravada em Turns e nas evals. A conversa em andamento segue sempre a versão mais nova: como o motor trabalha por pendências, ele recalcula o que falta sem perder o que já foi respondido.
+Um arquivo no repositório, por público, com versão própria pelo hash do arquivo, gravada em Turns e nas evals. As retomadas ficam fora dele, no banco, e as outras seções podem migrar para o banco depois: ver [Tela do modelo de atendimento](#tela-do-modelo-de-atendimento). A conversa em andamento segue sempre a versão mais nova: como o motor trabalha por pendências, ele recalcula o que falta sem perder o que já foi respondido.
 
 | Campo | O que traz | No MCMV |
 | --- | --- | --- |
@@ -71,11 +71,9 @@ Um arquivo no repositório, por público, com versão própria pelo hash do arqu
 | Passagens | Respostas que levam ao especialista, com o motivo | Imóvel próprio, subsídio anterior, renda acima de R$ 9.000, prazo de entrega que não serve, nome negativado, crédito recusado, investidor, pedido de pessoa, reclamação |
 | Qualificação | O que conta como lead qualificado | Respondeu todos os objetivos até o convite e nenhuma resposta levou ao especialista |
 | Objeções | Orientação de resposta para as mais comuns | As seis objeções e os desvios do blueprint |
-| Dúvidas frequentes | Lista preenchida pela equipe; o agente escolhe três para oferecer em botões no convite | Ver [Dúvidas frequentes](#dúvidas-frequentes) |
 | Regras de conteúdo | O que o agente nunca diz | Não promete aprovação, não aceita documento, não envia foto ou planta |
 | Validadores de saída | Conferências do texto antes do envio | Um emoji, sem "aprovado" e sem "marcado" na boca da Laura |
 | Agendamento | Quem confirma o horário | O especialista |
-| Retomadas | Quando o agente volta a falar com quem parou de responder, e por qual meio | Ver [Retomadas](#retomadas) |
 | Lembretes | Avisos da visita marcada | Na véspera e 2 horas antes |
 | Resumo da visita | Campos que o corretor recebe | Moradia, quem compra, renda, imóvel ou subsídio, primeira dúvida, objetivo da visita |
 | Entradas prontas | Mensagens de formulário reconhecidas por regra | Quiz do Joy Lapa |
@@ -105,7 +103,8 @@ O catálogo continua sendo a fonte dos dados e não muda o jeito de conversar. O
 | Busca de outros produtos pelo agente | O especialista indica |
 | `agendarVisita` e `obterJanelaVisitas` como ferramentas do agente, no MCMV | O especialista confirma o horário |
 | `enviarMidia`, no MCMV | O agente não envia foto nem planta |
-| Nudges fixos de 2 horas | Dão lugar às retomadas que a definição declara |
+| Nudges fixos de 2 horas | Dão lugar às retomadas configuradas no painel |
+| `conversaReal`, informada pelo agente a cada resposta | A retomada passa a depender de três objetivos respondidos |
 
 Torre Bela Vista está com o atendimento desligado e não precisa ser preservado. Se voltar, ganha uma definição própria.
 
@@ -113,9 +112,9 @@ Torre Bela Vista está com o atendimento desligado e não precisa ser preservado
 
 **Arquitetura**
 
-- A definição é um arquivo no repositório. Toda mudança passa por revisão e pelas evals.
+- A definição nasce como arquivo no repositório, e toda mudança passa por revisão e pelas evals. A edição pelo painel vem em duas fases: ver [Tela do modelo de atendimento](#tela-do-modelo-de-atendimento).
 - A conversa em andamento segue a versão mais nova da definição.
-- As retomadas são configuradas na definição e substituem os nudges fixos de 2 horas.
+- As retomadas substituem os nudges fixos de 2 horas. São configuradas numa tela do painel, por modelo de atendimento: quantas forem, no prazo que for, com template obrigatório acima de 24 horas.
 - A qualificação é declarada na definição.
 - Os templates necessários são tratados como aprovados.
 
@@ -148,28 +147,66 @@ Torre Bela Vista está com o atendimento desligado e não precisa ser preservado
 | Estação Água Branca da CPTM | Av. Santa Marina, 372-402, Água Branca | 15 minutos |
 | Estação Santa Marina do metrô | Av. Santa Marina, 1158, Água Branca | 8 minutos |
 
+## Tela do modelo de atendimento
+
+O painel ganha a aba Modelos, no Atendimento, com uma tela por modelo. O [mockup](https://claude.ai/artifact/L431yLn4kLrPkkCQ7Qmqkr) mostra as oito seções: identidade e tom, objetivos, travas, passagens, qualificação, regras de conteúdo, retomadas, e lembretes com o resumo da visita.
+
+A tela chega em duas fases, para o motor não esperar por ela:
+
+- **Fase 1: leitura, com as retomadas editáveis.** A definição continua no arquivo. A tela mostra todas as seções como estão no arquivo, e só as retomadas são editadas ali, gravadas no banco.
+- **Fase 2: edição das outras seções, uma por vez.** Começa pelas que a equipe mais altera. A seção que vira editável passa a ser lida do banco, e sai do arquivo.
+
+O que a fase 2 exige, e a fase 1 não:
+
+- **Publicar separado de salvar.** Uma mudança de objetivo, trava ou passagem muda a conduta da agente na hora, com leads reais. A alteração fica em rascunho até alguém publicar.
+- **Testar no simulador** com o rascunho, antes de publicar.
+- **Versão numerada no banco**, gravada nos turnos, no lugar do hash do arquivo para o que saiu dele.
+- **Validação na gravação**, como o limite de 20 caracteres do rótulo de um botão.
+
 ## Retomadas
 
-A definição declara quantas retomadas há, quando cada uma sai e por qual meio. A equipe acompanha todos os leads pelo painel, então depois da última retomada o follow-up é dela.
+As retomadas são configuradas numa tela do painel, por modelo de atendimento, e gravadas no banco. Não fazem parte do arquivo da definição: mudam sem deploy. A equipe acompanha todos os leads pelo painel, então depois da última retomada o follow-up é dela.
 
-O meio depende da janela de 24 horas do WhatsApp:
+Na tela, quem configura monta uma lista com quantas retomadas quiser. Cada uma tem:
 
-- **Dentro da janela**, a Laura escreve a mensagem, a partir do histórico.
-- **Fora da janela**, a Meta só aceita template aprovado, com texto fixo e variáveis. O agente não redige.
+| Campo | Regra |
+| --- | --- |
+| Prazo | Quanto tempo depois da última mensagem do lead. Livre, e maior que o da retomada anterior |
+| Template | Obrigatório quando o prazo passa de 24 horas. Escolhido entre os templates aprovados da conta, que o sistema já sincroniza com a Meta |
+| Orientação | Opcional: o que a Laura pretende com a mensagem, quando é ela que escreve |
 
-No MCMV:
+A tela não deixa salvar uma retomada com prazo acima de 24 horas sem template. O motivo é a janela do WhatsApp: ela conta da última mensagem do lead, e fora dela a Meta só aceita template aprovado, com texto fixo e variáveis.
 
-| Retomada | Quando | Meio | O que diz |
+Na hora do envio:
+
+- **Janela aberta:** a Laura escreve a mensagem, a partir do histórico e da orientação.
+- **Janela fechada:** sai o template ligado à retomada.
+
+Uma retomada com prazo de até 24 horas pode ficar sem template. Nesse caso, se o silêncio das 22h às 8h empurrar o envio para depois da janela, ela é pulada. Com template ligado, sai por ele.
+
+Recebe retomada a conversa em que o lead já respondeu pelo menos três objetivos da definição. No MCMV, isso é ter dito o nome, a moradia e quem compra junto. O critério substitui a "conversa real", que era um julgamento do agente a cada resposta. As respostas que chegam pelo quiz contam como objetivos respondidos. O opt-out continua valendo.
+
+Configuração inicial do MCMV:
+
+| Retomada | Prazo | Template | Orientação |
 | --- | --- | --- | --- |
-| 1ª | 20 horas depois da última mensagem do lead | Laura escreve | Retoma a dúvida que ficou aberta e convida para a visita |
-| 2ª | 3 dias | Template `retomada_3d` | Convida para agendar, sem oferecer datas |
-| 3ª | 7 dias | Template `retomada_7d` | Despede-se e deixa a porta aberta |
+| 1 | 20 horas | `retomada_1` | Retomar a dúvida que ficou aberta e convidar para a visita |
+| 2 | 3 dias | `retomada_2` | |
+| 3 | 7 dias | `retomada_3` | |
 
-O blueprint pede a primeira retomada em 1 dia. Ela fica em 20 horas para sair com a janela aberta e poder ser escrita pela Laura. Continuam valendo o silêncio das 22h às 8h e o opt-out. A retomada que não puder sair dentro da janela é pulada.
+O blueprint pede a primeira retomada em 1 dia. O prazo inicial é de 20 horas para ela sair com a janela aberta, escrita pela Laura.
 
-Templates, em `pt_BR`, categoria `MARKETING`, nas regras de [textos-fixos.md](../textos-fixos.md):
+Templates, em `pt_BR`, categoria `MARKETING`, nas regras de [textos-fixos.md](../textos-fixos.md). São os templates iniciais do MCMV. Para mudar um texto, cria-se o template novo na Meta e troca-se o template ligado à retomada, na tela.
 
-**`retomada_3d`**
+**`retomada_1`**
+
+> Oi, {{nome}}! Passando para saber se ficou alguma dúvida sobre o {{produto}}.
+>
+> Se quiser, a gente vê um horário para você conhecer o decorado e fazer a sua análise de crédito. É só responder esta mensagem.
+
+Sem botões.
+
+**`retomada_2`**
 
 > Oi, {{nome}}! Ainda dá para conhecer o decorado do {{produto}} e fazer a sua análise de crédito na mesma visita.
 >
@@ -177,28 +214,47 @@ Templates, em `pt_BR`, categoria `MARKETING`, nas regras de [textos-fixos.md](..
 
 Botões de resposta rápida: **Quero um horário** e **Tenho uma dúvida**.
 
-**`retomada_7d`**
+**`retomada_3`**
 
 > Oi, {{nome}}! Vamos parar por aqui para não te incomodar.
 >
 > Quando quiser conhecer o apartamento do {{produto}}, é só responder esta mensagem que a gente te ajuda com tudo.
 
-Sem botões. `nome` é o nome que o lead deu à Laura. Quem não chegou a dizer o nome não recebe retomada por template.
+Sem botões.
+
+`nome` é o nome que o lead deu à Laura. Quem não chegou a dizer o nome não recebe retomada por template.
 
 ## Dúvidas frequentes
 
-Depois de contar que a pessoa se encaixa no programa, a Laura oferece três dúvidas em botões. As dúvidas são uma lista na definição, preenchida pela equipe. A Laura escolhe as três que mais combinam com o que o lead contou até ali.
+Depois de contar que a pessoa se encaixa no programa, a Laura oferece até três dúvidas em botões. A conduta é do modelo de atendimento, e as dúvidas são do produto:
 
-Cada item da lista traz:
+- **Modelo de atendimento:** diz só que, no convite, a agente oferece até três dúvidas do produto em botões.
+- **Produto:** diz quais são as dúvidas e o que responder. Um empreendimento pronto não tem "Parcela na obra", e os números da entrada são de cada um.
+
+No catálogo, a dúvida frequente é uma objeção do produto, que já tem tema e resposta aprovada, com campos a mais:
 
 | Campo | O que é | Exemplo |
 | --- | --- | --- |
 | Rótulo do botão | Até 20 caracteres, limite do WhatsApp | Usar o FGTS |
-| Resposta | O que a Laura pode dizer, com as palavras dela | O FGTS pode entrar na entrada; o valor quem calcula é o banco |
+| Oferecer no convite | Se a dúvida vira botão | Sim |
 | O que não dizer | Limite da resposta | Não prometer valor |
 | Quando oferecer | Opcional: para quem a dúvida faz mais sentido | Quem trabalha com carteira assinada |
 
-O que depende do empreendimento, como preço e data de entrega, a Laura busca no catálogo. A resposta da lista não repete esses dados.
+Com mais de três marcadas para o convite, a Laura escolhe as três que mais combinam com o que o lead contou. As objeções sem a marca continuam valendo: a Laura responde quando o lead perguntar, só não viram botão.
+
+A mudança pede os campos novos no formato do arquivo do produto e no banco, e uma nova carga do Joy Lapa.
+
+### Dúvidas do Joy Lapa
+
+Lista aprovada, com as três dúvidas do blueprint. Entram no catálogo do Joy Lapa, marcadas para o convite. Com três itens, a Laura oferece sempre as mesmas. O valor entre parênteses é o que o catálogo traz hoje.
+
+| Rótulo do botão | Resposta | O que não dizer | Quando oferecer |
+| --- | --- | --- | --- |
+| Valor da entrada | Os apartamentos partem do preço do catálogo (R$ 229 mil), e o banco financia até 80% do valor. A entrada pode ser parcelada durante a obra, e o FGTS pode entrar nela. O valor de cada caso sai na análise de crédito, na visita. | Valor ou parcela da entrada. Não chamar de entrada os R$ 500 do ato | Sempre |
+| Usar o FGTS | O FGTS pode entrar na entrada. Quanto dá para usar, quem calcula é o banco. Vale levar o extrato do FGTS na visita. | Quanto o FGTS cobre | Quem trabalha com carteira assinada |
+| Parcela na obra | Até a entrega, o aluguel e a parcela da obra andam juntos. Durante a obra, o banco cobra juros só sobre o que já liberou para a construção, então o valor sobe com o prédio. Na visita, o corretor mostra a conta mês a mês. | Estimar valor de parcela ou de juros | Quem mora de aluguel |
+
+A objeção `parcela`, que o catálogo do Joy Lapa já tem, cobre o mesmo assunto de "Valor da entrada": as duas viram um item só.
 
 ## Formulário
 
@@ -252,7 +308,7 @@ Cada etapa começa pelos testes, como no plano da Fase 1, e está pronta quando 
 - Passagens ao especialista aplicadas pelo DOMAIN, com os motivos novos.
 - Validadores de saída, no padrão da recusa por assunto reservado.
 - Remoção do portão, das personas, dos sinais de interesse e da desqualificação pelo agente.
-- Catálogo do Joy Lapa ajustado: termos reservados, renda, pontos de referência, rótulos.
+- Catálogo do Joy Lapa ajustado: termos reservados, renda, pontos de referência, rótulos e as dúvidas frequentes, com os campos novos da objeção.
 
 **Pronta quando:** as evals da suíte `mcmv` passam.
 
@@ -306,11 +362,13 @@ As evals de hoje que testam portão, persona, sinais de interesse e agendamento 
 
 ### 6. Retomadas
 
-- Retomadas lidas da definição, no lugar dos nudges fixos.
-- Dentro da janela, um turno em que a Laura escreve. Fora dela, envio por template.
-- Templates de retomada reconhecidos pelo nome, ao lado dos de visita, com as variáveis `nome` e `produto`.
+- Tabela de retomadas por modelo de atendimento, no lugar dos nudges fixos: prazo, template e orientação.
+- Aba Modelos no painel, com a tela do modelo na fase 1: todas as seções em leitura, a partir do arquivo, e a lista de retomadas editável. A lista recusa prazo acima de 24 horas sem template e só oferece templates aprovados.
+- Só para a conversa com pelo menos três objetivos respondidos, no lugar de `conversaReal`.
+- Meio decidido na hora do envio: janela aberta, um turno em que a Laura escreve; janela fechada, o template da retomada.
+- Template de retomada ligado pela configuração, e não pelo nome, com as variáveis `nome` e `produto`.
 
-**Pronta quando:** uma conversa parada recebe a primeira retomada escrita pela Laura e as duas seguintes por template, e nenhuma sai depois de opt-out ou de visita marcada.
+**Pronta quando:** uma conversa parada recebe a primeira retomada escrita pela Laura e as duas seguintes por template, a mudança de um prazo na tela muda o envio sem deploy, e nenhuma retomada sai depois de opt-out ou de visita marcada.
 
 ### 7. Painel e indicadores
 
@@ -319,14 +377,25 @@ As evals de hoje que testam portão, persona, sinais de interesse e agendamento 
 
 **Pronta quando:** a lista de leads e os indicadores refletem os estados novos.
 
+### 8. Edição do modelo pelo painel
+
+É a fase 2 da tela, e vem depois que o atendimento MCMV estiver rodando.
+
+- Rascunho, publicação e versão numerada da definição no banco.
+- Teste do rascunho no simulador.
+- Seções editáveis, uma por vez, com a validação de cada uma. A ordem sai do uso: primeiro as que a equipe mais pede para mudar.
+
+**Pronta quando:** uma seção alterada na tela vale para as conversas só depois de publicada, e a versão publicada aparece nos turnos.
+
 ## Virada
 
 O staging atende leads reais. A etapa 2 troca o comportamento do Joy Lapa de uma vez, então entra com o atendimento do produto pausado ou num horário sem conversa ativa. As conversas abertas seguem pela definição nova: o que já foi respondido é mapeado para os objetivos, e o resto fica pendente.
 
 ## Em aberto
 
-- **Lista de dúvidas frequentes.** Em confirmação com a equipe, no formato da seção [Dúvidas frequentes](#dúvidas-frequentes). É necessária para escrever a definição MCMV, na etapa 2.
-- **Retomadas.** A cadência e os textos da seção [Retomadas](#retomadas) estão em confirmação com a equipe, incluindo a troca do "1 dia" do blueprint por 20 horas.
+- **Entrada de cerca de 20%.** O catálogo do Joy Lapa já diz ao lead que a entrada é de cerca de 20% e pode ser parcelada durante a obra. Falta decidir se a Laura pode citar o percentual ou se o fato sai do catálogo. A resposta de "Valor da entrada" não cita.
+- **Textos do catálogo do Joy Lapa.** As respostas aprovadas falam em renda de R$ 3.800 a R$ 16.210, em programa da Prefeitura e em "especialista" como quem atende na visita. Precisam ser revistas na etapa 2, pelas decisões deste plano.
+- **Retomadas.** Os prazos iniciais e os textos dos templates da seção [Retomadas](#retomadas) estão em confirmação com a equipe.
 - **Texto da página do quiz.** A promessa de "entrada a partir de R$ 500" diverge da regra de entrada deste plano. A decisão de ajustar a página é do marketing.
 
 A Estação Santa Marina foi inaugurada em julho de 2026 e ainda não opera. Entra no catálogo porque estará em operação na entrega do empreendimento.
