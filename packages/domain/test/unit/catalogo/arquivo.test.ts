@@ -477,3 +477,39 @@ test('modelo de atendimento: o campo é opcional e traz o código de uma defini�
     (e: unknown) => e instanceof ErroArquivoProduto && e.problemas.join('\n').includes('produto.modeloAtendimento'),
   );
 });
+
+test('faixa de renda em reais, com a marca da que leva ao especialista', () => {
+  const a = copia();
+  a.produto.faixasRenda = [
+    { codigo: 'ate_2500', rotuloCliente: 'Até R$ 2.500', deReais: 0, ateReais: 2500 },
+    { codigo: 'acima_9000', rotuloCliente: 'Acima de R$ 9.000', deReais: 9000, levaAoEspecialista: true },
+    { codigo: 'nao_informada', rotuloCliente: 'Prefiro não informar', recusa: true },
+  ];
+  const faixas = lerArquivoProduto(a).produto.faixasRenda;
+  assert.deepEqual(faixas[0], {
+    codigo: 'ate_2500',
+    rotuloCliente: 'Até R$ 2.500',
+    deSm: null,
+    ateSm: null,
+    deReais: 0,
+    ateReais: 2500,
+  });
+  assert.deepEqual(faixas[1], {
+    codigo: 'acima_9000',
+    rotuloCliente: 'Acima de R$ 9.000',
+    deSm: null,
+    ateSm: null,
+    deReais: 9000,
+    ateReais: null,
+    levaAoEspecialista: true,
+  });
+  a.produto.faixasRenda[0] = { codigo: 'x', rotuloCliente: 'X', deReais: 0, ateReais: 2500, deSm: 0 };
+  a.produto.faixasRenda[1] = { codigo: 'y', rotuloCliente: 'Y', deReais: 3000, ateReais: 2500 };
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) =>
+      e instanceof ErroArquivoProduto &&
+      e.problemas.includes('produto.faixasRenda[0]: use salários mínimos ou reais, não os dois') &&
+      e.problemas.includes('produto.faixasRenda[1]: ateReais deve ser maior que deReais'),
+  );
+});

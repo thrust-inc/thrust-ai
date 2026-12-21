@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   lerDefinicaoModelo,
   lerModelosDeAtendimento,
+  resolverDefinicao,
   versaoDoModelo,
   ErroDefinicaoModelo,
 } from '../../../src/index.ts';
@@ -40,6 +41,7 @@ test('o arquivo vira a definição, com os objetivos na ordem em que foram escri
     orientacao: null,
     papel: 'nome',
     opcoes: [],
+    opcoesDoProduto: null,
   });
   assert.equal(d.objetivos[2]!.falaExemplo, null);
   assert.equal(d.objetivos[2]!.papel, null);
@@ -217,4 +219,63 @@ test('passagem, conclusão e qualificação só apontam para o que a definição
   ]) {
     assert.ok(p.includes(esperado), `${esperado}\n${p.join('\n')}`);
   }
+});
+
+// As opções de um objetivo podem vir do produto: o modelo diz a fonte e o motivo da passagem.
+const comFaixasDoProduto = () => {
+  const a = copia();
+  a.passagens.push({ motivo: 'renda_acima_do_teto', descricao: 'Renda acima do teto' });
+  delete a.objetivos[2].opcoes;
+  a.objetivos[2].opcoesDoProduto = { fonte: 'faixasRenda', passagem: 'renda_acima_do_teto' };
+  return a;
+};
+const FAIXAS = [
+  { codigo: 'ate_2500', rotuloCliente: 'Até R$ 2.500', deSm: null, ateSm: null },
+  {
+    codigo: 'acima_9000',
+    rotuloCliente: 'Acima de R$ 9.000',
+    deSm: null,
+    ateSm: null,
+    levaAoEspecialista: true as const,
+  },
+];
+
+test('o objetivo pode pedir as opções ao produto, com o motivo da passagem da opção marcada', () => {
+  const d = lerDefinicaoModelo(comFaixasDoProduto());
+  assert.deepEqual(d.objetivos[2]!.opcoesDoProduto, { fonte: 'faixasRenda', passagem: 'renda_acima_do_teto' });
+  assert.deepEqual(d.objetivos[2]!.opcoes, []);
+  assert.equal(d.objetivos[0]!.opcoesDoProduto, null);
+});
+
+test('opções do produto: fonte desconhecida, passagem não declarada ou opções nos dois lugares são recusadas', () => {
+  const a = comFaixasDoProduto();
+  a.objetivos[2].opcoesDoProduto = { fonte: 'tipologias', passagem: 'outra' };
+  a.objetivos[1].opcoesDoProduto = { fonte: 'faixasRenda' };
+  const p = problemas(a);
+  for (const esperado of [
+    'objetivos[2].opcoesDoProduto.fonte: valor desconhecido "tipologias"',
+    'objetivos[2].opcoesDoProduto.passagem: "outra" não é passagem da definição',
+    'objetivos[1]: informe opcoes ou opcoesDoProduto, não os dois',
+  ]) {
+    assert.ok(p.includes(esperado), `${esperado}\n${p.join('\n')}`);
+  }
+});
+
+test('a definição resolvida para o produto traz as faixas dele como opções, com a passagem na marcada', () => {
+  const d = resolverDefinicao(lerDefinicaoModelo(comFaixasDoProduto()), { faixasRenda: FAIXAS });
+  assert.deepEqual(d.objetivos[2]!.opcoes, [
+    { valor: 'ate_2500', rotulo: 'Até R$ 2.500', passagem: null },
+    { valor: 'acima_9000', rotulo: 'Acima de R$ 9.000', passagem: 'renda_acima_do_teto' },
+  ]);
+  // O que não vem do produto fica como está.
+  assert.equal(d.objetivos[1]!.opcoes.length, 3);
+});
+
+test('a definição sem opções do produto não muda, e o produto sem faixas é erro de configuração', () => {
+  const fixa = lerDefinicaoModelo(TESTE);
+  assert.equal(resolverDefinicao(fixa, { faixasRenda: [] }), fixa);
+  assert.throws(
+    () => resolverDefinicao(lerDefinicaoModelo(comFaixasDoProduto()), { faixasRenda: [] }),
+    /objetivo "renda": o produto não tem faixas de renda/,
+  );
 });
