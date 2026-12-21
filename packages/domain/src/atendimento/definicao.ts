@@ -1,7 +1,7 @@
 // Definição de um modelo de atendimento: um arquivo por público, numa pasta de modelos.
 // Função pura na leitura do arquivo: confere tudo e recusa com todos os problemas, como o arquivo
-// de produto. Esta versão lê só o que o motor usa: objetivos, ferramentas e travas. As outras
-// seções do plano (docs/plan/modelos-de-atendimento.md) entram junto com quem as consome.
+// de produto. As seções são as do plano (docs/plan/modelos-de-atendimento.md); as que ainda não
+// têm quem as consuma (lembretes, resumo da visita, entradas prontas) entram com a etapa delas.
 // A versão não é um nome manual: é o início do hash que o git dá ao arquivo (git hash-object),
 // então muda sozinha com o texto.
 import { createHash } from 'node:crypto';
@@ -13,7 +13,13 @@ export interface OpcaoObjetivo {
   valor: string;
   /** O que o lead lê. */
   rotulo: string;
+  /** Motivo da passagem ao especialista que esta resposta dispara. Vazio = a conversa segue. */
+  passagem: string | null;
 }
+
+/** O que o DOMAIN faz com a resposta além de guardar. `nome`: é como o lead quer ser chamado. */
+export const PAPEIS_DE_OBJETIVO = ['nome'] as const;
+export type PapelObjetivo = (typeof PAPEIS_DE_OBJETIVO)[number];
 
 export interface Objetivo {
   /** Identifica a resposta na conversa. Não muda quando a ordem ou o texto mudam. */
@@ -22,6 +28,9 @@ export interface Objetivo {
   dado: string;
   /** Exemplo de tom, e não texto literal. */
   falaExemplo: string | null;
+  /** O que o agente faz em volta da pergunta: o que contar depois da resposta, o que não supor. */
+  orientacao: string | null;
+  papel: PapelObjetivo | null;
   /** Vazio = resposta livre. */
   opcoes: OpcaoObjetivo[];
 }
@@ -31,14 +40,58 @@ export type Trava =
   | { alvo: 'objetivo'; objetivo: string; depoisDe: string[] }
   | { alvo: 'ferramenta'; ferramenta: NomeTool; depoisDe: string[] };
 
+/** Um motivo pelo qual a conversa vai para o especialista. */
+export interface Passagem {
+  motivo: string;
+  /** O que a equipe lê no painel. */
+  descricao: string;
+  /** A situação em que o agente decide passar. Vazio = só o DOMAIN dispara, por resposta ou conclusão. */
+  quando: string | null;
+  /** Exemplo de tom para a mensagem da passagem. */
+  fala: string | null;
+}
+
+/** Conduta numa situação comum: objeção, dúvida ou desvio do roteiro. */
+export interface Orientacao {
+  situacao: string;
+  conduta: string;
+  falaExemplo: string | null;
+}
+
+export interface IdentidadeAgente {
+  /** Como o agente se apresenta. */
+  nome: string;
+  tom: string;
+  /** Quão direto o agente é ao pedir informação. */
+  ritmo: string;
+  maximoEmojis: number | null;
+}
+
+/** Conferências do texto antes do envio. */
+export interface ValidadoresDeSaida {
+  maximoEmojis: number | null;
+  /** Palavras que o agente não escreve, comparadas inteiras, sem acento e sem caixa. */
+  palavrasProibidas: string[];
+}
+
 export interface DefinicaoModelo {
   codigo: string;
   nome: string;
+  agente: IdentidadeAgente;
   /** Na ordem em que o agente conduz. */
   objetivos: Objetivo[];
   /** As ferramentas que o agente usa neste modelo. */
   ferramentas: NomeTool[];
   travas: Trava[];
+  passagens: Passagem[];
+  /** Motivo da passagem quando todos os objetivos estão respondidos. Vazio = a conversa segue com o agente. */
+  aoConcluir: string | null;
+  /** Objetivos que, respondidos sem levar ao especialista, fazem o lead qualificado. Vazio = o modelo não qualifica. */
+  qualificacao: string[];
+  orientacoes: Orientacao[];
+  /** O que o agente nunca diz ou faz. */
+  regrasDeConteudo: string[];
+  validadores: ValidadoresDeSaida;
 }
 
 export interface ModeloDeAtendimento {
@@ -95,8 +148,48 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
     return [];
   };
 
+  const inteiro = (o: Obj, campo: string, onde: string): number | null => {
+    const v = o[campo];
+    if (typeof v === 'number' && Number.isInteger(v) && v >= 0) return v;
+    if (v !== undefined && v !== null) problemas.push(`${onde}${campo}: deve ser um inteiro`);
+    return null;
+  };
+
   const codigo = identificador(raiz, 'codigo', '');
   const nome = texto(raiz, 'nome', '', true) ?? '';
+
+  if (!ehObj(raiz.agente)) problemas.push('agente: obrigatório');
+  const a = ehObj(raiz.agente) ? raiz.agente : {};
+  const agente: IdentidadeAgente = ehObj(raiz.agente)
+    ? {
+        nome: texto(a, 'nome', 'agente.', true) ?? '',
+        tom: texto(a, 'tom', 'agente.', true) ?? '',
+        ritmo: texto(a, 'ritmo', 'agente.', true) ?? '',
+        maximoEmojis: inteiro(a, 'maximoEmojis', 'agente.'),
+      }
+    : { nome: '', tom: '', ritmo: '', maximoEmojis: null };
+
+  const motivos = new Set<string>();
+  const passagens = lista(raiz.passagens, 'passagens').map((x, i): Passagem => {
+    const onde = `passagens[${i}].`;
+    const motivo = identificador(x, 'motivo', onde);
+    if (motivo && motivos.has(motivo)) problemas.push(`${onde}motivo: ${aspas(motivo)} repetido`);
+    motivos.add(motivo);
+    return {
+      motivo,
+      descricao: texto(x, 'descricao', onde, true) ?? '',
+      quando: texto(x, 'quando', onde),
+      fala: texto(x, 'fala', onde),
+    };
+  });
+  const passagemDe = (o: Obj, campo: string, onde: string): string | null => {
+    const v = texto(o, campo, onde);
+    if (v !== null && !motivos.has(v)) {
+      problemas.push(`${onde}${campo}: ${aspas(v)} não é passagem da definição`);
+      return null;
+    }
+    return v;
+  };
 
   const chaves = new Set<string>();
   const objetivos = lista(raiz.objetivos, 'objetivos').map((o, i): Objetivo => {
@@ -110,9 +203,24 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
       const valor = identificador(x, 'valor', ondeOpcao);
       if (valor && valores.has(valor)) problemas.push(`${ondeOpcao}valor: ${aspas(valor)} repetido`);
       valores.add(valor);
-      return { valor, rotulo: texto(x, 'rotulo', ondeOpcao, true) ?? '' };
+      return {
+        valor,
+        rotulo: texto(x, 'rotulo', ondeOpcao, true) ?? '',
+        passagem: passagemDe(x, 'passagem', ondeOpcao),
+      };
     });
-    return { chave, dado: texto(o, 'dado', onde, true) ?? '', falaExemplo: texto(o, 'falaExemplo', onde), opcoes };
+    const papel = texto(o, 'papel', onde);
+    if (papel !== null && !(PAPEIS_DE_OBJETIVO as readonly string[]).includes(papel)) {
+      problemas.push(`${onde}papel: valor desconhecido ${aspas(papel)}`);
+    }
+    return {
+      chave,
+      dado: texto(o, 'dado', onde, true) ?? '',
+      falaExemplo: texto(o, 'falaExemplo', onde),
+      orientacao: texto(o, 'orientacao', onde),
+      papel: (PAPEIS_DE_OBJETIVO as readonly string[]).includes(papel ?? '') ? (papel as PapelObjetivo) : null,
+      opcoes,
+    };
   });
   if (!objetivos.length) problemas.push('objetivos: pelo menos um');
   const posicao = new Map(objetivos.map((o, i) => [o.chave, i]));
@@ -162,8 +270,48 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
       : [{ alvo: 'ferramenta', ferramenta: ferramenta as NomeTool, depoisDe }];
   });
 
+  const aoConcluir = ehObj(raiz.aoConcluir) ? passagemDe(raiz.aoConcluir, 'passagem', 'aoConcluir.') : null;
+  if (raiz.aoConcluir !== undefined && raiz.aoConcluir !== null && !ehObj(raiz.aoConcluir)) {
+    problemas.push('aoConcluir: deve ser um objeto');
+  }
+
+  const q = ehObj(raiz.qualificacao) ? raiz.qualificacao : {};
+  const qualificacao = textos(q.objetivos, 'qualificacao.objetivos').filter((chave, i) => {
+    if (posicao.has(chave)) return true;
+    problemas.push(`qualificacao.objetivos[${i}]: ${aspas(chave)} não é objetivo da definição`);
+    return false;
+  });
+
+  const orientacoes = lista(raiz.orientacoes, 'orientacoes').map((x, i): Orientacao => {
+    const onde = `orientacoes[${i}].`;
+    return {
+      situacao: texto(x, 'situacao', onde, true) ?? '',
+      conduta: texto(x, 'conduta', onde, true) ?? '',
+      falaExemplo: texto(x, 'falaExemplo', onde),
+    };
+  });
+  const regrasDeConteudo = textos(raiz.regrasDeConteudo, 'regrasDeConteudo');
+  const v = ehObj(raiz.validadores) ? raiz.validadores : {};
+  const validadores: ValidadoresDeSaida = {
+    maximoEmojis: inteiro(v, 'maximoEmojis', 'validadores.'),
+    palavrasProibidas: textos(v.palavrasProibidas, 'validadores.palavrasProibidas'),
+  };
+
   if (problemas.length) throw new ErroDefinicaoModelo(problemas);
-  return { codigo, nome, objetivos, ferramentas, travas };
+  return {
+    codigo,
+    nome,
+    agente,
+    objetivos,
+    ferramentas,
+    travas,
+    passagens,
+    aoConcluir,
+    qualificacao,
+    orientacoes,
+    regrasDeConteudo,
+    validadores,
+  };
 }
 
 /** Versão do modelo: o código e os 7 primeiros caracteres do hash de blob do git, sobre os bytes do arquivo. */

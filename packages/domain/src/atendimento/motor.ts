@@ -15,9 +15,31 @@ export interface Andamento {
   pendentes: string[];
   /** O que já foi respondido, na ordem da definição. Resposta de chave que saiu da definição não entra. */
   respondidos: { chave: string; valor: string }[];
-  /** As ferramentas da definição, menos as que uma trava ainda segura. */
+  /**
+   * As ferramentas da definição, menos as que uma trava ainda segura. Com passagem, só o que serve
+   * para passar a conversa.
+   */
   ferramentas: NomeTool[];
+  /**
+   * A conversa deve ir para o especialista: uma resposta levou a isso ou a definição manda passar
+   * quando tudo está respondido. Com ela, não há objetivo da vez.
+   */
+  passagem: PassagemDevida | null;
+  /** O lead respondeu os objetivos da qualificação e nenhuma resposta levou ao especialista. */
+  qualificado: boolean;
 }
+
+export interface PassagemDevida {
+  motivo: string;
+  origem: 'resposta' | 'conclusao';
+  /** O objetivo cuja resposta levou à passagem. */
+  objetivo: string | null;
+  /** Exemplo de tom para a mensagem da passagem. */
+  fala: string | null;
+}
+
+/** O que continua disponível quando a conversa deve ir para o especialista. */
+const FERRAMENTAS_DA_PASSAGEM: readonly NomeTool[] = ['transferirParaHumano', 'encerrarConversa'];
 
 /**
  * A resposta gravada vale para o objetivo: existe e, quando ele tem opções, é uma delas. A resposta
@@ -37,14 +59,33 @@ export function calcularAndamento(definicao: DefinicaoModelo, respostas: Respost
       t.alvo === 'ferramenta' && !t.depoisDe.every((chave) => feitos.has(chave)) ? [t.ferramenta] : [],
     ),
   );
+  const falaDe = (motivo: string) => definicao.passagens.find((p) => p.motivo === motivo)?.fala ?? null;
+  let porResposta: PassagemDevida | null = null;
+  for (const o of definicao.objetivos) {
+    if (!feitos.has(o.chave)) continue;
+    const motivo = o.opcoes.find((x) => x.valor === respostas[o.chave])?.passagem;
+    if (motivo) {
+      porResposta = { motivo, origem: 'resposta', objetivo: o.chave, fala: falaDe(motivo) };
+      break;
+    }
+  }
+  const passagem: PassagemDevida | null =
+    porResposta ??
+    (!pendentes.length && definicao.aoConcluir
+      ? { motivo: definicao.aoConcluir, origem: 'conclusao', objetivo: null, fala: falaDe(definicao.aoConcluir) }
+      : null);
+  const liberadas = definicao.ferramentas.filter((f) => !travadas.has(f));
   return {
-    objetivoDaVez: pendentes[0] ?? null,
-    proximo: pendentes[1] ?? null,
+    objetivoDaVez: passagem ? null : (pendentes[0] ?? null),
+    proximo: passagem ? null : (pendentes[1] ?? null),
     pendentes: pendentes.map((o) => o.chave),
     respondidos: definicao.objetivos
       .filter((o) => feitos.has(o.chave))
       .map((o) => ({ chave: o.chave, valor: respostas[o.chave]! })),
-    ferramentas: definicao.ferramentas.filter((f) => !travadas.has(f)),
+    ferramentas: passagem ? liberadas.filter((f) => FERRAMENTAS_DA_PASSAGEM.includes(f)) : liberadas,
+    passagem,
+    qualificado:
+      !porResposta && definicao.qualificacao.length > 0 && definicao.qualificacao.every((chave) => feitos.has(chave)),
   };
 }
 
