@@ -169,3 +169,45 @@ test('encerrarConversa sem motivo opt_out é parametro_invalido', async () => {
   const r = await encerrarConversa(db, turno, { motivo: 'outro' as never }, relogio);
   assert.equal(r.ok ? null : r.codigo, 'parametro_invalido');
 });
+
+// Conversa conduzida por um modelo de atendimento: os motivos vêm da definição.
+const MOTIVOS = ['imovel_proprio', 'pediu_pessoa', 'confirmar_horario'];
+
+test('no modelo de atendimento, a passagem usa os motivos da definição e não exige lead qualificado', async () => {
+  const r = await transferirParaHumano(
+    db,
+    turno,
+    { motivo: 'pediu_pessoa', mensagem: AVISO, modelo: { motivos: MOTIVOS, devida: null } },
+    relogio,
+  );
+  assert.ok(r.ok);
+  assert.equal(await status(), 'com_humano');
+  const aviso = (await pool.query(`SELECT tipo, payload FROM "Notificacoes"`)).rows[0];
+  assert.deepEqual(aviso, { tipo: 'handoff', payload: { motivo: 'pediu_pessoa' } });
+  assert.deepEqual(await saidas(), [['agente', AVISO, 'pendente']]);
+});
+
+test('no modelo de atendimento, motivo fora da definição é recusado, com os motivos que valem', async () => {
+  const r = await transferirParaHumano(
+    db,
+    turno,
+    { motivo: 'pediu_humano', mensagem: AVISO, modelo: { motivos: MOTIVOS, devida: null } },
+    relogio,
+  );
+  assert.ok(!r.ok);
+  assert.equal(r.codigo, 'parametro_invalido');
+  assert.match(r.orientacao, /imovel_proprio, pediu_pessoa, confirmar_horario/);
+  assert.equal(await status(), 'ativa');
+});
+
+test('com passagem devida, o motivo gravado é o dela, seja qual for o que o agente informou', async () => {
+  const r = await transferirParaHumano(
+    db,
+    turno,
+    { motivo: 'pediu_pessoa', mensagem: AVISO, modelo: { motivos: MOTIVOS, devida: 'imovel_proprio' } },
+    relogio,
+  );
+  assert.ok(r.ok);
+  const aviso = (await pool.query(`SELECT payload FROM "Notificacoes"`)).rows[0];
+  assert.deepEqual(aviso.payload, { motivo: 'imovel_proprio' });
+});
