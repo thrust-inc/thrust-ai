@@ -1,11 +1,13 @@
 import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
 import { criarBase } from '../fixtures.ts';
 import {
   criarDb,
   relogioFixo,
   CTX_AGENTE,
+  lerDefinicaoModelo,
   lerModelosDeAtendimento,
   registrarResposta,
   andamentoDaConversa,
@@ -94,4 +96,30 @@ test('sem produto ativo na conversa, vale o produto do anúncio pelo qual o lead
     atribuicao.rows[0].id,
   ]);
   assert.equal((await andamento())?.objetivoDaVez?.chave, 'nome');
+});
+
+test('as opções que a definição pede ao produto são as faixas de renda do produto da conversa', async () => {
+  const arquivo = JSON.parse(
+    readFileSync(new URL('../../unit/atendimento/modelos/teste.json', import.meta.url), 'utf8'),
+  );
+  arquivo.passagens.push({ motivo: 'renda_acima_do_teto', descricao: 'Renda acima do teto' });
+  delete arquivo.objetivos[2].opcoes;
+  arquivo.objetivos[2].opcoesDoProduto = { fonte: 'faixasRenda', passagem: 'renda_acima_do_teto' };
+  const comFaixas = new Map([['teste', { definicao: lerDefinicaoModelo(arquivo), versao: 'teste@0000000' }]]);
+  await ativar('teste');
+  await pool.query(`UPDATE "Produtos" SET "faixasRenda" = $2 WHERE id = $1`, [
+    produtoId,
+    JSON.stringify([
+      { codigo: 'ate_2500', rotuloCliente: 'Até R$ 2.500', deSm: null, ateSm: null, deReais: 0, ateReais: 2500 },
+      { codigo: 'acima_9000', rotuloCliente: 'Acima de R$ 9.000', deSm: null, ateSm: null, levaAoEspecialista: true },
+    ]),
+  ]);
+  const m = await modeloDaConversa(db.cliente(CTX_AGENTE), conversaId, comFaixas);
+  assert.deepEqual(m?.modelo.definicao.objetivos[2]!.opcoes, [
+    { valor: 'ate_2500', rotulo: 'Até R$ 2.500', passagem: null },
+    { valor: 'acima_9000', rotulo: 'Acima de R$ 9.000', passagem: 'renda_acima_do_teto' },
+  ]);
+  await responder('renda', 'acima_9000');
+  const a = await andamentoDaConversa(db.cliente(CTX_AGENTE), conversaId, comFaixas);
+  assert.equal(a?.passagem?.motivo, 'renda_acima_do_teto');
 });

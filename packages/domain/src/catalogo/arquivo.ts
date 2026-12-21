@@ -55,7 +55,12 @@ export interface FaixaRenda {
   rotuloCliente: string;
   deSm: number | null;
   ateSm: number | null;
+  /** A faixa em reais, no lugar dos salários mínimos: é a do produto conduzido por modelo de atendimento. */
+  deReais?: number | null;
+  ateReais?: number | null;
   recusa?: true;
+  /** No modelo de atendimento, quem responde esta faixa vai para o especialista. */
+  levaAoEspecialista?: true;
 }
 
 export type InstrucoesPorPolitica = Partial<Record<TipoPolitica | 'geral', string>>;
@@ -357,12 +362,26 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       codigo: texto(f, 'codigo', onde, true) ?? '',
       rotuloCliente: texto(f, 'rotuloCliente', onde, true) ?? '',
     };
-    if (f.recusa === true) return { ...base, deSm: null, ateSm: null, recusa: true };
+    if (f.levaAoEspecialista !== undefined && f.levaAoEspecialista !== true) {
+      problemas.push(`${onde}.levaAoEspecialista: use true ou tire o campo`);
+    }
+    const marca = f.levaAoEspecialista === true ? { levaAoEspecialista: true as const } : {};
+    if (f.recusa === true) return { ...base, deSm: null, ateSm: null, recusa: true, ...marca };
     const deSm = numero(f, 'deSm', onde);
     const ateSm = numero(f, 'ateSm', onde);
+    if ('deReais' in f || 'ateReais' in f) {
+      const deReais = numero(f, 'deReais', onde);
+      const ateReais = numero(f, 'ateReais', onde);
+      if (deSm !== null || ateSm !== null) problemas.push(`${onde}: use salários mínimos ou reais, não os dois`);
+      if (deReais === null) problemas.push(`${onde}.deReais: obrigatório`);
+      if (deReais !== null && ateReais !== null && ateReais <= deReais) {
+        problemas.push(`${onde}: ateReais deve ser maior que deReais`);
+      }
+      return { ...base, deSm: null, ateSm: null, deReais, ateReais, ...marca };
+    }
     if (deSm === null) problemas.push(`${onde}.deSm: obrigatório (ou recusa: true)`);
     if (deSm !== null && ateSm !== null && ateSm <= deSm) problemas.push(`${onde}: ateSm deve ser maior que deSm`);
-    return { ...base, deSm, ateSm };
+    return { ...base, deSm, ateSm, ...marca };
   }
 
   // Tipologias e categorias

@@ -6,6 +6,7 @@
 // então muda sozinha com o texto.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import type { FaixaRenda } from '../catalogo/index.ts';
 import { TOOLS_DO_AGENTE, type NomeTool } from '../visitas/index.ts';
 
 export interface OpcaoObjetivo {
@@ -31,8 +32,18 @@ export interface Objetivo {
   /** O que o agente faz em volta da pergunta: o que contar depois da resposta, o que não supor. */
   orientacao: string | null;
   papel: PapelObjetivo | null;
-  /** Vazio = resposta livre. */
+  /** Vazio = resposta livre. Com opções do produto, só ficam preenchidas na definição resolvida. */
   opcoes: OpcaoObjetivo[];
+  /** As opções vêm do produto, e não da definição. */
+  opcoesDoProduto: OpcoesDoProduto | null;
+}
+
+/** De onde, no produto, saem as opções de um objetivo. */
+export const FONTES_DE_OPCOES = ['faixasRenda'] as const;
+export interface OpcoesDoProduto {
+  fonte: (typeof FONTES_DE_OPCOES)[number];
+  /** Motivo da passagem para a opção que o produto marca como a que leva ao especialista. */
+  passagem: string | null;
 }
 
 /** O alvo não acontece antes de os objetivos de `depoisDe` estarem respondidos. */
@@ -213,6 +224,20 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
     if (papel !== null && !(PAPEIS_DE_OBJETIVO as readonly string[]).includes(papel)) {
       problemas.push(`${onde}papel: valor desconhecido ${aspas(papel)}`);
     }
+    let opcoesDoProduto: OpcoesDoProduto | null = null;
+    if (ehObj(o.opcoesDoProduto)) {
+      const ondeFonte = `${onde}opcoesDoProduto.`;
+      const fonte = texto(o.opcoesDoProduto, 'fonte', ondeFonte, true);
+      const passagem = passagemDe(o.opcoesDoProduto, 'passagem', ondeFonte);
+      if (fonte !== null && !(FONTES_DE_OPCOES as readonly string[]).includes(fonte)) {
+        problemas.push(`${ondeFonte}fonte: valor desconhecido ${aspas(fonte)}`);
+      } else if (fonte !== null) {
+        opcoesDoProduto = { fonte: fonte as OpcoesDoProduto['fonte'], passagem };
+      }
+      if (opcoes.length) problemas.push(`${onde.slice(0, -1)}: informe opcoes ou opcoesDoProduto, não os dois`);
+    } else if (o.opcoesDoProduto !== undefined && o.opcoesDoProduto !== null) {
+      problemas.push(`${onde}opcoesDoProduto: deve ser um objeto`);
+    }
     return {
       chave,
       dado: texto(o, 'dado', onde, true) ?? '',
@@ -220,6 +245,7 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
       orientacao: texto(o, 'orientacao', onde),
       papel: (PAPEIS_DE_OBJETIVO as readonly string[]).includes(papel ?? '') ? (papel as PapelObjetivo) : null,
       opcoes,
+      opcoesDoProduto,
     };
   });
   if (!objetivos.length) problemas.push('objetivos: pelo menos um');
@@ -359,4 +385,30 @@ export function lerModelosDeAtendimento(pasta: URL): Map<string, ModeloDeAtendim
     modelos.set(definicao.codigo, { definicao, versao: versaoDoModelo(arquivo) });
   }
   return modelos;
+}
+
+/**
+ * A definição como vale para um produto: os objetivos que pedem as opções ao produto passam a tê-las.
+ * É sobre ela que o motor trabalha. Produto sem o que a definição pede é erro de configuração.
+ */
+export function resolverDefinicao(definicao: DefinicaoModelo, produto: { faixasRenda: FaixaRenda[] }): DefinicaoModelo {
+  if (!definicao.objetivos.some((o) => o.opcoesDoProduto)) return definicao;
+  return {
+    ...definicao,
+    objetivos: definicao.objetivos.map((o) => {
+      if (!o.opcoesDoProduto) return o;
+      if (!produto.faixasRenda.length) {
+        throw new Error(`objetivo "${o.chave}": o produto não tem faixas de renda`);
+      }
+      const { passagem } = o.opcoesDoProduto;
+      return {
+        ...o,
+        opcoes: produto.faixasRenda.map((f) => ({
+          valor: f.codigo,
+          rotulo: f.rotuloCliente,
+          passagem: f.levaAoEspecialista ? passagem : null,
+        })),
+      };
+    }),
+  };
 }

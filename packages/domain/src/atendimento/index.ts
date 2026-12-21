@@ -1,6 +1,12 @@
 // Modelos de atendimento: a definição por público e o motor que conduz a conversa por ela
 // (docs/plan/modelos-de-atendimento.md).
-export { lerDefinicaoModelo, lerModelosDeAtendimento, versaoDoModelo, ErroDefinicaoModelo } from './definicao.ts';
+export {
+  lerDefinicaoModelo,
+  lerModelosDeAtendimento,
+  resolverDefinicao,
+  versaoDoModelo,
+  ErroDefinicaoModelo,
+} from './definicao.ts';
 export type {
   DefinicaoModelo,
   IdentidadeAgente,
