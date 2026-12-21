@@ -9,6 +9,7 @@ import {
   lerModelosDeAtendimento,
   registrarResposta,
   andamentoDaConversa,
+  modeloDaConversa,
 } from '../../../src/index.ts';
 
 const db = criarDb(novoPool());
@@ -29,7 +30,7 @@ after(async () => {
 
 const ativar = (modelo: string | null) =>
   Promise.all([
-    pool.query(`UPDATE "Produtos" SET "modeloAtendimento" = $2 WHERE id = $1`, [produtoId, modelo]),
+    pool.query(`UPDATE "Produtos" SET "modeloAtendimento" = $2, status = 'ativo' WHERE id = $1`, [produtoId, modelo]),
     pool.query(`UPDATE "Conversas" SET "produtoAtivoId" = $2 WHERE id = $1`, [conversaId, produtoId]),
   ]);
 const responder = (chave: string, valor: string) =>
@@ -65,4 +66,32 @@ test('o andamento sai das respostas gravadas, inclusive da que o lead adiantou',
 test('produto que aponta para um modelo que não existe é erro, e não atendimento sem modelo', async () => {
   await ativar('nao_existe');
   await assert.rejects(andamento(), /modelo de atendimento "nao_existe" não encontrado/);
+});
+
+test('o modelo da conversa é o do produto ativo, e só de produto ativo no catálogo', async () => {
+  const ler = () => modeloDaConversa(db.cliente(CTX_AGENTE), conversaId, modelos);
+  await ativar('teste');
+  const m = await ler();
+  assert.equal(m?.produtoId, produtoId);
+  assert.equal(m?.modelo.definicao.codigo, 'teste');
+  await pool.query(`UPDATE "Produtos" SET status = 'pausado' WHERE id = $1`, [produtoId]);
+  assert.equal(await ler(), null);
+});
+
+test('sem produto ativo na conversa, vale o produto do anúncio pelo qual o lead chegou', async () => {
+  await pool.query(`UPDATE "Produtos" SET "modeloAtendimento" = 'teste', status = 'ativo' WHERE id = $1`, [produtoId]);
+  const anuncio = await pool.query(
+    `INSERT INTO "AnunciosMeta" (id, "sourceId", "produtoId", "updatedAt") VALUES (gen_random_uuid(), 'ad-1', $1, now()) RETURNING id`,
+    [produtoId],
+  );
+  const atribuicao = await pool.query(
+    `INSERT INTO "AtribuicoesAnuncio" (id, "conversaId", "anuncioId", "sourceId", "dataReferral", "updatedAt")
+     VALUES (gen_random_uuid(), $1, $2, 'ad-1', now(), now()) RETURNING id`,
+    [conversaId, anuncio.rows[0].id],
+  );
+  await pool.query(`UPDATE "Conversas" SET "atribuicaoAtivaId" = $2 WHERE id = $1`, [
+    conversaId,
+    atribuicao.rows[0].id,
+  ]);
+  assert.equal((await andamento())?.objetivoDaVez?.chave, 'nome');
 });
