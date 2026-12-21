@@ -2,23 +2,45 @@
   "codigo": "teste",
   "nome": "Modelo de teste",
   "objetivos": [
-    { "chave": "nome", "dado": "Como o lead quer ser chamado", "falaExemplo": "Como posso te chamar?" },
+    {
+      "chave": "nome",
+      "dado": "Como o lead quer ser chamado",
+      "falaExemplo": "Como posso te chamar?",
+      "papel": "nome"
+    },
     {
       "chave": "moradia",
       "dado": "Onde o lead mora hoje",
       "falaExemplo": "Hoje você mora de aluguel ou com a família?",
       "opcoes": [
-        { "valor": "aluguel", "rotulo": "Moro de aluguel" },
-        { "valor": "familia", "rotulo": "Moro com a família" },
-        { "valor": "propria", "rotulo": "Moro em casa própria" }
-      ]
+        {
+          "valor": "aluguel",
+          "rotulo": "Moro de aluguel"
+        },
+        {
+          "valor": "familia",
+          "rotulo": "Moro com a família"
+        },
+        {
+          "valor": "propria",
+          "rotulo": "Moro em casa própria",
+          "passagem": "imovel_proprio"
+        }
+      ],
+      "orientacao": "Depois da resposta, conte onde fica o empreendimento."
     },
     {
       "chave": "renda",
       "dado": "Faixa de renda de quem compra",
       "opcoes": [
-        { "valor": "ate_4000", "rotulo": "Até R$ 4.000" },
-        { "valor": "acima_4000", "rotulo": "Acima de R$ 4.000" }
+        {
+          "valor": "ate_4000",
+          "rotulo": "Até R$ 4.000"
+        },
+        {
+          "valor": "acima_4000",
+          "rotulo": "Acima de R$ 4.000"
+        }
       ]
     },
     {
@@ -29,7 +51,53 @@
   ],
   "ferramentas": ["responder", "consultarProduto", "transferirParaHumano"],
   "travas": [
-    { "objetivo": "convite", "depoisDe": ["renda"] },
-    { "ferramenta": "consultarProduto", "depoisDe": ["nome"] }
-  ]
+    {
+      "objetivo": "convite",
+      "depoisDe": ["renda"]
+    },
+    {
+      "ferramenta": "consultarProduto",
+      "depoisDe": ["nome"]
+    }
+  ],
+  "agente": {
+    "nome": "Bia",
+    "tom": "Frases curtas e simples.",
+    "ritmo": "Direto: explica o motivo e pergunta.",
+    "maximoEmojis": 1
+  },
+  "passagens": [
+    {
+      "motivo": "imovel_proprio",
+      "descricao": "Já tem imóvel próprio",
+      "fala": "Isso pode mudar as regras no seu caso."
+    },
+    {
+      "motivo": "pediu_pessoa",
+      "descricao": "Pediu para falar com uma pessoa",
+      "quando": "O lead pede uma pessoa, reclama ou quer negociar."
+    },
+    {
+      "motivo": "confirmar_horario",
+      "descricao": "Confirmar o horário da visita"
+    }
+  ],
+  "aoConcluir": {
+    "passagem": "confirmar_horario"
+  },
+  "qualificacao": {
+    "objetivos": ["nome", "moradia", "renda"]
+  },
+  "orientacoes": [
+    {
+      "situacao": "O lead pergunta se vai ser aprovado",
+      "conduta": "Quem aprova é o banco.",
+      "falaExemplo": "Quem aprova é o banco, depois de analisar os documentos."
+    }
+  ],
+  "regrasDeConteudo": ["Não promete aprovação de crédito."],
+  "validadores": {
+    "maximoEmojis": 1,
+    "palavrasProibidas": ["aprovado", "marcado"]
+  }
 }

@@ -120,3 +120,47 @@ test('o registro recusa objetivo que não existe, valor fora das opções e resp
     motivo: 'resposta_vazia',
   });
 });
+
+test('a resposta que leva ao especialista vira passagem: a conversa para de perguntar e só resta passar', () => {
+  const a = calcularAndamento(definicao, { nome: 'Marina', moradia: 'propria' });
+  assert.deepEqual(a.passagem, {
+    motivo: 'imovel_proprio',
+    origem: 'resposta',
+    objetivo: 'moradia',
+    fala: 'Isso pode mudar as regras no seu caso.',
+  });
+  assert.equal(a.objetivoDaVez, null);
+  assert.equal(a.proximo, null);
+  assert.deepEqual(a.pendentes, ['renda', 'convite']);
+  assert.deepEqual(a.ferramentas, ['transferirParaHumano']);
+});
+
+test('com tudo respondido, a conclusão da definição é a passagem', () => {
+  const a = calcularAndamento(definicao, { nome: 'Marina', moradia: 'aluguel', renda: 'ate_4000', convite: 'aceitou' });
+  assert.deepEqual(a.passagem, { motivo: 'confirmar_horario', origem: 'conclusao', objetivo: null, fala: null });
+  assert.deepEqual(a.ferramentas, ['transferirParaHumano']);
+  assert.equal(calcularAndamento(definicao, { nome: 'Marina' }).passagem, null);
+});
+
+test('qualificado é quem respondeu os objetivos da qualificação sem resposta que leve ao especialista', () => {
+  assert.equal(calcularAndamento(definicao, { nome: 'Marina', moradia: 'aluguel' }).qualificado, false);
+  assert.equal(
+    calcularAndamento(definicao, { nome: 'Marina', moradia: 'aluguel', renda: 'ate_4000' }).qualificado,
+    true,
+  );
+  assert.equal(
+    calcularAndamento(definicao, { nome: 'Marina', moradia: 'propria', renda: 'ate_4000' }).qualificado,
+    false,
+  );
+  // A definição sem regra de qualificação não qualifica ninguém.
+  const semRegra = structuredClone(TESTE);
+  delete semRegra.qualificacao;
+  assert.equal(
+    calcularAndamento(lerDefinicaoModelo(semRegra), { nome: 'M', moradia: 'aluguel', renda: 'ate_4000' }).qualificado,
+    false,
+  );
+});
+
+test('o andamento conta quantos objetivos foram respondidos', () => {
+  assert.equal(calcularAndamento(definicao, { renda: 'ate_4000', nome: 'Marina', fgts: 'sim' }).respondidos.length, 2);
+});

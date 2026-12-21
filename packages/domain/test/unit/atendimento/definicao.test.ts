@@ -37,10 +37,14 @@ test('o arquivo vira a definição, com os objetivos na ordem em que foram escri
     chave: 'nome',
     dado: 'Como o lead quer ser chamado',
     falaExemplo: 'Como posso te chamar?',
+    orientacao: null,
+    papel: 'nome',
     opcoes: [],
   });
   assert.equal(d.objetivos[2]!.falaExemplo, null);
-  assert.deepEqual(d.objetivos[1]!.opcoes[0], { valor: 'aluguel', rotulo: 'Moro de aluguel' });
+  assert.equal(d.objetivos[2]!.papel, null);
+  assert.deepEqual(d.objetivos[1]!.opcoes[0], { valor: 'aluguel', rotulo: 'Moro de aluguel', passagem: null });
+  assert.equal(d.objetivos[1]!.opcoes[2]!.passagem, 'imovel_proprio');
   assert.deepEqual(d.ferramentas, ['responder', 'consultarProduto', 'transferirParaHumano']);
   assert.deepEqual(d.travas, [
     { alvo: 'objetivo', objetivo: 'convite', depoisDe: ['renda'] },
@@ -147,4 +151,70 @@ test('arquivo inválido na pasta, ou com código diferente do nome do arquivo, i
   const quebrada = mkdtempSync(join(tmpdir(), 'modelos-'));
   writeFileSync(join(quebrada, 'teste.json'), '{ codigo');
   assert.throws(() => lerModelosDeAtendimento(pathToFileURL(`${quebrada}/`)), /teste\.json: não é JSON/);
+});
+
+test('a definição traz a identidade da agente, as passagens, a qualificação, as orientações e os validadores', () => {
+  const d = lerDefinicaoModelo(TESTE);
+  assert.deepEqual(d.agente, {
+    nome: 'Bia',
+    tom: 'Frases curtas e simples.',
+    ritmo: 'Direto: explica o motivo e pergunta.',
+    maximoEmojis: 1,
+  });
+  assert.deepEqual(
+    d.passagens.map((p) => [p.motivo, p.quando]),
+    [
+      ['imovel_proprio', null],
+      ['pediu_pessoa', 'O lead pede uma pessoa, reclama ou quer negociar.'],
+      ['confirmar_horario', null],
+    ],
+  );
+  assert.equal(d.passagens[0]!.fala, 'Isso pode mudar as regras no seu caso.');
+  assert.equal(d.aoConcluir, 'confirmar_horario');
+  assert.deepEqual(d.qualificacao, ['nome', 'moradia', 'renda']);
+  assert.deepEqual(d.orientacoes, [
+    {
+      situacao: 'O lead pergunta se vai ser aprovado',
+      conduta: 'Quem aprova é o banco.',
+      falaExemplo: 'Quem aprova é o banco, depois de analisar os documentos.',
+    },
+  ]);
+  assert.deepEqual(d.regrasDeConteudo, ['Não promete aprovação de crédito.']);
+  assert.deepEqual(d.validadores, { maximoEmojis: 1, palavrasProibidas: ['aprovado', 'marcado'] });
+});
+
+test('o que é opcional fica vazio: sem passagens, sem conclusão, sem validadores', () => {
+  const a = copia();
+  for (const campo of ['passagens', 'aoConcluir', 'qualificacao', 'orientacoes', 'regrasDeConteudo', 'validadores']) {
+    delete a[campo];
+  }
+  delete a.objetivos[1].opcoes[2].passagem;
+  const d = lerDefinicaoModelo(a);
+  assert.deepEqual(d.passagens, []);
+  assert.equal(d.aoConcluir, null);
+  assert.deepEqual(d.qualificacao, []);
+  assert.deepEqual(d.orientacoes, []);
+  assert.deepEqual(d.regrasDeConteudo, []);
+  assert.deepEqual(d.validadores, { maximoEmojis: null, palavrasProibidas: [] });
+});
+
+test('passagem, conclusão e qualificação só apontam para o que a definição declara', () => {
+  const a = copia();
+  delete a.agente;
+  a.objetivos[1].opcoes[0].passagem = 'sem_renda';
+  a.objetivos[2].papel = 'telefone';
+  a.aoConcluir = { passagem: 'outra' };
+  a.qualificacao = { objetivos: ['fgts'] };
+  a.passagens.push({ motivo: 'pediu_pessoa', descricao: 'Repetida' });
+  const p = problemas(a);
+  for (const esperado of [
+    'agente: obrigatório',
+    'objetivos[1].opcoes[0].passagem: "sem_renda" não é passagem da definição',
+    'objetivos[2].papel: valor desconhecido "telefone"',
+    'aoConcluir.passagem: "outra" não é passagem da definição',
+    'qualificacao.objetivos[0]: "fgts" não é objetivo da definição',
+    'passagens[3].motivo: "pediu_pessoa" repetido',
+  ]) {
+    assert.ok(p.includes(esperado), `${esperado}\n${p.join('\n')}`);
+  }
 });
