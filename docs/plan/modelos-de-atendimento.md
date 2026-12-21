@@ -89,7 +89,8 @@ Fica com o que vale em qualquer atendimento: o agente só fala pelas ferramentas
 O catálogo continua sendo a fonte dos dados e não muda o jeito de conversar. O que muda:
 
 - O produto aponta para o seu modelo de atendimento.
-- Personas, `perguntaPortao` e `rotuloAtendente` saem.
+- `perguntaPortao` e `rotuloAtendente` saem.
+- As personas ficam como dado do anúncio, sem efeito no atendimento: a lista de personas do arquivo e a tabela PerfisComprador continuam, e o anúncio continua apontando para a persona.
 - Os critérios de qualificação e os impeditivos saem do produto: passam a ser travas e passagens da definição.
 
 ### O que sai
@@ -97,7 +98,7 @@ O catálogo continua sendo a fonte dos dados e não muda o jeito de conversar. O
 | Sai | Por quê |
 | --- | --- |
 | Portão de triagem | As duas perguntas fixas viram os dois primeiros objetivos, feitos pelo agente |
-| Personas e persona do lead | O tom e a ordem vêm da definição |
+| Persona do lead no atendimento: a identificação pelo agente (`definirPerfilComprador`), a persona no contexto do turno e o tom por persona | O tom e a ordem vêm só da definição. As personas ficam como dado do anúncio, sem efeito no atendimento |
 | Sinais de interesse e `marcarQualificado` | A qualificação passa a ser responder o que a definição pede |
 | Desqualificação pelo agente | Quem não se encaixa vai para o especialista |
 | Busca de outros produtos pelo agente | O especialista indica |
@@ -307,7 +308,8 @@ Cada etapa começa pelos testes, como no plano da Fase 1, e está pronta quando 
 - Contexto do turno com o objetivo da vez; a ferramenta de registro devolve o próximo objetivo.
 - Passagens ao especialista aplicadas pelo DOMAIN, com os motivos novos.
 - Validadores de saída, no padrão da recusa por assunto reservado.
-- Remoção do portão, das personas, dos sinais de interesse e da desqualificação pelo agente.
+- Remoção do portão, dos sinais de interesse e da desqualificação pelo agente.
+- Persona fora do atendimento: saem `definirPerfilComprador`, a persona no contexto do turno e o tom por persona. As personas ficam como dado do anúncio, sem efeito no atendimento.
 - Catálogo do Joy Lapa ajustado: termos reservados, renda, pontos de referência, rótulos e as dúvidas frequentes, com os campos novos da objeção.
 
 **Pronta quando:** as evals da suíte `mcmv` passam.
