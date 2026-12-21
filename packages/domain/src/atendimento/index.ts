@@ -4,3 +4,5 @@ export { lerDefinicaoModelo, lerModelosDeAtendimento, versaoDoModelo, ErroDefini
 export type { DefinicaoModelo, ModeloDeAtendimento, Objetivo, OpcaoObjetivo, Trava } from './definicao.ts';
 export { registrarResposta, lerRespostas } from './respostas.ts';
 export type { Respostas } from './respostas.ts';
+export { calcularAndamento, avaliarRegistro } from './motor.ts';
+export type { Andamento, AvaliacaoRegistro } from './motor.ts';
