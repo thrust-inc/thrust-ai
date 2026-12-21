@@ -9,7 +9,17 @@ export { criarVerificadorOpenAI, INSTRUCAO_VERIFICADOR } from './openai-verifica
 export { criarModeloOpenAI } from './openai.ts';
 export type { ConfigOpenAI } from './openai.ts';
 export type { Modelo, PedidoModelo, RespostaModelo, ChamadaTool, DefinicaoTool, ItemEntrada, Uso } from './modelo.ts';
-export { PROMPT_VERSION, INSTRUCOES, lerNucleo, versaoDoNucleo, itemContexto } from './prompt.ts';
+export {
+  PROMPT_VERSION,
+  INSTRUCOES,
+  INSTRUCOES_ATENDIMENTO,
+  instrucoesDoAtendimento,
+  itemContexto,
+  lerNucleo,
+  textoDaDefinicao,
+  versaoDoAtendimento,
+  versaoDoNucleo,
+} from './prompt.ts';
 export { TOOLS, DEFINICOES_TOOLS, definicoesDasTools } from './tools.ts';
 export { lerMidiasDoTurno, moderarTurno, chaveDaMidiaRecebida, extensaoDoMime, tipoDoMime } from './entrada.ts';
 export type { ServicosDeEntrada, Armazenamento } from './entrada.ts';

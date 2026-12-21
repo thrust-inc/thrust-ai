@@ -1,4 +1,4 @@
-// As 13 tools do agente. O modelo preenche só o que o schema mostra; os ids de lead, conversa, turno
+// As tools do agente. O modelo preenche só o que o schema mostra; os ids de lead, conversa, turno
 // e produto ativo vêm do turno em curso. Toda escrita roda como dono do turno (comoDono), e cada
 // regra fica no DOMAIN: aqui só se lê o argumento e se chama a função.
 import {
@@ -6,6 +6,7 @@ import {
   agendarVisita,
   alterarVisita,
   buscarIndicacoes,
+  calcularAndamento,
   comoDono,
   conferirAssuntosReservados,
   consultarPrecoPlanta,
@@ -16,22 +17,26 @@ import {
   enviarMidia,
   faixaDeRenda,
   gravarDadosLead,
+  lerRespostas,
   marcarInteresse,
   marcarSeNaoHaIndicacao,
   obterJanelaVisitas,
   ORIENTACAO_INDICACAO,
   podeIrParaProduto,
   registrarFicha,
+  registrarRespostaDoLead,
   registrarResultadoVisita,
   rendaInformada,
   REQUISITOS_QUALIFICACAO,
   responder,
   transferirParaHumano,
+  validarTextoDoModelo,
   type Db,
   type AcaoVisita,
   type DadosLeadInformados,
   type ErroTool,
   type FichaProduto,
+  type ModeloDeAtendimento,
   type NomeTool,
   type QualificacaoCalculada,
   type RequisitoQualificacao,
@@ -48,6 +53,8 @@ export type ContextoTool = {
   conversaId: string;
   leadId: string;
   produtoAtivoId: string | null;
+  /** O modelo de atendimento que conduz a conversa, já resolvido para o produto. Vazio = conversa sem modelo. */
+  atendimento?: ModeloDeAtendimento;
 };
 
 type Args = Record<string, unknown>;
@@ -171,6 +178,11 @@ const PRODUTO_ID = {
   type: 'string',
   description: 'Opcional: id de um produto devolvido por buscarProdutos. Sem ele, vale o produto ativo da conversa.',
 };
+const SEM_ATENDIMENTO = {
+  ok: false,
+  codigo: 'parametro_invalido',
+  orientacao: 'Esta conversa não é conduzida por um modelo de atendimento.',
+} as const;
 const CATEGORIAS = ['fora_do_escopo', 'negociacao', 'juridico', 'pediu_humano', 'reclamacao'];
 const SINAIS = ['prazo', 'recursos', 'motivacao', 'decisao', 'perguntas_comprador', 'visita'];
 
@@ -207,10 +219,16 @@ const tools: Tool[] = [
       ['texto', 'conversaReal'],
     ),
     executar: async (a, ctx) => {
-      const categoria = texto(a, 'categoria');
-      const conversaReal = booleano(a, 'conversaReal');
       const reservado = await recusaPorAssuntoReservado(ctx, texto(a, 'texto') ?? '');
       if (reservado) return reservado;
+      // Na conversa conduzida, a conversa real sai das respostas registradas, e não do agente.
+      if (ctx.atendimento) {
+        const recusa = validarTextoDoModelo(ctx.atendimento.definicao.validadores, texto(a, 'texto') ?? '');
+        if (recusa) return recusa;
+        return responder(ctx.db, ctx.turno, { texto: texto(a, 'texto') ?? '' }, ctx.relogio);
+      }
+      const categoria = texto(a, 'categoria');
+      const conversaReal = booleano(a, 'conversaReal');
       return responder(
         ctx.db,
         ctx.turno,
@@ -220,6 +238,37 @@ const tools: Tool[] = [
           ...(conversaReal !== undefined ? { conversaReal } : {}),
         },
         ctx.relogio,
+      );
+    },
+  },
+  {
+    nome: 'registrarResposta',
+    descricao:
+      'Registra o que o lead respondeu a um objetivo do atendimento, o da vez ou um pendente que ele adiantou. Devolve o próximo objetivo ou a passagem devida. Chame antes de responder, e não na mesma ida de responder.',
+    parametros: schema(
+      {
+        objetivo: { type: 'string', description: 'A chave do objetivo, como vem no contexto.' },
+        valor: {
+          type: 'string',
+          description:
+            'Se o objetivo tem opções, o valor de uma delas. Sem opções, o que o lead disse, em poucas palavras.',
+        },
+      },
+      ['objetivo', 'valor'],
+    ),
+    executar: async (a, ctx) => {
+      const modelo = ctx.atendimento;
+      if (!modelo || !ctx.produtoAtivoId) return SEM_ATENDIMENTO;
+      const produtoId = ctx.produtoAtivoId;
+      const chave = texto(a, 'objetivo', true)!;
+      const valor = texto(a, 'valor', true)!;
+      return comoDonoDo(ctx, (tx) =>
+        registrarRespostaDoLead(
+          tx,
+          { conversaId: ctx.conversaId, leadId: ctx.leadId, produtoId, chave, valor },
+          modelo,
+          ctx.relogio,
+        ),
       );
     },
   },
@@ -534,11 +583,19 @@ const tools: Tool[] = [
       ['motivo', 'mensagem'],
     ),
     executar: async (a, ctx) => {
-      const motivo = texto(a, 'motivo', true) as 'pediu_humano';
+      const motivo = texto(a, 'motivo', true)!;
       const mensagem = texto(a, 'mensagem', true)!;
       const reservado = await recusaPorAssuntoReservado(ctx, mensagem);
       if (reservado) return reservado;
-      return transferirParaHumano(ctx.db, ctx.turno, { motivo, mensagem }, ctx.relogio);
+      if (!ctx.atendimento) return transferirParaHumano(ctx.db, ctx.turno, { motivo, mensagem }, ctx.relogio);
+      const { definicao } = ctx.atendimento;
+      const recusa = validarTextoDoModelo(definicao.validadores, mensagem);
+      if (recusa) return recusa;
+      // A passagem que o motor aponta como devida define o motivo, seja qual for o informado.
+      const respostas = await lerRespostas(ctx.db.cliente(CTX_AGENTE), ctx.conversaId);
+      const devida = calcularAndamento(definicao, respostas).passagem?.motivo ?? null;
+      const motivos = definicao.passagens.map((p) => p.motivo);
+      return transferirParaHumano(ctx.db, ctx.turno, { motivo, mensagem, modelo: { motivos, devida } }, ctx.relogio);
     },
   },
   {
@@ -593,11 +650,49 @@ const tools: Tool[] = [
 
 export const TOOLS: readonly Tool[] = tools;
 
-/** Definições que o modelo recebe: só as tools habilitadas no perfil do turno. */
-export function definicoesDasTools(habilitadas: readonly string[]): DefinicaoTool[] {
-  return tools
-    .filter((t) => habilitadas.includes(t.nome))
-    .map(({ nome, descricao, parametros }) => ({ nome, descricao, parametros }));
+/**
+ * Na conversa conduzida, duas tools mudam para o modelo: responder não pede conversaReal nem
+ * categoria, e a passagem usa os motivos da definição.
+ */
+function definicoesConduzidas(modelo: ModeloDeAtendimento): Record<string, Omit<DefinicaoTool, 'nome'>> {
+  return {
+    responder: {
+      descricao: 'Envia uma mensagem de texto ao lead. É o único jeito de falar com ele.',
+      parametros: schema({ texto: { type: 'string', description: 'O texto da mensagem.' } }, ['texto']),
+    },
+    transferirParaHumano: {
+      descricao:
+        'Passa a conversa para o especialista e envia ao lead a mensagem que avisa da passagem. Use quando o atendimento traz uma passagem devida e nas situações de "Passagens" do modelo de atendimento. Não chame responder para avisar: o aviso é o campo mensagem.',
+      parametros: schema(
+        {
+          motivo: {
+            type: 'string',
+            enum: modelo.definicao.passagens.map((p) => p.motivo),
+            description: 'O motivo da passagem, entre os do modelo de atendimento.',
+          },
+          mensagem: {
+            type: 'string',
+            description: 'O que o lead lê na passagem, no tom da conversa, como o modelo de atendimento orienta.',
+          },
+        },
+        ['motivo', 'mensagem'],
+      ),
+    },
+  };
 }
 
-export const DEFINICOES_TOOLS: DefinicaoTool[] = definicoesDasTools(tools.map((t) => t.nome));
+/**
+ * Definições que o modelo recebe: só as tools habilitadas no turno. Com modelo de atendimento, na
+ * versão da conversa conduzida.
+ */
+export function definicoesDasTools(habilitadas: readonly string[], atendimento?: ModeloDeAtendimento): DefinicaoTool[] {
+  const conduzidas = atendimento ? definicoesConduzidas(atendimento) : {};
+  return tools
+    .filter((t) => habilitadas.includes(t.nome))
+    .map(({ nome, descricao, parametros }) => ({ nome, descricao, parametros, ...conduzidas[nome] }));
+}
+
+/** As tools da conversa sem modelo de atendimento. */
+export const DEFINICOES_TOOLS: DefinicaoTool[] = definicoesDasTools(
+  tools.filter((t) => t.nome !== 'registrarResposta').map((t) => t.nome),
+);

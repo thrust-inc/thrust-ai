@@ -6,6 +6,8 @@ import type { Cliente, Transacao } from '../base/index.ts';
 
 export const TOOLS_DO_AGENTE = [
   'responder',
+  // Só na conversa conduzida por um modelo de atendimento: fica fora dos perfis abaixo.
+  'registrarResposta',
   'encerrarConversa',
   'definirPerfilComprador',
   'enviarMidia',

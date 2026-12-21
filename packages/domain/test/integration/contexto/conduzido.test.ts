@@ -72,7 +72,7 @@ test('o contexto conduzido traz o objetivo da vez, o produto e a data, sem perso
   for (const campo of ['personas', 'personaDoLead', 'personaDoAnuncio', 'qualificacoes', 'triagem', 'perfil']) {
     assert.ok(!(campo in c), campo);
   }
-  assert.deepEqual(ferramentas, ['responder', 'transferirParaHumano']);
+  assert.deepEqual(ferramentas, ['responder', 'transferirParaHumano', 'registrarResposta']);
   assert.equal(lead, leadId);
   assert.equal(produtoAtivoId, produtoId);
 });
@@ -83,7 +83,7 @@ test('o contexto acompanha as respostas: nome do lead, objetivo seguinte e ferra
   assert.deepEqual(c.lead, { nome: 'Ana' });
   assert.equal(c.atendimento.objetivoDaVez?.chave, 'moradia');
   assert.deepEqual(c.atendimento.respondidos, [{ chave: 'nome', resposta: 'Ana' }]);
-  assert.deepEqual(ferramentas, ['responder', 'consultarProduto', 'transferirParaHumano']);
+  assert.deepEqual(ferramentas, ['responder', 'consultarProduto', 'transferirParaHumano', 'registrarResposta']);
 });
 
 test('com passagem devida, o contexto diz o motivo e só sobra a ferramenta de passar', async () => {

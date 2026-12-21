@@ -35,9 +35,14 @@ export interface ContextoConduzido {
 /** Ferramentas de visita que só cabem quando a conversa tem a visita certa. */
 const SO_COM_VISITA: readonly NomeTool[] = ['alterarVisita', 'registrarResultadoVisita'];
 
-/** As ferramentas que o motor liberou, menos as de visita que o momento da conversa não comporta. */
+/**
+ * As ferramentas que o motor liberou, menos as de visita que o momento da conversa não comporta. O
+ * registro de resposta é do mecanismo, e não da definição: existe enquanto há objetivo a responder.
+ */
 export function ferramentasDoTurno(andamento: Andamento, perfil: PerfilDoTurno): NomeTool[] {
-  return andamento.ferramentas.filter((f) => !SO_COM_VISITA.includes(f) || perfil.tools.includes(f));
+  const liberadas = andamento.ferramentas.filter((f) => !SO_COM_VISITA.includes(f) || perfil.tools.includes(f));
+  const registra = !andamento.passagem && andamento.pendentes.length > 0;
+  return registra ? [...liberadas, 'registrarResposta'] : liberadas;
 }
 
 export async function montarContextoConduzido(
