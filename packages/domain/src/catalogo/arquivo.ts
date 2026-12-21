@@ -74,6 +74,8 @@ export interface CargaProduto {
     perguntaPortao: string | null;
     /** A46: mensagens prontas dos anúncios, para quando a Meta não devolve a do anúncio. */
     mensagensProntas: string[];
+    /** Código da definição que conduz o atendimento do produto. Vazio = atendimento sem modelo. */
+    modeloAtendimento: string | null;
     descricao: string | null;
     endereco: string | null;
     bairro: string | null;
@@ -216,6 +218,15 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     const v = texto(o, 'codigoAnuncio', onde);
     return v ? normalizarCodigoAnuncio(v) : null;
   };
+  /** Só o formato do código: se a definição existe, quem confere é quem lê os modelos, na subida. */
+  const modeloAtendimento = (o: Obj): string | null => {
+    const v = texto(o, 'modeloAtendimento', 'produto');
+    if (v !== null && !/^[a-z][a-z0-9_]*$/.test(v)) {
+      problemas.push(`produto.modeloAtendimento: ${JSON.stringify(v)} deve ter só minúsculas, números e sublinhado`);
+      return null;
+    }
+    return v;
+  };
   const numero = (o: Obj, campo: string, onde: string): number | null => {
     const v = o[campo];
     if (typeof v === 'number' && Number.isFinite(v)) return v;
@@ -260,6 +271,7 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     codigoAnuncio: codigoAnuncio(p, 'produto'),
     perguntaPortao: texto(p, 'perguntaPortao', 'produto'),
     mensagensProntas: textos(p.mensagensProntas, 'produto.mensagensProntas'),
+    modeloAtendimento: modeloAtendimento(p),
     descricao: texto(p, 'descricao', 'produto'),
     endereco: texto(endereco, 'logradouro', 'produto.endereco'),
     bairro: texto(endereco, 'bairro', 'produto.endereco'),

@@ -3,6 +3,7 @@
 As 30 tabelas da [especificação](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH) (rev. 935), mais CategoriasUnidade e PoliticasProduto (A19), as quatro do login (Sessoes, Contas, Verificacoes e LimitesTaxa, B2), Convites (B10) as duas tabelas das evals e RespostasObjetivo (do [plano dos modelos de atendimento](modelos-de-atendimento.md)), 40 no total, com os campos das lacunas resolvidas no [plano](plano-desenvolvimento-fase-1.md). Os campos vindos de lacunas trazem o número delas no comentário (por exemplo, `A5`). O comentário "plano" marca um campo que o plano precisou e que a spec não lista.
 
 Convenções da spec:
+
 - Tabelas em PascalCase. Campos em camelCase, também no banco, sem `@map`. Valores de enum em snake_case.
 - Todas as tabelas têm `createdAt` e `updatedAt`, omitidos nos diagramas.
 - Produtos, Tipologias, CategoriasUnidade, PoliticasProduto, PerfisComprador, NotasProduto e JanelasVisita também têm `createdBy` e `updatedBy`, opcionais.
@@ -188,12 +189,12 @@ Os papéis são de cada cliente (plano, B11). O papel com `administrador` não t
 
 Eventos do módulo de usuários, sempre com o `tenantId` em `dados` e sem token nem senha:
 
-| Entidade | Tipos |
-| --- | --- |
-| Tenants | `tenant_criado` |
-| Roles | `papel_criado`, `papel_alterado` (permissões adicionadas e removidas), `papel_removido` |
+| Entidade | Tipos                                                                                                                                                                             |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tenants  | `tenant_criado`                                                                                                                                                                   |
+| Roles    | `papel_criado`, `papel_alterado` (permissões adicionadas e removidas), `papel_removido`                                                                                           |
 | Convites | `convite_criado`, `convite_reenviado`, `convite_enviado`, `convite_envio_falhou`, `convite_nao_enviado` (o e-mail já pertence a um cliente), `convite_revogado`, `convite_aceito` |
-| Users | `usuario_criado`, `usuario_vinculado` (conta que já existia), `usuario_papel_alterado`, `usuario_removido` |
+| Users    | `usuario_criado`, `usuario_vinculado` (conta que já existia), `usuario_papel_alterado`, `usuario_removido`                                                                        |
 
 ## Canal e conversa
 
@@ -451,6 +452,7 @@ erDiagram
     boolean portao "A46, chave do portão; só liga com a pergunta"
     string perguntaPortao "A46"
     string mensagensProntas "A46, lista; reserva para o anúncio que vem sem a mensagem pronta"
+    string modeloAtendimento "código da definição do modelo de atendimento; vazio = sem modelo"
   }
   Tipologias {
     string id PK "UK com produtoId"
@@ -709,41 +711,41 @@ erDiagram
 
 Os índices únicos parciais ficam no `schema.prisma`, com `@@unique(..., where: { ... })` e a preview feature `partialIndexes` (Prisma 7.4 ou mais novo). Assim o Prisma os conhece e não gera `DROP INDEX` nas migrations seguintes. Só o trigger que torna Eventos somente de inserção fica em SQL escrito à mão.
 
-| Tabela | Restrição | Para quê |
-| --- | --- | --- |
-| Turns | Único parcial em `conversaId` onde status = `pendente` | No máximo um Turn pendente por conversa |
-| Turns | Único parcial em `conversaId` onde status = `rodando` | No máximo um Turn rodando por conversa |
-| Mensagens | Único parcial em `conversaId` onde status = `enviando` | Uma mensagem saindo por vez por conversa |
-| Mensagens | Único em `waMessageId` | Dedupe de evento repetido da Meta |
-| Leads | Únicos em `telefone` e em `bsuid` | Um lead por telefone e por identificador da Meta |
-| Users | Único em `email` | Uma pessoa por e-mail no login |
-| Visitas | Único parcial em (`leadId`, `produtoId`) onde status = `agendada` (A5) | Uma visita ativa por lead e produto |
-| Qualificacoes | Único em (`leadId`, `produtoId`) | Upsert da qualificação |
-| EventosMeta | Único em `eventId` | Um evento por atribuição, destino e nome |
-| Conversas | Único em (`leadId`, `waAccountId`) | Uma conversa por lead e número |
-| Conversas | Único em `atribuicaoAtivaId` | Uma atribuição ativa não é de duas conversas |
-| WaAccounts | Único em `phoneNumberId` | Um registro por número |
-| Templates | Único em (`waAccountId`, `nome`, `idioma`) | Chave da sincronização com a Meta |
-| Permissions | Único em (`roleId`, `chave`) | Uma permissão não se repete no papel |
-| TenantUsers | Único em (`userId`, `tenantId`) | Um papel por usuário em cada tenant |
-| Roles | Único em (`tenantId`, `nome`) | Nome de papel sem repetição no cliente |
-| Roles | Único parcial em `tenantId` onde `administrador` (B11) | Um papel administrador por cliente |
-| Convites | Único parcial em (`tenantId`, `email`) onde status = `pendente` (B10) | Um convite em aberto por e-mail em cada cliente, sem um cliente bloquear o outro |
-| Convites | Único em `tokenHash`, índices em (`tenantId`, `status`) e em `email` | Achar o convite pelo token e listar os de um cliente |
-| Sessoes | Único em `token`, índice em `userId` | Achar a sessão pelo cookie e encerrar as de um usuário |
-| Contas | Único em (`provedorId`, `contaId`), índice em `userId` | Uma conta de e-mail e senha por usuário |
-| LimitesTaxa | Único em `chave` | Um contador por IP e rota |
-| Produtos | Únicos em `codigo` e em `codigoAnuncio` | Chave do import (C7) e o produto no nome da campanha (A41) |
-| AnunciosMeta | Único em `sourceId` | Um anúncio por id do referral |
-| PerfisComprador | Único em (`produtoId`, `codigoAnuncio`) | A persona no nome do anúncio aponta para uma só persona do produto (A41) |
-| PerfisComprador | Único em (`produtoId`, `codigo`) | O código é o valor do enum de `definirPerfilComprador`, e se repete entre produtos (A19) |
-| PerfisComprador | Único em (`produtoId`, `id`) | FK composta de AnunciosMeta e Qualificacoes: a persona é sempre do mesmo produto (A20, A23) |
-| PerfisComprador | Único parcial em `produtoId` onde `padrao` = true (A19) | Uma persona padrão por produto |
-| Tipologias | Único em (`produtoId`, `id`) | FK composta de NotasProduto |
-| Tipologias | Único em (`produtoId`, `codigo`) | Chave do import: uma tipologia por planta, área e categoria (A29) |
-| CategoriasUnidade | Único em (`produtoId`, `codigo`) | Referência de `categoriasElegiveis` (A19) |
-| CategoriasUnidade | Único em (`produtoId`, `id`) | FK composta de Tipologias: a categoria é sempre do mesmo produto (A29) |
-| PoliticasProduto | Único em (`produtoId`, `tipo`) | Uma política de cada tipo por produto (A19) |
-| AcessosLead | Índice em (`tenantId`, `leadId`) | Escopo de dados por tenant |
-| DadosLead | Único em `leadId` | Uma linha por lead |
-| ResultadosEval | Único em (`execucaoId`, `suite`, `caso`, `produto`, `repeticao`) | Um resultado por caso, produto e repetição em cada execução |
+| Tabela            | Restrição                                                              | Para quê                                                                                    |
+| ----------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Turns             | Único parcial em `conversaId` onde status = `pendente`                 | No máximo um Turn pendente por conversa                                                     |
+| Turns             | Único parcial em `conversaId` onde status = `rodando`                  | No máximo um Turn rodando por conversa                                                      |
+| Mensagens         | Único parcial em `conversaId` onde status = `enviando`                 | Uma mensagem saindo por vez por conversa                                                    |
+| Mensagens         | Único em `waMessageId`                                                 | Dedupe de evento repetido da Meta                                                           |
+| Leads             | Únicos em `telefone` e em `bsuid`                                      | Um lead por telefone e por identificador da Meta                                            |
+| Users             | Único em `email`                                                       | Uma pessoa por e-mail no login                                                              |
+| Visitas           | Único parcial em (`leadId`, `produtoId`) onde status = `agendada` (A5) | Uma visita ativa por lead e produto                                                         |
+| Qualificacoes     | Único em (`leadId`, `produtoId`)                                       | Upsert da qualificação                                                                      |
+| EventosMeta       | Único em `eventId`                                                     | Um evento por atribuição, destino e nome                                                    |
+| Conversas         | Único em (`leadId`, `waAccountId`)                                     | Uma conversa por lead e número                                                              |
+| Conversas         | Único em `atribuicaoAtivaId`                                           | Uma atribuição ativa não é de duas conversas                                                |
+| WaAccounts        | Único em `phoneNumberId`                                               | Um registro por número                                                                      |
+| Templates         | Único em (`waAccountId`, `nome`, `idioma`)                             | Chave da sincronização com a Meta                                                           |
+| Permissions       | Único em (`roleId`, `chave`)                                           | Uma permissão não se repete no papel                                                        |
+| TenantUsers       | Único em (`userId`, `tenantId`)                                        | Um papel por usuário em cada tenant                                                         |
+| Roles             | Único em (`tenantId`, `nome`)                                          | Nome de papel sem repetição no cliente                                                      |
+| Roles             | Único parcial em `tenantId` onde `administrador` (B11)                 | Um papel administrador por cliente                                                          |
+| Convites          | Único parcial em (`tenantId`, `email`) onde status = `pendente` (B10)  | Um convite em aberto por e-mail em cada cliente, sem um cliente bloquear o outro            |
+| Convites          | Único em `tokenHash`, índices em (`tenantId`, `status`) e em `email`   | Achar o convite pelo token e listar os de um cliente                                        |
+| Sessoes           | Único em `token`, índice em `userId`                                   | Achar a sessão pelo cookie e encerrar as de um usuário                                      |
+| Contas            | Único em (`provedorId`, `contaId`), índice em `userId`                 | Uma conta de e-mail e senha por usuário                                                     |
+| LimitesTaxa       | Único em `chave`                                                       | Um contador por IP e rota                                                                   |
+| Produtos          | Únicos em `codigo` e em `codigoAnuncio`                                | Chave do import (C7) e o produto no nome da campanha (A41)                                  |
+| AnunciosMeta      | Único em `sourceId`                                                    | Um anúncio por id do referral                                                               |
+| PerfisComprador   | Único em (`produtoId`, `codigoAnuncio`)                                | A persona no nome do anúncio aponta para uma só persona do produto (A41)                    |
+| PerfisComprador   | Único em (`produtoId`, `codigo`)                                       | O código é o valor do enum de `definirPerfilComprador`, e se repete entre produtos (A19)    |
+| PerfisComprador   | Único em (`produtoId`, `id`)                                           | FK composta de AnunciosMeta e Qualificacoes: a persona é sempre do mesmo produto (A20, A23) |
+| PerfisComprador   | Único parcial em `produtoId` onde `padrao` = true (A19)                | Uma persona padrão por produto                                                              |
+| Tipologias        | Único em (`produtoId`, `id`)                                           | FK composta de NotasProduto                                                                 |
+| Tipologias        | Único em (`produtoId`, `codigo`)                                       | Chave do import: uma tipologia por planta, área e categoria (A29)                           |
+| CategoriasUnidade | Único em (`produtoId`, `codigo`)                                       | Referência de `categoriasElegiveis` (A19)                                                   |
+| CategoriasUnidade | Único em (`produtoId`, `id`)                                           | FK composta de Tipologias: a categoria é sempre do mesmo produto (A29)                      |
+| PoliticasProduto  | Único em (`produtoId`, `tipo`)                                         | Uma política de cada tipo por produto (A19)                                                 |
+| AcessosLead       | Índice em (`tenantId`, `leadId`)                                       | Escopo de dados por tenant                                                                  |
+| DadosLead         | Único em `leadId`                                                      | Uma linha por lead                                                                          |
+| ResultadosEval    | Único em (`execucaoId`, `suite`, `caso`, `produto`, `repeticao`)       | Um resultado por caso, produto e repetição em cada execução                                 |
