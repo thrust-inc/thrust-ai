@@ -1,0 +1,150 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  lerDefinicaoModelo,
+  lerModelosDeAtendimento,
+  versaoDoModelo,
+  ErroDefinicaoModelo,
+} from '../../../src/index.ts';
+
+const PASTA = new URL('./modelos/', import.meta.url);
+const TESTE = JSON.parse(readFileSync(new URL('teste.json', PASTA), 'utf8'));
+const copia = () => structuredClone(TESTE);
+const problemas = (arquivo: unknown): string[] => {
+  try {
+    lerDefinicaoModelo(arquivo);
+  } catch (erro) {
+    assert.ok(erro instanceof ErroDefinicaoModelo);
+    return erro.problemas;
+  }
+  return [];
+};
+
+test('o arquivo vira a definição, com os objetivos na ordem em que foram escritos', () => {
+  const d = lerDefinicaoModelo(TESTE);
+  assert.equal(d.codigo, 'teste');
+  assert.equal(d.nome, 'Modelo de teste');
+  assert.deepEqual(
+    d.objetivos.map((o) => o.chave),
+    ['nome', 'moradia', 'renda', 'convite'],
+  );
+  assert.deepEqual(d.objetivos[0], {
+    chave: 'nome',
+    dado: 'Como o lead quer ser chamado',
+    falaExemplo: 'Como posso te chamar?',
+    opcoes: [],
+  });
+  assert.equal(d.objetivos[2]!.falaExemplo, null);
+  assert.deepEqual(d.objetivos[1]!.opcoes[0], { valor: 'aluguel', rotulo: 'Moro de aluguel' });
+  assert.deepEqual(d.ferramentas, ['responder', 'consultarProduto', 'transferirParaHumano']);
+  assert.deepEqual(d.travas, [
+    { alvo: 'objetivo', objetivo: 'convite', depoisDe: ['renda'] },
+    { alvo: 'ferramenta', ferramenta: 'consultarProduto', depoisDe: ['nome'] },
+  ]);
+});
+
+test('sem travas no arquivo, a definição não tem travas', () => {
+  const a = copia();
+  delete a.travas;
+  assert.deepEqual(lerDefinicaoModelo(a).travas, []);
+});
+
+test('a leitura recusa o arquivo com todos os problemas de uma vez', () => {
+  const a = copia();
+  delete a.nome;
+  a.objetivos[1].chave = 'nome';
+  a.objetivos[2].opcoes[1].valor = 'ate_4000';
+  a.ferramentas.push('ferramentaQueNaoExiste');
+  const p = problemas(a);
+  assert.ok(p.includes('nome: obrigatório'), p.join('\n'));
+  assert.ok(p.includes('objetivos[1].chave: "nome" repetida'), p.join('\n'));
+  assert.ok(p.includes('objetivos[2].opcoes[1].valor: "ate_4000" repetido'), p.join('\n'));
+  assert.ok(p.includes('ferramentas[3]: ferramenta desconhecida "ferramentaQueNaoExiste"'), p.join('\n'));
+});
+
+test('código e chaves são identificadores: minúsculas, números e sublinhado', () => {
+  const a = copia();
+  a.codigo = 'Modelo Teste';
+  a.objetivos[0].chave = 'Nome do lead';
+  const p = problemas(a);
+  assert.ok(
+    p.some((x) => x.startsWith('codigo:')),
+    p.join('\n'),
+  );
+  assert.ok(
+    p.some((x) => x.startsWith('objetivos[0].chave:')),
+    p.join('\n'),
+  );
+});
+
+test('definição sem objetivo ou sem a ferramenta de resposta não vale', () => {
+  const a = copia();
+  a.objetivos = [];
+  a.travas = [];
+  a.ferramentas = ['consultarProduto'];
+  const p = problemas(a);
+  assert.ok(p.includes('objetivos: pelo menos um'), p.join('\n'));
+  assert.ok(p.includes('ferramentas: falta "responder"'), p.join('\n'));
+});
+
+test('a trava aponta para um objetivo ou uma ferramenta da definição e para objetivos que existem', () => {
+  const a = copia();
+  a.travas = [
+    { objetivo: 'visita', depoisDe: ['renda'] },
+    { ferramenta: 'agendarVisita', depoisDe: ['renda'] },
+    { objetivo: 'convite', depoisDe: ['fgts'] },
+    { depoisDe: ['renda'] },
+    { objetivo: 'convite', ferramenta: 'responder', depoisDe: ['renda'] },
+    { objetivo: 'convite', depoisDe: [] },
+  ];
+  const p = problemas(a);
+  assert.ok(p.includes('travas[0].objetivo: "visita" não é objetivo da definição'), p.join('\n'));
+  assert.ok(p.includes('travas[1].ferramenta: "agendarVisita" não está nas ferramentas da definição'), p.join('\n'));
+  assert.ok(p.includes('travas[2].depoisDe[0]: "fgts" não é objetivo da definição'), p.join('\n'));
+  assert.ok(p.includes('travas[3]: informe objetivo ou ferramenta, um dos dois'), p.join('\n'));
+  assert.ok(p.includes('travas[4]: informe objetivo ou ferramenta, um dos dois'), p.join('\n'));
+  assert.ok(p.includes('travas[5].depoisDe: pelo menos um objetivo'), p.join('\n'));
+});
+
+test('a trava de um objetivo só depende de objetivos que vêm antes dele', () => {
+  const a = copia();
+  a.travas = [{ objetivo: 'moradia', depoisDe: ['renda'] }];
+  assert.deepEqual(problemas(a), ['travas[0].depoisDe[0]: "renda" não vem antes de "moradia" na ordem dos objetivos']);
+});
+
+test('a pasta de modelos é lida inteira, e cada modelo sai com a sua versão', () => {
+  const modelos = lerModelosDeAtendimento(PASTA);
+  assert.deepEqual([...modelos.keys()], ['teste']);
+  const m = modelos.get('teste')!;
+  assert.equal(m.definicao.nome, 'Modelo de teste');
+  assert.equal(m.versao, versaoDoModelo(new URL('teste.json', PASTA)));
+});
+
+test('a versão do modelo é o hash que o git dá ao arquivo, com o código na frente', () => {
+  const arquivo = new URL('teste.json', PASTA);
+  const hash = execFileSync('git', ['hash-object', fileURLToPath(arquivo)], { encoding: 'utf8' }).trim();
+  assert.equal(versaoDoModelo(arquivo), `teste@${hash.slice(0, 7)}`);
+});
+
+test('pasta que não existe não tem modelos: o produto sem modelo segue como hoje', () => {
+  assert.equal(lerModelosDeAtendimento(new URL('./nao-existe/', import.meta.url)).size, 0);
+});
+
+test('arquivo inválido na pasta, ou com código diferente do nome do arquivo, impede a subida', () => {
+  const pasta = mkdtempSync(join(tmpdir(), 'modelos-'));
+  writeFileSync(join(pasta, 'outro.json'), JSON.stringify(TESTE));
+  assert.throws(() => lerModelosDeAtendimento(pathToFileURL(`${pasta}/`)), /outro\.json: o código "teste"/);
+
+  const invalida = mkdtempSync(join(tmpdir(), 'modelos-'));
+  writeFileSync(join(invalida, 'teste.json'), '{ "codigo": "teste" }');
+  assert.throws(() => lerModelosDeAtendimento(pathToFileURL(`${invalida}/`)), ErroDefinicaoModelo);
+
+  const quebrada = mkdtempSync(join(tmpdir(), 'modelos-'));
+  writeFileSync(join(quebrada, 'teste.json'), '{ codigo');
+  assert.throws(() => lerModelosDeAtendimento(pathToFileURL(`${quebrada}/`)), /teste\.json: não é JSON/);
+});
