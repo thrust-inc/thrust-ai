@@ -19,6 +19,7 @@ export type CodigoErroTool =
   | 'fora_do_horario'
   | 'fora_de_ordem'
   | 'assunto_reservado'
+  | 'fora_do_modelo'
   | 'indicacao_nao_permitida'
   | 'parametro_invalido';
 

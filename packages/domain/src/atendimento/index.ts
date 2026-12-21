@@ -25,3 +25,5 @@ export {
   OBJETIVOS_DA_CONVERSA_REAL,
 } from './registro.ts';
 export type { AtendimentoParaAgente, ResultadoRegistro } from './registro.ts';
+export { validarTextoDoModelo, contarEmojis } from './validadores.ts';
+export type { RecusaDoModelo } from './validadores.ts';

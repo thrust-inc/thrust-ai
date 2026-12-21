@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validarTextoDoModelo } from '../../../src/index.ts';
+import { validarTextoDoModelo, type ValidadoresDeSaida } from '../../../src/index.ts';
 
-const V = { maximoEmojis: 1, palavrasProibidas: ['aprovado', 'marcado'] };
+const V: ValidadoresDeSaida = { maximoEmojis: 1, palavrasProibidas: ['aprovado', 'marcado'] };
 const recusa = (texto: string, v = V) => validarTextoDoModelo(v, texto);
 
 test('texto dentro das regras passa', () => {

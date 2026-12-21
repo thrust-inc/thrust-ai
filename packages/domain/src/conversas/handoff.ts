@@ -1,6 +1,8 @@
 // Tool transferirParaHumano: a conversa vai para com_humano, com o Evento, o aviso à equipe e a
 // mensagem ao lead na mesma transação. Pedido do lead (pediu_humano) só para lead qualificado em
 // pelo menos um produto; reclamação ou irritação passa sem requisito.
+// Na conversa conduzida por um modelo de atendimento, os motivos são os da definição, não há
+// requisito de qualificação, e a passagem devida (por resposta ou conclusão) define o motivo.
 //
 // A mensagem ao lead é parte da passagem (A39): como chamada separada de responder, o turno
 // terminava sem erro quando o modelo não a fazia, e o lead ficava sem saber que a equipe assumiu.
@@ -12,9 +14,12 @@ import { comoDono, type TurnoEmCurso } from '../turnos/index.ts';
 import { LIMITE_TEXTO_RESPOSTA, type ErroTool } from './responder.ts';
 
 export type ArgsTransferir = {
-  motivo: 'pediu_humano' | 'reclamacao';
+  /** Sem modelo de atendimento: pediu_humano ou reclamacao. Com ele, um motivo da definição. */
+  motivo: string;
   /** O que o lead lê na passagem: alguém da equipe assume, e ele aguarda. */
   mensagem: string;
+  /** Os motivos da definição e a passagem que o motor aponta como devida, se houver. */
+  modelo?: { motivos: readonly string[]; devida: string | null };
 };
 const MOTIVOS = new Set(['pediu_humano', 'reclamacao']);
 
@@ -31,8 +36,16 @@ export async function transferirParaHumano(
   args: ArgsTransferir,
   relogio: Relogio,
 ): Promise<{ ok: true; mensagemEnviada: boolean; orientacao: string } | ErroTool> {
-  if (!MOTIVOS.has(args?.motivo)) {
-    return { ok: false, codigo: 'parametro_invalido', orientacao: 'O motivo é pediu_humano ou reclamacao.' };
+  const doModelo = args?.modelo;
+  const motivo = doModelo?.devida ?? args?.motivo;
+  if (doModelo ? !doModelo.motivos.includes(motivo) : !MOTIVOS.has(motivo)) {
+    return {
+      ok: false,
+      codigo: 'parametro_invalido',
+      orientacao: doModelo
+        ? `A conversa não foi passada: o motivo é um destes: ${doModelo.motivos.join(', ')}.`
+        : 'O motivo é pediu_humano ou reclamacao.',
+    };
   }
   const mensagem = typeof args.mensagem === 'string' ? args.mensagem.trim() : '';
   if (!mensagem || mensagem.length > LIMITE_TEXTO_RESPOSTA) {
@@ -44,7 +57,7 @@ export async function transferirParaHumano(
   }
   return comoDono(db, turno, relogio, async (tx, turn, agora) => {
     const conversa = await tx.conversas.findUniqueOrThrow({ where: { id: turn.conversaId } });
-    if (args.motivo === 'pediu_humano') {
+    if (!doModelo && motivo === 'pediu_humano') {
       const qualificado = await tx.qualificacoes.findFirst({
         where: { leadId: conversa.leadId, status: 'qualificado' },
         select: { id: true },
@@ -75,15 +88,11 @@ export async function transferirParaHumano(
         entidade: 'Conversas',
         entidadeId: turn.conversaId,
         ator: 'agente',
-        dados: { motivo: args.motivo },
+        dados: { motivo },
       },
       relogio,
     );
-    await notificarEquipe(
-      tx,
-      { conversaId: turn.conversaId, tipo: 'handoff', payload: { motivo: args.motivo } },
-      relogio,
-    );
+    await notificarEquipe(tx, { conversaId: turn.conversaId, tipo: 'handoff', payload: { motivo } }, relogio);
     // A janela fechada ou o opt-out não seguram a passagem: só a mensagem deixa de sair.
     if (!validarEnvio(conversa, iniciativaDoTrigger(turn.trigger), agora).ok) {
       return { ok: true as const, mensagemEnviada: false, orientacao: ORIENTACAO_PASSAGEM.naoEnviada };
