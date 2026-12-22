@@ -234,7 +234,7 @@ Sem botões.
 
 Depois de contar que a pessoa se encaixa no programa, a Laura oferece até três dúvidas em botões. A conduta é do modelo de atendimento, e as dúvidas são do produto:
 
-- **Modelo de atendimento:** diz só que, no convite, a agente oferece até três dúvidas do produto em botões.
+- **Modelo de atendimento:** diz só que, no convite, a agente oferece as dúvidas do produto em botões ou, quando passam de três, numa lista.
 - **Produto:** diz quais são as dúvidas e o que responder. Um empreendimento pronto não tem "Parcela na obra", e os números da entrada são de cada um.
 
 No catálogo, a dúvida frequente é uma objeção do produto, que já tem tema e resposta aprovada, com campos a mais:
@@ -246,7 +246,7 @@ No catálogo, a dúvida frequente é uma objeção do produto, que já tem tema 
 | O que não dizer | Limite da resposta | Não prometer valor |
 | Quando oferecer | Opcional: para quem a dúvida faz mais sentido | Quem trabalha com carteira assinada |
 
-Com mais de três marcadas para o convite, a Laura escolhe as três que mais combinam com o que o lead contou. As objeções sem a marca continuam valendo: a Laura responde quando o lead perguntar, só não viram botão.
+Até três marcadas para o convite saem em botões. Com mais de três, saem todas numa lista, de até dez, que o lead abre pelo botão "Ver opções". As objeções sem a marca continuam valendo: a Laura responde quando o lead perguntar, só não viram botão.
 
 A mudança pede os campos novos no formato do arquivo do produto e no banco, e uma nova carga do Joy Lapa.
 
