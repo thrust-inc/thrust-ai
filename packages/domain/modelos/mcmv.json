@@ -145,6 +145,12 @@
       "fala": "Claro, Ana! Vou te transferir para um especialista aqui mesmo na conversa, e em breve ele te atende."
     },
     {
+      "motivo": "remarcar_visita",
+      "descricao": "Quer remarcar ou cancelar a visita",
+      "quando": "A pessoa já tem visita e pede para mudar o dia ou a hora, ou diz que não vai mais. Você não remarca nem cancela: passe na hora.",
+      "fala": "Sem problema, Ana! Vou te transferir para o especialista aqui mesmo na conversa, para ele ver o novo horário com você."
+    },
+    {
       "motivo": "reclamacao",
       "descricao": "Reclamou ou está irritado",
       "quando": "A pessoa reclama ou está irritada. Reconheça o que ela disse com cordialidade, sem discutir, e passe na hora."
@@ -219,6 +225,7 @@
     "Não cita linha de ônibus."
   ],
   "validadores": { "maximoEmojis": 1, "palavrasProibidas": ["aprovado", "marcado"] },
+  "agendamento": { "passagem": "confirmar_horario", "preferencia": ["convite", "dia_periodo"] },
   "lembretes": [
     {
       "quando": "vespera",

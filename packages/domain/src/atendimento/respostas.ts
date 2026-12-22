@@ -2,6 +2,7 @@
 // Guarda e lê, sem conferir a definição: quem confere é o motor, antes de gravar. A chave que saiu
 // da definição continua gravada, para a versão nova da definição não perder o que o lead já disse.
 import type { Cliente, Relogio, Transacao } from '../base/index.ts';
+import type { Situacao } from './motor.ts';
 
 /** Chave do objetivo → valor respondido. */
 export type Respostas = Record<string, string>;
@@ -37,4 +38,10 @@ export async function lerPassagensFeitas(db: Cliente | Transacao, conversaId: st
     const motivo = (e.dados as { motivo?: unknown } | null)?.motivo;
     return typeof motivo === 'string' ? [motivo] : [];
   });
+}
+
+/** A situação da conversa para o motor: as passagens que já aconteceram e se há visita que vale. */
+export async function lerSituacao(db: Cliente | Transacao, conversaId: string): Promise<Situacao> {
+  const visitas = await db.visitas.count({ where: { conversaId, status: { not: 'cancelada' } } });
+  return { passagensFeitas: await lerPassagensFeitas(db, conversaId), comVisita: visitas > 0 };
 }

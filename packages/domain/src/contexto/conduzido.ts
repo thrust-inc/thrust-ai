@@ -6,7 +6,7 @@ import {
   atendimentoParaAgente,
   calcularAndamento,
   duvidasDoProduto,
-  lerPassagensFeitas,
+  lerSituacao,
   lerRespostas,
   type Andamento,
   type AtendimentoParaAgente,
@@ -93,7 +93,7 @@ export async function montarContextoConduzido(
   const andamento = calcularAndamento(
     modelo.definicao,
     await lerRespostas(db, p.conversaId),
-    await lerPassagensFeitas(db, p.conversaId),
+    await lerSituacao(db, p.conversaId),
   );
 
   const visitas = await db.visitas.findMany({

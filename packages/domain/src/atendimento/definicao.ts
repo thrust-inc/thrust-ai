@@ -89,6 +89,14 @@ export interface ValidadoresDeSaida {
   palavrasProibidas: string[];
 }
 
+/** O agente pergunta quando o lead pode ir e passa a conversa: quem marca a visita é o especialista. */
+export interface Agendamento {
+  /** O motivo da passagem que pede o horário. */
+  passagem: string;
+  /** Os objetivos cujas respostas dizem quando o lead pode ir, para o especialista ler ao marcar. */
+  preferencia: string[];
+}
+
 /** Os momentos em que o agente lembra o lead da visita marcada. */
 export const MOMENTOS_DE_LEMBRETE = ['vespera', 'duas_horas_antes'] as const;
 export type MomentoDeLembrete = (typeof MOMENTOS_DE_LEMBRETE)[number];
@@ -125,6 +133,8 @@ export interface DefinicaoModelo {
   /** O que o agente nunca diz ou faz. */
   regrasDeConteudo: string[];
   validadores: ValidadoresDeSaida;
+  /** Vazio = neste modelo ninguém da equipe marca visita a pedido do agente. */
+  agendamento: Agendamento | null;
   lembretes: Lembrete[];
   /** Vazio = o modelo não manda resumo ao corretor. */
   resumoDaVisita: ResumoDaVisitaDefinido | null;
@@ -367,6 +377,20 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
     palavrasProibidas: textos(v.palavrasProibidas, 'validadores.palavrasProibidas'),
   };
 
+  if (raiz.agendamento !== undefined && raiz.agendamento !== null && !ehObj(raiz.agendamento)) {
+    problemas.push('agendamento: deve ser um objeto');
+  }
+  const ag = ehObj(raiz.agendamento) ? raiz.agendamento : null;
+  const agendamento: Agendamento | null = ag && {
+    passagem: passagemDe(ag, 'passagem', 'agendamento.') ?? '',
+    preferencia: textos(ag.preferencia, 'agendamento.preferencia').filter((chave, i) => {
+      if (posicao.has(chave)) return true;
+      problemas.push(`agendamento.preferencia[${i}]: ${aspas(chave)} não é objetivo da definição`);
+      return false;
+    }),
+  };
+  if (ag && ag.passagem === undefined) problemas.push('agendamento.passagem: obrigatório');
+
   const momentos = new Set<string>();
   const lembretes = lista(raiz.lembretes, 'lembretes').map((x, i): Lembrete => {
     const onde = `lembretes[${i}].`;
@@ -402,6 +426,7 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
 
   if (problemas.length) throw new ErroDefinicaoModelo(problemas);
   return {
+    agendamento,
     lembretes,
     resumoDaVisita,
     codigo,

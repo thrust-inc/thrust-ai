@@ -51,15 +51,27 @@ function respondido(objetivo: Objetivo, respostas: Respostas): boolean {
   return !objetivo.opcoes.length || objetivo.aceitaOutraResposta || objetivo.opcoes.some((o) => o.valor === valor);
 }
 
-/**
- * `passagensFeitas`: motivos pelos quais a conversa já foi para o especialista. A passagem que já
- * aconteceu não é devida de novo: quando a equipe devolve a conversa, o agente segue o roteiro.
- */
+/** O que, além das respostas, muda o andamento de uma conversa. */
+export interface Situacao {
+  /**
+   * Motivos pelos quais a conversa já foi para o especialista. A passagem que já aconteceu não é
+   * devida de novo: quando a equipe devolve a conversa, o agente segue o roteiro.
+   */
+  passagensFeitas?: readonly string[];
+  /**
+   * A conversa tem visita que não foi cancelada. Com ela o roteiro está suspenso: não há objetivo
+   * da vez nem passagem devida, mesmo com objetivos sem resposta, e as ferramentas da definição
+   * valem todas. O agente responde, lembra da visita e cuida do que vem depois dela.
+   */
+  comVisita?: boolean;
+}
+
 export function calcularAndamento(
   definicao: DefinicaoModelo,
   respostas: Respostas,
-  passagensFeitas: readonly string[] = [],
+  situacao: Situacao = {},
 ): Andamento {
+  const { passagensFeitas = [], comVisita = false } = situacao;
   const feitos = new Set(definicao.objetivos.filter((o) => respondido(o, respostas)).map((o) => o.chave));
   const pendentes = definicao.objetivos.filter((o) => !feitos.has(o.chave));
   const travadas = new Set(
@@ -86,20 +98,33 @@ export function calcularAndamento(
     (!pendentes.length && aoConcluir && !passagensFeitas.includes(aoConcluir)
       ? { motivo: aoConcluir, origem: 'conclusao', objetivo: null, fala: falaDe(aoConcluir) }
       : null);
+  const respondidos = definicao.objetivos
+    .filter((o) => feitos.has(o.chave))
+    .map((o) => ({ chave: o.chave, valor: respostas[o.chave]! }));
+  const qualificado =
+    !respostaLevaAoEspecialista &&
+    definicao.qualificacao.length > 0 &&
+    definicao.qualificacao.every((chave) => feitos.has(chave));
+  if (comVisita) {
+    return {
+      objetivoDaVez: null,
+      proximo: null,
+      pendentes: [],
+      respondidos,
+      ferramentas: [...definicao.ferramentas],
+      passagem: null,
+      qualificado,
+    };
+  }
   const liberadas = definicao.ferramentas.filter((f) => !travadas.has(f));
   return {
     objetivoDaVez: passagem ? null : (pendentes[0] ?? null),
     proximo: passagem ? null : (pendentes[1] ?? null),
     pendentes: pendentes.map((o) => o.chave),
-    respondidos: definicao.objetivos
-      .filter((o) => feitos.has(o.chave))
-      .map((o) => ({ chave: o.chave, valor: respostas[o.chave]! })),
+    respondidos,
     ferramentas: passagem ? liberadas.filter((f) => FERRAMENTAS_DA_PASSAGEM.includes(f)) : liberadas,
     passagem,
-    qualificado:
-      !respostaLevaAoEspecialista &&
-      definicao.qualificacao.length > 0 &&
-      definicao.qualificacao.every((chave) => feitos.has(chave)),
+    qualificado,
   };
 }
 

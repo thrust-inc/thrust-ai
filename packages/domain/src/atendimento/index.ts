@@ -18,16 +18,17 @@ export type {
   Passagem,
   Trava,
   ValidadoresDeSaida,
+  Agendamento,
   Lembrete,
   MomentoDeLembrete,
   ResumoDaVisitaDefinido,
 } from './definicao.ts';
 export { montarResumoDaVisita } from './resumo.ts';
 export type { ResumoDaVisita } from './resumo.ts';
-export { registrarResposta, lerRespostas, lerPassagensFeitas } from './respostas.ts';
+export { registrarResposta, lerRespostas, lerPassagensFeitas, lerSituacao } from './respostas.ts';
 export type { Respostas } from './respostas.ts';
 export { calcularAndamento, avaliarRegistro } from './motor.ts';
-export type { Andamento, AvaliacaoRegistro, PassagemDevida } from './motor.ts';
+export type { Andamento, AvaliacaoRegistro, PassagemDevida, Situacao } from './motor.ts';
 export { andamentoDaConversa, conferirModelosDosProdutos, duvidasDoProduto, modeloDaConversa } from './conversa.ts';
 export type { AndamentoDaConversa, ModelosDeAtendimento } from './conversa.ts';
 export {

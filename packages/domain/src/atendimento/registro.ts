@@ -6,7 +6,7 @@ import type { Relogio, Transacao } from '../base/index.ts';
 import { concederAcesso, marcarConversaReal, registrarEventoMeta } from '../efeitos/index.ts';
 import type { DefinicaoModelo, ModeloDeAtendimento, Objetivo } from './definicao.ts';
 import { avaliarRegistro, calcularAndamento, type Andamento } from './motor.ts';
-import { lerPassagensFeitas, lerRespostas, registrarResposta } from './respostas.ts';
+import { lerRespostas, lerSituacao, registrarResposta } from './respostas.ts';
 
 /** A conversa em que o lead já respondeu tantos objetivos é conversa real, e pode ser retomada. */
 export const OBJETIVOS_DA_CONVERSA_REAL = 3;
@@ -103,8 +103,8 @@ export async function registrarRespostaDoLead(
     await tx.leads.update({ where: { id: p.leadId }, data: { nomePreferido: avaliacao.valor, updatedAt: agora } });
   }
 
-  const feitas = await lerPassagensFeitas(tx, p.conversaId);
-  const andamento = calcularAndamento(definicao, { ...antes, [p.chave]: avaliacao.valor }, feitas);
+  const situacao = await lerSituacao(tx, p.conversaId);
+  const andamento = calcularAndamento(definicao, { ...antes, [p.chave]: avaliacao.valor }, situacao);
   await aplicarQualificacao(tx, p, andamento.qualificado, relogio);
   if (andamento.respondidos.length >= OBJETIVOS_DA_CONVERSA_REAL) {
     const conversa = await tx.conversas.findUniqueOrThrow({

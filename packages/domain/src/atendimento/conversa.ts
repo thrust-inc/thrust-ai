@@ -3,7 +3,7 @@ import type { Cliente, Transacao } from '../base/index.ts';
 import type { FaixaRenda } from '../catalogo/index.ts';
 import { resolverDefinicao, type ModeloDeAtendimento } from './definicao.ts';
 import { calcularAndamento, type Andamento } from './motor.ts';
-import { lerPassagensFeitas, lerRespostas } from './respostas.ts';
+import { lerRespostas, lerSituacao } from './respostas.ts';
 
 export type ModelosDeAtendimento = ReadonlyMap<string, ModeloDeAtendimento>;
 
@@ -74,11 +74,11 @@ export async function andamentoDaConversa(
   if (!achado) return null;
   const { modelo } = achado;
   const respostas = await lerRespostas(db, conversaId);
-  const feitas = await lerPassagensFeitas(db, conversaId);
+  const situacao = await lerSituacao(db, conversaId);
   return {
     modelo: modelo.definicao.codigo,
     versao: modelo.versao,
-    ...calcularAndamento(modelo.definicao, respostas, feitas),
+    ...calcularAndamento(modelo.definicao, respostas, situacao),
   };
 }
 

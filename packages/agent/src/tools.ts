@@ -12,7 +12,7 @@ import {
   consultarProduto,
   encerrarConversa,
   enviarMidia,
-  lerPassagensFeitas,
+  lerSituacao,
   lerRespostas,
   montarOpcoes,
   obterJanelaVisitas,
@@ -126,7 +126,7 @@ const tools: Tool[] = [
       const andamento = calcularAndamento(
         ctx.atendimento.definicao,
         await lerRespostas(cliente, ctx.conversaId),
-        await lerPassagensFeitas(cliente, ctx.conversaId),
+        await lerSituacao(cliente, ctx.conversaId),
       );
       const objetivo = ctx.atendimento.definicao.objetivos.find((o) => o.chave === chave);
       if (!objetivo || !andamento.pendentes.includes(chave)) {
@@ -242,8 +242,8 @@ const tools: Tool[] = [
       // A passagem que o motor aponta como devida define o motivo, seja qual for o informado.
       const cliente = ctx.db.cliente(CTX_AGENTE);
       const respostas = await lerRespostas(cliente, ctx.conversaId);
-      const feitas = await lerPassagensFeitas(cliente, ctx.conversaId);
-      const devida = calcularAndamento(ctx.atendimento.definicao, respostas, feitas).passagem?.motivo ?? null;
+      const situacao = await lerSituacao(cliente, ctx.conversaId);
+      const devida = calcularAndamento(ctx.atendimento.definicao, respostas, situacao).passagem?.motivo ?? null;
       const motivos = motivosDoAgente(ctx.atendimento);
       return transferirParaHumano(ctx.db, ctx.turno, { motivo, mensagem, modelo: { motivos, devida } }, ctx.relogio);
     },
