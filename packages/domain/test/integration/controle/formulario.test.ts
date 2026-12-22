@@ -2,6 +2,7 @@
 // vem pelo link do WhatsApp, sem anúncio: é a mensagem que diz de qual produto é a conversa.
 import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
 import { criarCanal, receberTexto, conversaDoLead, mensagensDa, MODELOS_DE_TESTE } from '../conversa.ts';
 import {
@@ -12,6 +13,12 @@ import {
   lerRespostas,
   modeloDaConversa,
   montarContextoConduzido,
+  andamentoDaConversa,
+  conferirModelosDosProdutos,
+  importarProduto,
+  lerArquivoProduto,
+  lerModelosDeAtendimento,
+  pastaDosModelos,
   CTX_AGENTE,
   type TurnoEmCurso,
 } from '../../../src/index.ts';
@@ -124,7 +131,10 @@ test('o agente recebe só o que falta, e sabe que as respostas vieram do formul�
     { id: turn.id, trigger: 'mensagem_lead', visitaId: null },
   );
   assert.equal(contexto.atendimento.objetivoDaVez?.chave, 'nome');
-  assert.deepEqual(contexto.atendimento.pendentes, ['nome', 'convite']);
+  assert.deepEqual(
+    contexto.atendimento.pendentes.map((o) => o.chave),
+    ['nome', 'convite'],
+  );
   assert.ok(ferramentas.includes('registrarResposta'));
   assert.deepEqual(contexto.formulario, {
     resultado: 'pre_aprovado',
@@ -166,4 +176,59 @@ test('produto inativo não tem o formulário reconhecido', async () => {
   await pool.query(`UPDATE "Produtos" SET status = 'pausado' WHERE id = $1`, [produtoId]);
   const { conversa } = await turnoCom(PRE);
   assert.equal(conversa.produtoAtivoId, null);
+});
+
+// O caso real: o quiz do Joy Lapa, com o catálogo e o modelo MCMV do repositório.
+test('Joy Lapa: o pré-aprovado do quiz fica só com o nome e o imóvel ou subsídio antes do convite', async () => {
+  const arquivo = lerArquivoProduto(
+    JSON.parse(readFileSync(new URL('../../../catalogo/joy-lapa.json', import.meta.url), 'utf8')),
+  );
+  const joy = (await importarProduto(db, arquivo, relogio)).produtoId;
+  const modelos = lerModelosDeAtendimento(pastaDosModelos());
+  // O que a subida confere: as respostas do quiz são opções dos objetivos do MCMV.
+  await pool.query(`UPDATE "Produtos" SET "modeloAtendimento" = NULL, formularios = NULL WHERE id = $1`, [produtoId]);
+  await conferirModelosDosProdutos(db.cliente(), modelos);
+
+  await receberTexto(
+    db,
+    relogio,
+    'Oi! Respondi o formulário do Feirão Joy Lapa e meu resultado foi pré-aprovado. Moro de aluguel, vou comprar somando renda, renda de R$ 4.000 a R$ 6.000, renda informal. Quero agendar minha visita ao decorado!',
+  );
+  const conversa = await conversaDoLead(pool);
+  relogio.avancar(5000);
+  const pego = await pegarTurnPendente(db, { conversaId: conversa.id, workerId: 'A', relogio });
+  assert.ok(pego);
+  const decisao = await controlarTurno(db, { turnId: pego.id, workerId: 'A' }, relogio, { modelos });
+  assert.equal(decisao.acao, 'agente');
+  assert.equal((await conversaDoLead(pool)).produtoAtivoId, joy);
+  assert.deepEqual(await respostas(conversa.id), {
+    moradia: 'aluguel',
+    compra: 'com_alguem',
+    renda: 'de_4000_a_6000',
+    trabalho: 'renda informal',
+  });
+  const andamento = await andamentoDaConversa(db.cliente(CTX_AGENTE), conversa.id, modelos);
+  assert.deepEqual(andamento?.pendentes, ['nome', 'imovel_subsidio', 'primeira_duvida', 'convite', 'dia_periodo']);
+  assert.equal(andamento?.passagem, null);
+});
+
+test('Joy Lapa: o não aprovado do quiz, com renda acima do teto, chega ao especialista com o motivo', async () => {
+  const arquivo = lerArquivoProduto(
+    JSON.parse(readFileSync(new URL('../../../catalogo/joy-lapa.json', import.meta.url), 'utf8')),
+  );
+  await importarProduto(db, arquivo, relogio);
+  const modelos = lerModelosDeAtendimento(pastaDosModelos());
+  await receberTexto(
+    db,
+    relogio,
+    'Oi! Respondi o formulário do Feirão da casa nova. Moro de aluguel, vou comprar sozinho(a), renda acima de R$ 9.000, CLT. Quero falar com um especialista sobre outras opções para o meu perfil.',
+  );
+  const conversa = await conversaDoLead(pool);
+  relogio.avancar(5000);
+  const pego = await pegarTurnPendente(db, { conversaId: conversa.id, workerId: 'A', relogio });
+  assert.ok(pego);
+  const decisao = await controlarTurno(db, { turnId: pego.id, workerId: 'A' }, relogio, { modelos });
+  assert.deepEqual(decisao, { acao: 'pular', motivo: 'formulario' });
+  assert.equal((await conversaDoLead(pool)).status, 'com_humano');
+  assert.equal((await eventos('handoff'))[0].dados.motivo, 'renda_acima_do_teto');
 });
