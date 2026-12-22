@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  lerOpcoesEnviadas,
   avaliarRegistro,
   idDaOpcao,
   lerDefinicaoModelo,
@@ -106,4 +107,17 @@ test('as opções podem ser as dúvidas frequentes do produto, pelo rótulo do b
   // Produto sem dúvida marcada: o objetivo fica de resposta livre, e não é erro.
   const sem = resolverDefinicao(lerDefinicaoModelo(a), { faixasRenda: [], duvidasFrequentes: [] });
   assert.deepEqual(sem.objetivos[3]!.opcoes, []);
+});
+
+test('as opções gravadas na mensagem são lidas de volta, e o que não tem a forma delas vira nulo', () => {
+  const opcoes = {
+    objetivo: 'moradia',
+    formato: 'botoes',
+    itens: [{ id: 'moradia:aluguel', rotulo: 'Moro de aluguel' }],
+  };
+  assert.deepEqual(lerOpcoesEnviadas(opcoes), opcoes);
+  assert.equal(lerOpcoesEnviadas(null), null);
+  assert.equal(lerOpcoesEnviadas({ ...opcoes, formato: 'carrossel' }), null);
+  assert.equal(lerOpcoesEnviadas({ ...opcoes, itens: [] }), null);
+  assert.equal(lerOpcoesEnviadas({ ...opcoes, itens: [{ id: 'moradia:aluguel' }] }), null);
 });

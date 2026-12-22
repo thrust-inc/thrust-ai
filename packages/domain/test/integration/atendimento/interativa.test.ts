@@ -9,7 +9,10 @@ import {
   conversaDoLead,
   mensagensDa,
   MODELOS_DE_TESTE,
+  PHONE_NUMBER_ID,
+  TELEFONE_LEAD,
 } from '../conversa.ts';
+import { ctxAdmin } from '../painel/apoio.ts';
 import {
   criarDb,
   relogioFixo,
@@ -20,6 +23,8 @@ import {
   lerRespostas,
   modeloDaConversa,
   obterHistoricoConversa,
+  obterConversa,
+  obterConversaDoLead,
   registrarCliquesDoTurno,
   CTX_AGENTE,
   type CanalSaida,
@@ -126,4 +131,27 @@ test('o histórico que vai ao modelo mostra as opções enviadas e o que foi esc
     'Onde você mora hoje?\n[opções enviadas em botões: Moro de aluguel | Moro com a família | Moro em casa própria]',
     'Moro de aluguel\n[o lead tocou nesta opção]',
   ]);
+});
+
+test('o chat do painel e o simulador leem as opções enviadas e a opção em que o lead tocou', async () => {
+  await responder(db, turno, { texto: 'Onde você mora hoje?', opcoes: moradia.opcoes }, relogio);
+  await pool.query(`UPDATE "Turns" SET status = 'ok', "lockedUntil" = NULL WHERE id = $1`, [turno.turnId]);
+  relogio.avancar(60_000);
+  await receberTexto(db, relogio, 'Moro de aluguel', { opcaoId: 'moradia:aluguel' });
+  const esperado = [
+    [null, null],
+    [moradia.opcoes, null],
+    [null, 'moradia:aluguel'],
+  ];
+
+  const doLead = await obterConversaDoLead(db, { phoneNumberId: PHONE_NUMBER_ID, telefone: TELEFONE_LEAD });
+  assert.deepEqual(
+    doLead?.mensagens.map((m) => [m.opcoes, m.opcaoId]),
+    esperado,
+  );
+  const doPainel = await obterConversa(db, await ctxAdmin(db, relogio), conversaId, relogio);
+  assert.deepEqual(
+    doPainel?.mensagens.map((m) => [m.opcoes, m.opcaoId]),
+    esperado,
+  );
 });
