@@ -189,7 +189,15 @@ test('a definição traz a identidade da agente, as passagens, a qualificação,
 
 test('o que é opcional fica vazio: sem passagens, sem conclusão, sem validadores', () => {
   const a = copia();
-  for (const campo of ['passagens', 'aoConcluir', 'qualificacao', 'orientacoes', 'regrasDeConteudo', 'validadores']) {
+  for (const campo of [
+    'passagens',
+    'aoConcluir',
+    'agendamento',
+    'qualificacao',
+    'orientacoes',
+    'regrasDeConteudo',
+    'validadores',
+  ]) {
     delete a[campo];
   }
   delete a.objetivos[1].opcoes[2].passagem;
@@ -217,7 +225,7 @@ test('passagem, conclusão e qualificação só apontam para o que a definição
     'objetivos[2].papel: valor desconhecido "telefone"',
     'aoConcluir.passagem: "outra" não é passagem da definição',
     'qualificacao.objetivos[0]: "fgts" não é objetivo da definição',
-    'passagens[3].motivo: "pediu_pessoa" repetido',
+    'passagens[4].motivo: "pediu_pessoa" repetido',
   ]) {
     assert.ok(p.includes(esperado), `${esperado}\n${p.join('\n')}`);
   }
