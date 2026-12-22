@@ -15,7 +15,7 @@ import {
   criarDb,
   criarPool,
   CTX_SISTEMA,
-  marcarIndicacaoPendente,
+  notificarEquipe,
   pegarTurnPendente,
   relogioDoSistema,
   semearAdmin,
@@ -77,7 +77,7 @@ before(async () => {
   const r = await transferirParaHumano(
     db,
     { turnId: pego.id, workerId: 'e2e' },
-    { motivo: 'reclamacao', mensagem: AVISO_DA_PASSAGEM },
+    { motivo: 'reclamacao', mensagem: AVISO_DA_PASSAGEM, modelo: { motivos: ['reclamacao'], devida: null } },
     daquiAPouco,
   );
   assert.ok(r.ok);
@@ -180,11 +180,14 @@ test('o lead marcado para indicação aparece na aba Leads, e abrir a conversa m
   // O Paulo chegou sem anúncio de produto, e a busca do agente não achou o que indicar: o DOMAIN
   // grava o aviso pela mesma função que a busca chama.
   const paulo = await conversaDoLead(db.pool, TELEFONE_OUTRO);
-  await db
-    .cliente(CTX_SISTEMA)
-    .$transaction((tx) =>
-      marcarIndicacaoPendente(tx, { conversaId: paulo.id, leadId: paulo.leadId }, relogioDoSistema),
-    );
+  await db.cliente(CTX_SISTEMA).$transaction((tx) =>
+    // A marcação que a busca do agente gravava: a busca saiu, e o painel ainda mostra as que existem.
+    notificarEquipe(
+      tx,
+      { conversaId: paulo.id, tipo: 'indicacao_pendente', payload: { motivo: 'sem_produto' } },
+      relogioDoSistema,
+    ),
+  );
 
   await pagina.goto(`${BASE}/atendimento/leads`, { waitUntil: 'networkidle' });
   const abaLeads = pagina.getByRole('navigation', { name: 'Atendimento' }).getByRole('link', { name: /Leads/ });

@@ -132,7 +132,11 @@ test('volta para Conversas quando o agente passa para a equipe', async () => {
   const r = await transferirParaHumano(
     db,
     { turnId: pego.id, workerId: 'w' },
-    { motivo: 'reclamacao', mensagem: 'Vou chamar alguém da equipe.' },
+    {
+      motivo: 'reclamacao',
+      mensagem: 'Vou chamar alguém da equipe.',
+      modelo: { motivos: ['reclamacao'], devida: null },
+    },
     relogio,
   );
   assert.ok(r.ok);
