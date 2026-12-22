@@ -3,7 +3,7 @@ import type { Cliente, Transacao } from '../base/index.ts';
 import type { FaixaRenda } from '../catalogo/index.ts';
 import { resolverDefinicao, type ModeloDeAtendimento } from './definicao.ts';
 import { calcularAndamento, type Andamento } from './motor.ts';
-import { lerRespostas } from './respostas.ts';
+import { lerPassagensFeitas, lerRespostas } from './respostas.ts';
 
 export type ModelosDeAtendimento = ReadonlyMap<string, ModeloDeAtendimento>;
 
@@ -57,7 +57,12 @@ export async function andamentoDaConversa(
   if (!achado) return null;
   const { modelo } = achado;
   const respostas = await lerRespostas(db, conversaId);
-  return { modelo: modelo.definicao.codigo, versao: modelo.versao, ...calcularAndamento(modelo.definicao, respostas) };
+  const feitas = await lerPassagensFeitas(db, conversaId);
+  return {
+    modelo: modelo.definicao.codigo,
+    versao: modelo.versao,
+    ...calcularAndamento(modelo.definicao, respostas, feitas),
+  };
 }
 
 /**
@@ -70,11 +75,22 @@ export async function conferirModelosDosProdutos(
 ): Promise<void> {
   const produtos = await db.produtos.findMany({
     where: { status: 'ativo', modeloAtendimento: { not: null } },
-    select: { codigo: true, nome: true, modeloAtendimento: true },
+    select: { codigo: true, nome: true, modeloAtendimento: true, faixasRenda: true },
   });
   const semModelo = produtos.filter((p) => !modelos.has(p.modeloAtendimento!));
   if (semModelo.length) {
     const lista = semModelo.map((p) => `${p.codigo ?? p.nome} → "${p.modeloAtendimento}"`).join(', ');
     throw new Error(`produto ativo com modelo de atendimento que não existe: ${lista}`);
+  }
+  // O produto precisa ter o que a definição pede a ele, como as faixas de renda.
+  for (const p of produtos) {
+    const faixasRenda = (p.faixasRenda ?? []) as unknown as FaixaRenda[];
+    try {
+      resolverDefinicao(modelos.get(p.modeloAtendimento!)!.definicao, { faixasRenda });
+    } catch (erro) {
+      throw new Error(`produto ${p.codigo ?? p.nome}: ${erro instanceof Error ? erro.message : String(erro)}`, {
+        cause: erro,
+      });
+    }
   }
 }

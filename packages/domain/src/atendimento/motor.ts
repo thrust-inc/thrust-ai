@@ -51,7 +51,15 @@ function respondido(objetivo: Objetivo, respostas: Respostas): boolean {
   return !objetivo.opcoes.length || objetivo.opcoes.some((o) => o.valor === valor);
 }
 
-export function calcularAndamento(definicao: DefinicaoModelo, respostas: Respostas): Andamento {
+/**
+ * `passagensFeitas`: motivos pelos quais a conversa já foi para o especialista. A passagem que já
+ * aconteceu não é devida de novo: quando a equipe devolve a conversa, o agente segue o roteiro.
+ */
+export function calcularAndamento(
+  definicao: DefinicaoModelo,
+  respostas: Respostas,
+  passagensFeitas: readonly string[] = [],
+): Andamento {
   const feitos = new Set(definicao.objetivos.filter((o) => respondido(o, respostas)).map((o) => o.chave));
   const pendentes = definicao.objetivos.filter((o) => !feitos.has(o.chave));
   const travadas = new Set(
@@ -61,18 +69,22 @@ export function calcularAndamento(definicao: DefinicaoModelo, respostas: Respost
   );
   const falaDe = (motivo: string) => definicao.passagens.find((p) => p.motivo === motivo)?.fala ?? null;
   let porResposta: PassagemDevida | null = null;
+  // Alguma resposta leva ao especialista, tenha a passagem acontecido ou não: esse lead não qualifica.
+  let respostaLevaAoEspecialista = false;
   for (const o of definicao.objetivos) {
     if (!feitos.has(o.chave)) continue;
     const motivo = o.opcoes.find((x) => x.valor === respostas[o.chave])?.passagem;
-    if (motivo) {
+    if (!motivo) continue;
+    respostaLevaAoEspecialista = true;
+    if (!porResposta && !passagensFeitas.includes(motivo)) {
       porResposta = { motivo, origem: 'resposta', objetivo: o.chave, fala: falaDe(motivo) };
-      break;
     }
   }
+  const aoConcluir = definicao.aoConcluir;
   const passagem: PassagemDevida | null =
     porResposta ??
-    (!pendentes.length && definicao.aoConcluir
-      ? { motivo: definicao.aoConcluir, origem: 'conclusao', objetivo: null, fala: falaDe(definicao.aoConcluir) }
+    (!pendentes.length && aoConcluir && !passagensFeitas.includes(aoConcluir)
+      ? { motivo: aoConcluir, origem: 'conclusao', objetivo: null, fala: falaDe(aoConcluir) }
       : null);
   const liberadas = definicao.ferramentas.filter((f) => !travadas.has(f));
   return {
@@ -85,7 +97,9 @@ export function calcularAndamento(definicao: DefinicaoModelo, respostas: Respost
     ferramentas: passagem ? liberadas.filter((f) => FERRAMENTAS_DA_PASSAGEM.includes(f)) : liberadas,
     passagem,
     qualificado:
-      !porResposta && definicao.qualificacao.length > 0 && definicao.qualificacao.every((chave) => feitos.has(chave)),
+      !respostaLevaAoEspecialista &&
+      definicao.qualificacao.length > 0 &&
+      definicao.qualificacao.every((chave) => feitos.has(chave)),
   };
 }
 

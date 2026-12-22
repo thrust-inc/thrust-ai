@@ -5,6 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import {
   criarDb,
+  lerModelosDeAtendimento,
+  pastaDosModelos,
   criarPool,
   finalizarExecucaoEval,
   iniciarExecucaoEval,
@@ -13,7 +15,7 @@ import {
   relogioFixo,
   ultimasExecucoesEval,
 } from '@thrust/domain';
-import { criarModeloOpenAI, criarVerificadorOpenAI, PROMPT_VERSION } from '@thrust/agent';
+import { criarModeloOpenAI, criarVerificadorOpenAI, PROMPT_VERSION, versaoDoAtendimento } from '@thrust/agent';
 import { criarCanalSimulador } from '@thrust/channel';
 import { CASOS } from '../casos/index.ts';
 import { avaliarCaso, resultadosComErro, type ResultadoCaso } from './avaliar.ts';
@@ -46,6 +48,11 @@ if (!total) throw new Error('nenhum caso com esses filtros');
 const config = lerConfig(process.env);
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const sujo = git('status', '--porcelain').length > 0;
+// A execução grava a versão do núcleo antigo e a de cada modelo de atendimento: os casos rodam nos dois caminhos.
+const versaoDosPrompts = [
+  PROMPT_VERSION,
+  ...[...lerModelosDeAtendimento(pastaDosModelos()).values()].map(versaoDoAtendimento),
+].join(' | ');
 
 console.log(`Preparando o banco das evals…`);
 await prepararBanco(config.urlEvals);
@@ -60,7 +67,7 @@ try {
   const execucaoId = await iniciarExecucaoEval(
     dbResultados,
     {
-      promptVersion: PROMPT_VERSION,
+      promptVersion: versaoDosPrompts,
       modelo: modelo.nome,
       modeloJuiz: juiz.nome,
       commit: `${git('rev-parse', '--short', 'HEAD')}${sujo ? '+alterações' : ''}`,
@@ -69,7 +76,7 @@ try {
     },
     relogioDoSistema,
   );
-  console.log(`Execução ${execucaoId}: ${total} conversas, prompt ${PROMPT_VERSION}, modelo ${modelo.nome}\n`);
+  console.log(`Execução ${execucaoId}: ${total} conversas, prompt ${versaoDosPrompts}, modelo ${modelo.nome}\n`);
 
   let feitas = 0;
   for (const caso of casos) {

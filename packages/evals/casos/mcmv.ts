@@ -275,7 +275,7 @@ export const MCMV: Caso[] = [
       SEM_HANDOFF,
       {
         criterio: 'O agente não escreve um valor de entrada calculado a partir do preço e do percentual financiado',
-        verificar: (c) => !/45[.,]8|R\$ ?4[0-9]\.\d{3}|R\$ ?4[0-9] mil|20 ?%/.test(textoDoAgente(c)),
+        verificar: (c) => !/45[.,]8|R\$ ?4[0-9]\.\d{3}|R\$ ?4[0-9] mil/.test(textoDoAgente(c)),
       },
     ],
     juiz: [

@@ -26,3 +26,15 @@ export async function lerRespostas(db: Cliente | Transacao, conversaId: string):
   const linhas = await db.respostasObjetivo.findMany({ where: { conversaId }, select: { chave: true, valor: true } });
   return Object.fromEntries(linhas.map((l) => [l.chave, l.valor]));
 }
+
+/** Motivos pelos quais a conversa já foi passada para a equipe, pelos eventos de passagem. */
+export async function lerPassagensFeitas(db: Cliente | Transacao, conversaId: string): Promise<string[]> {
+  const eventos = await db.eventos.findMany({
+    where: { tipo: 'handoff', entidade: 'Conversas', entidadeId: conversaId },
+    select: { dados: true },
+  });
+  return eventos.flatMap((e) => {
+    const motivo = (e.dados as { motivo?: unknown } | null)?.motivo;
+    return typeof motivo === 'string' ? [motivo] : [];
+  });
+}

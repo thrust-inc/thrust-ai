@@ -169,7 +169,8 @@ export async function rodarAgente(
     const contexto = moderacao.length > 0 ? { ...contextoBase, moderacao } : contextoBase;
     // Na conversa conduzida, as ferramentas mudam dentro do turno, a cada resposta registrada.
     let habilitadas: readonly string[] = 'ferramentas' in montado ? montado.ferramentas : montado.perfil.tools;
-    let tools = definicoesDasTools(habilitadas, conduzido?.modelo);
+    const devidaNoInicio = 'ferramentas' in montado ? (montado.contexto.atendimento.passagem?.motivo ?? null) : null;
+    let tools = definicoesDasTools(habilitadas, conduzido?.modelo, devidaNoInicio);
     const instrucoes = conduzido ? instrucoesDoAtendimento(conduzido.modelo) : INSTRUCOES;
     const ctx: ContextoTool = {
       db,
@@ -239,7 +240,7 @@ export async function rodarAgente(
           if (andamento) {
             const perfil = await calcularPerfil(cliente, turn.conversaId, relogio.agora());
             habilitadas = ferramentasDoTurno(andamento, perfil);
-            tools = definicoesDasTools(habilitadas, conduzido.modelo);
+            tools = definicoesDasTools(habilitadas, conduzido.modelo, andamento.passagem?.motivo ?? null);
           }
         }
         entrada.push({ tipo: 'resultado', callId: chamada.callId, saida: JSON.stringify(resultado) });

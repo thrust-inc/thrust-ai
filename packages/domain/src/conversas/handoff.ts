@@ -18,7 +18,10 @@ export type ArgsTransferir = {
   motivo: string;
   /** O que o lead lê na passagem: alguém da equipe assume, e ele aguarda. */
   mensagem: string;
-  /** Os motivos da definição e a passagem que o motor aponta como devida, se houver. */
+  /**
+   * Os motivos que o agente pode decidir (os que a definição descreve por situação) e a passagem que
+   * o motor aponta como devida, se houver. O motivo que só o sistema dispara não é aceito do agente.
+   */
   modelo?: { motivos: readonly string[]; devida: string | null };
 };
 const MOTIVOS = new Set(['pediu_humano', 'reclamacao']);
@@ -38,7 +41,7 @@ export async function transferirParaHumano(
 ): Promise<{ ok: true; mensagemEnviada: boolean; orientacao: string } | ErroTool> {
   const doModelo = args?.modelo;
   const motivo = doModelo?.devida ?? args?.motivo;
-  if (doModelo ? !doModelo.motivos.includes(motivo) : !MOTIVOS.has(motivo)) {
+  if (doModelo ? !doModelo.devida && !doModelo.motivos.includes(motivo) : !MOTIVOS.has(motivo)) {
     return {
       ok: false,
       codigo: 'parametro_invalido',

@@ -19,7 +19,7 @@ export type {
   Trava,
   ValidadoresDeSaida,
 } from './definicao.ts';
-export { registrarResposta, lerRespostas } from './respostas.ts';
+export { registrarResposta, lerRespostas, lerPassagensFeitas } from './respostas.ts';
 export type { Respostas } from './respostas.ts';
 export { calcularAndamento, avaliarRegistro } from './motor.ts';
 export type { Andamento, AvaliacaoRegistro, PassagemDevida } from './motor.ts';

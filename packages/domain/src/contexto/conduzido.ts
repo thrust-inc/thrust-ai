@@ -5,6 +5,7 @@
 import {
   atendimentoParaAgente,
   calcularAndamento,
+  lerPassagensFeitas,
   lerRespostas,
   type Andamento,
   type AtendimentoParaAgente,
@@ -74,7 +75,11 @@ export async function montarContextoConduzido(
   });
   const anuncio = await resolverAnuncio(db, p.conversaId);
   const perfil = await calcularPerfil(db, p.conversaId, agora);
-  const andamento = calcularAndamento(modelo.definicao, await lerRespostas(db, p.conversaId));
+  const andamento = calcularAndamento(
+    modelo.definicao,
+    await lerRespostas(db, p.conversaId),
+    await lerPassagensFeitas(db, p.conversaId),
+  );
 
   const visitas = await db.visitas.findMany({
     where: { conversaId: p.conversaId, status: { not: 'cancelada' } },

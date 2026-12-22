@@ -17,6 +17,7 @@ import {
   enviarMidia,
   faixaDeRenda,
   gravarDadosLead,
+  lerPassagensFeitas,
   lerRespostas,
   marcarInteresse,
   marcarSeNaoHaIndicacao,
@@ -317,7 +318,8 @@ const tools: Tool[] = [
       const produto = await produtoDe(a, ctx);
       if ('recusa' in produto) return produto.recusa;
       const { produtoId } = produto;
-      const planta = texto(a, 'planta');
+      // Na conversa conduzida, o preço por planta não é dado pelo agente: a troca dele é da conduta antiga.
+      const planta = ctx.atendimento ? undefined : texto(a, 'planta');
       if (planta) {
         return consultarPrecoPlanta(ctx.db.cliente(CTX_AGENTE), { produtoId, leadId: ctx.leadId, planta }, ctx.relogio);
       }
@@ -592,9 +594,12 @@ const tools: Tool[] = [
       const recusa = validarTextoDoModelo(definicao.validadores, mensagem);
       if (recusa) return recusa;
       // A passagem que o motor aponta como devida define o motivo, seja qual for o informado.
-      const respostas = await lerRespostas(ctx.db.cliente(CTX_AGENTE), ctx.conversaId);
-      const devida = calcularAndamento(definicao, respostas).passagem?.motivo ?? null;
-      const motivos = definicao.passagens.map((p) => p.motivo);
+      const cliente = ctx.db.cliente(CTX_AGENTE);
+      const respostas = await lerRespostas(cliente, ctx.conversaId);
+      const feitas = await lerPassagensFeitas(cliente, ctx.conversaId);
+      const devida = calcularAndamento(definicao, respostas, feitas).passagem?.motivo ?? null;
+      // Do agente, só os motivos que a definição descreve por situação: os outros, o motor dispara.
+      const motivos = definicao.passagens.filter((p) => p.quando).map((p) => p.motivo);
       return transferirParaHumano(ctx.db, ctx.turno, { motivo, mensagem, modelo: { motivos, devida } }, ctx.relogio);
     },
   },
@@ -654,8 +659,19 @@ export const TOOLS: readonly Tool[] = tools;
  * Na conversa conduzida, duas tools mudam para o modelo: responder não pede conversaReal nem
  * categoria, e a passagem usa os motivos da definição.
  */
-function definicoesConduzidas(modelo: ModeloDeAtendimento): Record<string, Omit<DefinicaoTool, 'nome'>> {
+function definicoesConduzidas(
+  modelo: ModeloDeAtendimento,
+  devida: string | null,
+): Record<string, Omit<DefinicaoTool, 'nome'>> {
+  // O agente escolhe entre os motivos que a definição descreve por situação; a passagem devida entra junto.
+  const porSituacao = modelo.definicao.passagens.filter((p) => p.quando).map((p) => p.motivo);
+  const motivos = devida && !porSituacao.includes(devida) ? [...porSituacao, devida] : porSituacao;
   return {
+    consultarProduto: {
+      descricao:
+        'Consulta um tema do produto, entre os temas listados no contexto. Item com semResposta não tem resposta aprovada: não improvise. Item com naoDizer traz o limite da resposta: respeite.',
+      parametros: schema({ tema: { type: 'string', description: 'Um dos temas do produto.' } }, ['tema']),
+    },
     responder: {
       descricao: 'Envia uma mensagem de texto ao lead. É o único jeito de falar com ele.',
       parametros: schema({ texto: { type: 'string', description: 'O texto da mensagem.' } }, ['texto']),
@@ -667,7 +683,7 @@ function definicoesConduzidas(modelo: ModeloDeAtendimento): Record<string, Omit<
         {
           motivo: {
             type: 'string',
-            enum: modelo.definicao.passagens.map((p) => p.motivo),
+            enum: motivos,
             description: 'O motivo da passagem, entre os do modelo de atendimento.',
           },
           mensagem: {
@@ -685,8 +701,12 @@ function definicoesConduzidas(modelo: ModeloDeAtendimento): Record<string, Omit<
  * Definições que o modelo recebe: só as tools habilitadas no turno. Com modelo de atendimento, na
  * versão da conversa conduzida.
  */
-export function definicoesDasTools(habilitadas: readonly string[], atendimento?: ModeloDeAtendimento): DefinicaoTool[] {
-  const conduzidas = atendimento ? definicoesConduzidas(atendimento) : {};
+export function definicoesDasTools(
+  habilitadas: readonly string[],
+  atendimento?: ModeloDeAtendimento,
+  passagemDevida: string | null = null,
+): DefinicaoTool[] {
+  const conduzidas = atendimento ? definicoesConduzidas(atendimento, passagemDevida) : {};
   return tools
     .filter((t) => habilitadas.includes(t.nome))
     .map(({ nome, descricao, parametros }) => ({ nome, descricao, parametros, ...conduzidas[nome] }));
