@@ -233,3 +233,21 @@ test('visita de produto sem modelo de atendimento não tem resumo', async () => 
   assert.ok(r.ok);
   assert.deepEqual(await resumosDasVisitas(db, ctx, [r.visitaId], modelos), {});
 });
+
+test('o corretor, no tenant da incorporadora dona do produto, lê o resumo e não vê a fila do especialista', async () => {
+  await conduzirComModelo();
+  const r = await marcar();
+  assert.ok(r.ok);
+  const { tenantId } = await um(`SELECT "tenantId" FROM "Produtos" WHERE id = $1`, [aurora]);
+  const corretor: CtxUsuario = { ...ctx, tenantId, permissoes: ['alertas.ver'] };
+  const resumos = await resumosDasVisitas(db, corretor, [r.visitaId], modelos);
+  assert.deepEqual(resumos[r.visitaId]?.linhas, [
+    { rotulo: 'Moradia hoje', valor: 'Moro de aluguel' },
+    { rotulo: 'Renda somada', valor: 'Até R$ 4.000' },
+  ]);
+  // De outra incorporadora, a visita não aparece.
+  const outro = await um(
+    `INSERT INTO "Tenants" (id, nome, tipo, "updatedAt") VALUES (gen_random_uuid(), 'Outra', 'incorporadora', now()) RETURNING id`,
+  );
+  assert.deepEqual(await resumosDasVisitas(db, { ...corretor, tenantId: outro.id }, [r.visitaId], modelos), {});
+});

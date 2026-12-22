@@ -219,3 +219,50 @@ test('com visita marcada, a agente não retoma as perguntas; remarcar é do espe
   assert.equal(contextoDe(semVisita.modelo.pedidos[0]!).atendimento.objetivoDaVez.chave, 'renda');
   assert.ok(nomes(semVisita.modelo.pedidos[0]!.tools).includes('registrarResposta'));
 });
+
+test('com a janela fechada a véspera sai por template, e a orientação do lembrete vai na resposta ao lead', async () => {
+  await rodar([
+    registrar('nome', 'Ana'),
+    registrar('moradia', 'aluguel'),
+    registrar('renda', 'ate_4000'),
+    registrar('convite', 'sábado de manhã'),
+    [{ nome: 'transferirParaHumano', argumentos: { motivo: 'confirmar_horario', mensagem: 'Já te transfiro, Ana.' } }],
+    [],
+  ]);
+  const ctx = await ctxAdmin(db, relogio);
+  const marcada = await marcarVisitaPeloPainel(db, ctx, { conversaId, horario: SABADO_10H }, relogio);
+  assert.ok(marcada.ok);
+  assert.ok((await devolverAoAgente(db, ctx, conversaId, relogio)).ok);
+  const { waAccountId } = await conversaDoLead(pool);
+  await pool.query(
+    `INSERT INTO "Templates" (id, "waAccountId", nome, idioma, categoria, corpo, "statusAprovacao", finalidade, "updatedAt")
+     VALUES (gen_random_uuid(), $1, 'visita_confirmacao', 'pt_BR', 'UTILITY', 'Oi, {{nome}}! Sua visita é amanhã, às {{hora}}. Você confirma?', 'aprovado', 'confirmacao', now())`,
+    [waAccountId],
+  );
+
+  // O lead não escreve desde terça: na sexta a janela de 24 h está fechada, e sai o template.
+  irPara(new Date(SABADO_10H.getTime() - 24 * HORA));
+  await agendarEnviosDeVisita(db, relogio);
+  assert.equal((await saidas()).at(-1), 'Oi, Ana! Sua visita é amanhã, às 10h. Você confirma?');
+
+  // O template não diz como chegar nem o que levar: quando o lead responde, a agente completa.
+  relogio.avancar(HORA);
+  await leadEscreve('confirmo');
+  const resposta = await rodar([
+    [{ nome: 'responder', argumentos: { texto: 'Combinado, Ana! Se puder, leve os documentos.' } }],
+    [],
+  ]);
+  const contexto = contextoDe(resposta.modelo.pedidos[0]!);
+  assert.equal(contexto.motivoDoTurno.tipo, 'mensagem_lead');
+  assert.deepEqual(contexto.lembreteDaVisita, {
+    quando: 'vespera',
+    orientacao: 'Diga como chegar e recomende levar os documentos.',
+    falaExemplo: 'Amanhã é a visita de vocês!',
+  });
+
+  // Dito uma vez, não volta no turno seguinte.
+  relogio.avancar(60_000);
+  await leadEscreve('obrigada');
+  const seguinte = await rodar([[{ nome: 'responder', argumentos: { texto: 'Até amanhã, Ana!' } }], []]);
+  assert.equal(contextoDe(seguinte.modelo.pedidos[0]!).lembreteDaVisita, undefined);
+});

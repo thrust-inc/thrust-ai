@@ -143,3 +143,12 @@ test('o resumo para o corretor traz moradia, quem compra, renda, imóvel ou subs
 test('quem confirma o horário é o especialista, com o convite e o dia que o lead respondeu', () => {
   assert.deepEqual(d.agendamento, { passagem: 'confirmar_horario', preferencia: ['convite', 'dia_periodo'] });
 });
+
+test('depois de uma visita cancelada, quem quer marcar de novo vai ao especialista pela passagem de remarcar', () => {
+  const tudo = Object.fromEntries(d.objetivos.map((o) => [o.chave, o.opcoes[0]?.valor ?? 'sábado de manhã']));
+  const a = calcularAndamento(d, tudo, { passagensFeitas: ['confirmar_horario'] });
+  // O horário já foi pedido uma vez: a conversa não volta sozinha para o especialista.
+  assert.equal(a.passagem, null);
+  assert.ok(a.ferramentas.includes('transferirParaHumano'));
+  assert.match(d.passagens.find((p) => p.motivo === 'remarcar_visita')!.quando!, /marcar de novo/);
+});
