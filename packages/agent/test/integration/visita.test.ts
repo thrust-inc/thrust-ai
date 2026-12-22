@@ -20,6 +20,7 @@ import {
   agendarEnviosDeVisita,
   marcarVisitaPeloPainel,
   devolverAoAgente,
+  alterarVisitaPeloPainel,
   type ModelosDeAtendimento,
   type TurnoEmCurso,
 } from '@thrust/domain';
@@ -174,4 +175,47 @@ test('do convite à visita marcada pelo especialista, com o lembrete da véspera
   assert.equal(contextoDe(pos.modelo.pedidos[0]!).motivoDoTurno.tipo, 'verificacao');
   assert.ok(nomes(pos.modelo.pedidos[0]!.tools).includes('registrarResultadoVisita'));
   assert.ok(!nomes(pos.modelo.pedidos[0]!.tools).includes('agendarVisita'));
+});
+
+test('com visita marcada, a agente não retoma as perguntas; remarcar é do especialista, e cancelada a visita o roteiro volta', async () => {
+  // O lead tem casa própria: a conversa vai ao especialista antes da renda e do convite.
+  await rodar([
+    registrar('nome', 'Ana'),
+    registrar('moradia', 'propria'),
+    [{ nome: 'transferirParaHumano', argumentos: { motivo: 'imovel_proprio', mensagem: 'Já te transfiro, Ana.' } }],
+    [],
+  ]);
+  const ctx = await ctxAdmin(db, relogio);
+  const marcada = await marcarVisitaPeloPainel(db, ctx, { conversaId, horario: SABADO_10H }, relogio);
+  assert.ok(marcada.ok);
+  assert.ok((await devolverAoAgente(db, ctx, conversaId, relogio)).ok);
+
+  // Faltam a renda e o convite, mas com visita a agente não pergunta mais.
+  irPara(new Date('2026-12-02T15:00:00Z'));
+  await leadEscreve('preciso mudar o dia da visita');
+  const comVisita = await rodar([
+    [
+      {
+        nome: 'transferirParaHumano',
+        argumentos: { motivo: 'remarcar_visita', mensagem: 'Claro, Ana! Já te transfiro.' },
+      },
+    ],
+    [],
+  ]);
+  const pedido = comVisita.modelo.pedidos[0]!;
+  assert.equal(contextoDe(pedido).atendimento.objetivoDaVez, null);
+  assert.deepEqual(contextoDe(pedido).atendimento.pendentes, []);
+  assert.ok(!nomes(pedido.tools).includes('registrarResposta'));
+  assert.equal(comVisita.chamadas[0]!.result.ok, true);
+  assert.equal((await conversaDoLead(pool)).status, 'com_humano');
+
+  // O especialista cancela a visita e devolve: o roteiro volta de onde parou.
+  const cancelada = await alterarVisitaPeloPainel(db, ctx, { visitaId: marcada.visitaId, acao: 'cancelar' }, relogio);
+  assert.ok(cancelada.ok);
+  assert.ok((await devolverAoAgente(db, ctx, conversaId, relogio)).ok);
+  relogio.avancar(60_000);
+  await leadEscreve('vamos ver outro dia então');
+  const semVisita = await rodar([[{ nome: 'responder', argumentos: { texto: 'Combinado, Ana!' } }], []]);
+  assert.equal(contextoDe(semVisita.modelo.pedidos[0]!).atendimento.objetivoDaVez.chave, 'renda');
+  assert.ok(nomes(semVisita.modelo.pedidos[0]!.tools).includes('registrarResposta'));
 });

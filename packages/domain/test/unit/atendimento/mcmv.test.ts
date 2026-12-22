@@ -84,6 +84,7 @@ test('as passagens por situação cobrem o que o plano lista', () => {
     'investidor',
     'pediu_pessoa',
     'reclamacao',
+    'remarcar_visita',
   ]) {
     assert.ok(porSituacao.includes(motivo), motivo);
   }
@@ -137,4 +138,8 @@ test('o resumo para o corretor traz moradia, quem compra, renda, imóvel ou subs
     ['moradia', 'compra', 'renda', 'imovel_subsidio', 'primeira_duvida'],
   );
   assert.match(d.resumoDaVisita!.objetivoDaVisita, /análise de crédito/);
+});
+
+test('quem confirma o horário é o especialista, com o convite e o dia que o lead respondeu', () => {
+  assert.deepEqual(d.agendamento, { passagem: 'confirmar_horario', preferencia: ['convite', 'dia_periodo'] });
 });

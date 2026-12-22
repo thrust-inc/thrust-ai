@@ -167,21 +167,41 @@ test('o andamento conta quantos objetivos foram respondidos', () => {
 
 test('a passagem que já aconteceu não é devida de novo: a conversa devolvida ao agente segue o roteiro', () => {
   const respostas = { nome: 'Marina', moradia: 'propria' };
-  const a = calcularAndamento(definicao, respostas, ['imovel_proprio']);
+  const a = calcularAndamento(definicao, respostas, { passagensFeitas: ['imovel_proprio'] });
   assert.equal(a.passagem, null);
   assert.equal(a.objetivoDaVez?.chave, 'renda');
   assert.ok(a.ferramentas.includes('responder'));
   // A resposta que levou ao especialista continua sem qualificar.
   assert.equal(
-    calcularAndamento(definicao, { ...respostas, renda: 'ate_4000' }, ['imovel_proprio']).qualificado,
+    calcularAndamento(definicao, { ...respostas, renda: 'ate_4000' }, { passagensFeitas: ['imovel_proprio'] })
+      .qualificado,
     false,
   );
 });
 
 test('a passagem da conclusão que já aconteceu também não se repete', () => {
   const tudo = { nome: 'Marina', moradia: 'aluguel', renda: 'ate_4000', convite: 'aceitou' };
-  const a = calcularAndamento(definicao, tudo, ['confirmar_horario']);
+  const a = calcularAndamento(definicao, tudo, { passagensFeitas: ['confirmar_horario'] });
   assert.equal(a.passagem, null);
   assert.equal(a.objetivoDaVez, null);
   assert.ok(a.ferramentas.includes('responder'));
+});
+
+// Etapa 4: com visita marcada, a conversa saiu do roteiro. O agente responde, lembra e cuida do pós-visita.
+test('com visita, não há objetivo da vez nem pendências, mesmo com objetivos sem resposta', () => {
+  const a = calcularAndamento(definicao, { nome: 'Marina' }, { comVisita: true });
+  assert.equal(a.objetivoDaVez, null);
+  assert.equal(a.proximo, null);
+  assert.deepEqual(a.pendentes, []);
+  assert.deepEqual(a.respondidos, [{ chave: 'nome', valor: 'Marina' }]);
+});
+
+test('com visita, nenhuma passagem é devida: nem a da resposta, nem a de conclusão', () => {
+  assert.equal(calcularAndamento(definicao, { moradia: 'propria' }, { comVisita: true }).passagem, null);
+  const tudo = { nome: 'Marina', moradia: 'aluguel', renda: 'ate_4000', convite: 'aceitou' };
+  assert.equal(calcularAndamento(definicao, tudo, { comVisita: true }).passagem, null);
+});
+
+test('com visita, as ferramentas da definição valem todas, sem esperar objetivo', () => {
+  assert.deepEqual(calcularAndamento(definicao, {}, { comVisita: true }).ferramentas, TODAS);
 });

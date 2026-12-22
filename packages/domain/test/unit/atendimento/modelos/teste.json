@@ -78,6 +78,11 @@
       "quando": "O lead pede uma pessoa, reclama ou quer negociar."
     },
     {
+      "motivo": "remarcar_visita",
+      "descricao": "Quer remarcar ou cancelar a visita",
+      "quando": "O lead tem visita e pede para mudar o dia ou cancelar."
+    },
+    {
       "motivo": "confirmar_horario",
       "descricao": "Confirmar o horário da visita"
     }
@@ -123,5 +128,9 @@
       }
     ],
     "objetivoDaVisita": "Conhecer o apartamento e fazer a análise de crédito."
+  },
+  "agendamento": {
+    "passagem": "confirmar_horario",
+    "preferencia": ["convite"]
   }
 }

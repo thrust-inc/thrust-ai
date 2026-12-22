@@ -169,6 +169,7 @@ test('a definição traz a identidade da agente, as passagens, a qualificação,
     [
       ['imovel_proprio', null],
       ['pediu_pessoa', 'O lead pede uma pessoa, reclama ou quer negociar.'],
+      ['remarcar_visita', 'O lead tem visita e pede para mudar o dia ou cancelar.'],
       ['confirmar_horario', null],
     ],
   );
@@ -321,4 +322,19 @@ test('lembrete de momento desconhecido ou repetido, e resumo com objetivo que n�
   assert.match(p, /vespera.*mais de uma vez/);
   assert.match(p, /profissao/);
   assert.match(p, /objetivoDaVisita/);
+});
+
+test('a definição diz qual passagem pede o horário e quais respostas contam quando o lead pode ir', () => {
+  assert.deepEqual(lerDefinicaoModelo(TESTE).agendamento, { passagem: 'confirmar_horario', preferencia: ['convite'] });
+  const a = copia();
+  delete a.agendamento;
+  assert.equal(lerDefinicaoModelo(a).agendamento, null);
+});
+
+test('agendamento com passagem que não existe, ou preferência que não é objetivo, é recusado', () => {
+  const a = copia();
+  a.agendamento = { passagem: 'marcar', preferencia: ['turno'] };
+  const p = problemas(a).join('\n');
+  assert.match(p, /agendamento\.passagem.*marcar/);
+  assert.match(p, /agendamento\.preferencia.*turno/);
 });

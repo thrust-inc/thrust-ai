@@ -103,7 +103,7 @@ test('as ferramentas da conversa conduzida não pedem conversaReal e trazem os m
   assert.deepEqual(responder.parametros.required, ['texto']);
   const transferir = tools.find((t) => t.nome === 'transferirParaHumano')!;
   // Só os motivos que o agente decide: os outros, o sistema dispara por resposta ou conclusão.
-  assert.deepEqual(transferir.parametros.properties.motivo!.enum, ['pediu_pessoa']);
+  assert.deepEqual(transferir.parametros.properties.motivo!.enum, ['pediu_pessoa', 'remarcar_visita']);
   const consultar = definicoesDasTools(['consultarProduto'], TESTE)[0]!;
   assert.deepEqual(Object.keys(consultar.parametros.properties), ['tema']);
   const registrar = tools.find((t) => t.nome === 'registrarResposta')!;
@@ -174,7 +174,7 @@ test('a resposta que leva ao especialista deixa só a passagem, e a conversa vai
   assert.deepEqual(nomes(modelo.pedidos[1]!.tools), ['transferirParaHumano']);
   // Com a passagem devida, o motivo dela entra nas opções da ferramenta.
   const motivos = modelo.pedidos[1]!.tools[0]!.parametros.properties.motivo!.enum;
-  assert.deepEqual(motivos, ['pediu_pessoa', 'imovel_proprio']);
+  assert.deepEqual(motivos, ['pediu_pessoa', 'remarcar_visita', 'imovel_proprio']);
   assert.equal(chamadas.at(-1)!.result.ok, true);
   assert.equal((await conversaDoLead(pool)).status, 'com_humano');
   const aviso = (await pool.query(`SELECT payload FROM "Notificacoes"`)).rows[0];
