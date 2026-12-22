@@ -232,7 +232,7 @@ Sem botões.
 
 ## Dúvidas frequentes
 
-Depois de contar que a pessoa se encaixa no programa, a Laura oferece até três dúvidas em botões. A conduta é do modelo de atendimento, e as dúvidas são do produto:
+Depois de contar que a pessoa se encaixa no programa, a Laura oferece as dúvidas do produto em botões, ou em lista quando passam de três. A conduta é do modelo de atendimento, e as dúvidas são do produto:
 
 - **Modelo de atendimento:** diz só que, no convite, a agente oferece as dúvidas do produto em botões ou, quando passam de três, numa lista.
 - **Produto:** diz quais são as dúvidas e o que responder. Um empreendimento pronto não tem "Parcela na obra", e os números da entrada são de cada um.
