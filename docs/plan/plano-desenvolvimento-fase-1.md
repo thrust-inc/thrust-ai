@@ -18,6 +18,8 @@ A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela V
 
 ## Núcleo, produto e persona
 
+> **Substituído em 22/12/2026** pelo [plano dos modelos de atendimento](modelos-de-atendimento.md). A conduta descrita aqui (personas no atendimento, sinais de interesse, qualificação por compatibilidade, desqualificação e agendamento pelo agente, busca de outros produtos) foi removida do código. O agente agora é conduzido pela definição do modelo de atendimento do produto. A seção e as lacunas que tratam desses assuntos ficam como registro.
+
 O material da equipe para o Torre Bela Vista veio como um roteiro por produto. Um agente único não escala assim, então o agente fica dividido em três camadas ([mapa de ingestão](../mapa-ingestao-torre-bela-vista.md)):
 
 | Camada | O que é | Onde mora |
@@ -73,6 +75,8 @@ Ferramentas: o test runner nativo do Node (`node:test` e `node:assert`), sem fra
 - **Scripts:** `test:unit` e `test:integration` separados, e `test` roda os dois. Cobertura com `--experimental-test-coverage`.
 
 ## Evals
+
+> **Suspensas em 22/12/2026**, durante a reforma dos modelos de atendimento. Os casos da conduta antiga foram removidos, e as evals novas serão desenhadas depois. O executor continua o mesmo.
 
 As evals usam um runner próprio, sem biblioteca de eval. Uma ferramenta como o promptfoo traria um runner, providers e um servidor que não usaríamos. Dela só interessava a tela de resultados, que é um HTML simples.
 

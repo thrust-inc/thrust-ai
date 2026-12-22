@@ -89,7 +89,7 @@ Fica com o que vale em qualquer atendimento: o agente só fala pelas ferramentas
 O catálogo continua sendo a fonte dos dados e não muda o jeito de conversar. O que muda:
 
 - O produto aponta para o seu modelo de atendimento.
-- `perguntaPortao` e `rotuloAtendente` saem.
+- `perguntaPortao` sai. `rotuloAtendente` fica até a etapa 4, dizendo quem atende na visita (no Joy Lapa, o corretor): os avisos fixos da visita ainda o usam.
 - As personas ficam como dado do anúncio, sem efeito no atendimento: a lista de personas do arquivo e a tabela PerfisComprador continuam, e o anúncio continua apontando para a persona.
 - Os critérios de qualificação e os impeditivos saem do produto: passam a ser travas e passagens da definição.
 - As faixas de renda continuam no produto, agora em reais, e uma delas pode ser marcada como a que leva ao especialista. O teto depende do preço e da cidade do imóvel, então dois empreendimentos do mesmo modelo podem ter faixas diferentes.

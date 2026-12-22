@@ -53,13 +53,6 @@ test('o arquivo do Torre Bela Vista vira a carga do produto', () => {
   });
 });
 
-test('critérios de qualificação ficam estruturados, com o condicional lido do texto', () => {
-  assert.deepEqual(lerArquivoProduto(TBV).produto.criteriosQualificacao, {
-    obrigatorios: ['objetivo', 'formaPagamento'],
-    condicionais: [{ campo: 'faixaRenda', quando: { campo: 'formaPagamento', valor: 'financiado' } }],
-  });
-});
-
 test('políticas viram linhas por tipo, com o valor sem os campos de controle', () => {
   const politicas = lerArquivoProduto(TBV).politicas;
   assert.deepEqual(politicas.map((p) => p.tipo).sort(), [
@@ -213,18 +206,6 @@ test('a tipologia tem uma área só e uma categoria do produto (A29, A30)', () =
   );
 });
 
-test('o produto pode declarar o que exige do lead antes do preço da planta (A29)', () => {
-  assert.deepEqual(lerArquivoProduto(TBV).produto.precoPlantaExige, [], 'sem declarar, vale a regra geral');
-  const a = copia();
-  a.produto.precoPlantaExige = ['formaPagamento', 'faixaRenda'];
-  assert.deepEqual(lerArquivoProduto(a).produto.precoPlantaExige, ['formaPagamento', 'faixaRenda']);
-  a.produto.precoPlantaExige = ['signo'];
-  assert.throws(
-    () => lerArquivoProduto(a),
-    (e: unknown) => e instanceof ErroArquivoProduto && e.problemas.some((p) => p.includes('precoPlantaExige')),
-  );
-});
-
 test('o produto pode declarar assuntos reservados: o agente sabe, o lead não ouve', () => {
   const a = copia();
   delete a.produto.assuntosReservados;
@@ -310,14 +291,13 @@ test('arquivo inconsistente é recusado com todos os problemas de uma vez', () =
   a.personas[0].tipologiasFoco.push('cobertura');
   a.personas[1].categoriasElegiveis.push('HIS-9');
   a.produto.faixasRenda[0].deSm = undefined;
-  a.produto.criteriosQualificacao.obrigatorios.push('signo');
   a.anuncios.lista = [{ sourceId: '1', persona: 'astronauta' }];
   assert.throws(
     () => lerArquivoProduto(a),
     (e: unknown) => {
       assert.ok(e instanceof ErroArquivoProduto);
       const texto = e.problemas.join('\n');
-      for (const trecho of ['produto.codigo', 'cobertura', 'HIS-9', 'faixasRenda[0]', 'signo', 'astronauta']) {
+      for (const trecho of ['produto.codigo', 'cobertura', 'HIS-9', 'faixasRenda[0]', 'astronauta']) {
         assert.ok(texto.includes(trecho), trecho);
       }
       return true;
@@ -367,22 +347,6 @@ test('o endereço da visita vem de janelaVisitas.endereco; sem ele, a carga não
   const a = copia();
   a.produto.janelaVisitas.endereco = 'Av. Ermano Marchetti, 381, Lapa, São Paulo';
   assert.equal(lerArquivoProduto(a).produto.enderecoVisita, 'Av. Ermano Marchetti, 381, Lapa, São Paulo');
-});
-
-test('criteriosQualificacao.semImovelProprio liga a exigência de não ter imóvel próprio', () => {
-  assert.equal(lerArquivoProduto(TBV).produto.criteriosQualificacao.semImovelProprio, undefined);
-  const a = copia();
-  a.produto.criteriosQualificacao.semImovelProprio = true;
-  assert.equal(lerArquivoProduto(a).produto.criteriosQualificacao.semImovelProprio, true);
-});
-
-test('criteriosQualificacao.impeditivos: o produto diz o que não tem contorno; requisito desconhecido é recusado', () => {
-  assert.deepEqual(lerArquivoProduto(TBV).produto.criteriosQualificacao.impeditivos ?? [], []);
-  const a = copia();
-  a.produto.criteriosQualificacao.impeditivos = ['uso', 'rendaAcimaDoTeto'];
-  assert.deepEqual(lerArquivoProduto(a).produto.criteriosQualificacao.impeditivos, ['uso', 'rendaAcimaDoTeto']);
-  a.produto.criteriosQualificacao.impeditivos = ['renda'];
-  assert.throws(() => lerArquivoProduto(a), /impeditivos\[0\]: requisito desconhecido/);
 });
 
 test('indicação entre produtos (A37): sem o campo, o produto entra como nenhum; valor fora dos três é recusado', () => {
@@ -570,5 +534,20 @@ test('ponto de referência com endereço e minutos a pé, sem distância', () =>
   assert.ok(
     textos.includes('Estação Água Branca, Av. Santa Marina, 372, cerca de 15 minutos a pé.'),
     textos.join('\n'),
+  );
+});
+
+test('o que saiu do produto com os modelos de atendimento é recusado no arquivo', () => {
+  const a = copia();
+  a.produto.criteriosQualificacao = { obrigatorios: ['objetivo'] };
+  a.produto.rendaMinima = 3800;
+  a.produto.perguntaPortao = 'Para quem é o imóvel?';
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) =>
+      e instanceof ErroArquivoProduto &&
+      ['criteriosQualificacao', 'rendaMinima', 'perguntaPortao'].every((campo) =>
+        e.problemas.includes(`produto.${campo}: saiu do formato (a conduta vem do modelo de atendimento)`),
+      ),
   );
 });

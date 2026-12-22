@@ -28,11 +28,10 @@ export async function importarProduto(
         (await tx.tenants.findFirst({ where: { nome: carga.tenant.nome, tipo: 'incorporadora' } })) ??
         (await tx.tenants.create({ data: { nome: carga.tenant.nome, tipo: 'incorporadora', ...datas } }));
 
-      const { criteriosQualificacao, faixasRenda, ...camposProduto } = carga.produto;
+      const { faixasRenda, ...camposProduto } = carga.produto;
       const dadosProduto = {
         ...camposProduto,
         tenantId: tenant.id,
-        criteriosQualificacao: json(criteriosQualificacao),
         faixasRenda: json(faixasRenda),
         updatedAt: agora,
       };

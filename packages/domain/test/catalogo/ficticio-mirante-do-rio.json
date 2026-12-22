@@ -78,16 +78,6 @@
         "recusa": true
       }
     ],
-    "criteriosQualificacao": {
-      "obrigatorios": ["objetivo", "formaPagamento", "prazo"],
-      "condicionais": [
-        {
-          "campo": "faixaRenda",
-          "quando": "formaPagamento = financiado"
-        }
-      ],
-      "impeditivos": ["prazo"]
-    },
     "politicas": {
       "locacaoTemporada": {
         "permitida": true,

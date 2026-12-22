@@ -174,17 +174,6 @@
         "recusa": true
       }
     ],
-    "criteriosQualificacao": {
-      "obrigatorios": ["objetivo", "formaPagamento"],
-      "condicionais": [
-        {
-          "campo": "faixaRenda",
-          "quando": "formaPagamento = financiado"
-        }
-      ],
-      "recusaFaixaRenda": "não reprova; enquadramento a confirmar",
-      "observacao": "Só a compatibilidade, conferida pelo sistema. O interesse real é julgado pelo agente com os critérios do núcleo (item 5 do mapa de ingestão)."
-    },
     "politicas": {
       "locacaoTemporada": {
         "permitida": true,

@@ -17,39 +17,6 @@ import {
   type TipoNota,
 } from '../generated/prisma/enums.ts';
 
-/** Campos que os critérios de qualificação de um produto podem exigir. */
-export const CAMPOS_QUALIFICACAO = [
-  'objetivo',
-  'formaPagamento',
-  'faixaRenda',
-  'regiao',
-  'prazo',
-  'financiamento',
-  'imovelProprio',
-] as const;
-export type CampoQualificacao = (typeof CAMPOS_QUALIFICACAO)[number];
-
-/** Requisitos que a compatibilidade confere. Por padrão, todos aceitam contorno (A36). */
-export const REQUISITOS_QUALIFICACAO = [
-  'rendaAbaixoDoMinimo',
-  'rendaAcimaDoTeto',
-  'uso',
-  'regiao',
-  'prazo',
-  'financiamento',
-  'imovelProprio',
-] as const;
-export type RequisitoQualificacao = (typeof REQUISITOS_QUALIFICACAO)[number];
-
-export interface CriteriosQualificacao {
-  obrigatorios: CampoQualificacao[];
-  condicionais: { campo: CampoQualificacao; quando: { campo: CampoQualificacao; valor: string } }[];
-  /** O lead não pode ter imóvel próprio (regra do programa, como no Joy Lapa): torna a pergunta obrigatória. */
-  semImovelProprio?: true;
-  /** Requisitos sem contorno: o que não bate desqualifica na hora. Os outros esperam o lead dizer que não tem contorno. */
-  impeditivos?: RequisitoQualificacao[];
-}
-
 export interface FaixaRenda {
   codigo: string;
   rotuloCliente: string;
@@ -88,15 +55,11 @@ export interface CargaProduto {
     estagioObra: EstagioObra | null;
     rotuloAtendente: string | null;
     formatosAtendimento: FormatoAtendimento[];
-    criteriosQualificacao: CriteriosQualificacao;
     faixasRenda: FaixaRenda[];
-    rendaMinima: number | null;
     financiamentosAceitos: string[];
     regioesAtendidas: string[];
     prazoMaximoMeses: number | null;
     siteUrl: string | null;
-    /** O que o lead precisa informar antes do preço de uma planta (A29). Vazio = regra geral. */
-    precoPlantaExige: CampoQualificacao[];
     /** O que o agente sabe e não diz ao lead. */
     assuntosReservados: AssuntoReservado[];
   };
@@ -292,9 +255,7 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     estagioObra: valorDe(EstagioObra, p.situacaoObra, 'produto.situacaoObra'),
     rotuloAtendente: texto(p, 'rotuloAtendente', 'produto'),
     formatosAtendimento: enums(FormatoAtendimento, p.formatosAtendimento, 'produto.formatosAtendimento'),
-    criteriosQualificacao: lerCriterios(p.criteriosQualificacao),
     faixasRenda: lista(p.faixasRenda, 'produto.faixasRenda').map((f, i) => lerFaixa(f, `produto.faixasRenda[${i}]`)),
-    rendaMinima: numero(p, 'rendaMinima', 'produto'),
     financiamentosAceitos: textos(p.financiamentosAceitos, 'produto.financiamentosAceitos'),
     regioesAtendidas:
       p.regioesAtendidas !== undefined
@@ -304,11 +265,6 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
           : [],
     prazoMaximoMeses: numero(p, 'prazoMaximoMeses', 'produto'),
     siteUrl: texto(p, 'siteUrl', 'produto'),
-    precoPlantaExige: textos(p.precoPlantaExige, 'produto.precoPlantaExige').flatMap((x, i) => {
-      if ((CAMPOS_QUALIFICACAO as readonly string[]).includes(x)) return [x as CampoQualificacao];
-      problemas.push(`produto.precoPlantaExige[${i}]: campo desconhecido ${JSON.stringify(x)}`);
-      return [];
-    }),
     assuntosReservados: lista(p.assuntosReservados, 'produto.assuntosReservados').map((r, i) => {
       const onde = `produto.assuntosReservados[${i}]`;
       return {
@@ -320,46 +276,15 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     }),
   };
   if (!produto.faixasRenda.length) problemas.push('produto.faixasRenda: obrigatório');
-
-  function lerCriterios(v: unknown): CriteriosQualificacao {
-    const onde = 'produto.criteriosQualificacao';
-    if (!ehObj(v)) {
-      problemas.push(`${onde}: obrigatório`);
-      return { obrigatorios: [], condicionais: [] };
-    }
-    const campo = (x: unknown, o: string): CampoQualificacao | null => {
-      if (typeof x === 'string' && (CAMPOS_QUALIFICACAO as readonly string[]).includes(x)) {
-        return x as CampoQualificacao;
-      }
-      problemas.push(`${o}: campo desconhecido ${JSON.stringify(x)}`);
-      return null;
-    };
-    const obrigatorios = textos(v.obrigatorios, `${onde}.obrigatorios`).flatMap(
-      (x, i) => campo(x, `${onde}.obrigatorios[${i}]`) ?? [],
-    );
-    const condicionais = lista(v.condicionais, `${onde}.condicionais`).flatMap((c, i) => {
-      const o = `${onde}.condicionais[${i}]`;
-      const alvo = campo(c.campo, `${o}.campo`);
-      // "formaPagamento = financiado"
-      const m = typeof c.quando === 'string' ? /^\s*(\w+)\s*=\s*(\w+)\s*$/.exec(c.quando) : null;
-      if (!m) problemas.push(`${o}.quando: use "campo = valor"`);
-      const de = m ? campo(m[1], `${o}.quando`) : null;
-      return alvo && de && m ? [{ campo: alvo, quando: { campo: de, valor: m[2]! } }] : [];
-    });
-    if (v.semImovelProprio !== undefined && typeof v.semImovelProprio !== 'boolean') {
-      problemas.push(`${onde}.semImovelProprio: use true ou false`);
-    }
-    const impeditivos = textos(v.impeditivos, `${onde}.impeditivos`).flatMap((x, i) => {
-      if ((REQUISITOS_QUALIFICACAO as readonly string[]).includes(x)) return [x as RequisitoQualificacao];
-      problemas.push(`${onde}.impeditivos[${i}]: requisito desconhecido ${JSON.stringify(x)}`);
-      return [];
-    });
-    return {
-      obrigatorios,
-      condicionais,
-      ...(v.semImovelProprio === true ? { semImovelProprio: true as const } : {}),
-      ...(impeditivos.length ? { impeditivos } : {}),
-    };
+  // Saíram do produto com os modelos de atendimento: recusar evita carregar um arquivo antigo como se valesse.
+  for (const campo of [
+    'criteriosQualificacao',
+    'precoPlantaExige',
+    'rendaMinima',
+    'perguntaPortao',
+    'mensagensProntas',
+  ]) {
+    if (campo in p) problemas.push(`produto.${campo}: saiu do formato (a conduta vem do modelo de atendimento)`);
   }
 
   function lerFaixa(f: Obj, onde: string): FaixaRenda {

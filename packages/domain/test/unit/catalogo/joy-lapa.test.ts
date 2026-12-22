@@ -29,7 +29,7 @@ test('a visita é no stand, e não no endereço da obra', () => {
   assert.ok(c.personas.every((p) => p.formatosAtendimento.every((f) => f === 'visita_presencial')));
 });
 
-test('toda unidade é de faixa de renda, só para moradia, e quem tem imóvel próprio não compra', () => {
+test('toda unidade é de faixa de renda e só para moradia', () => {
   assert.deepEqual(
     c.categorias.map((x) => [x.codigo, x.tetoRendaSm, x.usosPermitidos]),
     [
@@ -39,10 +39,6 @@ test('toda unidade é de faixa de renda, só para moradia, e quem tem imóvel pr
     ],
   );
   assert.ok(c.tipologias.every((t) => t.categoria && t.precoMin));
-  assert.equal(c.produto.criteriosQualificacao.semImovelProprio, true);
-  // Regra da Prefeitura não tem contorno; renda mínima, região e prazo têm (composição de renda, por exemplo).
-  assert.deepEqual(c.produto.criteriosQualificacao.impeditivos, ['uso', 'rendaAcimaDoTeto', 'imovelProprio']);
-  assert.ok(c.produto.criteriosQualificacao.obrigatorios.includes('faixaRenda'));
 });
 
 test('nenhum texto que vai ao lead cita termo reservado', () => {
@@ -76,7 +72,6 @@ test('as faixas de renda são as do quiz, em reais, e só a de acima de R$ 9.000
       ['acima_9000', 'Acima de R$ 9.000', 9000, null, true],
     ],
   );
-  assert.equal(c.produto.rendaMinima, null);
   // A definição do MCMV resolve para o produto com essas faixas.
   const mcmv = lerModelosDeAtendimento(pastaDosModelos()).get('mcmv')!;
   const renda = resolverDefinicao(mcmv.definicao, c.produto).objetivos.find((o) => o.chave === 'renda')!;

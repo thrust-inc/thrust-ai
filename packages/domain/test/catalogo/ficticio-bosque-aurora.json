@@ -86,10 +86,6 @@
         "recusa": true
       }
     ],
-    "criteriosQualificacao": {
-      "obrigatorios": ["objetivo", "formaPagamento", "faixaRenda", "regiao"],
-      "impeditivos": ["regiao"]
-    },
     "politicas": {
       "locacaoTemporada": {
         "permitida": null

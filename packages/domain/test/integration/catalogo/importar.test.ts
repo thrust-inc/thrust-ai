@@ -57,7 +57,6 @@ test('importa o produto com tudo o que o arquivo traz', async () => {
   const { rows: produto } = await pool.query(`SELECT * FROM "Produtos" WHERE id = $1`, [r.produtoId]);
   assert.equal(produto[0].codigo, 'torre_bela_vista');
   assert.equal(produto[0].status, 'ativo');
-  assert.deepEqual(produto[0].criteriosQualificacao.obrigatorios, ['objetivo', 'formaPagamento']);
 
   const { rows: janela } = await pool.query(
     `SELECT "horaInicio"::text AS inicio, "horaFim"::text AS fim FROM "JanelasVisita" WHERE "diaSemana" = 0`,

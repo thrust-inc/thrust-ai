@@ -137,7 +137,7 @@ O atendimento do Joy Lapa passa a ser conduzido pelo modelo MCMV ([plano dos mod
 
 - **Entrada (decisão de 22/dez/2026).** O percentual de "cerca de 20%" saiu do fato `condicoes_lancamento` e da objeção `prazo_entrega`. O que se diz é que o banco financia até 80% do valor e que o FGTS e o subsídio, para quem tem direito, podem diminuir bastante a entrada.
 
-As personas, os critérios de qualificação e a pergunta do portão continuam no arquivo e não têm efeito no atendimento conduzido.
+Os critérios de qualificação e a pergunta do portão saíram do arquivo: o formato do catálogo não os aceita mais. As personas continuam, como dado do anúncio, sem efeito no atendimento.
 
 ---
 

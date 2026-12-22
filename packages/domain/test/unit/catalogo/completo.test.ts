@@ -42,7 +42,6 @@ test('cada item da lista bloqueia sozinho', () => {
     ],
     ['usos permitidos', (a) => (a.produto.categoriasUnidade[1].usosPermitidos = [])],
     ['"prefiro não informar"', (a) => a.produto.faixasRenda.pop()],
-    ['critérios de qualificação', (a) => (a.produto.criteriosQualificacao.obrigatorios = [])],
     ['janela de visita', (a) => (a.produto.janelaVisitas.diasSemana = [])],
     ['formato de atendimento', (a) => (a.produto.formatosAtendimento = [])],
     ['preço "a partir de"', (a) => (a.produto.precoAPartirDe.valor = null)],

@@ -39,7 +39,6 @@ export function avaliarProdutoCompleto(c: CargaProduto): ProdutoCompleto {
   if (!produto.modeloAtendimento && !produto.faixasRenda.some((f) => f.recusa)) {
     faltando.push('faixa de renda "prefiro não informar"');
   }
-  if (!produto.criteriosQualificacao.obrigatorios.length) faltando.push('critérios de qualificação');
   if (!c.janelas.length) faltando.push('pelo menos uma janela de visita');
   if (!produto.formatosAtendimento.length) faltando.push('pelo menos um formato de atendimento');
   if (!c.personas.some((p) => p.padrao)) faltando.push('persona padrão');

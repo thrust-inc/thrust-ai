@@ -181,14 +181,6 @@
       { "codigo": "de_6000_a_9000", "rotuloCliente": "De R$ 6.000 a R$ 9.000", "deReais": 6000, "ateReais": 9000 },
       { "codigo": "acima_9000", "rotuloCliente": "Acima de R$ 9.000", "deReais": 9000, "levaAoEspecialista": true }
     ],
-    "criteriosQualificacao": {
-      "obrigatorios": ["objetivo", "formaPagamento", "faixaRenda"],
-      "condicionais": [],
-      "semImovelProprio": true,
-      "impeditivos": ["uso", "rendaAcimaDoTeto", "imovelProprio"],
-      "recusaFaixaRenda": "não reprova; enquadramento a confirmar",
-      "observacao": "Toda unidade tem faixa de renda, então a faixa vale também na compra à vista. Quem já tem imóvel próprio não compra (decisão de 09/dez/2026, mapa do Joy Lapa, seção 6)."
-    },
     "politicas": {
       "locacaoTemporada": {
         "permitida": false,
