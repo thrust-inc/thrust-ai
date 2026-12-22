@@ -10,9 +10,11 @@ import {
   lerRespostas,
   type Andamento,
   type AtendimentoParaAgente,
+  type Lembrete,
   type ModeloDeAtendimento,
   type MomentoDeLembrete,
 } from '../atendimento/index.ts';
+import { FINALIDADE } from '../agendador/index.ts';
 import type { Cliente, Transacao } from '../base/index.ts';
 import { consultarProduto, resolverAnuncio, type AnuncioResolvido, type ItemProduto } from '../catalogo/index.ts';
 import { calcularPerfil, formatarNoFuso, type NomeTool, type PerfilDoTurno } from '../visitas/index.ts';
@@ -31,6 +33,11 @@ async function resumo(db: Cliente | Transacao, produtoId: string) {
 export interface ContextoConduzido {
   agora: { data: string; hora: string; diaSemana: string; fuso: string };
   /** Por que o turno roda. Fora de mensagem_lead, o lead não escreveu: é a Thrust que inicia. */
+  /**
+   * O lembrete saiu por template, com a janela de 24 h fechada, e o lead respondeu: o template não
+   * traz o que a definição orienta, então a orientação vai junto para a resposta completar.
+   */
+  lembreteDaVisita?: { quando: MomentoDeLembrete; orientacao: string; falaExemplo?: string };
   /** Nos lembretes da visita, vai junto o que a definição orienta para aquele momento. */
   motivoDoTurno: { tipo: MotivoDoTurno; visitaId?: string; orientacao?: string; falaExemplo?: string };
   /** Categorias que a Moderation marcou nas mensagens do lead deste turno. Só vem quando há alguma. */
@@ -54,6 +61,12 @@ const MOMENTO_DO_LEMBRETE: Partial<Record<MotivoDoTurno, MomentoDeLembrete>> = {
   lembrete: 'duas_horas_antes',
 };
 
+/** A finalidade do template de cada lembrete, quando ele sai com a janela de 24 h fechada. */
+const MOMENTO_DO_TEMPLATE: Record<string, MomentoDeLembrete> = {
+  [FINALIDADE.confirmacao]: 'vespera',
+  [FINALIDADE.lembrete]: 'duas_horas_antes',
+};
+
 /** Ferramentas de visita que só cabem quando a conversa tem a visita certa. */
 const SO_COM_VISITA: readonly NomeTool[] = ['alterarVisita', 'registrarResultadoVisita'];
 
@@ -65,6 +78,42 @@ export function ferramentasDoTurno(andamento: Andamento, perfil: PerfilDoTurno):
   const liberadas = andamento.ferramentas.filter((f) => !SO_COM_VISITA.includes(f) || perfil.tools.includes(f));
   const registra = !andamento.passagem && andamento.pendentes.length > 0;
   return registra ? [...liberadas, 'registrarResposta'] : liberadas;
+}
+
+/**
+ * O lembrete da visita que saiu por template e que o agente ainda não completou: o último template
+ * de lembrete desta visita, se depois dele o agente não escreveu nada.
+ */
+async function lembretePorResponder(
+  db: Cliente | Transacao,
+  conversaId: string,
+  visitaId: string,
+  modelo: ModeloDeAtendimento,
+): Promise<Lembrete | null> {
+  const visita = await db.visitas.findUnique({
+    where: { id: visitaId },
+    select: { dataEnvioConfirmacao: true, dataEnvioLembrete: true },
+  });
+  const desde = visita?.dataEnvioConfirmacao ?? visita?.dataEnvioLembrete;
+  if (!desde) return null;
+  const template = await db.mensagens.findFirst({
+    where: {
+      conversaId,
+      direcao: 'saida',
+      origem: 'template',
+      createdAt: { gte: desde },
+      template: { finalidade: { in: Object.keys(MOMENTO_DO_TEMPLATE) } },
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: { createdAt: true, template: { select: { finalidade: true } } },
+  });
+  if (!template?.template) return null;
+  const doAgente = await db.mensagens.count({
+    where: { conversaId, direcao: 'saida', origem: 'agente', createdAt: { gt: template.createdAt } },
+  });
+  if (doAgente > 0) return null;
+  const momento = MOMENTO_DO_TEMPLATE[template.template.finalidade];
+  return modelo.definicao.lembretes.find((l) => l.quando === momento) ?? null;
 }
 
 export async function montarContextoConduzido(
@@ -110,6 +159,11 @@ export async function montarContextoConduzido(
   }));
   const foco = perfil.visitaEmFoco ? visitasCtx.find((v) => v.id === perfil.visitaEmFoco!.id) : undefined;
   const f = formatarNoFuso(agora, produto.fusoHorario);
+  const respondeAoLead = (turn?.trigger ?? 'mensagem_lead') === 'mensagem_lead';
+  const porResponder =
+    respondeAoLead && perfil.perfil === 'qualificar_agendar' && perfil.visitaEmFoco
+      ? await lembretePorResponder(db, p.conversaId, perfil.visitaEmFoco.id, modelo)
+      : null;
   const momento = turn && MOMENTO_DO_LEMBRETE[turn.trigger];
   const lembrete = momento ? modelo.definicao.lembretes.find((l) => l.quando === momento) : undefined;
   return {
@@ -127,6 +181,15 @@ export async function montarContextoConduzido(
       duvidasFrequentes: duvidas,
       anuncio: anuncio.anuncio,
       gancho: anuncio.gancho,
+      ...(porResponder
+        ? {
+            lembreteDaVisita: {
+              quando: porResponder.quando,
+              orientacao: porResponder.orientacao,
+              ...(porResponder.falaExemplo ? { falaExemplo: porResponder.falaExemplo } : {}),
+            },
+          }
+        : {}),
       visitaEmFoco: foco ? { id: foco.id, produto: foco.produto, dataHora: foco.dataHora } : null,
       visitas: visitasCtx,
     },

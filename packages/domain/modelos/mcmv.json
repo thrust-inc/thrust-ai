@@ -147,7 +147,7 @@
     {
       "motivo": "remarcar_visita",
       "descricao": "Quer remarcar ou cancelar a visita",
-      "quando": "A pessoa já tem visita e pede para mudar o dia ou a hora, ou diz que não vai mais. Você não remarca nem cancela: passe na hora.",
+      "quando": "A pessoa tem visita e pede para mudar o dia ou a hora, ou diz que não vai mais. Ou a visita foi cancelada, ou a pessoa não foi, e ela quer marcar de novo. Você não marca, não remarca nem cancela: passe na hora.",
       "fala": "Sem problema, Ana! Vou te transferir para o especialista aqui mesmo na conversa, para ele ver o novo horário com você."
     },
     {

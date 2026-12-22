@@ -468,8 +468,10 @@ export function ConversaDoChat({
           conversaReal={conversa.conversaReal}
           fechar={() => mostrarLead(false)}
           rodape={
-            // Quem marca a visita é quem responde ao lead. Com visita marcada, a mudança é na aba Visitas.
+            // Quem marca a visita é quem responde ao lead, com a conversa com a equipe: marcar
+            // suspende o roteiro do agente. Com visita marcada, a mudança é na aba Visitas.
             permissoes.includes('conversas.responder') &&
+            conversa.status === 'com_humano' &&
             lead?.visitas.length === 0 && (
               <MarcarVisita conversaId={conversa.id} nome={conversa.lead.nome ?? 'lead'} aoMudar={atualizar} />
             )
