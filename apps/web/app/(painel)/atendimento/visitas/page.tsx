@@ -1,12 +1,22 @@
 import Link from 'next/link';
-import { listarVisitas, precisaDeResultado, relogioDoSistema, type VisitaNaLista } from '@thrust/domain';
+import {
+  listarEsperandoHorario,
+  listarVisitas,
+  precisaDeResultado,
+  relogioDoSistema,
+  resumosDasVisitas,
+  type ResumoDaVisita,
+  type VisitaNaLista,
+} from '@thrust/domain';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { formatarDataHora, formatarHora, formatarTelefone } from '@/lib/formato';
+import { formatarDataHora, formatarDuracao, formatarHora, formatarTelefone } from '@/lib/formato';
 import { db } from '../../../../lib/db.ts';
+import { modelos } from '../../../../lib/modelos.ts';
 import { exigirSessao } from '../../../../lib/sessao.ts';
 import { agruparPorDia } from './agenda.ts';
 import { Confirmacao } from './confirmacao.tsx';
+import { CancelarVisita, MarcarVisita } from './marcar-visita.tsx';
 import { MarcarVistas } from './marcar-vistas.tsx';
 import { ResultadoDaVisita } from './resultado.tsx';
 
@@ -36,11 +46,56 @@ export default async function PaginaVisitas() {
     .reverse()
     .slice(0, ANTERIORES);
   const podeRegistrar = sessao.ctx.permissoes.includes('conversas.responder');
+  // Quem marca, remarca e cancela é quem responde ao lead: o especialista.
+  const esperando = podeRegistrar ? await listarEsperandoHorario(db(), sessao.ctx, modelos()) : [];
+  const resumos = await resumosDasVisitas(
+    db(),
+    sessao.ctx,
+    proximas.map((v) => v.id),
+    modelos(),
+  );
 
   return (
     <main className="space-y-6">
       {sessao.ctx.permissoes.includes('alertas.ver') && (
         <MarcarVistas ids={visitas.filter((v) => v.nova).map((v) => v.id)} />
+      )}
+      {esperando.length > 0 && (
+        <section aria-labelledby="titulo-esperando" className={CARD}>
+          <h2 id="titulo-esperando" className="border-b border-border px-4 py-4 text-lg leading-6 sm:px-6">
+            Esperando horário
+          </h2>
+          <ul className="divide-y divide-border">
+            {esperando.map((e) => {
+              const nome = e.lead.nome ?? formatarTelefone(e.lead.telefone);
+              return (
+                <li
+                  key={e.conversaId}
+                  className="grid gap-x-8 gap-y-3 bg-warning-surface/50 px-4 py-4 sm:px-6 lg:grid-cols-2"
+                >
+                  <div className="space-y-1">
+                    <p className="text-[0.9375rem] font-semibold">
+                      <Link
+                        href={`/atendimento/conversas/${e.conversaId}`}
+                        className="underline-offset-4 hover:underline"
+                      >
+                        {nome}
+                      </Link>
+                    </p>
+                    <p className="text-sm text-muted-foreground" suppressHydrationWarning>
+                      {e.produto} · passou há {formatarDuracao((agora.getTime() - e.passadaEm.getTime()) / 1000)}
+                    </p>
+                    <p className="text-sm">
+                      <span className="text-muted-foreground">Quando pode ir: </span>
+                      {e.preferencia.length > 0 ? e.preferencia.join(' · ') : 'não disse'}
+                    </p>
+                  </div>
+                  <MarcarVisita conversaId={e.conversaId} nome={nome} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
       {semResultado.length > 0 && (
         <section aria-labelledby="titulo-resultado" className={CARD}>
@@ -65,7 +120,7 @@ export default async function PaginaVisitas() {
         </section>
       )}
 
-      {proximas.length === 0 && (
+      {proximas.length === 0 && esperando.length === 0 && (
         <p className={`${CARD} px-6 py-14 text-center text-sm text-muted-foreground`}>Nenhuma visita marcada.</p>
       )}
       {agruparPorDia(proximas, agora).map((dia) => (
@@ -97,12 +152,15 @@ export default async function PaginaVisitas() {
                   </TableCell>
                   <TableCell className="whitespace-normal">
                     <Confirmacao estado={v.confirmacao} />
+                    {podeRegistrar && (
+                      <div className="mt-2 flex flex-wrap items-start gap-2">
+                        <MarcarVisita conversaId={v.conversaId} nome={nomeDo(v)} visitaId={v.id} />
+                        <CancelarVisita visitaId={v.id} />
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell className="space-y-1 pr-4 whitespace-normal sm:pr-6">
-                    <p>{v.resumo ?? <span className="text-muted-foreground">O agente não anotou nada ainda.</span>}</p>
-                    {v.pontosVerificar.length > 0 && (
-                      <p className="text-muted-foreground">Verificar: {v.pontosVerificar.join('; ')}</p>
-                    )}
+                    <ParaSaberAntes visita={v} resumo={resumos[v.id]} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -139,5 +197,32 @@ function NomeDoLead({ visita: v }: { visita: VisitaNaLista }) {
     <Link href={`/atendimento/conversas/${v.conversaId}`} className="underline-offset-4 hover:underline">
       {nomeDo(v)}
     </Link>
+  );
+}
+
+/**
+ * O que o corretor lê antes de receber o lead: o resumo do modelo de atendimento, com as respostas
+ * do lead. Sem ele, vale o que a qualificação anotou.
+ */
+function ParaSaberAntes({ visita: v, resumo }: { visita: VisitaNaLista; resumo: ResumoDaVisita | undefined }) {
+  if (resumo) {
+    return (
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+        {[...resumo.linhas, { rotulo: 'Na visita', valor: resumo.objetivoDaVisita }].map((l) => (
+          <div key={l.rotulo} className="contents">
+            <dt className="text-muted-foreground">{l.rotulo}</dt>
+            <dd className="break-words">{l.valor}</dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
+  return (
+    <>
+      <p>{v.resumo ?? <span className="text-muted-foreground">Sem resumo.</span>}</p>
+      {v.pontosVerificar.length > 0 && (
+        <p className="text-muted-foreground">Verificar: {v.pontosVerificar.join('; ')}</p>
+      )}
+    </>
   );
 }

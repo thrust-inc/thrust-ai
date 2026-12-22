@@ -37,6 +37,7 @@ import { comoRespondeu, resumoDasOpcoes } from '@/lib/opcoes';
 import { cn } from '@/lib/utils';
 import { agrupar } from './grupos.ts';
 import { estadosDo, FILTROS_TRIAGEM, naTriagem, ROTULO_TRIAGEM } from './paginas.ts';
+import { MarcarVisita } from '../visitas/marcar-visita.tsx';
 import { PainelDoLead } from './painel-do-lead.tsx';
 import { alternarGrupo, usePreferencias } from './preferencias.ts';
 import { ROTULO_STATUS, situacaoDaConversa, type Situacao } from './situacao.ts';
@@ -461,7 +462,20 @@ export function ConversaDoChat({
         aoMudar={atualizar}
         abrirLead={() => mostrarLead(!comLead)}
       />
-      {comLead && <PainelDoLead lead={lead} conversaReal={conversa.conversaReal} fechar={() => mostrarLead(false)} />}
+      {comLead && (
+        <PainelDoLead
+          lead={lead}
+          conversaReal={conversa.conversaReal}
+          fechar={() => mostrarLead(false)}
+          rodape={
+            // Quem marca a visita é quem responde ao lead. Com visita marcada, a mudança é na aba Visitas.
+            permissoes.includes('conversas.responder') &&
+            lead?.visitas.length === 0 && (
+              <MarcarVisita conversaId={conversa.id} nome={conversa.lead.nome ?? 'lead'} aoMudar={atualizar} />
+            )
+          }
+        />
+      )}
     </div>
   );
 }
