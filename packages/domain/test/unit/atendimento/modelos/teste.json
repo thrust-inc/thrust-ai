@@ -99,5 +99,29 @@
   "validadores": {
     "maximoEmojis": 1,
     "palavrasProibidas": ["aprovado", "marcado"]
+  },
+  "lembretes": [
+    {
+      "quando": "vespera",
+      "orientacao": "Diga como chegar e recomende levar os documentos.",
+      "falaExemplo": "Amanhã é a visita de vocês!"
+    },
+    {
+      "quando": "duas_horas_antes",
+      "orientacao": "Lembre o horário e o endereço."
+    }
+  ],
+  "resumoDaVisita": {
+    "campos": [
+      {
+        "objetivo": "moradia",
+        "rotulo": "Moradia hoje"
+      },
+      {
+        "objetivo": "renda",
+        "rotulo": "Renda somada"
+      }
+    ],
+    "objetivoDaVisita": "Conhecer o apartamento e fazer a análise de crédito."
   }
 }

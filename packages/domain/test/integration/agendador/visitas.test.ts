@@ -198,6 +198,23 @@ test('o texto e as variáveis do template vêm da linha aprovada na tabela', asy
   assert.deepEqual(m.templateParametros, { nome: 'Marina', produto: 'Jardim Aurora', hora: '12h' });
 });
 
+test('sem nome completo, a variável nome do template é o nome que o lead deu, e depois o do perfil', async () => {
+  await pool.query(`UPDATE "Templates" SET corpo = 'Oi, {{nome}}.' WHERE finalidade IN ('confirmacao', 'lembrete')`);
+  await pool.query(
+    `UPDATE "Leads" SET "nomeCompleto" = NULL, "nomePreferido" = 'Nina', "nomePerfil" = 'Marina S.' WHERE id = $1`,
+    [leadId],
+  );
+  irPara(-24 * HORA);
+  await leadEscreveuHa(30);
+  await rodar();
+  assert.equal((await templates())[0]!.texto, 'Oi, Nina.');
+
+  await pool.query(`UPDATE "Leads" SET "nomePreferido" = NULL WHERE id = $1`, [leadId]);
+  irPara(-2 * HORA);
+  await rodar();
+  assert.equal((await templates())[1]!.texto, 'Oi, Marina.');
+});
+
 test('com dois templates aprovados da mesma finalidade, sai o de versão mais alta', async () => {
   await novoTemplate('visita_confirmacao_v10', 'confirmacao', 'Versão dez, {{nome}}.');
   await novoTemplate('visita_confirmacao_v2', 'confirmacao', 'Versão dois, {{nome}}.');

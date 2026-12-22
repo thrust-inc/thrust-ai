@@ -280,3 +280,45 @@ test('a definição sem opções do produto não muda, e o produto sem faixas é
     /objetivo "renda": o produto não tem faixas de renda/,
   );
 });
+
+// Etapa 4: o que a Laura diz nos lembretes da visita e o que o corretor recebe sobre o lead.
+test('a definição traz os lembretes da visita e os campos do resumo para o corretor', () => {
+  const d = lerDefinicaoModelo(TESTE);
+  assert.deepEqual(d.lembretes, [
+    {
+      quando: 'vespera',
+      orientacao: 'Diga como chegar e recomende levar os documentos.',
+      falaExemplo: 'Amanhã é a visita de vocês!',
+    },
+    { quando: 'duas_horas_antes', orientacao: 'Lembre o horário e o endereço.', falaExemplo: null },
+  ]);
+  assert.deepEqual(d.resumoDaVisita, {
+    campos: [
+      { objetivo: 'moradia', rotulo: 'Moradia hoje' },
+      { objetivo: 'renda', rotulo: 'Renda somada' },
+    ],
+    objetivoDaVisita: 'Conhecer o apartamento e fazer a análise de crédito.',
+  });
+});
+
+test('sem lembretes e sem resumo no arquivo, a definição fica sem eles', () => {
+  const a = copia();
+  delete a.lembretes;
+  delete a.resumoDaVisita;
+  const d = lerDefinicaoModelo(a);
+  assert.deepEqual(d.lembretes, []);
+  assert.equal(d.resumoDaVisita, null);
+});
+
+test('lembrete de momento desconhecido ou repetido, e resumo com objetivo que não existe, são recusados', () => {
+  const a = copia();
+  a.lembretes[1].quando = 'uma_semana_antes';
+  a.lembretes.push({ quando: 'vespera', orientacao: 'De novo.' });
+  a.resumoDaVisita.campos.push({ objetivo: 'profissao', rotulo: 'Profissão' });
+  a.resumoDaVisita.objetivoDaVisita = '';
+  const p = problemas(a).join('\n');
+  assert.match(p, /uma_semana_antes/);
+  assert.match(p, /vespera.*mais de uma vez/);
+  assert.match(p, /profissao/);
+  assert.match(p, /objetivoDaVisita/);
+});

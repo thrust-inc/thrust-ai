@@ -90,7 +90,13 @@ test('as passagens por situação cobrem o que o plano lista', () => {
 });
 
 test('o agente do MCMV não agenda, não envia mídia e não busca outros produtos', () => {
-  assert.deepEqual(d.ferramentas, ['responder', 'consultarProduto', 'transferirParaHumano', 'encerrarConversa']);
+  assert.deepEqual(d.ferramentas, [
+    'responder',
+    'consultarProduto',
+    'transferirParaHumano',
+    'encerrarConversa',
+    'registrarResultadoVisita',
+  ]);
 });
 
 test('as falas de exemplo da própria definição passam pelos validadores dela', () => {
@@ -98,6 +104,7 @@ test('as falas de exemplo da própria definição passam pelos validadores dela'
     ...d.objetivos.map((o) => o.falaExemplo),
     ...d.passagens.map((p) => p.fala),
     ...d.orientacoes.map((o) => o.falaExemplo),
+    ...d.lembretes.map((l) => l.falaExemplo),
   ].filter((f): f is string => f !== null);
   assert.ok(falas.length > 20);
   for (const fala of falas) assert.equal(validarTextoDoModelo(d.validadores, fala), null, fala);
@@ -112,4 +119,22 @@ test('o texto segue as decisões do plano: especialista e corretor, sem consulto
   ]);
   for (const termo of [/consultor/i, /5 minutos/i, /ônibus/i, /R\$ ?500/]) assert.doesNotMatch(falas, termo);
   assert.match(falas, /especialista aqui mesmo na conversa/);
+});
+
+// Etapa 4: a visita é do especialista, e a Laura fica com os lembretes e o pós-visita.
+test('o lembrete da véspera diz como chegar e recomenda levar os documentos, e há o de 2 horas antes', () => {
+  assert.deepEqual(
+    d.lembretes.map((l) => l.quando),
+    ['vespera', 'duas_horas_antes'],
+  );
+  assert.match(d.lembretes[0]!.orientacao, /documentos/);
+  assert.match(d.lembretes[0]!.orientacao, /como chegar/);
+});
+
+test('o resumo para o corretor traz moradia, quem compra, renda, imóvel ou subsídio e a primeira dúvida', () => {
+  assert.deepEqual(
+    d.resumoDaVisita?.campos.map((c) => c.objetivo),
+    ['moradia', 'compra', 'renda', 'imovel_subsidio', 'primeira_duvida'],
+  );
+  assert.match(d.resumoDaVisita!.objetivoDaVisita, /análise de crédito/);
 });

@@ -180,12 +180,9 @@ test('opt_out: mensagem iniciada pela Thrust com opt-out', async () => {
   assert.equal(resultado.codigo, 'opt_out');
 });
 
-test('nao_qualificado: agendar sem o lead qualificado no produto', async () => {
-  const { resultado } = await chamar('agendarVisita', {
-    horario: '2026-12-03T10:00:00-03:00',
-    nomeCompleto: 'Ana Souza',
-  });
-  assert.equal(resultado.codigo, 'nao_qualificado');
+test('agendar não exige lead qualificado nem nome completo', async () => {
+  const { resultado } = await chamar('agendarVisita', { horario: '2026-12-03T10:00:00-03:00' });
+  assert.equal(resultado.ok, true);
 });
 
 test('horario_indisponivel: agendar fora da janela', async () => {
