@@ -181,6 +181,59 @@
       { "codigo": "de_6000_a_9000", "rotuloCliente": "De R$ 6.000 a R$ 9.000", "deReais": 6000, "ateReais": 9000 },
       { "codigo": "acima_9000", "rotuloCliente": "Acima de R$ 9.000", "deReais": 9000, "levaAoEspecialista": true }
     ],
+    "formularios": [
+      {
+        "codigo": "quiz_joy_lapa",
+        "mensagens": [
+          {
+            "resultado": "pre_aprovado",
+            "inicio": "Oi! Respondi o formulário do Feirão Joy Lapa e meu resultado foi pré-aprovado.",
+            "fim": "Quero agendar minha visita ao decorado!"
+          },
+          {
+            "resultado": "nao_aprovado",
+            "inicio": "Oi! Respondi o formulário do Feirão da casa nova.",
+            "fim": "Quero falar com um especialista sobre outras opções para o meu perfil.",
+            "levaAoEspecialista": true
+          }
+        ],
+        "respostas": [
+          {
+            "objetivo": "moradia",
+            "trechos": [
+              { "texto": "Moro de aluguel", "valor": "aluguel" },
+              { "texto": "Moro com os pais ou parentes", "valor": "familia" },
+              { "texto": "Moro em casa própria", "valor": "propria" }
+            ]
+          },
+          {
+            "objetivo": "compra",
+            "trechos": [
+              { "texto": "vou comprar sozinho(a)", "valor": "sozinho" },
+              { "texto": "vou comprar somando renda", "valor": "com_alguem" }
+            ]
+          },
+          {
+            "objetivo": "renda",
+            "trechos": [
+              { "texto": "renda de até R$ 2.500", "valor": "ate_2500" },
+              { "texto": "renda de R$ 2.500 a R$ 4.000", "valor": "de_2500_a_4000" },
+              { "texto": "renda de R$ 4.000 a R$ 6.000", "valor": "de_4000_a_6000" },
+              { "texto": "renda de R$ 6.000 a R$ 9.000", "valor": "de_6000_a_9000" },
+              { "texto": "renda acima de R$ 9.000", "valor": "acima_9000" }
+            ]
+          },
+          {
+            "anotacao": "trabalho",
+            "trechos": [
+              { "texto": "CLT" },
+              { "texto": "PJ ou autônomo com comprovação" },
+              { "texto": "renda informal" }
+            ]
+          }
+        ]
+      }
+    ],
     "politicas": {
       "locacaoTemporada": {
         "permitida": false,

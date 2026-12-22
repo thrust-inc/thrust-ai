@@ -641,6 +641,7 @@ model Mensagens {
   interna            Boolean         @default(false)
   opcoes             Json? // saída: os botões ou a lista enviados com a mensagem (objetivo, formato, itens)
   opcaoId            String? // entrada: o id da opção em que o lead tocou
+  formulario         String? // entrada: a mensagem pronta de formulário lida nela, como "codigo:resultado"
   createdAt          DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime        @updatedAt @db.Timestamptz(3)
 
@@ -834,6 +835,7 @@ model Produtos {
   formatosAtendimento   FormatoAtendimento[]
   criteriosQualificacao Json? // A19: campos obrigatórios e condicionais da qualificação
   faixasRenda           Json? // A19: [{ codigo, rotuloCliente, deSm, ateSm }]
+  formularios           Json? // os formulários cuja mensagem pronta é reconhecida: [{ codigo, mensagens, respostas }]
   portao                Boolean              @default(false) // A46: chave do portão de triagem; só liga com a pergunta. Não vem do arquivo do catálogo
   perguntaPortao        String?
   mensagensProntas      String[] // A46: reserva, para o anúncio que a Meta devolve sem a mensagem pronta

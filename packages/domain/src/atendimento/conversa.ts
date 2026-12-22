@@ -1,7 +1,7 @@
 // O motor aplicado a uma conversa: o modelo é o do produto da conversa, e as respostas são as gravadas.
 import type { Cliente, Transacao } from '../base/index.ts';
-import type { FaixaRenda } from '../catalogo/index.ts';
-import { resolverDefinicao, type ModeloDeAtendimento } from './definicao.ts';
+import type { FaixaRenda, FormularioProduto } from '../catalogo/index.ts';
+import { resolverDefinicao, type DefinicaoModelo, type ModeloDeAtendimento } from './definicao.ts';
 import { calcularAndamento, type Andamento } from './motor.ts';
 import { lerRespostas, lerSituacao } from './respostas.ts';
 
@@ -92,7 +92,7 @@ export async function conferirModelosDosProdutos(
 ): Promise<void> {
   const produtos = await db.produtos.findMany({
     where: { status: 'ativo', modeloAtendimento: { not: null } },
-    select: { codigo: true, nome: true, modeloAtendimento: true, faixasRenda: true },
+    select: { codigo: true, nome: true, modeloAtendimento: true, faixasRenda: true, formularios: true },
   });
   const semModelo = produtos.filter((p) => !modelos.has(p.modeloAtendimento!));
   if (semModelo.length) {
@@ -103,11 +103,39 @@ export async function conferirModelosDosProdutos(
   for (const p of produtos) {
     const faixasRenda = (p.faixasRenda ?? []) as unknown as FaixaRenda[];
     try {
-      resolverDefinicao(modelos.get(p.modeloAtendimento!)!.definicao, { faixasRenda });
+      const definicao = resolverDefinicao(modelos.get(p.modeloAtendimento!)!.definicao, { faixasRenda });
+      conferirFormularios(definicao, (p.formularios ?? []) as unknown as FormularioProduto[]);
     } catch (erro) {
       throw new Error(`produto ${p.codigo ?? p.nome}: ${erro instanceof Error ? erro.message : String(erro)}`, {
         cause: erro,
       });
+    }
+  }
+}
+
+/**
+ * O formulário do produto responde objetivos do modelo: cada um precisa existir na definição, e
+ * cada valor precisa ser uma opção dele. Sem isso, a resposta do formulário seria recusada no
+ * registro e o lead ouviria de novo a pergunta que já respondeu.
+ */
+function conferirFormularios(definicao: DefinicaoModelo, formularios: FormularioProduto[]): void {
+  for (const formulario of formularios) {
+    for (const resposta of formulario.respostas) {
+      if (resposta.anotacao) continue;
+      const objetivo = definicao.objetivos.find((o) => o.chave === resposta.chave);
+      if (!objetivo) {
+        throw new Error(
+          `formulário ${formulario.codigo}: "${resposta.chave}" não é objetivo do modelo ${definicao.codigo}`,
+        );
+      }
+      if (!objetivo.opcoes.length || objetivo.aceitaOutraResposta) continue;
+      for (const trecho of resposta.trechos) {
+        if (!objetivo.opcoes.some((o) => o.valor === trecho.valor)) {
+          throw new Error(
+            `formulário ${formulario.codigo}: "${trecho.valor}" não é opção do objetivo "${resposta.chave}"`,
+          );
+        }
+      }
     }
   }
 }

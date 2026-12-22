@@ -141,6 +141,10 @@ Os critérios de qualificação e a pergunta do portão saíram do arquivo: o fo
 
 ---
 
+### Formulário do quiz (22/dez/2026)
+
+O catálogo ganhou `formularios`, com o quiz do Joy Lapa: as duas mensagens prontas (pré-aprovado e não aprovado, esta marcada como a que leva ao especialista) e o que cada trecho responde. Moradia, quem compra e renda viram respostas dos objetivos do MCMV, nos valores da definição e nos códigos das faixas de renda do produto. O tipo de trabalho fica como anotação e aparece no resumo da visita para o corretor.
+
 ## 8. Pendências de dados do Joy Lapa
 
 Os itens 2 a 4 chegaram. Os outros ficam em branco no `joy-lapa.json` até chegarem:

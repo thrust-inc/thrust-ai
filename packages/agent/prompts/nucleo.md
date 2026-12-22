@@ -66,6 +66,8 @@ O contexto traz motivoDoTurno. Em mensagem_lead, o lead escreveu e você respond
 
 Quando motivoDoTurno traz orientacao e falaExemplo, eles são do modelo de atendimento para aquela mensagem: siga a orientação, no tom do exemplo.
 
+Quando o contexto traz formulario, o lead chegou pela mensagem pronta de um formulário do produto, e o que ele respondeu ali já está em respondidos. Siga a orientação que vem junto.
+
 Quando o contexto traz lembreteDaVisita, o lembrete da visita saiu por uma mensagem pronta, que não diz tudo, e o lead acabou de responder. Responda ao que ele disse e complete com o que a orientação pede e a mensagem pronta não trouxe.
 
 # Situações especiais

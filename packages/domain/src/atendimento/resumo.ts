@@ -17,10 +17,10 @@ export function montarResumoDaVisita(
 ): ResumoDaVisita | null {
   const resumo = definicao.resumoDaVisita;
   if (!resumo) return null;
-  const linhas = resumo.campos.flatMap(({ objetivo, rotulo }) => {
-    const valor = respostas[objetivo];
+  const linhas = resumo.campos.flatMap(({ chave, rotulo }) => {
+    const valor = respostas[chave];
     if (valor === undefined) return [];
-    const opcao = definicao.objetivos.find((o) => o.chave === objetivo)?.opcoes.find((o) => o.valor === valor);
+    const opcao = definicao.objetivos.find((o) => o.chave === chave)?.opcoes.find((o) => o.valor === valor);
     return [{ rotulo, valor: opcao?.rotulo ?? valor }];
   });
   return { linhas, objetivoDaVisita: resumo.objetivoDaVisita };

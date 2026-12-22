@@ -76,7 +76,7 @@ Um arquivo no repositório, por público, com versão própria pelo hash do arqu
 | Agendamento | A passagem que pede o horário e as respostas que dizem quando o lead pode ir | O especialista confirma; a Laura passa com o convite e o dia e período respondidos |
 | Lembretes | Avisos da visita marcada | Na véspera e 2 horas antes |
 | Resumo da visita | Campos que o corretor recebe | Moradia, quem compra, renda, imóvel ou subsídio, primeira dúvida, objetivo da visita |
-| Entradas prontas | Mensagens de formulário reconhecidas por regra | Quiz do Joy Lapa |
+| Formulário | Como a agente trata quem chega pela mensagem pronta de um formulário do produto | Resume o que o quiz trouxe e segue; pré-aprovado não é aprovação |
 
 A primeira versão cria só as peças que o MCMV usa. A biblioteca de travas, passagens e validadores cresce quando o segundo modelo mostrar o que de fato varia.
 
@@ -266,6 +266,8 @@ A objeção `parcela`, que o catálogo do Joy Lapa já tem, cobre o mesmo assunt
 
 O único formulário ativo é o [quiz do Joy Lapa](https://gothrust.com.br/quizjoylapa). A única fonte do que o lead respondeu é a mensagem pronta que ele envia ao WhatsApp. O DOMAIN reconhece essa mensagem por regra e registra o que ela traz. Mensagem editada pelo lead, que não bate com o modelo, segue o caminho normal.
 
+O formulário é dado do produto. O lead do quiz chega pelo link do WhatsApp, sem anúncio, então é a mensagem que diz de qual produto é a conversa. O catálogo do Joy Lapa declara, em `formularios`, o texto com que cada mensagem começa e termina e o que cada trecho responde: o valor de um objetivo do modelo, ou uma anotação, como o tipo de trabalho, que a Laura não pergunta. Reconhecida a mensagem, a conversa passa a ser do Joy Lapa e as respostas ficam registradas como se tivessem sido dadas na conversa. A definição do MCMV traz só a conduta da Laura com quem chega assim. Na subida, o sistema confere se cada resposta do formulário é opção de um objetivo do modelo do produto.
+
 O quiz envia duas mensagens diferentes, para o mesmo número.
 
 **Pré-aprovado:** qualquer combinação que não caia na regra abaixo.
@@ -288,7 +290,7 @@ O quiz envia duas mensagens diferentes, para o mesmo número.
 Como o agente trata cada caso:
 
 - **Pré-aprovado.** Ficam pendentes só o nome e a pergunta sobre imóvel ou subsídio anterior. A Laura resume o que o quiz trouxe numa frase, para a pessoa corrigir, e segue para o convite. A renda fica registrada na faixa do quiz, sem nova pergunta. O tipo de trabalho vai para o resumo do corretor.
-- **Não aprovado.** O blueprint supunha que esse lead não chegava ao WhatsApp, mas ele chega. Os dois motivos já são passagens no MCMV, então o DOMAIN passa a conversa direto ao especialista, com o motivo e as respostas do quiz, sem a Laura perguntar o nome antes.
+- **Não aprovado.** O blueprint supunha que esse lead não chegava ao WhatsApp, mas ele chega. Os dois motivos já são passagens no MCMV, então o DOMAIN passa a conversa direto ao especialista, com o motivo, sem a Laura rodar e sem mensagem ao lead: ele não recebe nada até o especialista escrever. O especialista lê as respostas do quiz na mensagem do lead.
 - **"Pré-aprovado" não é aprovação.** O quiz pré-aprova inclusive renda informal de até R$ 2.500, e esse lead segue para o convite como os outros. A Laura trata o resultado como um bom começo e nunca como crédito aprovado.
 
 A tela de resultado do quiz promete "entrada a partir de R$ 500". O lead chega com essa expectativa, e a Laura segue a regra de entrada deste plano.
@@ -363,9 +365,9 @@ As evals de hoje que testam portão, persona, sinais de interesse e agendamento 
 
 ### 5. Formulário
 
-- Reconhecimento da mensagem pronta do quiz por regra, na entrada.
+- Reconhecimento da mensagem pronta do quiz por regra, pelo catálogo do produto, quando o turno da mensagem do lead começa.
 - Registro do que ela traz e conversa iniciada só com o que falta.
-- Mensagem que cita um formulário desconhecido: segue o caminho normal e avisa a equipe.
+- Mensagem que cita um formulário desconhecido: segue o caminho normal e fica registrada em Eventos. Sem anúncio, o caminho normal já é a equipe.
 
 - Mensagem de não aprovado: passagem direta ao especialista.
 

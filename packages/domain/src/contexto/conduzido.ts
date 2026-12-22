@@ -34,6 +34,11 @@ export interface ContextoConduzido {
   agora: { data: string; hora: string; diaSemana: string; fuso: string };
   /** Por que o turno roda. Fora de mensagem_lead, o lead não escreveu: é a Thrust que inicia. */
   /**
+   * O lead chegou, neste turno, pela mensagem pronta de um formulário do produto: parte das
+   * respostas já está registrada, e a definição orienta como seguir.
+   */
+  formulario?: { resultado: string; orientacao: string };
+  /**
    * O lembrete saiu por template, com a janela de 24 h fechada, e o lead respondeu: o template não
    * traz o que a definição orienta, então a orientação vai junto para a resposta completar.
    */
@@ -121,7 +126,7 @@ export async function montarContextoConduzido(
   p: { conversaId: string; produtoId: string },
   modelo: ModeloDeAtendimento,
   agora: Date,
-  turn?: { trigger: MotivoDoTurno; visitaId: string | null },
+  turn?: { id?: string; trigger: MotivoDoTurno; visitaId: string | null },
 ): Promise<{
   contexto: ContextoConduzido;
   ferramentas: NomeTool[];
@@ -164,6 +169,13 @@ export async function montarContextoConduzido(
     respondeAoLead && perfil.perfil === 'qualificar_agendar' && perfil.visitaEmFoco
       ? await lembretePorResponder(db, p.conversaId, perfil.visitaEmFoco.id, modelo)
       : null;
+  const doFormulario =
+    turn?.id && modelo.definicao.formulario
+      ? await db.mensagens.findFirst({
+          where: { turnId: turn.id, direcao: 'entrada', formulario: { not: null } },
+          select: { formulario: true },
+        })
+      : null;
   const momento = turn && MOMENTO_DO_LEMBRETE[turn.trigger];
   const lembrete = momento ? modelo.definicao.lembretes.find((l) => l.quando === momento) : undefined;
   return {
@@ -181,6 +193,14 @@ export async function montarContextoConduzido(
       duvidasFrequentes: duvidas,
       anuncio: anuncio.anuncio,
       gancho: anuncio.gancho,
+      ...(doFormulario
+        ? {
+            formulario: {
+              resultado: doFormulario.formulario!.split(':')[1] ?? '',
+              orientacao: modelo.definicao.formulario!.orientacao,
+            },
+          }
+        : {}),
       ...(porResponder
         ? {
             lembreteDaVisita: {

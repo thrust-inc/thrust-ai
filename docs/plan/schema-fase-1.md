@@ -298,6 +298,7 @@ erDiagram
     boolean interna "marcador interno no CHAT"
     json opcoes "saída: botões ou lista enviados (objetivo, formato, itens)"
     string opcaoId "entrada: id da opção em que o lead tocou"
+    string formulario "entrada: mensagem pronta de formulário lida nela, como codigo:resultado"
   }
   EventosEntrada {
     string id PK
@@ -455,6 +456,7 @@ erDiagram
     string perguntaPortao "A46"
     string mensagensProntas "A46, lista; reserva para o anúncio que vem sem a mensagem pronta"
     string modeloAtendimento "código da definição do modelo de atendimento; vazio = sem modelo"
+    json formularios "formulários cuja mensagem pronta é reconhecida: codigo, mensagens e respostas"
   }
   Tipologias {
     string id PK "UK com produtoId"

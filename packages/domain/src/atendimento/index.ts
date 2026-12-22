@@ -49,3 +49,5 @@ export {
 export type { OpcoesEnviadas } from './interativa.ts';
 export { validarTextoDoModelo, contarEmojis } from './validadores.ts';
 export type { RecusaDoModelo } from './validadores.ts';
+export { lerMensagemDeFormulario, citaFormulario, reconhecerFormularioDoTurno } from './formulario.ts';
+export type { FormularioLido, FormularioDoTurno } from './formulario.ts';

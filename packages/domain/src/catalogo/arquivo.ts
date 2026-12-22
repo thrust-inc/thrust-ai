@@ -30,6 +30,22 @@ export interface FaixaRenda {
   levaAoEspecialista?: true;
 }
 
+/**
+ * Formulário do produto, como o quiz: a mensagem pronta que o lead envia ao WhatsApp é reconhecida
+ * por regra. Ela começa e termina com um texto fixo e traz no meio as respostas, separadas por
+ * vírgula, na ordem em que o formulário as monta.
+ */
+export interface FormularioProduto {
+  codigo: string;
+  /** Uma mensagem por resultado do formulário. */
+  mensagens: { resultado: string; inicio: string; fim: string; levaAoEspecialista?: true }[];
+  /**
+   * O que cada posição responde: um objetivo do modelo de atendimento, com o valor de cada trecho,
+   * ou uma anotação, que fica gravada como veio e não é pergunta do agente.
+   */
+  respostas: { chave: string; anotacao: boolean; trechos: { texto: string; valor: string }[] }[];
+}
+
 export type InstrucoesPorPolitica = Partial<Record<TipoPolitica | 'geral', string>>;
 
 export interface CargaProduto {
@@ -56,6 +72,8 @@ export interface CargaProduto {
     rotuloAtendente: string | null;
     formatosAtendimento: FormatoAtendimento[];
     faixasRenda: FaixaRenda[];
+    /** Os formulários cuja mensagem pronta o sistema reconhece. O lead que chega por um deles é deste produto. */
+    formularios: FormularioProduto[];
     financiamentosAceitos: string[];
     regioesAtendidas: string[];
     prazoMaximoMeses: number | null;
@@ -256,6 +274,9 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     rotuloAtendente: texto(p, 'rotuloAtendente', 'produto'),
     formatosAtendimento: enums(FormatoAtendimento, p.formatosAtendimento, 'produto.formatosAtendimento'),
     faixasRenda: lista(p.faixasRenda, 'produto.faixasRenda').map((f, i) => lerFaixa(f, `produto.faixasRenda[${i}]`)),
+    formularios: lista(p.formularios, 'produto.formularios').map((f, i) =>
+      lerFormulario(f, `produto.formularios[${i}]`),
+    ),
     financiamentosAceitos: textos(p.financiamentosAceitos, 'produto.financiamentosAceitos'),
     regioesAtendidas:
       p.regioesAtendidas !== undefined
@@ -285,6 +306,42 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     'mensagensProntas',
   ]) {
     if (campo in p) problemas.push(`produto.${campo}: saiu do formato (a conduta vem do modelo de atendimento)`);
+  }
+
+  function lerFormulario(f: Obj, onde: string): FormularioProduto {
+    const mensagens = lista(f.mensagens, `${onde}.mensagens`).map((m, i) => {
+      const aqui = `${onde}.mensagens[${i}]`;
+      if (m.levaAoEspecialista !== undefined && m.levaAoEspecialista !== true) {
+        problemas.push(`${aqui}.levaAoEspecialista: use true ou tire o campo`);
+      }
+      return {
+        resultado: texto(m, 'resultado', aqui, true) ?? '',
+        inicio: texto(m, 'inicio', aqui, true) ?? '',
+        fim: texto(m, 'fim', aqui, true) ?? '',
+        ...(m.levaAoEspecialista === true ? { levaAoEspecialista: true as const } : {}),
+      };
+    });
+    if (!mensagens.length) problemas.push(`${onde}.mensagens: obrigatório`);
+    const respostas = lista(f.respostas, `${onde}.respostas`).map((r, i) => {
+      const aqui = `${onde}.respostas[${i}]`;
+      const objetivo = texto(r, 'objetivo', aqui);
+      const anotacao = texto(r, 'anotacao', aqui);
+      if ((objetivo === null) === (anotacao === null)) problemas.push(`${aqui}: informe objetivo ou anotacao`);
+      const vistos = new Set<string>();
+      const trechos = lista(r.trechos, `${aqui}.trechos`).map((t, j) => {
+        const noTrecho = `${aqui}.trechos[${j}]`;
+        const escrito = texto(t, 'texto', noTrecho, true) ?? '';
+        if (vistos.has(escrito)) problemas.push(`${noTrecho}.texto: ${JSON.stringify(escrito)} repetido`);
+        vistos.add(escrito);
+        // Na anotação, o que fica gravado é o próprio trecho.
+        const valor = anotacao !== null ? (texto(t, 'valor', noTrecho) ?? escrito) : texto(t, 'valor', noTrecho, true);
+        return { texto: escrito, valor: valor ?? '' };
+      });
+      if (!trechos.length) problemas.push(`${aqui}.trechos: obrigatório`);
+      return { chave: objetivo ?? anotacao ?? '', anotacao: anotacao !== null, trechos };
+    });
+    if (!respostas.length) problemas.push(`${onde}.respostas: obrigatório`);
+    return { codigo: texto(f, 'codigo', onde, true) ?? '', mensagens, respostas };
   }
 
   function lerFaixa(f: Obj, onde: string): FaixaRenda {

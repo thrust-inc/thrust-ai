@@ -1,5 +1,6 @@
 // Controle: decide o caminho do turno por regras determinísticas, sem LLM. A ordem é retomar a
-// conversa, opt-out por palavra-chave, agente pausado, com_humano, conversa sem modelo de atendimento,
+// conversa, opt-out por palavra-chave, agente pausado, com_humano, mensagem pronta de formulário,
+// conversa sem modelo de atendimento,
 // limite por conversa e, então, o agente.
 // Quando pula o agente, o próprio Controle encerra o turno, e o indicador de digitação não sai (A3).
 import type { Db, Relogio, Transacao } from '../base/index.ts';
@@ -7,7 +8,8 @@ import type { AlvoDigitando } from '../canal/index.ts';
 import { comoDono, encerrarTurno, type TurnoDono, type TurnoEmCurso } from '../turnos/index.ts';
 import { enfileirarEnvio } from '../saida/index.ts';
 import { TEXTOS_FIXOS } from './textos.ts';
-import { modeloDaConversa, type ModelosDeAtendimento } from '../atendimento/index.ts';
+import { modeloDaConversa, reconhecerFormularioDoTurno, type ModelosDeAtendimento } from '../atendimento/index.ts';
+import { notificarEquipe } from '../efeitos/index.ts';
 import { registrarEvento } from '../auditoria/index.ts';
 import { ehConfirmacaoOptOut, ehPalavraChaveOptOut } from './opt-out.ts';
 
@@ -25,7 +27,7 @@ export type DecisaoControle =
     }
   | { acao: 'pular'; motivo: MotivoPular };
 
-type MotivoPular = 'agente_pausado' | 'com_humano' | 'sem_modelo' | 'limite_conversa' | 'opt_out';
+type MotivoPular = 'agente_pausado' | 'com_humano' | 'formulario' | 'sem_modelo' | 'limite_conversa' | 'opt_out';
 
 export type OpcoesControle = {
   /**
@@ -112,6 +114,41 @@ export async function controlarTurno(
 
     // Em com_humano, a mensagem já gravada aparece no CHAT, e a equipe responde.
     if (conversa.status === 'com_humano') return pular('com_humano');
+
+    // A mensagem pronta de um formulário diz de que produto é a conversa e já traz respostas.
+    if (ultima) {
+      const formulario = await reconhecerFormularioDoTurno(tx, turn, opcoes.modelos, relogio);
+      if (formulario.reconhecido && formulario.lido.levaAoEspecialista) {
+        // O resultado do formulário já é do especialista: a conversa passa sem o agente rodar e sem
+        // mensagem ao lead. A equipe lê as respostas na mensagem dele.
+        await passarParaEquipe(tx, conversa, agora);
+        await registrarEvento(
+          tx,
+          {
+            tipo: 'handoff',
+            entidade: 'Conversas',
+            entidadeId: conversa.id,
+            ator: 'sistema',
+            dados: {
+              motivo: formulario.passagem ?? 'formulario',
+              formulario: formulario.lido.formulario,
+              resultado: formulario.lido.resultado,
+            },
+          },
+          relogio,
+        );
+        await notificarEquipe(
+          tx,
+          {
+            conversaId: conversa.id,
+            tipo: 'handoff',
+            payload: { motivo: formulario.passagem ?? 'formulario', formulario: formulario.lido.formulario },
+          },
+          relogio,
+        );
+        return pular('formulario');
+      }
+    }
 
     if (!(await modeloDaConversa(tx, conversa.id, opcoes.modelos))) {
       // Sem o lead ter escrito (nudge, envio de visita), não há o que passar: o turno só não roda.

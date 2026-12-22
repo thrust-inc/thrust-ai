@@ -110,7 +110,8 @@ export interface Lembrete {
 
 /** O que o corretor recebe sobre o lead antes da visita: respostas de objetivos, cada uma com o seu rótulo. */
 export interface ResumoDaVisitaDefinido {
-  campos: { objetivo: string; rotulo: string }[];
+  /** A chave é a de um objetivo ou a de uma anotação, que chega por formulário e o agente não pergunta. */
+  campos: { chave: string; rotulo: string }[];
   /** O que o lead vai fazer na visita. */
   objetivoDaVisita: string;
 }
@@ -133,6 +134,11 @@ export interface DefinicaoModelo {
   /** O que o agente nunca diz ou faz. */
   regrasDeConteudo: string[];
   validadores: ValidadoresDeSaida;
+  /**
+   * A conduta com quem chega pela mensagem pronta de um formulário do produto, com parte das
+   * respostas já registradas. Quais formulários existem e o que cada um responde é do produto.
+   */
+  formulario: { orientacao: string } | null;
   /** Vazio = neste modelo ninguém da equipe marca visita a pedido do agente. */
   agendamento: Agendamento | null;
   lembretes: Lembrete[];
@@ -391,6 +397,13 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
   };
   if (ag && ag.passagem === undefined) problemas.push('agendamento.passagem: obrigatório');
 
+  if (raiz.formulario !== undefined && raiz.formulario !== null && !ehObj(raiz.formulario)) {
+    problemas.push('formulario: deve ser um objeto');
+  }
+  const formulario = ehObj(raiz.formulario)
+    ? { orientacao: texto(raiz.formulario, 'orientacao', 'formulario.', true) ?? '' }
+    : null;
+
   const momentos = new Set<string>();
   const lembretes = lista(raiz.lembretes, 'lembretes').map((x, i): Lembrete => {
     const onde = `lembretes[${i}].`;
@@ -415,17 +428,21 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
   const resumoDaVisita: ResumoDaVisitaDefinido | null = r && {
     campos: lista(r.campos, 'resumoDaVisita.campos').map((x, i) => {
       const onde = `resumoDaVisita.campos[${i}].`;
-      const objetivo = texto(x, 'objetivo', onde, true) ?? '';
-      if (objetivo && !posicao.has(objetivo)) {
+      const objetivo = texto(x, 'objetivo', onde);
+      const anotacao = texto(x, 'anotacao', onde);
+      if ((objetivo === null) === (anotacao === null)) {
+        problemas.push(`resumoDaVisita.campos[${i}]: informe objetivo ou anotacao`);
+      } else if (objetivo !== null && !posicao.has(objetivo)) {
         problemas.push(`${onde}objetivo: ${aspas(objetivo)} não é objetivo da definição`);
       }
-      return { objetivo, rotulo: texto(x, 'rotulo', onde, true) ?? '' };
+      return { chave: objetivo ?? anotacao ?? '', rotulo: texto(x, 'rotulo', onde, true) ?? '' };
     }),
     objetivoDaVisita: texto(r, 'objetivoDaVisita', 'resumoDaVisita.', true) ?? '',
   };
 
   if (problemas.length) throw new ErroDefinicaoModelo(problemas);
   return {
+    formulario,
     agendamento,
     lembretes,
     resumoDaVisita,
