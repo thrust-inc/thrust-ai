@@ -94,6 +94,12 @@ export async function controlarTurno(
       }
     }
 
+    // A mensagem pronta de um formulário diz de que produto é a conversa e já traz respostas. Fica
+    // registrada antes de qualquer desvio: a conversa que está com a equipe também precisa do produto.
+    const formulario = ultima
+      ? await reconhecerFormularioDoTurno(tx, turn, opcoes.modelos, relogio)
+      : ({ reconhecido: false } as const);
+
     if (opcoes.agentePausado) {
       if (ultima && conversa.status !== 'com_humano') {
         await passarParaEquipe(tx, conversa, agora);
@@ -115,13 +121,12 @@ export async function controlarTurno(
     // Em com_humano, a mensagem já gravada aparece no CHAT, e a equipe responde.
     if (conversa.status === 'com_humano') return pular('com_humano');
 
-    // A mensagem pronta de um formulário diz de que produto é a conversa e já traz respostas.
-    if (ultima) {
-      const formulario = await reconhecerFormularioDoTurno(tx, turn, opcoes.modelos, relogio);
-      if (formulario.reconhecido && formulario.lido.levaAoEspecialista) {
-        // O resultado do formulário já é do especialista: a conversa passa sem o agente rodar e sem
-        // mensagem ao lead. A equipe lê as respostas na mensagem dele.
-        await passarParaEquipe(tx, conversa, agora);
+    if (formulario.reconhecido && formulario.lido.levaAoEspecialista) {
+      // O resultado do formulário já é do especialista: a conversa passa sem o agente rodar e sem
+      // mensagem ao lead. A equipe lê as respostas na mensagem dele.
+      const motivos = formulario.passagens.length ? formulario.passagens : ['formulario'];
+      await passarParaEquipe(tx, conversa, agora);
+      for (const motivo of motivos) {
         await registrarEvento(
           tx,
           {
@@ -129,25 +134,21 @@ export async function controlarTurno(
             entidade: 'Conversas',
             entidadeId: conversa.id,
             ator: 'sistema',
-            dados: {
-              motivo: formulario.passagem ?? 'formulario',
-              formulario: formulario.lido.formulario,
-              resultado: formulario.lido.resultado,
-            },
+            dados: { motivo, formulario: formulario.lido.formulario, resultado: formulario.lido.resultado },
           },
           relogio,
         );
-        await notificarEquipe(
-          tx,
-          {
-            conversaId: conversa.id,
-            tipo: 'handoff',
-            payload: { motivo: formulario.passagem ?? 'formulario', formulario: formulario.lido.formulario },
-          },
-          relogio,
-        );
-        return pular('formulario');
       }
+      await notificarEquipe(
+        tx,
+        {
+          conversaId: conversa.id,
+          tipo: 'handoff',
+          payload: { motivo: motivos[0]!, formulario: formulario.lido.formulario },
+        },
+        relogio,
+      );
+      return pular('formulario');
     }
 
     if (!(await modeloDaConversa(tx, conversa.id, opcoes.modelos))) {

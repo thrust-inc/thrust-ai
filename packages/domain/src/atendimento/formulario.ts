@@ -18,7 +18,7 @@ export interface FormularioLido {
 }
 
 /** Sem diferença de caixa nem de espaço: o WhatsApp e o teclado do lead mexem nos dois. */
-const normal = (s: string) => s.replace(/\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
+const normal = (s: string) => s.normalize('NFC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
 
 /** As respostas do meio da mensagem, uma por posição do formulário. Nulo se alguma não bate. */
 function lerRespostasDoMeio(meio: string, formulario: FormularioProduto): FormularioLido['respostas'] | null {
@@ -65,7 +65,7 @@ export function lerMensagemDeFormulario(
 }
 
 /** A mensagem fala de um formulário respondido, seja ele conhecido ou não. */
-export const citaFormulario = (texto: string) => /respondi\s+(o|ao)\s+formul[aá]rio/i.test(texto);
+export const citaFormulario = (texto: string) => /respondi\s+(o|ao)\s+formul[aá]rio/i.test(texto.normalize('NFC'));
 
 export type FormularioDoTurno =
   | { reconhecido: false }
@@ -73,8 +73,8 @@ export type FormularioDoTurno =
       reconhecido: true;
       produtoId: string;
       lido: FormularioLido;
-      /** O motivo da passagem, quando o formulário leva ao especialista. */
-      passagem: string | null;
+      /** Os motivos de passagem que as respostas trazem: todos, para nenhum voltar a ser devido depois. */
+      passagens: string[];
     };
 
 /**
@@ -138,14 +138,21 @@ export async function reconhecerFormularioDoTurno(
         },
         relogio,
       );
-      const andamento =
-        conduzido &&
-        calcularAndamento(
-          conduzido.modelo.definicao,
-          await lerRespostas(tx, turn.conversaId),
-          await lerSituacao(tx, turn.conversaId),
-        );
-      return { reconhecido: true, produtoId: produto.id, lido, passagem: andamento?.passagem?.motivo ?? null };
+      const passagens: string[] = [];
+      if (conduzido) {
+        const dadas = await lerRespostas(tx, turn.conversaId);
+        const situacao = await lerSituacao(tx, turn.conversaId);
+        for (;;) {
+          const feitas = [...(situacao.passagensFeitas ?? []), ...passagens];
+          const devida = calcularAndamento(conduzido.modelo.definicao, dadas, {
+            ...situacao,
+            passagensFeitas: feitas,
+          }).passagem;
+          if (!devida || devida.origem !== 'resposta') break;
+          passagens.push(devida.motivo);
+        }
+      }
+      return { reconhecido: true, produtoId: produto.id, lido, passagens };
     }
   }
   await registrarEvento(

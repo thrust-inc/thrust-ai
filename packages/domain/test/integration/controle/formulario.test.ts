@@ -232,3 +232,32 @@ test('Joy Lapa: o não aprovado do quiz, com renda acima do teto, chega ao espec
   assert.equal((await conversaDoLead(pool)).status, 'com_humano');
   assert.equal((await eventos('handoff'))[0].dados.motivo, 'renda_acima_do_teto');
 });
+
+test('casa própria e renda acima do teto: os dois motivos ficam registrados, e nenhum volta a ser devido', async () => {
+  await pool.query(
+    `UPDATE "Produtos" SET formularios = jsonb_set(formularios, '{0,respostas,1,trechos,1,valor}', '"acima_4000"') WHERE id = $1`,
+    [produtoId],
+  );
+  const { conversaId } = await turnoCom(NAO);
+  const motivos = (await eventos('handoff')).map((e) => e.dados.motivo);
+  assert.equal(motivos[0], 'imovel_proprio');
+  const andamento = await andamentoDaConversa(db.cliente(CTX_AGENTE), conversaId, MODELOS_DE_TESTE);
+  assert.equal(andamento?.passagem, null);
+  assert.equal((await pool.query(`SELECT count(*)::int AS n FROM "Notificacoes"`)).rows[0].n, 1);
+});
+
+test('na conversa que já está com a equipe, o formulário ainda grava o produto e as respostas', async () => {
+  await receberTexto(db, relogio, 'oi');
+  await pool.query(`UPDATE "Conversas" SET status = 'com_humano'`);
+  await pool.query(`UPDATE "Turns" SET status = 'ok'`);
+  relogio.avancar(60_000);
+  const { decisao, conversa, conversaId } = await turnoCom(PRE);
+  assert.deepEqual(decisao, { acao: 'pular', motivo: 'com_humano' });
+  assert.equal(conversa.produtoAtivoId, produtoId);
+  assert.deepEqual(await respostas(conversaId), { moradia: 'aluguel', renda: 'ate_4000', trabalho: 'CLT' });
+});
+
+test('acento decomposto, como alguns teclados mandam, não impede a leitura', async () => {
+  const { conversa } = await turnoCom(PRE.normalize('NFD'));
+  assert.equal(conversa.produtoAtivoId, produtoId);
+});
