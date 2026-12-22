@@ -73,7 +73,7 @@ Um arquivo no repositório, por público, com versão própria pelo hash do arqu
 | Objeções | Orientação de resposta para as mais comuns | As seis objeções e os desvios do blueprint |
 | Regras de conteúdo | O que o agente nunca diz | Não promete aprovação, não aceita documento, não envia foto ou planta |
 | Validadores de saída | Conferências do texto antes do envio | Um emoji, sem "aprovado" e sem "marcado" na boca da Laura |
-| Agendamento | Quem confirma o horário | O especialista |
+| Agendamento | A passagem que pede o horário e as respostas que dizem quando o lead pode ir | O especialista confirma; a Laura passa com o convite e o dia e período respondidos |
 | Lembretes | Avisos da visita marcada | Na véspera e 2 horas antes |
 | Resumo da visita | Campos que o corretor recebe | Moradia, quem compra, renda, imóvel ou subsídio, primeira dúvida, objetivo da visita |
 | Entradas prontas | Mensagens de formulário reconhecidas por regra | Quiz do Joy Lapa |
@@ -352,10 +352,12 @@ As evals de hoje que testam portão, persona, sinais de interesse e agendamento 
 ### 4. Agendamento pelo especialista
 
 - A Laura pergunta o dia e o período e passa ao especialista com o motivo de confirmar horário.
-- Ação nova na aba Visitas: o especialista cria a visita. Sai a exigência de lead "qualificado" pela regra antiga e de nome completo.
-- Depois da confirmação, a conversa volta à Laura, com `devolverAoAgente`, para os lembretes e o pós-visita.
-- Lembrete da véspera com a recomendação de levar os documentos.
-- Resumo da visita para o corretor.
+- O especialista marca a visita pelo painel, na aba Visitas, na seção "Esperando horário", ou pelo painel lateral da conversa. A ação mostra o que o lead disse à Laura sobre o dia e os horários livres do produto. Sai a exigência de lead "qualificado" pela regra antiga e de nome completo.
+- Marcar não muda quem está com a conversa. O especialista confirma o horário por escrito e devolve a conversa à Laura, com `devolverAoAgente`, para os lembretes e o pós-visita.
+- Com visita marcada, a Laura não retoma as perguntas nem o convite, mesmo que tenham ficado objetivos sem resposta: responde dúvidas, manda os lembretes e cuida do pós-visita. Se a visita é cancelada, os objetivos voltam a valer.
+- Remarcar e cancelar são do especialista. Quando o lead pede, a Laura passa a conversa com o motivo de remarcar ou cancelar a visita, e o especialista faz a mudança no painel.
+- Lembretes na véspera e 2 horas antes, com a orientação da definição. O da véspera diz como chegar e recomenda levar os documentos. Com a janela de 24 horas fechada, saem os templates.
+- Resumo da visita para o corretor, na aba Visitas, montado das respostas do lead nos campos que a definição escolhe.
 
 **Pronta quando:** uma conversa vai do convite à visita confirmada pelo especialista, e os lembretes saem pela Laura.
 
