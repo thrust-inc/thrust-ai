@@ -34,7 +34,12 @@ function canalFalso(...resultados: ResultadoEnvio[]) {
   let n = 0;
   const enviar = async (): Promise<ResultadoEnvio> =>
     resultados.shift() ?? { status: 'enviada', waMessageId: `wamid.saida.${++n}` };
-  const canal: CanalSaida = { enviarTexto: enviar, enviarMidia: enviar, enviarTemplate: enviar };
+  const canal: CanalSaida = {
+    enviarTexto: enviar,
+    enviarMidia: enviar,
+    enviarInterativa: enviar,
+    enviarTemplate: enviar,
+  };
   return { canal, enviarTexto: mock.method(canal, 'enviarTexto') };
 }
 

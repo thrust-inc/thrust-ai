@@ -35,6 +35,8 @@ export async function obterHistoricoConversa(
       direcao: true,
       origem: true,
       texto: true,
+      opcoes: true,
+      opcaoId: true,
       status: true,
       statusEntrega: true,
       dataWhatsapp: true,
@@ -46,13 +48,26 @@ export async function obterHistoricoConversa(
       id: m.id,
       direcao: m.direcao,
       origem: m.origem,
-      texto: m.texto === null ? null : m.texto.slice(0, LIMITE_CARACTERES_MENSAGEM),
+      texto: m.texto === null ? null : m.texto.slice(0, LIMITE_CARACTERES_MENSAGEM) + notaDasOpcoes(m),
       data: m.dataWhatsapp ?? m.createdAt,
       possivelmenteNaoEntregue: m.status === 'incerta' || m.status === 'falhou' || m.statusEntrega === 'falhou',
       criadaEm: m.createdAt,
     }))
     .sort((a, b) => a.data.getTime() - b.data.getTime() || a.criadaEm.getTime() - b.criadaEm.getTime())
     .map(({ criadaEm: _, ...m }) => m);
+}
+
+/**
+ * O modelo vê o que o lead viu: as opções que saíram com a mensagem e, na resposta, que ele tocou
+ * numa delas em vez de escrever.
+ */
+function notaDasOpcoes(m: { opcoes: unknown; opcaoId: string | null }): string {
+  const enviadas = m.opcoes as { formato?: string; itens?: { rotulo: string }[] } | null;
+  if (enviadas?.itens?.length) {
+    const formato = enviadas.formato === 'lista' ? 'numa lista' : 'em botões';
+    return `\n[opções enviadas ${formato}: ${enviadas.itens.map((i) => i.rotulo).join(' | ')}]`;
+  }
+  return m.opcaoId ? '\n[o lead tocou nesta opção]' : '';
 }
 
 export type ConsultaHistorico = {

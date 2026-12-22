@@ -22,6 +22,7 @@ export function criarCanalRoteado(canais: { simulador: Canal; whatsapp: Canal | 
     enviarTexto: async (envio) => doNumero(envio.phoneNumberId)?.enviarTexto(envio) ?? SEM_CANAL,
     enviarMidia: async (envio) => doNumero(envio.phoneNumberId)?.enviarMidia(envio) ?? SEM_CANAL,
     enviarTemplate: async (envio) => doNumero(envio.phoneNumberId)?.enviarTemplate(envio) ?? SEM_CANAL,
+    enviarInterativa: async (envio) => doNumero(envio.phoneNumberId)?.enviarInterativa(envio) ?? SEM_CANAL,
     digitando: async (alvo) => doNumero(alvo.phoneNumberId)?.digitando(alvo),
     async baixarMidia(alvo) {
       const canal = doNumero(alvo.phoneNumberId);

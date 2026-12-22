@@ -7,6 +7,7 @@ import {
   avaliarProdutoCompleto,
   lerArquivoProduto,
   lerModelosDeAtendimento,
+  montarOpcoes,
   pastaDosModelos,
   resolverDefinicao,
 } from '../../../src/index.ts';
@@ -139,4 +140,25 @@ test('o que o mapa deixou fora não aparece no catálogo', () => {
   assert.doesNotMatch(texto, /13º|décimo terceiro/i, 'simulação de quitação');
   assert.doesNotMatch(texto, /segurei|manter as condições/i, 'urgência');
   assert.doesNotMatch(texto, /\(11\) 9/, 'telefone do ponto focal');
+});
+
+// Etapa 3: as perguntas com opções saem em botões ou lista.
+test('no Joy Lapa, a renda sai como lista, as dúvidas frequentes em três botões, e as outras perguntas em botões', () => {
+  const mcmv = lerModelosDeAtendimento(pastaDosModelos()).get('mcmv')!;
+  const duvidasFrequentes = c.notas
+    .filter((n) => n.oferecerNoConvite)
+    .map((n) => ({ tema: n.tema!, rotulo: n.rotuloBotao! }));
+  const d = resolverDefinicao(mcmv.definicao, { faixasRenda: c.produto.faixasRenda, duvidasFrequentes });
+  const formato = (chave: string) => {
+    const r = montarOpcoes(d.objetivos.find((o) => o.chave === chave)!);
+    return r.ok ? [r.opcoes.formato, r.opcoes.itens.length] : r.motivo;
+  };
+  assert.deepEqual(formato('renda'), ['lista', 5]);
+  assert.deepEqual(formato('primeira_duvida'), ['botoes', 3]);
+  for (const chave of ['moradia', 'compra', 'imovel_subsidio', 'convite']) {
+    assert.equal(formato(chave)[0], 'botoes', chave);
+  }
+  const renda = montarOpcoes(d.objetivos.find((o) => o.chave === 'renda')!);
+  assert.ok(renda.ok);
+  assert.deepEqual(renda.opcoes.itens[1], { id: 'renda:de_2500_a_4000', rotulo: 'De R$ 2.500 a R$ 4.000' });
 });

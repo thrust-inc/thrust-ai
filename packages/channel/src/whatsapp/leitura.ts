@@ -92,7 +92,11 @@ function lerMensagem(m: Objeto, contatos: Objeto[], phoneNumberId: string): Even
   if (tipo === 'interactive') {
     const resposta = objeto(corpo?.button_reply) ?? objeto(corpo?.list_reply);
     const titulo = texto(resposta?.title);
-    return titulo ? mensagem({ texto: titulo }) : mensagem({ texto: '', semLeitura: 'desconhecido' });
+    // O id é o que a Thrust pôs na opção ao enviar: é por ele que o clique vira resposta registrada.
+    const id = texto(resposta?.id);
+    return titulo
+      ? mensagem({ texto: titulo, ...(id ? { opcaoId: id } : {}) })
+      : mensagem({ texto: '', semLeitura: 'desconhecido' });
   }
   if (tipo === 'location') return mensagem({ texto: localizacao(corpo) });
   if (tipo === 'contacts') return mensagem({ texto: '', semLeitura: 'contato' });

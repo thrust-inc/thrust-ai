@@ -81,6 +81,7 @@ test('o aviso da passagem chega ao lead: o envio sai com a conversa já em com_h
       return enviada;
     },
     enviarMidia: async () => enviada,
+    enviarInterativa: async () => enviada,
     enviarTemplate: async () => enviada,
   };
   await enviarMensagem(db, mensagem.id, { canal, relogio });

@@ -57,7 +57,9 @@
       "chave": "primeira_duvida",
       "dado": "A dúvida que a pessoa quis ver primeiro, entre as dúvidas frequentes do produto",
       "falaExemplo": "Ótima notícia, Ana: pelo que você me contou, vocês se encaixam no Minha Casa, Minha Vida! 🎉 Quem está no mesmo momento costuma querer saber três coisas primeiro. Por qual começamos?",
-      "orientacao": "Conte que, pelo que a pessoa contou, ela se encaixa no programa, sem prometer aprovação. Em vez de uma pergunta aberta, ofereça até três dúvidas frequentes do produto, pelo rótulo de cada uma. Registre a que ela escolher, ou \"nenhuma\" se ela não quiser ver nenhuma. Responda a dúvida escolhida pelo que o produto traz e siga para o convite."
+      "orientacao": "Conte que, pelo que a pessoa contou, ela se encaixa no programa, sem prometer aprovação. Em vez de uma pergunta aberta, ofereça as dúvidas frequentes do produto, que são as opções deste objetivo. Se a pessoa não quiser ver nenhuma, ou trouxer outra dúvida, registre o que ela disse. Responda a dúvida escolhida pelo que o produto traz e siga para o convite.",
+      "opcoesDoProduto": { "fonte": "duvidasFrequentes" },
+      "aceitaOutraResposta": true
     },
     {
       "chave": "convite",

@@ -68,7 +68,7 @@ test('o modelo não vê os ids no schema da tool, e recebe o histórico e o reto
   const [primeiro, segundo] = modelo.pedidos;
   const responderTool = primeiro!.tools.find((t) => t.nome === 'responder');
   assert.ok(responderTool, 'responder está entre as tools');
-  assert.deepEqual(Object.keys(responderTool.parametros.properties), ['texto']);
+  assert.deepEqual(Object.keys(responderTool.parametros.properties), ['texto', 'opcoesDe']);
   assert.deepEqual(responderTool.parametros.required, ['texto']);
   assert.ok(primeiro!.instrucoes.length > 0);
   assert.match(JSON.stringify(primeiro!.entrada), /oi, quero saber do apartamento/);

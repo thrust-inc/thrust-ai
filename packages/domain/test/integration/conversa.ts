@@ -41,6 +41,7 @@ export function eventoMensagem(o: {
   bsuid?: string | null;
   nome?: string;
   referral?: Referral;
+  opcaoId?: string;
 }): EventoCanal {
   return {
     tipo: 'mensagem',
@@ -54,6 +55,7 @@ export function eventoMensagem(o: {
     },
     texto: o.texto,
     ...(o.referral ? { referral: o.referral } : {}),
+    ...(o.opcaoId ? { opcaoId: o.opcaoId } : {}),
   };
 }
 

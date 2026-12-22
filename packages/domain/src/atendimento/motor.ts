@@ -48,7 +48,7 @@ const FERRAMENTAS_DA_PASSAGEM: readonly NomeTool[] = ['transferirParaHumano', 'e
 function respondido(objetivo: Objetivo, respostas: Respostas): boolean {
   const valor = respostas[objetivo.chave];
   if (valor === undefined) return false;
-  return !objetivo.opcoes.length || objetivo.opcoes.some((o) => o.valor === valor);
+  return !objetivo.opcoes.length || objetivo.aceitaOutraResposta || objetivo.opcoes.some((o) => o.valor === valor);
 }
 
 /**
@@ -125,7 +125,7 @@ export function avaliarRegistro(
   }
   const valor = registro.valor.trim();
   if (!valor) return { ok: false, motivo: 'resposta_vazia' };
-  if (objetivo.opcoes.length && !objetivo.opcoes.some((o) => o.valor === valor)) {
+  if (objetivo.opcoes.length && !objetivo.aceitaOutraResposta && !objetivo.opcoes.some((o) => o.valor === valor)) {
     return { ok: false, motivo: 'opcao_invalida', opcoes: objetivo.opcoes.map((o) => o.valor) };
   }
   const feitos = new Set(definicao.objetivos.filter((o) => respondido(o, respostas)).map((o) => o.chave));

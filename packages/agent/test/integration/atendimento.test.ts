@@ -99,7 +99,8 @@ test('as ferramentas da conversa conduzida não pedem conversaReal e trazem os m
   const { modelo } = await rodar([[]]);
   const tools = modelo.pedidos[0]!.tools;
   const responder = tools.find((t) => t.nome === 'responder')!;
-  assert.deepEqual(Object.keys(responder.parametros.properties), ['texto']);
+  assert.deepEqual(Object.keys(responder.parametros.properties), ['texto', 'opcoesDe']);
+  assert.deepEqual(responder.parametros.required, ['texto']);
   const transferir = tools.find((t) => t.nome === 'transferirParaHumano')!;
   // Só os motivos que o agente decide: os outros, o sistema dispara por resposta ou conclusão.
   assert.deepEqual(transferir.parametros.properties.motivo!.enum, ['pediu_pessoa']);
@@ -242,4 +243,46 @@ test('depois que a equipe devolve a conversa, a passagem que já aconteceu não 
   assert.equal(contextoDe(pedido!).atendimento.objetivoDaVez.chave, 'nome');
   assert.equal((await saidas()).at(-1), 'Oi! Como posso te chamar?');
   assert.equal((await conversaDoLead(pool)).status, 'ativa');
+});
+
+// Botões e listas: as opções do objetivo saem com a mensagem, e o toque do lead vira resposta.
+test('responder com as opções de um objetivo grava a mensagem com os botões dele', async () => {
+  const { chamadas } = await rodar([
+    [{ nome: 'registrarResposta', argumentos: { objetivo: 'nome', valor: 'Marina' } }],
+    [{ nome: 'responder', argumentos: { texto: 'Prazer, Marina! Onde você mora hoje?', opcoesDe: 'moradia' } }],
+    [],
+  ]);
+  assert.equal(chamadas.at(-1)!.result.ok, true);
+  const [mensagem] = await mensagensDa(pool, conversaId, 'saida');
+  assert.equal(mensagem.opcoes.formato, 'botoes');
+  assert.deepEqual(
+    mensagem.opcoes.itens.map((i: { id: string }) => i.id),
+    ['moradia:aluguel', 'moradia:familia', 'moradia:propria'],
+  );
+});
+
+test('as opções só valem para objetivo pendente que as tem: fora disso, a mensagem não sai', async () => {
+  const { chamadas } = await rodar([
+    [{ nome: 'responder', argumentos: { texto: 'Como posso te chamar?', opcoesDe: 'nome' } }],
+    [{ nome: 'responder', argumentos: { texto: 'Como posso te chamar?', opcoesDe: 'fgts' } }],
+    [{ nome: 'responder', argumentos: { texto: 'Como posso te chamar?' } }],
+    [],
+  ]);
+  assert.deepEqual(
+    chamadas.map((c) => c.result.codigo ?? 'ok'),
+    ['parametro_invalido', 'parametro_invalido', 'ok'],
+  );
+  assert.deepEqual(await saidas(), ['Como posso te chamar?']);
+});
+
+test('o toque do lead numa opção é registrado antes de o agente rodar: o contexto já traz a resposta', async () => {
+  await pool.query(`UPDATE "Mensagens" SET "opcaoId" = 'moradia:aluguel' WHERE "turnId" = $1`, [turno.turnId]);
+  const { modelo } = await rodar([
+    [{ nome: 'responder', argumentos: { texto: 'Legal! E como posso te chamar?' } }],
+    [],
+  ]);
+  assert.deepEqual(await lerRespostas(db.cliente(CTX_AGENTE), conversaId), { moradia: 'aluguel' });
+  const contexto = contextoDe(modelo.pedidos[0]!);
+  assert.deepEqual(contexto.atendimento.respondidos, [{ chave: 'moradia', resposta: 'Moro de aluguel' }]);
+  assert.equal(contexto.atendimento.objetivoDaVez.chave, 'nome');
 });

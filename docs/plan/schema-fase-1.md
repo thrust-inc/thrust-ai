@@ -296,6 +296,8 @@ erDiagram
     enum statusEntrega "enviada, entregue, lida, falhou"
     string codigoErro "plano, código da Meta"
     boolean interna "marcador interno no CHAT"
+    json opcoes "saída: botões ou lista enviados (objetivo, formato, itens)"
+    string opcaoId "entrada: id da opção em que o lead tocou"
   }
   EventosEntrada {
     string id PK

@@ -64,6 +64,11 @@ export async function enviarMensagem(db: Db, mensagemId: string, opcoes: OpcoesE
     const texto = m.texto ?? '';
     const midia = m.midias[0];
     const tipo = TIPOS_ENVIAVEIS.find((t) => t === midia?.tipo) as TipoEnviavel | undefined;
+    // Com opções, a mensagem sai interativa: botões ou lista, como foi gravada.
+    const opcoes = m.opcoes as { formato: 'botoes' | 'lista'; itens: { id: string; rotulo: string }[] } | null;
+    if (opcoes?.itens?.length) {
+      return canal.enviarInterativa({ ...base, texto, formato: opcoes.formato, itens: opcoes.itens });
+    }
     if (!midia?.storageKey || !tipo || !urlDaMidia) return canal.enviarTexto({ ...base, texto });
     // Falha ao assinar a URL é anterior ao envio: nada saiu, então não é incerta.
     const link = await urlDaMidia(midia.storageKey).catch(() => null);

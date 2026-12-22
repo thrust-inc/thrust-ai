@@ -38,10 +38,12 @@ export interface Objetivo {
   opcoes: OpcaoObjetivo[];
   /** As opções vêm do produto, e não da definição. */
   opcoesDoProduto: OpcoesDoProduto | null;
+  /** O lead pode responder algo fora das opções, e o valor é registrado como veio. */
+  aceitaOutraResposta: boolean;
 }
 
 /** De onde, no produto, saem as opções de um objetivo. */
-export const FONTES_DE_OPCOES = ['faixasRenda'] as const;
+export const FONTES_DE_OPCOES = ['faixasRenda', 'duvidasFrequentes'] as const;
 export interface OpcoesDoProduto {
   fonte: (typeof FONTES_DE_OPCOES)[number];
   /** Motivo da passagem para a opção que o produto marca como a que leva ao especialista. */
@@ -123,6 +125,9 @@ export class ErroDefinicaoModelo extends Error {
 }
 
 const IDENTIFICADOR = /^[a-z][a-z0-9_]*$/;
+/** As opções de um objetivo precisam caber numa lista do WhatsApp: até 10 itens de até 24 caracteres. */
+const LIMITE_DE_OPCOES = 10;
+const LIMITE_ROTULO_OPCAO = 24;
 const FERRAMENTA_DE_RESPOSTA: NomeTool = 'responder';
 
 type Obj = Record<string, unknown>;
@@ -161,6 +166,12 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
     return [];
   };
 
+  const booleano = (o: Obj, campo: string, onde: string): boolean => {
+    const v = o[campo];
+    if (v !== undefined && v !== null && typeof v !== 'boolean')
+      problemas.push(`${onde}${campo}: deve ser true ou false`);
+    return v === true;
+  };
   const inteiro = (o: Obj, campo: string, onde: string): number | null => {
     const v = o[campo];
     if (typeof v === 'number' && Number.isInteger(v) && v >= 0) return v;
@@ -216,12 +227,21 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
       const valor = identificador(x, 'valor', ondeOpcao);
       if (valor && valores.has(valor)) problemas.push(`${ondeOpcao}valor: ${aspas(valor)} repetido`);
       valores.add(valor);
+      const rotulo = texto(x, 'rotulo', ondeOpcao, true) ?? '';
+      if ([...rotulo].length > LIMITE_ROTULO_OPCAO) {
+        problemas.push(
+          `${ondeOpcao}rotulo: até ${LIMITE_ROTULO_OPCAO} caracteres, o limite do item de lista do WhatsApp`,
+        );
+      }
       return {
         valor,
-        rotulo: texto(x, 'rotulo', ondeOpcao, true) ?? '',
+        rotulo,
         passagem: passagemDe(x, 'passagem', ondeOpcao),
       };
     });
+    if (opcoes.length > LIMITE_DE_OPCOES) {
+      problemas.push(`${onde}opcoes: até ${LIMITE_DE_OPCOES}, o limite da lista do WhatsApp`);
+    }
     const papel = texto(o, 'papel', onde);
     if (papel !== null && !(PAPEIS_DE_OBJETIVO as readonly string[]).includes(papel)) {
       problemas.push(`${onde}papel: valor desconhecido ${aspas(papel)}`);
@@ -248,6 +268,7 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
       papel: (PAPEIS_DE_OBJETIVO as readonly string[]).includes(papel ?? '') ? (papel as PapelObjetivo) : null,
       opcoes,
       opcoesDoProduto,
+      aceitaOutraResposta: booleano(o, 'aceitaOutraResposta', onde),
     };
   });
   if (!objetivos.length) problemas.push('objetivos: pelo menos um');
@@ -403,16 +424,27 @@ export function lerModelosDeAtendimento(pasta: URL): Map<string, ModeloDeAtendim
  * A definição como vale para um produto: os objetivos que pedem as opções ao produto passam a tê-las.
  * É sobre ela que o motor trabalha. Produto sem o que a definição pede é erro de configuração.
  */
-export function resolverDefinicao(definicao: DefinicaoModelo, produto: { faixasRenda: FaixaRenda[] }): DefinicaoModelo {
+export interface ProdutoDaDefinicao {
+  faixasRenda: FaixaRenda[];
+  /** As dúvidas do produto marcadas para o convite, pelo tema e pelo rótulo do botão. */
+  duvidasFrequentes?: { tema: string; rotulo: string }[];
+}
+
+export function resolverDefinicao(definicao: DefinicaoModelo, produto: ProdutoDaDefinicao): DefinicaoModelo {
   if (!definicao.objetivos.some((o) => o.opcoesDoProduto)) return definicao;
   return {
     ...definicao,
     objetivos: definicao.objetivos.map((o) => {
       if (!o.opcoesDoProduto) return o;
+      const { fonte, passagem } = o.opcoesDoProduto;
+      if (fonte === 'duvidasFrequentes') {
+        // Produto sem dúvida marcada não é erro: o objetivo fica de resposta livre.
+        const duvidas = produto.duvidasFrequentes ?? [];
+        return { ...o, opcoes: duvidas.map((d) => ({ valor: d.tema, rotulo: d.rotulo, passagem: null })) };
+      }
       if (!produto.faixasRenda.length) {
         throw new Error(`objetivo "${o.chave}": o produto não tem faixas de renda`);
       }
-      const { passagem } = o.opcoesDoProduto;
       return {
         ...o,
         opcoes: produto.faixasRenda.map((f) => ({

@@ -78,6 +78,7 @@ async function gravarMensagemDoLead(tx: Transacao, e: EventoMensagem, relogio: R
       texto: limparDadosSensiveis(textoParaOAgente(e)),
       waMessageId: e.waMessageId,
       dataWhatsapp: e.dataWhatsapp,
+      ...(e.opcaoId ? { opcaoId: e.opcaoId } : {}),
       createdAt: agora,
       updatedAt: agora,
     },

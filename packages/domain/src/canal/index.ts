@@ -12,6 +12,7 @@ export type {
   EnvioTexto,
   EnvioMidia,
   EnvioTemplate,
+  EnvioInterativa,
   TemplateDaMeta,
   AnuncioDaMeta,
   ResultadoEnvio,

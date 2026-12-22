@@ -639,6 +639,8 @@ model Mensagens {
   statusEntrega      StatusEntrega?
   codigoErro         String?
   interna            Boolean         @default(false)
+  opcoes             Json? // saída: os botões ou a lista enviados com a mensagem (objetivo, formato, itens)
+  opcaoId            String? // entrada: o id da opção em que o lead tocou
   createdAt          DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime        @updatedAt @db.Timestamptz(3)
 

@@ -366,6 +366,7 @@ test('a SAÍDA envia o template pelo canal, mesmo com a janela fechada, e respei
   const canal: CanalSaida = {
     enviarTexto: naoUsado,
     enviarMidia: naoUsado,
+    enviarInterativa: naoUsado,
     enviarTemplate: async (envio) => {
       enviados.push(envio);
       return { status: 'enviada', waMessageId: 'wamid.TEMPLATE' };

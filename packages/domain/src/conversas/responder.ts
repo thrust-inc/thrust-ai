@@ -1,6 +1,7 @@
 // Tool responder, no DOMAIN: grava a mensagem do agente como pendente e enfileira o envio,
 // conferindo o dono do turno, a mensagem nova do lead e a regra de envio na mesma transação.
 import type { Db, Relogio } from '../base/index.ts';
+import { LIMITES_INTERATIVA, type OpcoesEnviadas } from '../atendimento/index.ts';
 import { comoDono, ErroTurnoSubstituido, type TurnoEmCurso } from '../turnos/index.ts';
 import { enfileirarEnvio, iniciativaDoTrigger, validarEnvio } from '../saida/index.ts';
 import { substituirSeChegouNova } from './substituicao.ts';
@@ -29,7 +30,8 @@ const ORIENTACAO: Record<'janela_fechada' | 'opt_out', string> = {
   opt_out: 'O lead pediu para não receber mensagens iniciadas pela Thrust.',
 };
 
-export type ArgsResponder = { texto: string };
+/** `opcoes`: os botões ou a lista de um objetivo, que saem com o texto numa mensagem interativa. */
+export type ArgsResponder = { texto: string; opcoes?: OpcoesEnviadas };
 
 /**
  * Sem essa orientação, o modelo não sabia que a mensagem já tinha chegado ao lead: mandava outra
@@ -56,6 +58,13 @@ export async function responder(
       orientacao: `O texto precisa ter entre 1 e ${LIMITE_TEXTO_RESPOSTA} caracteres.`,
     };
   }
+  if (args.opcoes && texto.length > LIMITES_INTERATIVA.corpo) {
+    return {
+      ok: false,
+      codigo: 'parametro_invalido',
+      orientacao: `Com opções, o texto tem até ${LIMITES_INTERATIVA.corpo} caracteres. Encurte a mensagem ou envie sem as opções.`,
+    };
+  }
   const r = await comoDono(db, turno, relogio, async (tx, turn, agora) => {
     if (await substituirSeChegouNova(tx, turn, agora)) return 'substituido' as const;
     const conversa = await tx.conversas.findUniqueOrThrow({ where: { id: turn.conversaId } });
@@ -70,6 +79,7 @@ export async function responder(
         direcao: 'saida',
         origem: 'agente',
         texto,
+        ...(args.opcoes ? { opcoes: args.opcoes as unknown as object } : {}),
         status: 'pendente',
         createdAt: agora,
         updatedAt: agora,

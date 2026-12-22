@@ -94,7 +94,19 @@ test('vídeo, documento e figurinha são lidos com o tipo da mídia (A9)', () =>
 test('botão de template e botão interativo viram texto (A9, B8)', () => {
   assert.deepEqual(ler(p.botao), [{ tipo: 'mensagem', ...BASE, waMessageId: 'wamid.BOTAO', texto: 'Confirmo' }]);
   assert.deepEqual(ler(p.botaoInterativo), [
-    { tipo: 'mensagem', ...BASE, waMessageId: 'wamid.INTERATIVO', texto: 'Preciso remarcar' },
+    { tipo: 'mensagem', ...BASE, waMessageId: 'wamid.INTERATIVO', texto: 'Preciso remarcar', opcaoId: 'remarcar' },
+  ]);
+});
+
+test('o toque num item de lista vem com o rótulo no texto e o id da opção', () => {
+  assert.deepEqual(ler(p.itemDeLista), [
+    {
+      tipo: 'mensagem',
+      ...BASE,
+      waMessageId: 'wamid.LISTA',
+      texto: 'De R$ 2.500 a R$ 4.000',
+      opcaoId: 'renda:de_2500_a_4000',
+    },
   ]);
 });
 
@@ -266,6 +278,61 @@ test('o template sai com nome, idioma e os parâmetros nomeados do corpo', async
       ],
     },
     biz_opaque_callback_data: ENVIO.mensagemId,
+  });
+});
+
+test('até 3 opções saem como botões de resposta, com o id e o rótulo de cada uma', async () => {
+  const { canal, chamadas } = canalCom(aceita);
+  const r = await canal.enviarInterativa({
+    ...ENVIO,
+    texto: 'Onde você mora hoje?',
+    formato: 'botoes',
+    itens: [
+      { id: 'moradia:aluguel', rotulo: 'Aluguel' },
+      { id: 'moradia:familia', rotulo: 'Com a família' },
+    ],
+  });
+  assert.deepEqual(r, { status: 'enviada', waMessageId: 'wamid.NOVA' });
+  const corpo = chamadas[0]!.corpo!;
+  assert.equal(corpo.type, 'interactive');
+  assert.equal(corpo.biz_opaque_callback_data, ENVIO.mensagemId);
+  assert.deepEqual(corpo.interactive, {
+    type: 'button',
+    body: { text: 'Onde você mora hoje?' },
+    action: {
+      buttons: [
+        { type: 'reply', reply: { id: 'moradia:aluguel', title: 'Aluguel' } },
+        { type: 'reply', reply: { id: 'moradia:familia', title: 'Com a família' } },
+      ],
+    },
+  });
+});
+
+test('a lista sai com o botão que a abre e uma seção com os itens', async () => {
+  const { canal, chamadas } = canalCom(aceita);
+  await canal.enviarInterativa({
+    ...ENVIO,
+    texto: 'Em qual faixa fica a renda?',
+    formato: 'lista',
+    itens: [
+      { id: 'renda:ate_2500', rotulo: 'Até R$ 2.500' },
+      { id: 'renda:acima_9000', rotulo: 'Acima de R$ 9.000' },
+    ],
+  });
+  assert.deepEqual(chamadas[0]!.corpo!.interactive, {
+    type: 'list',
+    body: { text: 'Em qual faixa fica a renda?' },
+    action: {
+      button: 'Ver opções',
+      sections: [
+        {
+          rows: [
+            { id: 'renda:ate_2500', title: 'Até R$ 2.500' },
+            { id: 'renda:acima_9000', title: 'Acima de R$ 9.000' },
+          ],
+        },
+      ],
+    },
   });
 });
 

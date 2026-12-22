@@ -37,7 +37,24 @@ export async function modeloDaConversa(
     );
   }
   const faixasRenda = (produto.faixasRenda ?? []) as unknown as FaixaRenda[];
-  return { produtoId, modelo: { ...modelo, definicao: resolverDefinicao(modelo.definicao, { faixasRenda }) } };
+  const duvidasFrequentes = await duvidasDoProduto(db, produtoId);
+  return {
+    produtoId,
+    modelo: { ...modelo, definicao: resolverDefinicao(modelo.definicao, { faixasRenda, duvidasFrequentes }) },
+  };
+}
+
+/** As dúvidas frequentes do produto marcadas para o convite, na ordem do catálogo. */
+export async function duvidasDoProduto(
+  db: Cliente | Transacao,
+  produtoId: string,
+): Promise<{ tema: string; rotulo: string; quandoOferecer: string | null }[]> {
+  const notas = await db.notasProduto.findMany({
+    where: { produtoId, tipo: 'objecao', oferecerNoConvite: true, tema: { not: null } },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: { rotuloBotao: true, tema: true, quandoOferecer: true },
+  });
+  return notas.map((n) => ({ tema: n.tema!, rotulo: n.rotuloBotao ?? n.tema!, quandoOferecer: n.quandoOferecer }));
 }
 
 export interface AndamentoDaConversa extends Andamento {

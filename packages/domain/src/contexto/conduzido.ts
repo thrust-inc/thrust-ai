@@ -5,6 +5,7 @@
 import {
   atendimentoParaAgente,
   calcularAndamento,
+  duvidasDoProduto,
   lerPassagensFeitas,
   lerRespostas,
   type Andamento,
@@ -78,11 +79,7 @@ export async function montarContextoConduzido(
   const produto = await db.produtos.findUniqueOrThrow({ where: { id: p.produtoId }, select: { fusoHorario: true } });
   const resumoProduto = await resumo(db, p.produtoId);
   if (!resumoProduto) throw new Error(`produto ${p.produtoId} sem resumo: não está ativo`);
-  const duvidas = await db.notasProduto.findMany({
-    where: { produtoId: p.produtoId, tipo: 'objecao', oferecerNoConvite: true, tema: { not: null } },
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    select: { rotuloBotao: true, tema: true, quandoOferecer: true },
-  });
+  const duvidas = await duvidasDoProduto(db, p.produtoId);
   const anuncio = await resolverAnuncio(db, p.conversaId);
   const perfil = await calcularPerfil(db, p.conversaId, agora);
   const andamento = calcularAndamento(
@@ -115,11 +112,7 @@ export async function montarContextoConduzido(
       atendimento: atendimentoParaAgente(modelo.definicao, andamento),
       lead: { nome: conversa.lead.nomePreferido },
       produtoAtivo: { id: p.produtoId, ...resumoProduto },
-      duvidasFrequentes: duvidas.map((d) => ({
-        rotulo: d.rotuloBotao ?? d.tema!,
-        tema: d.tema!,
-        quandoOferecer: d.quandoOferecer,
-      })),
+      duvidasFrequentes: duvidas,
       anuncio: anuncio.anuncio,
       gancho: anuncio.gancho,
       visitaEmFoco: foco ? { id: foco.id, produto: foco.produto, dataHora: foco.dataHora } : null,

@@ -23,7 +23,7 @@ export { registrarResposta, lerRespostas, lerPassagensFeitas } from './respostas
 export type { Respostas } from './respostas.ts';
 export { calcularAndamento, avaliarRegistro } from './motor.ts';
 export type { Andamento, AvaliacaoRegistro, PassagemDevida } from './motor.ts';
-export { andamentoDaConversa, conferirModelosDosProdutos, modeloDaConversa } from './conversa.ts';
+export { andamentoDaConversa, conferirModelosDosProdutos, duvidasDoProduto, modeloDaConversa } from './conversa.ts';
 export type { AndamentoDaConversa, ModelosDeAtendimento } from './conversa.ts';
 export {
   registrarRespostaDoLead,
@@ -32,5 +32,7 @@ export {
   OBJETIVOS_DA_CONVERSA_REAL,
 } from './registro.ts';
 export type { AtendimentoParaAgente, ResultadoRegistro } from './registro.ts';
+export { montarOpcoes, idDaOpcao, lerIdDaOpcao, registrarCliquesDoTurno, LIMITES_INTERATIVA } from './interativa.ts';
+export type { OpcoesEnviadas } from './interativa.ts';
 export { validarTextoDoModelo, contarEmojis } from './validadores.ts';
 export type { RecusaDoModelo } from './validadores.ts';

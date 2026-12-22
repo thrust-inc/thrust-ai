@@ -42,6 +42,7 @@ test('o arquivo vira a definição, com os objetivos na ordem em que foram escri
     papel: 'nome',
     opcoes: [],
     opcoesDoProduto: null,
+    aceitaOutraResposta: false,
   });
   assert.equal(d.objetivos[2]!.falaExemplo, null);
   assert.equal(d.objetivos[2]!.papel, null);

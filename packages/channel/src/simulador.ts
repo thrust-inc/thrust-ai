@@ -14,6 +14,8 @@ type MensagemSimulador = {
   texto: string;
   data: string;
   referral?: Referral;
+  /** O id da opção em que o lead tocou, num botão ou numa lista. */
+  opcaoId?: string;
 };
 
 export type PayloadSimulador = { origem: 'simulador'; mensagens: MensagemSimulador[] };
@@ -26,6 +28,7 @@ export function payloadSimulador(m: {
   data: Date;
   id?: string;
   referral?: Referral;
+  opcaoId?: string;
 }): PayloadSimulador {
   return {
     origem: 'simulador',
@@ -38,6 +41,7 @@ export function payloadSimulador(m: {
         texto: m.texto,
         data: m.data.toISOString(),
         ...(m.referral ? { referral: m.referral } : {}),
+        ...(m.opcaoId ? { opcaoId: m.opcaoId } : {}),
       },
     ],
   };
@@ -58,6 +62,7 @@ export function criarCanalSimulador(opcoes: OpcoesSimulador = {}): Canal {
     enviarTexto: enviar,
     enviarMidia: enviar,
     enviarTemplate: enviar,
+    enviarInterativa: enviar,
     async digitando(alvo) {
       await opcoes.aoDigitar?.(alvo);
     },
@@ -91,5 +96,6 @@ function lerMensagem(m: MensagemSimulador): EventoMensagem {
     de: { telefone, bsuid, nomePerfil: texto(m.nome) },
     texto: m.texto,
     ...(m.referral ? { referral: m.referral } : {}),
+    ...(typeof m.opcaoId === 'string' && m.opcaoId ? { opcaoId: m.opcaoId } : {}),
   };
 }

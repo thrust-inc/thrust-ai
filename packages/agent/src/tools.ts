@@ -14,6 +14,7 @@ import {
   enviarMidia,
   lerPassagensFeitas,
   lerRespostas,
+  montarOpcoes,
   obterJanelaVisitas,
   registrarRespostaDoLead,
   registrarResultadoVisita,
@@ -90,6 +91,12 @@ async function recusaDoTexto(ctx: ContextoTool, textoAoLead: string): Promise<Er
   return validarTextoDoModelo(ctx.atendimento.definicao.validadores, textoAoLead);
 }
 
+const semOpcoes = (motivo: string): ErroTool => ({
+  ok: false,
+  codigo: 'parametro_invalido',
+  orientacao: `A mensagem não foi enviada: ${motivo}. Envie de novo sem opcoesDe, perguntando em texto.`,
+});
+
 /** Os motivos de passagem que o agente decide: os que a definição descreve por situação. */
 const motivosDoAgente = (modelo: ModeloDeAtendimento) =>
   modelo.definicao.passagens.filter((p) => p.quando).map((p) => p.motivo);
@@ -98,11 +105,36 @@ const tools: Tool[] = [
   {
     nome: 'responder',
     descricao: 'Envia uma mensagem de texto ao lead. É o único jeito de falar com ele.',
-    parametros: schema({ texto: { type: 'string', description: 'O texto da mensagem.' } }, ['texto']),
+    parametros: schema(
+      {
+        texto: { type: 'string', description: 'O texto da mensagem.' },
+        opcoesDe: {
+          type: 'string',
+          description:
+            'Opcional: a chave do objetivo que a mensagem pergunta, quando ele tem opções. As opções dele saem com a mensagem, em botões ou lista, e o lead responde tocando. Não escreva as opções no texto.',
+        },
+      },
+      ['texto'],
+    ),
     executar: async (a, ctx) => {
       const recusa = await recusaDoTexto(ctx, texto(a, 'texto') ?? '');
       if (recusa) return recusa;
-      return responder(ctx.db, ctx.turno, { texto: texto(a, 'texto') ?? '' }, ctx.relogio);
+      const chave = texto(a, 'opcoesDe');
+      if (!chave) return responder(ctx.db, ctx.turno, { texto: texto(a, 'texto') ?? '' }, ctx.relogio);
+      // As opções são as de um objetivo que ainda falta responder: perguntar de novo o que já foi dito não cabe.
+      const cliente = ctx.db.cliente(CTX_AGENTE);
+      const andamento = calcularAndamento(
+        ctx.atendimento.definicao,
+        await lerRespostas(cliente, ctx.conversaId),
+        await lerPassagensFeitas(cliente, ctx.conversaId),
+      );
+      const objetivo = ctx.atendimento.definicao.objetivos.find((o) => o.chave === chave);
+      if (!objetivo || !andamento.pendentes.includes(chave)) {
+        return semOpcoes(`"${chave}" não é um objetivo pendente`);
+      }
+      const montadas = montarOpcoes(objetivo);
+      if (!montadas.ok) return semOpcoes(montadas.motivo);
+      return responder(ctx.db, ctx.turno, { texto: texto(a, 'texto') ?? '', opcoes: montadas.opcoes }, ctx.relogio);
     },
   },
   {

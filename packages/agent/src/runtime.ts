@@ -8,6 +8,7 @@ import {
   ferramentasDoTurno,
   modeloDaConversa,
   montarContextoConduzido,
+  registrarCliquesDoTurno,
   ErroTurnoPerdido,
   ErroTurnoSubstituido,
   finalizarTurno,
@@ -141,6 +142,8 @@ export async function rodarAgente(
       servicos && turn.trigger === 'mensagem_lead' ? await moderarTurno({ db, entrada: servicos }, turno, opcoes) : [];
 
     // O perfil e o contexto são calculados no início do turno e valem para o turno inteiro.
+    // O toque do lead numa opção já é a resposta do objetivo: fica registrado antes de o agente ler o contexto.
+    if (turn.trigger === 'mensagem_lead') await registrarCliquesDoTurno(db, turno, conduzido, relogio);
     const montado = await montarContextoConduzido(
       db.cliente(CTX_AGENTE),
       { conversaId: turn.conversaId, produtoId: conduzido.produtoId },
