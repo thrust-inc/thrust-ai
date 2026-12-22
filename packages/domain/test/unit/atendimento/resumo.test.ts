@@ -14,11 +14,18 @@ const definicao = lerDefinicaoModelo({
 });
 
 test('cada campo sai com o rótulo da opção escolhida, na ordem da definição', () => {
-  const resumo = montarResumoDaVisita(definicao, { renda: 'ate_4000', moradia: 'aluguel', nome: 'Ana' });
+  const resumo = montarResumoDaVisita(definicao, {
+    renda: 'ate_4000',
+    moradia: 'aluguel',
+    nome: 'Ana',
+    trabalho: 'CLT',
+  });
   assert.deepEqual(resumo, {
     linhas: [
       { rotulo: 'Moradia hoje', valor: 'Moro de aluguel' },
       { rotulo: 'Renda somada', valor: 'Até R$ 4.000' },
+      // A anotação do formulário, que não é objetivo, sai como veio.
+      { rotulo: 'Trabalho', valor: 'CLT' },
     ],
     objetivoDaVisita: 'Conhecer o apartamento e fazer a análise de crédito.',
   });

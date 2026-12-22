@@ -125,6 +125,10 @@
       {
         "objetivo": "renda",
         "rotulo": "Renda somada"
+      },
+      {
+        "anotacao": "trabalho",
+        "rotulo": "Trabalho"
       }
     ],
     "objetivoDaVisita": "Conhecer o apartamento e fazer a análise de crédito."
@@ -132,5 +136,8 @@
   "agendamento": {
     "passagem": "confirmar_horario",
     "preferencia": ["convite"]
+  },
+  "formulario": {
+    "orientacao": "Resuma numa frase o que o formulário trouxe, para a pessoa corrigir."
   }
 }

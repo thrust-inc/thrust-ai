@@ -303,11 +303,29 @@ test('a definição traz os lembretes da visita e os campos do resumo para o cor
   ]);
   assert.deepEqual(d.resumoDaVisita, {
     campos: [
-      { objetivo: 'moradia', rotulo: 'Moradia hoje' },
-      { objetivo: 'renda', rotulo: 'Renda somada' },
+      { chave: 'moradia', rotulo: 'Moradia hoje' },
+      { chave: 'renda', rotulo: 'Renda somada' },
+      { chave: 'trabalho', rotulo: 'Trabalho' },
     ],
     objetivoDaVisita: 'Conhecer o apartamento e fazer a análise de crédito.',
   });
+});
+
+test('a definição traz a conduta para quem chega por formulário, e sem ela não há o que orientar', () => {
+  assert.deepEqual(lerDefinicaoModelo(TESTE).formulario, {
+    orientacao: 'Resuma numa frase o que o formulário trouxe, para a pessoa corrigir.',
+  });
+  const a = copia();
+  delete a.formulario;
+  assert.equal(lerDefinicaoModelo(a).formulario, null);
+});
+
+test('campo do resumo é a resposta de um objetivo ou uma anotação, nunca os dois nem nenhum', () => {
+  const a = copia();
+  a.resumoDaVisita.campos.push({ rotulo: 'Solto' }, { objetivo: 'moradia', anotacao: 'trabalho', rotulo: 'Dois' });
+  const p = problemas(a).join('\n');
+  assert.match(p, /resumoDaVisita\.campos\[3\].*objetivo ou anotacao/);
+  assert.match(p, /resumoDaVisita\.campos\[4\].*objetivo ou anotacao/);
 });
 
 test('sem lembretes e sem resumo no arquivo, a definição fica sem eles', () => {

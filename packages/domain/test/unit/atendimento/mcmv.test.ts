@@ -134,8 +134,8 @@ test('o lembrete da véspera diz como chegar e recomenda levar os documentos, e 
 
 test('o resumo para o corretor traz moradia, quem compra, renda, imóvel ou subsídio e a primeira dúvida', () => {
   assert.deepEqual(
-    d.resumoDaVisita?.campos.map((c) => c.objetivo),
-    ['moradia', 'compra', 'renda', 'imovel_subsidio', 'primeira_duvida'],
+    d.resumoDaVisita?.campos.map((c) => c.chave),
+    ['moradia', 'compra', 'renda', 'trabalho', 'imovel_subsidio', 'primeira_duvida'],
   );
   assert.match(d.resumoDaVisita!.objetivoDaVisita, /análise de crédito/);
 });
@@ -151,4 +151,9 @@ test('depois de uma visita cancelada, quem quer marcar de novo vai ao especialis
   assert.equal(a.passagem, null);
   assert.ok(a.ferramentas.includes('transferirParaHumano'));
   assert.match(d.passagens.find((p) => p.motivo === 'remarcar_visita')!.quando!, /marcar de novo/);
+});
+
+test('quem chega pelo formulário ouve o resumo do que respondeu, e pré-aprovado não vira aprovação', () => {
+  assert.match(d.formulario!.orientacao, /resum/i);
+  assert.match(d.formulario!.orientacao, /bom começo/);
 });
