@@ -7,9 +7,11 @@ import {
   conversaDoLead,
   turnsDa,
   mensagensDa,
+  conduzirConversa,
+  MODELOS_DE_TESTE as MODELOS,
 } from '../../../domain/test/integration/conversa.ts';
 import { criarDb, relogioFixo, pegarTurnPendente, type TurnoEmCurso } from '@thrust/domain';
-import { rodarAgente, modeloRoteirizado, INSTRUCOES, type Modelo } from '../../src/index.ts';
+import { rodarAgente, modeloRoteirizado, instrucoesDoAtendimento, type Modelo } from '../../src/index.ts';
 
 const db = criarDb(novoPool());
 const pool = novoPool();
@@ -25,6 +27,7 @@ beforeEach(async () => {
   await criarCanal(pool);
   relogio = relogioFixo(T0);
   await receberTexto(db, relogio, 'oi, quero saber do apartamento');
+  await conduzirConversa(pool);
   conversaId = (await conversaDoLead(pool)).id;
   relogio.avancar(5000);
   const pego = await pegarTurnPendente(db, { conversaId, workerId: 'A', relogio });
@@ -44,7 +47,7 @@ test('responder grava a mensagem pendente, e os ids informados pelo modelo são 
     ],
     { nome: 'modelo-falso', uso: USO },
   );
-  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  const r = await rodarAgente({ db, modelos: MODELOS, modelo, relogio }, turno);
   assert.equal(r.status, 'ok');
 
   const saida = await mensagensDa(pool, conversaId, 'saida');
@@ -60,17 +63,13 @@ test('o modelo não vê os ids no schema da tool, e recebe o histórico e o reto
     nome: 'modelo-falso',
     uso: USO,
   });
-  await rodarAgente({ db, modelo, relogio }, turno);
+  await rodarAgente({ db, modelos: MODELOS, modelo, relogio }, turno);
 
   const [primeiro, segundo] = modelo.pedidos;
   const responderTool = primeiro!.tools.find((t) => t.nome === 'responder');
   assert.ok(responderTool, 'responder está entre as tools');
-  assert.deepEqual(Object.keys(responderTool.parametros.properties).sort(), ['categoria', 'conversaReal', 'texto']);
-  assert.deepEqual(
-    responderTool.parametros.required,
-    ['texto', 'conversaReal'],
-    'o modelo sempre diz se a conversa é real',
-  );
+  assert.deepEqual(Object.keys(responderTool.parametros.properties), ['texto']);
+  assert.deepEqual(responderTool.parametros.required, ['texto']);
   assert.ok(primeiro!.instrucoes.length > 0);
   assert.match(JSON.stringify(primeiro!.entrada), /oi, quero saber do apartamento/);
   const retorno = segundo!.entrada.find((i) => i.tipo === 'resultado');
@@ -80,24 +79,16 @@ test('o modelo não vê os ids no schema da tool, e recebe o histórico e o reto
   );
 });
 
-test('o que o modelo diz em conversaReal marca a conversa (A45)', async () => {
-  const marca = async () =>
-    (await pool.query(`SELECT "conversaReal" FROM "Conversas" WHERE id = $1`, [conversaId])).rows[0].conversaReal;
-  assert.equal(await marca(), false);
-  const modelo = modeloRoteirizado(
-    [[{ nome: 'responder', argumentos: { texto: 'Legal! Seria para morar?', conversaReal: true } }], []],
-    { uso: USO },
-  );
-  await rodarAgente({ db, modelo, relogio }, turno);
-  assert.equal(await marca(), true);
-});
-
 test('a entrada vem na ordem do cache: instruções fixas, histórico e contexto do turno', async () => {
   const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi!' } }], []], { uso: USO });
-  await rodarAgente({ db, modelo, relogio }, turno);
+  await rodarAgente({ db, modelos: MODELOS, modelo, relogio }, turno);
 
   const [primeiro, segundo] = modelo.pedidos;
-  assert.equal(primeiro!.instrucoes, INSTRUCOES, 'as instruções não levam o contexto do turno');
+  assert.equal(
+    primeiro!.instrucoes,
+    instrucoesDoAtendimento(MODELOS.get('teste')!),
+    'as instruções não levam o contexto do turno',
+  );
   const ultimo = primeiro!.entrada.at(-1)!;
   assert.ok(ultimo.tipo === 'mensagem' && ultimo.papel === 'developer', 'o contexto fecha a entrada');
   assert.match(ultimo.texto, /^# Contexto do turno/);
@@ -121,7 +112,7 @@ test('no turno seguinte, o modelo recebe as consultas ao produto dos turnos ante
     ],
     { uso: USO },
   );
-  await rodarAgente({ db, modelo: primeiro, relogio }, turno);
+  await rodarAgente({ db, modelos: MODELOS, modelo: primeiro, relogio }, turno);
   const { rows: gravadas } = await pool.query(
     `SELECT "callId", result FROM "ToolCalls" WHERE "turnId" = $1 AND tool = 'consultarProduto'`,
     [turno.turnId],
@@ -130,11 +121,12 @@ test('no turno seguinte, o modelo recebe as consultas ao produto dos turnos ante
 
   relogio.avancar(60_000);
   await receberTexto(db, relogio, 'e tem vaga?');
+  await conduzirConversa(pool);
   relogio.avancar(5000);
   const pego = await pegarTurnPendente(db, { conversaId, workerId: 'A', relogio });
   assert.ok(pego);
   const segundo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Tem.' } }], []], { uso: USO });
-  await rodarAgente({ db, modelo: segundo, relogio }, { turnId: pego.id, workerId: 'A' });
+  await rodarAgente({ db, modelos: MODELOS, modelo: segundo, relogio }, { turnId: pego.id, workerId: 'A' });
 
   const entrada = segundo.pedidos[0]!.entrada;
   assert.deepEqual(
@@ -159,7 +151,7 @@ test('grava ToolCalls, e tokens, modelo e versão do prompt em Turns', async () 
     nome: 'modelo-falso',
     uso: USO,
   });
-  await rodarAgente({ db, modelo, relogio }, turno);
+  await rodarAgente({ db, modelos: MODELOS, modelo, relogio }, turno);
 
   const { rows: chamadas } = await pool.query(`SELECT * FROM "ToolCalls" WHERE "turnId" = $1`, [turno.turnId]);
   assert.equal(chamadas.length, 1);
@@ -180,7 +172,7 @@ test('grava ToolCalls, e tokens, modelo e versão do prompt em Turns', async () 
 
 test('texto do modelo fora de responder fica registrado em Eventos, e o lead não recebe nada (A27)', async () => {
   const modelo = modeloRoteirizado([{ texto: 'Oi! Como posso te chamar?', chamadas: [] }], { uso: USO });
-  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  const r = await rodarAgente({ db, modelos: MODELOS, modelo, relogio }, turno);
   assert.equal(r.status, 'ok');
   assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0);
   const { rows } = await pool.query(`SELECT * FROM "Eventos" WHERE tipo = 'turno.texto_fora_de_tool'`);
@@ -200,7 +192,7 @@ test('texto sem responder volta ao modelo uma vez, avisando que o lead não rece
     ],
     { uso: USO },
   );
-  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  const r = await rodarAgente({ db, modelos: MODELOS, modelo, relogio }, turno);
   assert.equal(r.status, 'ok');
   const saida = await mensagensDa(pool, conversaId, 'saida');
   assert.deepEqual(
@@ -221,7 +213,7 @@ test('o runtime insiste uma vez só: texto de novo sem responder termina em sil�
     ],
     { uso: USO },
   );
-  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  const r = await rodarAgente({ db, modelos: MODELOS, modelo, relogio }, turno);
   assert.equal(r.status, 'ok');
   assert.equal(modelo.pedidos.length, 2);
   assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0);
@@ -232,14 +224,14 @@ test('depois de responder, texto solto não volta ao modelo (A27)', async () => 
     [[{ nome: 'responder', argumentos: { texto: 'Oi!' } }], { texto: 'Pronto, mensagem enviada.', chamadas: [] }],
     { uso: USO },
   );
-  await rodarAgente({ db, modelo, relogio }, turno);
+  await rodarAgente({ db, modelos: MODELOS, modelo, relogio }, turno);
   assert.equal(modelo.pedidos.length, 2);
   assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 1);
 });
 
 test('turno sem responder é silêncio: termina ok, sem mensagem', async () => {
   const modelo = modeloRoteirizado([[]], { nome: 'modelo-falso', uso: USO });
-  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  const r = await rodarAgente({ db, modelos: MODELOS, modelo, relogio }, turno);
   assert.equal(r.status, 'ok');
   assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0);
   assert.equal((await turnsDa(pool, conversaId))[0].status, 'ok');
@@ -258,7 +250,7 @@ test('turno perdido termina sem erro e sem gravar resposta, mas os tokens gastos
       return modelo.gerar(pedido, opcoes);
     },
   };
-  const r = await rodarAgente({ db, modelo: tomado, relogio }, turno);
+  const r = await rodarAgente({ db, modelos: MODELOS, modelo: tomado, relogio }, turno);
   assert.equal(r.status, 'perdido');
   assert.equal(modelo.pedidos.length, 1, 'o agente para no primeiro erro de dono');
   assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0);
@@ -275,11 +267,12 @@ test('turno perdido termina sem erro e sem gravar resposta, mas os tokens gastos
 test('mensagem nova no meio do turno: o agente para e o turno fica substituido', async () => {
   relogio.avancar(2000);
   await receberTexto(db, relogio, 'esqueci: tem varanda?');
+  await conduzirConversa(pool);
   const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'resposta velha' } }], []], {
     nome: 'modelo-falso',
     uso: USO,
   });
-  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  const r = await rodarAgente({ db, modelos: MODELOS, modelo, relogio }, turno);
   assert.equal(r.status, 'substituido');
   assert.equal(modelo.pedidos.length, 1);
   assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0);
@@ -314,7 +307,7 @@ test('os tokens de cada ida ao modelo ficam gravados mesmo se o turno não chega
       return roteiro.gerar(...args);
     },
   };
-  await assert.rejects(rodarAgente({ db, modelo, relogio }, turno, { signal: cancelar.signal }));
+  await assert.rejects(rodarAgente({ db, modelos: MODELOS, modelo, relogio }, turno, { signal: cancelar.signal }));
   const [turn] = await turnsDa(pool, conversaId);
   assert.equal(turn.status, 'rodando', 'quem chamou decide o fim do turno');
   assert.deepEqual(
@@ -333,7 +326,7 @@ test('depois de responder, consultar o produto é recusado: a consulta vem antes
     ],
     { nome: 'modelo-falso', uso: USO },
   );
-  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  const r = await rodarAgente({ db, modelos: MODELOS, modelo, relogio }, turno);
   assert.equal(r.status, 'ok');
   const { rows } = await pool.query(
     `SELECT tool, result FROM "ToolCalls" WHERE "turnId" = $1 ORDER BY "createdAt", id`,
@@ -364,7 +357,7 @@ test('consulta e resposta na mesma ida ao modelo: a consulta roda e a resposta �
     ],
     { nome: 'modelo-falso', uso: USO },
   );
-  await rodarAgente({ db, modelo, relogio }, turno);
+  await rodarAgente({ db, modelos: MODELOS, modelo, relogio }, turno);
   const saida = await mensagensDa(pool, conversaId, 'saida');
   assert.deepEqual(
     saida.map((m) => m.texto),
@@ -380,14 +373,14 @@ test('consulta e resposta na mesma ida ao modelo: a consulta roda e a resposta �
 });
 
 const AVISO = 'Vou chamar alguém da equipe para continuar com você por aqui. Só aguardar um pouco.';
-const passagem = { nome: 'transferirParaHumano', argumentos: { motivo: 'reclamacao', mensagem: AVISO } };
+const passagem = { nome: 'transferirParaHumano', argumentos: { motivo: 'pediu_pessoa', mensagem: AVISO } };
 
 test('depois da passagem para a equipe, responder é recusado: o lead recebe um aviso só (A39)', async () => {
   const modelo = modeloRoteirizado(
     [[passagem], [{ nome: 'responder', argumentos: { texto: 'Um atendente já vai falar com você.' } }], []],
     { nome: 'modelo-falso', uso: USO },
   );
-  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  const r = await rodarAgente({ db, modelos: MODELOS, modelo, relogio }, turno);
   assert.equal(r.status, 'ok');
   assert.deepEqual(
     (await mensagensDa(pool, conversaId, 'saida')).map((m) => m.texto),
@@ -413,7 +406,7 @@ test('passagem e responder na mesma ida ao modelo: só o aviso da passagem chega
     [[passagem, { nome: 'responder', argumentos: { texto: 'Um atendente já vai falar com você.' } }], []],
     { nome: 'modelo-falso', uso: USO },
   );
-  await rodarAgente({ db, modelo, relogio }, turno);
+  await rodarAgente({ db, modelos: MODELOS, modelo, relogio }, turno);
   assert.deepEqual(
     (await mensagensDa(pool, conversaId, 'saida')).map((m) => m.texto),
     [AVISO],
@@ -424,7 +417,7 @@ test('o aviso da passagem conta como resposta do turno: texto solto depois dele 
   const modelo = modeloRoteirizado([[passagem], { texto: 'Pronto, passei para a equipe.', chamadas: [] }], {
     uso: USO,
   });
-  const r = await rodarAgente({ db, modelo, relogio }, turno);
+  const r = await rodarAgente({ db, modelos: MODELOS, modelo, relogio }, turno);
   assert.equal(r.status, 'ok');
   assert.equal(modelo.pedidos.length, 2);
 });

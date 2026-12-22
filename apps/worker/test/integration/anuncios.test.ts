@@ -27,7 +27,15 @@ after(async () => {
 });
 
 const tasks = (anuncios?: Dependencias['anuncios']) =>
-  criarTasks({ db, relogio, canal: criarCanalSimulador(), modelo: {} as never, workerId: 'A', anuncios });
+  criarTasks({
+    db,
+    relogio,
+    canal: criarCanalSimulador(),
+    modelo: {} as never,
+    modelos: new Map(),
+    workerId: 'A',
+    anuncios,
+  });
 const linhas = async () =>
   (await pool.query(`SELECT "sourceId", campanha, "sincronizadoEm" FROM "AnunciosMeta" ORDER BY "sourceId"`)).rows;
 const criarVazio = async (sourceId: string) =>

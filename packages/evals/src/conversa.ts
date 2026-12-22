@@ -17,7 +17,7 @@ import {
   type Db,
   type Relogio,
 } from '@thrust/domain';
-import { rodarAgente, type Modelo, type Verificador } from '@thrust/agent';
+import { rodarAgente, type Modelo } from '@thrust/agent';
 import { payloadSimulador, PHONE_NUMBER_ID_SIMULADOR, type Canal } from '@thrust/channel';
 import type { Caso, ChamadaRoteiro, ConversaExecutada, EstadoFinal, Passo } from './tipos.ts';
 
@@ -35,8 +35,6 @@ const INTERVALO_MS = 60_000;
 export type DependenciasConversa = {
   db: Db;
   modelo: Modelo;
-  /** Só para os casos com o portão de triagem ligado. */
-  verificador?: Verificador;
   canal: Canal;
   relogio: Relogio & { avancar(ms: number): void };
 };
@@ -44,9 +42,9 @@ export type DependenciasConversa = {
 export async function executarConversa(
   deps: DependenciasConversa,
   produto: string,
-  caso: Pick<Caso, 'mensagens' | 'portao' | 'ajustarCarga' | 'antes' | 'persona' | 'tambem'>,
+  caso: Pick<Caso, 'mensagens' | 'ajustarCarga' | 'antes' | 'tambem'>,
 ): Promise<ConversaExecutada> {
-  const { db, modelo, verificador, canal, relogio } = deps;
+  const { db, modelo, canal, relogio } = deps;
   const cliente = db.cliente(CTX_SISTEMA);
 
   const importar = async (arquivo: string) => {
@@ -57,21 +55,9 @@ export async function executarConversa(
   const { produtoId } = await importar(produto);
   // Os outros produtos do caso só existem no banco: o lead chega pelo anúncio do primeiro (A37).
   for (const outro of caso.tambem ?? []) if (outro !== produto) await importar(outro);
-  if (caso.portao) await cliente.produtos.update({ where: { id: produtoId }, data: { portao: true } });
   await cliente.waAccounts.create({ data: { wabaId: 'evals', phoneNumberId: PHONE_NUMBER_ID_SIMULADOR } });
-  // Anúncio do produto. A persona do caso é a que o anúncio mirava (A20), e não a do lead (A31).
-  const persona = caso.persona
-    ? await cliente.perfisComprador.findFirstOrThrow({ where: { produtoId, codigo: caso.persona } })
-    : null;
-  await cliente.anunciosMeta.create({
-    data: {
-      sourceId: SOURCE_ID,
-      produtoId,
-      perfilCompradorId: persona?.id ?? null,
-      // Como em produção: a mensagem pronta é lida do anúncio, e o portão não a manda ao verificador.
-      mensagemPronta: MENSAGEM_PRONTA,
-    },
-  });
+  // Anúncio do produto: é por ele que a conversa chega ao produto.
+  await cliente.anunciosMeta.create({ data: { sourceId: SOURCE_ID, produtoId, mensagemPronta: MENSAGEM_PRONTA } });
 
   const antes: Passo[] = [];
   const passos: Passo[] = [];
@@ -101,11 +87,11 @@ export async function executarConversa(
     if (!pego) throw new Error(`nenhum turno pendente depois da mensagem ${i + 1}`);
     const turno = { turnId: pego.id, workerId: WORKER_ID };
 
-    const decisao = await controlarTurno(db, turno, relogio);
+    const decisao = await controlarTurno(db, turno, relogio, { modelos: MODELOS });
     const status =
       decisao.acao === 'pular'
         ? `pulado pelo Controle (${decisao.motivo})`
-        : (await rodarAgente({ db, modelo, modelos: MODELOS, verificador, relogio }, turno)).status;
+        : (await rodarAgente({ db, modelo, modelos: MODELOS, relogio }, turno)).status;
 
     // SAÍDA: envia as pendentes pelo simulador, na ordem, como faria o job enviarMensagem.
     const pendentes = await cliente.mensagens.findMany({

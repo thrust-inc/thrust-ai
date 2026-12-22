@@ -26,7 +26,6 @@ import {
   instrucoesDoAtendimento,
   definicoesDasTools,
   versaoDoAtendimento,
-  INSTRUCOES,
   type PassoRoteiro,
 } from '../../src/index.ts';
 
@@ -86,7 +85,6 @@ test('o produto com modelo recebe o núcleo do atendimento, a definição e o ob
   assert.equal(fim.status, 'ok');
   const [pedido] = modelo.pedidos;
   assert.equal(pedido!.instrucoes, instrucoesDoAtendimento(TESTE));
-  assert.notEqual(pedido!.instrucoes, INSTRUCOES);
   assert.match(pedido!.instrucoes, /# Modelo de atendimento: Modelo de teste/);
   assert.match(pedido!.instrucoes, /Bia/);
   const contexto = contextoDe(pedido!);
@@ -206,11 +204,11 @@ test('ferramenta que a definição não lista não existe na conversa conduzida'
   assert.equal(chamadas[0]!.result.codigo, 'parametro_invalido');
 });
 
-test('o turno grava a versão do núcleo do atendimento junto com a da definição', async () => {
+test('o turno grava a versão do núcleo junto com a da definição', async () => {
   await rodar([[{ nome: 'responder', argumentos: { texto: 'Oi! Como posso te chamar?' } }], []]);
   const [turn] = await turnsDa(pool, conversaId);
   assert.equal(turn.promptVersion, versaoDoAtendimento(TESTE));
-  assert.match(turn.promptVersion, /^atendimento@[0-9a-f]{7}\+teste@[0-9a-f]{7}$/);
+  assert.match(turn.promptVersion, /^nucleo@[0-9a-f]{7}\+teste@[0-9a-f]{7}$/);
 });
 
 test('o agente não usa um motivo que só o sistema dispara: confirmar horário sem os objetivos respondidos é recusado', async () => {

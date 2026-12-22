@@ -2,6 +2,7 @@
 // Separado de fixtures.ts porque importa o DOMAIN, e os testes de schema não dependem dele.
 import type pg from 'pg';
 import {
+  lerModelosDeAtendimento,
   registrarEventoEntrada,
   processarEvento,
   type Db,
@@ -118,4 +119,22 @@ export async function mensagensDa(pool: pg.Pool, conversaId: string, direcao?: '
     [conversaId, direcao ?? null],
   );
   return rows;
+}
+
+/** O modelo de atendimento de teste, como o worker o leria na subida. */
+export const MODELOS_DE_TESTE = lerModelosDeAtendimento(new URL('../unit/atendimento/modelos/', import.meta.url));
+
+/**
+ * Liga a conversa ao produto do canal e o produto ao modelo de teste: sem isso, o Controle passa a
+ * conversa para a equipe, porque o agente só atende produto com modelo de atendimento.
+ */
+export async function conduzirConversa(pool: pg.Pool, modelo = 'teste'): Promise<void> {
+  await pool.query(
+    `UPDATE "Produtos" SET "modeloAtendimento" = $1 WHERE nome = 'Residencial Teste' AND "modeloAtendimento" IS NULL`,
+    [modelo],
+  );
+  await pool.query(
+    `UPDATE "Conversas" SET "produtoAtivoId" = (SELECT id FROM "Produtos" WHERE nome = 'Residencial Teste')
+      WHERE "produtoAtivoId" IS NULL`,
+  );
 }

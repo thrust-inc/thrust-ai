@@ -1,4 +1,5 @@
-// Indicação entre produtos (A37): a trava, a busca filtrada por ela e a marcação para a equipe.
+// Indicação entre produtos (A37): a trava. A busca do agente saiu com os modelos de atendimento: quem
+// indica outro produto é o especialista.
 // Massa: Jardim Aurora (todos) e Bosque Aurora (mesma_incorporadora), da Alfa, com a Alameda Alfa
 // (nenhum); Mirante do Rio (todos) e Porto Beta (mesma_incorporadora), da Beta.
 import { before, beforeEach, after, test } from 'node:test';
@@ -13,9 +14,6 @@ import {
   lerArquivoProduto,
   importarProduto,
   podeIrParaProduto,
-  buscarIndicacoes,
-  marcarSeNaoHaIndicacao,
-  type FiltrosBusca,
 } from '../../../src/index.ts';
 import { urlDoProduto } from '../../catalogo.ts';
 
@@ -61,25 +59,8 @@ async function chegar(por?: keyof typeof ANUNCIO): Promise<Conversa> {
   const c = await conversaDoLead(pool);
   return { id: c.id, leadId: c.leadId };
 }
-const tx = <T>(fn: (t: Parameters<Parameters<ReturnType<typeof db.cliente>['$transaction']>[0]>[0]) => Promise<T>) =>
-  db.cliente(CTX_AGENTE).$transaction(fn);
 const pode = (c: Conversa, codigo: string) =>
   podeIrParaProduto(db.cliente(CTX_AGENTE), { conversaId: c.id, leadId: c.leadId, produtoId: ids[codigo]! });
-const buscar = (c: Conversa, filtros?: FiltrosBusca) =>
-  tx((t) => buscarIndicacoes(t, { conversaId: c.id, leadId: c.leadId, ...(filtros ? { filtros } : {}) }, relogio));
-const nomes = (r: Awaited<ReturnType<typeof buscar>>) => ('produtos' in r ? r.produtos.map((p) => p.nome) : null);
-const marcacoes = async () =>
-  (
-    await pool.query(
-      `SELECT n.tipo::text, n.payload, n."conversaId", n."vistaEm", t.tipo::text AS tenant
-         FROM "Notificacoes" n JOIN "Tenants" t ON t.id = n."tenantId" ORDER BY n."createdAt", n.id`,
-    )
-  ).rows;
-const desqualificarEm = (c: Conversa, codigo: string) =>
-  pool.query(
-    `INSERT INTO "Qualificacoes" (id, "leadId", "produtoId", status, "updatedAt") VALUES (gen_random_uuid(), $1, $2, 'desqualificado', now())`,
-    [c.leadId, ids[codigo]],
-  );
 
 // ---------- A trava ----------
 
@@ -133,107 +114,4 @@ test('produto em que o lead já tem qualificação ou visita continua permitido'
   assert.equal(await pode(c, 'ficticio_mirante_do_rio'), true, 'qualificação');
   assert.equal(await pode(c, 'ficticio_jardim_aurora'), true, 'visita');
   assert.equal(await pode(c, 'ficticio_bosque_aurora'), false);
-});
-
-// ---------- A busca ----------
-
-test('busca com a origem nenhum: indicacao_nao_permitida, com a marcação para a equipe', async () => {
-  const c = await chegar('alameda');
-  const r = await buscar(c);
-  assert.equal('ok' in r && r.ok, false);
-  assert.equal('codigo' in r && r.codigo, 'indicacao_nao_permitida');
-  assert.ok('orientacao' in r && r.orientacao);
-  const [m, ...resto] = await marcacoes();
-  assert.deepEqual(resto, []);
-  assert.equal(m.tipo, 'indicacao_pendente');
-  assert.equal(m.conversaId, c.id);
-  assert.equal(m.tenant, 'plataforma');
-  assert.deepEqual(m.payload, { motivo: 'pediu_outro_produto', produtoOrigemId: ids.alameda_alfa });
-  // A conversa não muda de estado: não é handoff.
-  const conversa = await conversaDoLead(pool);
-  assert.equal(conversa.status, 'ativa');
-  assert.equal(conversa.produtoAtivoId, ids.alameda_alfa);
-});
-
-test('busca com a origem mesma_incorporadora: só os da mesma incorporadora que também permitem', async () => {
-  const c = await chegar('bosque');
-  assert.deepEqual(nomes(await buscar(c)), ['Jardim Aurora']);
-  assert.deepEqual(await marcacoes(), []);
-});
-
-test('busca com a origem todos: sem o nenhum e sem o mesma_incorporadora de outra incorporadora', async () => {
-  const c = await chegar('aurora');
-  assert.deepEqual(nomes(await buscar(c)), ['Bosque Aurora', 'Mirante do Rio']);
-  assert.deepEqual(await marcacoes(), []);
-});
-
-test('busca do lead sem origem: devolve qualquer produto ativo que sirva, até o nenhum', async () => {
-  const c = await chegar();
-  const r = nomes(await buscar(c));
-  assert.equal(r?.length, 3);
-  assert.ok(r?.includes('Alameda Alfa'));
-  assert.deepEqual(await marcacoes(), []);
-});
-
-test('busca que não acha produto que sirva: lista vazia, com orientação e marcação', async () => {
-  const c = await chegar('aurora');
-  const r = await buscar(c, { dormitorios: 9 });
-  assert.deepEqual(nomes(r), []);
-  assert.ok('orientacao' in r && r.orientacao);
-  const [m] = await marcacoes();
-  assert.deepEqual(m.payload, { motivo: 'pediu_outro_produto', produtoOrigemId: ids.ficticio_jardim_aurora });
-});
-
-// ---------- A marcação ----------
-
-test('o motivo segue o estado do lead no produto de origem', async () => {
-  const c = await chegar('alameda');
-  await desqualificarEm(c, 'alameda_alfa');
-  await buscar(c);
-  assert.deepEqual((await marcacoes())[0].payload, { motivo: 'produto_nao_serve', produtoOrigemId: ids.alameda_alfa });
-});
-
-test('lead sem origem que a busca não atende sai com sem_produto', async () => {
-  const c = await chegar();
-  assert.deepEqual(nomes(await buscar(c, { dormitorios: 9 })), []);
-  const [m, ...resto] = await marcacoes();
-  assert.deepEqual(resto, []);
-  assert.deepEqual(m.payload, { motivo: 'sem_produto', produtoOrigemId: null });
-  assert.equal((await conversaDoLead(pool)).status, 'ativa');
-});
-
-test('uma marcação só, não vista, por conversa e motivo', async () => {
-  const c = await chegar('alameda');
-  await buscar(c);
-  await buscar(c);
-  assert.equal((await marcacoes()).length, 1);
-  // Outro motivo é outro aviso.
-  await desqualificarEm(c, 'alameda_alfa');
-  await buscar(c);
-  assert.deepEqual(
-    (await marcacoes()).map((m) => m.payload.motivo),
-    ['pediu_outro_produto', 'produto_nao_serve'],
-  );
-  // Depois de a equipe ver, o lead que pede de novo é marcado de novo.
-  await pool.query(`UPDATE "Notificacoes" SET "vistaEm" = now()`);
-  await buscar(c);
-  assert.equal((await marcacoes()).length, 3);
-});
-
-test('desqualificação sem produto a indicar grava a marcação sem a busca do agente', async () => {
-  const c = await chegar('alameda');
-  await desqualificarEm(c, 'alameda_alfa');
-  const semIndicacao = await tx((t) => marcarSeNaoHaIndicacao(t, { conversaId: c.id, leadId: c.leadId }, relogio));
-  assert.equal(semIndicacao, true);
-  const [m, ...resto] = await marcacoes();
-  assert.deepEqual(resto, []);
-  assert.deepEqual(m.payload, { motivo: 'produto_nao_serve', produtoOrigemId: ids.alameda_alfa });
-});
-
-test('desqualificação com produto a indicar não grava marcação', async () => {
-  const c = await chegar('aurora');
-  await desqualificarEm(c, 'ficticio_jardim_aurora');
-  const semIndicacao = await tx((t) => marcarSeNaoHaIndicacao(t, { conversaId: c.id, leadId: c.leadId }, relogio));
-  assert.equal(semIndicacao, false);
-  assert.deepEqual(await marcacoes(), []);
 });

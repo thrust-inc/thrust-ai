@@ -37,19 +37,8 @@ async function outroProduto() {
 }
 const perfil = () => calcularPerfil(db.cliente(CTX_AGENTE), base.conversaId, AGORA);
 
-const BASE_QUALIFICAR = [
-  'agendarVisita',
-  'buscarProdutos',
-  'consultarProduto',
-  'definirPerfilComprador',
-  'encerrarConversa',
-  'enviarMidia',
-  'marcarQualificado',
-  'obterJanelaVisitas',
-  'registrarQualificacao',
-  'responder',
-  'transferirParaHumano',
-];
+// O perfil só diz as tools de visita que o momento da conversa comporta: as outras vêm da definição.
+const BASE_QUALIFICAR = ['agendarVisita', 'obterJanelaVisitas'];
 
 test('sem visita: qualificar e agendar, sem alterarVisita nem registrarResultadoVisita', async () => {
   const p = await perfil();
@@ -72,16 +61,7 @@ test('visita passada sem resultado: pós-visita, pela mais antiga', async () => 
   const p = await perfil();
   assert.equal(p.perfil, 'pos_visita');
   assert.equal(p.visitaEmFoco?.id, antiga);
-  assert.deepEqual([...p.tools].sort(), [
-    'agendarVisita',
-    'buscarProdutos',
-    'consultarProduto',
-    'encerrarConversa',
-    'obterJanelaVisitas',
-    'registrarResultadoVisita',
-    'responder',
-    'transferirParaHumano',
-  ]);
+  assert.deepEqual([...p.tools].sort(), ['agendarVisita', 'obterJanelaVisitas', 'registrarResultadoVisita']);
 });
 
 test('visita passada já consolidada: volta a qualificar e agendar, com registrarResultadoVisita', async () => {

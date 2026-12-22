@@ -3,6 +3,7 @@
 import { before, beforeEach, after, test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { recriarBanco, limparTabelas, novoPool } from '../../../../packages/domain/test/integration/banco.ts';
+import { MODELOS_DE_TESTE } from '../../../../packages/domain/test/integration/conversa.ts';
 import { criarDb, relogioFixo, registrarEventoEntrada, CTX_SISTEMA } from '@thrust/domain';
 import { criarCanalSimulador, payloadSimulador, PHONE_NUMBER_ID_SIMULADOR } from '@thrust/channel';
 import { modeloRoteirizado, type Modelo, type ModeloRoteirizado } from '@thrust/agent';
@@ -12,6 +13,7 @@ import { drenar, helpersFalsos } from './apoio.ts';
 const db = criarDb(novoPool());
 const pool = novoPool();
 const TELEFONE = '5511988887777';
+const ANUNCIO = 'ad-teste';
 const USO = { tokensEntrada: 10, tokensSaida: 10, tokensCacheLido: 0, tokensCacheGravado: 0 };
 // Os jobs sem run_at usam o now() do banco: o relógio do teste fica à frente do relógio real.
 const T0 = new Date(Math.ceil(Date.now() / 1000) * 1000 + 3600_000);
@@ -24,6 +26,19 @@ beforeEach(async () => {
   await db
     .cliente(CTX_SISTEMA)
     .waAccounts.create({ data: { wabaId: 'simulador', phoneNumberId: PHONE_NUMBER_ID_SIMULADOR } });
+  // O agente só atende produto com modelo de atendimento: o lead chega pelo anúncio de um produto conduzido.
+  const tenant = await pool.query(
+    `INSERT INTO "Tenants" (id, nome, tipo, "updatedAt") VALUES (gen_random_uuid(), 'Incorporadora X', 'incorporadora', now()) RETURNING id`,
+  );
+  const produto = await pool.query(
+    `INSERT INTO "Produtos" (id, "tenantId", nome, status, "modeloAtendimento", "financiamentosAceitos", "regioesAtendidas", "updatedAt")
+     VALUES (gen_random_uuid(), $1, 'Residencial Teste', 'ativo', 'teste', '{}', '{}', now()) RETURNING id`,
+    [tenant.rows[0].id],
+  );
+  await pool.query(
+    `INSERT INTO "AnunciosMeta" (id, "sourceId", "produtoId", "updatedAt") VALUES (gen_random_uuid(), $1, $2, now())`,
+    [ANUNCIO, produto.rows[0].id],
+  );
 });
 after(async () => {
   await Promise.all([db.fechar(), pool.end()]);
@@ -40,14 +55,20 @@ function montar(workerId: string, modelo: Modelo) {
   const canal = criarCanalSimulador();
   const enviarTexto = mock.method(canal, 'enviarTexto');
   const digitando = mock.method(canal, 'digitando');
-  const tasks = criarTasks({ db, relogio, canal, modelo, workerId });
+  const tasks = criarTasks({ db, relogio, canal, modelo, modelos: MODELOS_DE_TESTE, workerId });
   return { canal, tasks, enviarTexto, digitando };
 }
 
 async function leadEscreve(texto: string) {
   await registrarEventoEntrada(
     db,
-    payloadSimulador({ telefone: TELEFONE, nome: 'Marina', texto, data: relogio.agora() }),
+    payloadSimulador({
+      telefone: TELEFONE,
+      nome: 'Marina',
+      texto,
+      data: relogio.agora(),
+      referral: { sourceId: ANUNCIO },
+    }),
     relogio,
   );
 }
@@ -168,27 +189,6 @@ test('o indicador de digitação não sai quando o Controle pula o turno (A3)', 
   assert.equal(modelo.pedidos.length, 0, 'em com_humano, o agente não é chamado');
   assert.equal(w.enviarTexto.mock.callCount(), 0);
   assert.equal((await mensagens('entrada')).length, 1, 'a mensagem fica gravada para o CHAT');
-});
-
-test('no portão de triagem, o "digitando" só sai quando o lead vai receber alguma coisa (A46)', async () => {
-  const w = montar('A', respondeOi());
-  await db
-    .cliente(CTX_SISTEMA)
-    .waAccounts.updateMany({ data: { portao: true, perguntaPortao: 'Você procura para morar ou para investir?' } });
-  const recebidas = [];
-  for (let i = 0; i < 3; i++) {
-    await leadEscreve('oi');
-    await drenar(db, w.tasks, relogio);
-    relogio.avancar(5000);
-    await drenar(db, w.tasks, relogio);
-    recebidas.push([w.enviarTexto.mock.callCount(), w.digitando.mock.callCount()]);
-  }
-  // A pergunta, a reformulação e o silêncio.
-  assert.deepEqual(recebidas, [
-    [1, 1],
-    [2, 2],
-    [2, 2],
-  ]);
 });
 
 test('o abortSignal do desligamento devolve o Turn para pendente', async () => {

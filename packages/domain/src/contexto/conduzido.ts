@@ -12,9 +12,19 @@ import {
   type ModeloDeAtendimento,
 } from '../atendimento/index.ts';
 import type { Cliente, Transacao } from '../base/index.ts';
-import { resolverAnuncio, type AnuncioResolvido } from '../catalogo/index.ts';
+import { consultarProduto, resolverAnuncio, type AnuncioResolvido, type ItemProduto } from '../catalogo/index.ts';
 import { calcularPerfil, formatarNoFuso, type NomeTool, type PerfilDoTurno } from '../visitas/index.ts';
-import { resumo, type MotivoDoTurno } from './contexto.ts';
+
+export type MotivoDoTurno = 'mensagem_lead' | 'nudge' | 'confirmacao' | 'lembrete' | 'verificacao';
+
+/** O resumo do produto que vai no contexto: só o que é proativo e tem texto, mais os temas. */
+async function resumo(db: Cliente | Transacao, produtoId: string) {
+  const r = await consultarProduto(db, { produtoId });
+  if (!r.ok || r.tipo !== 'resumo') return null;
+  const comTexto = (i: ItemProduto) => i.resposta !== null || i.detalhes !== undefined;
+  const itens = r.itens.filter(comTexto);
+  return { ...r.produto, itens, temas: r.temas, reservado: r.reservado };
+}
 
 export interface ContextoConduzido {
   agora: { data: string; hora: string; diaSemana: string; fuso: string };
@@ -66,7 +76,7 @@ export async function montarContextoConduzido(
     select: { leadId: true, lead: { select: { nomePreferido: true } } },
   });
   const produto = await db.produtos.findUniqueOrThrow({ where: { id: p.produtoId }, select: { fusoHorario: true } });
-  const resumoProduto = await resumo(db, p.produtoId, []);
+  const resumoProduto = await resumo(db, p.produtoId);
   if (!resumoProduto) throw new Error(`produto ${p.produtoId} sem resumo: não está ativo`);
   const duvidas = await db.notasProduto.findMany({
     where: { produtoId: p.produtoId, tipo: 'objecao', oferecerNoConvite: true, tema: { not: null } },

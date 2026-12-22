@@ -96,7 +96,6 @@ workers:
       - { key: OPENAI_API_KEY, scope: RUN_TIME, type: SECRET }
       - { key: OPENAI_MODEL, scope: RUN_TIME, value: 'gpt-6.1-terra' }
       # Modelos da mídia (A15): visão num modelo de conversa, transcrição num modelo de transcrição.
-      # O do portão (OPENAI_MODEL_PORTAO) fica no padrão do código.
       - { key: OPENAI_MODEL_VISAO, scope: RUN_TIME, value: 'gpt-6-luna' }
       - { key: OPENAI_MODEL_TRANSCRICAO, scope: RUN_TIME, value: 'gpt-transcribe' }
       # Chave geral do agente (A51). 'true' pausa: as mensagens continuam chegando ao CHAT, a conversa

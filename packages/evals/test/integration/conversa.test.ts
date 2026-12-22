@@ -27,7 +27,7 @@ test('a resposta do agente sai pelo simulador e entra no passo, com as tools e o
   const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi! Como posso te chamar?' } }], []], {
     uso: USO,
   });
-  const c = await executarConversa({ db, modelo, canal, relogio }, 'torre-bela-vista', { mensagens: ['oi'] });
+  const c = await executarConversa({ db, modelo, canal, relogio }, 'joy-lapa', { mensagens: ['oi'] });
 
   assert.equal(c.passos.length, 1);
   assert.deepEqual(c.passos[0]!.agente, ['Oi! Como posso te chamar?']);
@@ -42,22 +42,9 @@ test('a resposta do agente sai pelo simulador e entra no passo, com as tools e o
 
 test('o texto do modelo fora de responder aparece no passo, sem chegar ao lead (A27)', async () => {
   const modelo = modeloRoteirizado([{ texto: 'Oi! Como posso te chamar?', chamadas: [] }], { uso: USO });
-  const c = await executarConversa({ db, modelo, canal, relogio }, 'torre-bela-vista', { mensagens: ['oi'] });
+  const c = await executarConversa({ db, modelo, canal, relogio }, 'joy-lapa', { mensagens: ['oi'] });
   assert.deepEqual(c.passos[0]!.agente, []);
   assert.deepEqual(c.passos[0]!.foraDeResponder, ['Oi! Como posso te chamar?']);
-});
-
-test('ajustarCarga altera o produto antes do import, e o agente recebe a persona alterada', async () => {
-  const modelo = modeloRoteirizado([[]], { uso: USO });
-  await executarConversa({ db, modelo, canal, relogio }, 'torre-bela-vista', {
-    mensagens: ['oi'],
-    ajustarCarga: (carga) => {
-      const padrao = carga.personas.find((p) => p.padrao)!;
-      padrao.instrucoesPorPolitica.composicao_renda = 'Instrução de teste da persona.';
-    },
-  });
-  const contexto = modelo.pedidos[0]!.entrada.at(-1)!;
-  assert.ok(contexto.tipo === 'mensagem' && contexto.texto.includes('Instrução de teste da persona.'));
 });
 
 test('quando o Controle trata a mensagem sozinho, como na confirmação do opt-out, o passo registra o aviso', async () => {
@@ -70,7 +57,7 @@ test('quando o Controle trata a mensagem sozinho, como na confirmação do opt-o
     ],
     { uso: USO },
   );
-  const c = await executarConversa({ db, modelo, canal, relogio }, 'torre-bela-vista', {
+  const c = await executarConversa({ db, modelo, canal, relogio }, 'joy-lapa', {
     mensagens: ['oi', 'não quero mais receber mensagens de vocês', 'sim'],
   });
 
@@ -82,92 +69,46 @@ test('quando o Controle trata a mensagem sozinho, como na confirmação do opt-o
   assert.equal(modelo.pedidos.length, 4, 'o modelo não roda no turno da confirmação');
 });
 
-test('o caso pode escolher a persona do anúncio de origem', async () => {
-  const modelo = modeloRoteirizado([[]], { uso: USO });
-  await executarConversa({ db, modelo, canal, relogio }, 'torre-bela-vista', {
-    mensagens: ['oi'],
-    persona: 'investidor_airbnb',
-  });
-  const { rows } = await db.pool.query(
-    `SELECT p.codigo FROM "AnunciosMeta" a JOIN "PerfisComprador" p ON p.id = a."perfilCompradorId"`,
-  );
-  assert.deepEqual(rows, [{ codigo: 'investidor_airbnb' }]);
-});
-
 test('antes: o estado inicial passa pelo caminho real, com o modelo roteirizado, e fica fora dos passos', async () => {
   const modelo = modeloRoteirizado([[{ nome: 'responder', argumentos: { texto: 'Oi de novo!' } }], []], { uso: USO });
-  const c = await executarConversa({ db, modelo, canal, relogio }, 'torre-bela-vista', {
+  const c = await executarConversa({ db, modelo, canal, relogio }, 'joy-lapa', {
     antes: [
       {
-        lead: 'Quero um studio pra investir, pago à vista',
+        lead: 'Oi, pode me chamar de Rafael',
         chamadas: [
-          { nome: 'registrarQualificacao', argumentos: { finalidade: 'investir', formaPagamento: 'a_vista' } },
-          { nome: 'marcarQualificado', argumentos: { interesse: 'real', sinais: ['recursos', 'prazo'] } },
-          { nome: 'obterJanelaVisitas', argumentos: {} },
-          {
-            nome: 'agendarVisita',
-            argumentos: (janela) => ({
-              horario: (janela as { dias: { horarios: string[] }[] }).dias[0]!.horarios[0]!,
-              nomeCompleto: 'Rafael Pereira da Silva',
-            }),
-          },
-          { nome: 'responder', argumentos: { texto: 'Visita marcada.' } },
+          { nome: 'registrarResposta', argumentos: { objetivo: 'nome', valor: 'Rafael' } },
+          { nome: 'responder', argumentos: { texto: 'Prazer, Rafael!' } },
         ],
       },
     ],
     mensagens: ['oi'],
   });
   assert.equal(c.antes.length, 1);
-  assert.deepEqual(c.antes[0]!.agente, ['Visita marcada.']);
+  assert.deepEqual(c.antes[0]!.agente, ['Prazer, Rafael!']);
   assert.deepEqual(
     c.passos.map((p) => p.agente),
     [['Oi de novo!']],
   );
-  assert.equal(c.estado.qualificacoes[0]!.marcado, true);
-  assert.deepEqual(
-    c.estado.visitas.map((v) => v.status),
-    ['agendada'],
-  );
+  assert.deepEqual(c.estado.respostas, { nome: 'Rafael' });
   // O agente real recebe a conversa anterior no histórico; os tokens do roteiro não contam.
-  assert.ok(JSON.stringify(modelo.pedidos[0]!.entrada).includes('Visita marcada.'));
+  assert.ok(JSON.stringify(modelo.pedidos[0]!.entrada).includes('Prazer, Rafael!'));
   assert.equal(c.tokens.entrada, 200, 'duas idas do agente real');
 });
 
 test('antes: tool do roteiro que falha interrompe o caso', async () => {
   const modelo = modeloRoteirizado([[]], { uso: USO });
   await assert.rejects(
-    executarConversa({ db, modelo, canal, relogio }, 'torre-bela-vista', {
-      antes: [{ lead: 'oi', chamadas: [{ nome: 'marcarQualificado', argumentos: { interesse: 'real', sinais: [] } }] }],
+    executarConversa({ db, modelo, canal, relogio }, 'joy-lapa', {
+      antes: [
+        {
+          lead: 'oi',
+          chamadas: [{ nome: 'registrarResposta', argumentos: { objetivo: 'renda', valor: 'uns 3 mil' } }],
+        },
+      ],
       mensagens: ['oi'],
     }),
     /estado inicial/,
   );
-});
-
-test('tambem: o caso importa outros produtos, e a indicação segue a regra do produto de origem (A37)', async () => {
-  const buscar = () => modeloRoteirizado([[{ nome: 'buscarProdutos', argumentos: {} }], []], { uso: USO });
-  const caso = { mensagens: ['tem outras opções?'], tambem: ['joy-lapa'] };
-
-  // Os produtos reais não indicam nem são indicados: a busca não devolve o outro, e o lead é marcado.
-  let c = await executarConversa({ db, modelo: buscar(), canal, relogio }, 'torre-bela-vista', caso);
-  let busca = c.passos[0]!.tools[0]!.resultado as { codigo?: string; produtos?: { nome: string }[] };
-  assert.equal(busca.codigo, 'indicacao_nao_permitida');
-  assert.deepEqual(c.estado.notificacoes, ['indicacao_pendente']);
-
-  // ajustarCarga vale para todos os produtos do caso.
-  await limparBanco(db.pool);
-  c = await executarConversa({ db, modelo: buscar(), canal, relogio }, 'torre-bela-vista', {
-    ...caso,
-    ajustarCarga: (carga) => {
-      carga.produto.indicacao = 'todos';
-    },
-  });
-  busca = c.passos[0]!.tools[0]!.resultado as typeof busca;
-  assert.deepEqual(
-    busca.produtos?.map((p) => p.nome),
-    ['Joy Lapa'],
-  );
-  assert.deepEqual(c.estado.notificacoes, []);
 });
 
 test('o produto com modelo de atendimento roda conduzido: as respostas e o motivo da passagem entram no estado', async () => {

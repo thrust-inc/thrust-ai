@@ -8,10 +8,7 @@ import {
   CTX_AGENTE,
   lerArquivoProduto,
   importarProduto,
-  gravarDadosLead,
   consultarProduto,
-  rendaInformada,
-  type DadosLeadInformados,
 } from '../../../src/index.ts';
 
 // Exposição com_renda: o item do catálogo que fala das categorias de unidade só chega ao agente
@@ -41,8 +38,13 @@ after(async () => {
 });
 
 const cliente = () => db.cliente(CTX_AGENTE);
-const lead = (dados: DadosLeadInformados) =>
-  cliente().$transaction((t) => gravarDadosLead(t, { leadId, produtoId: tbv, dados }, relogio));
+/** Os dados do lead vão direto para a tabela: a consulta só lê o que está gravado. */
+const lead = (dados: { finalidade?: string; formaPagamento?: string; renda?: number; rendaRecusada?: boolean }) =>
+  pool.query(
+    `INSERT INTO "DadosLead" (id, "leadId", finalidade, "formaPagamento", renda, "rendaRecusada", regioes, "updatedAt")
+     VALUES (gen_random_uuid(), $1, $2::"Finalidade", $3::"FormaPagamento", $4, $5, '{}', now())`,
+    [leadId, dados.finalidade ?? null, dados.formaPagamento ?? null, dados.renda ?? null, dados.rendaRecusada ?? false],
+  );
 const tema = (nome: string, comLead = true) =>
   consultarProduto(cliente(), { produtoId: tbv, tema: nome, ...(comLead ? { leadId } : {}) });
 const CATEGORIAS = /mercado livre|faixas? de renda|salários mínimos|limite de renda/i;
@@ -83,7 +85,7 @@ test('outras informações do lead não liberam o item: só a renda', async () =
 });
 
 test('com a renda informada, o item sai inteiro', async () => {
-  await lead(rendaInformada({ reais: 20000 }));
+  await lead({ renda: 20000 });
   const r = await tema('locacao_temporada');
   assert.ok(r.ok && r.tipo === 'tema');
   assert.match(r.itens[0]!.resposta ?? '', /temporada/i);
@@ -92,7 +94,7 @@ test('com a renda informada, o item sai inteiro', async () => {
 });
 
 test('renda recusada: o item não sai, e a orientação é não insistir', async () => {
-  await lead(rendaInformada({ recusada: true }));
+  await lead({ rendaRecusada: true });
   const r = await tema('locacao_temporada');
   assert.ok(r.ok && r.tipo === 'tema');
   assert.deepEqual(r.itens, []);
@@ -112,7 +114,7 @@ test('tema com item comum e item com_renda: o comum sai, o outro espera a renda'
   assert.ok(antes.itens.length > 0);
   assert.doesNotMatch(JSON.stringify(antes.itens), CATEGORIAS);
   assert.deepEqual(antes.falta, ['renda']);
-  await lead(rendaInformada({ salariosMinimos: 5 }));
+  await lead({ renda: 8000 });
   const depois = await tema('usos_permitidos');
   assert.ok(depois.ok && depois.tipo === 'tema');
   assert.ok(depois.itens.length > antes.itens.length);

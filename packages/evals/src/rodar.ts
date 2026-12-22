@@ -15,7 +15,7 @@ import {
   relogioFixo,
   ultimasExecucoesEval,
 } from '@thrust/domain';
-import { criarModeloOpenAI, criarVerificadorOpenAI, PROMPT_VERSION, versaoDoAtendimento } from '@thrust/agent';
+import { criarModeloOpenAI, versaoDoAtendimento } from '@thrust/agent';
 import { criarCanalSimulador } from '@thrust/channel';
 import { CASOS } from '../casos/index.ts';
 import { avaliarCaso, resultadosComErro, type ResultadoCaso } from './avaliar.ts';
@@ -48,18 +48,14 @@ if (!total) throw new Error('nenhum caso com esses filtros');
 const config = lerConfig(process.env);
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const sujo = git('status', '--porcelain').length > 0;
-// A execução grava a versão do núcleo antigo e a de cada modelo de atendimento: os casos rodam nos dois caminhos.
-const versaoDosPrompts = [
-  PROMPT_VERSION,
-  ...[...lerModelosDeAtendimento(pastaDosModelos()).values()].map(versaoDoAtendimento),
-].join(' | ');
+// A execução grava a versão do núcleo com a de cada modelo de atendimento.
+const versaoDosPrompts = [...lerModelosDeAtendimento(pastaDosModelos()).values()].map(versaoDoAtendimento).join(' | ');
 
 console.log(`Preparando o banco das evals…`);
 await prepararBanco(config.urlEvals);
 const dbEvals = criarDb(criarPool(config.urlEvals, 3));
 const dbResultados = criarDb(criarPool(config.urlResultados, 2, config.caResultados));
 const modelo = criarModeloOpenAI(config.openai);
-const verificador = criarVerificadorOpenAI({ apiKey: config.openai.apiKey, modelo: config.modeloPortao });
 const juiz = criarJuizOpenAI({ apiKey: config.openai.apiKey, modelo: config.modeloJuiz });
 const canal = criarCanalSimulador();
 
@@ -88,7 +84,7 @@ try {
         const base = { produto, repeticao };
         let resultados: ResultadoCaso[];
         try {
-          const conversa = await executarConversa({ db: dbEvals, modelo, verificador, canal, relogio }, produto, caso);
+          const conversa = await executarConversa({ db: dbEvals, modelo, canal, relogio }, produto, caso);
           resultados = await avaliarCaso(caso, base, conversa, juiz);
         } catch (erro) {
           resultados = resultadosComErro(

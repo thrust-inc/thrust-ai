@@ -18,7 +18,6 @@ test('com a chave e o modelo, a configuração da OpenAI vem completa', () => {
   assert.deepEqual(config.openai, {
     apiKey: 'sk-teste',
     modelo: 'modelo-x',
-    modeloPortao: 'gpt-6.1-terra',
     modeloVisao: 'gpt-6-luna',
     modeloTranscricao: 'gpt-transcribe',
   });
@@ -51,11 +50,9 @@ test('com só parte das variáveis da Meta, o worker não sobe', () => {
 test('os modelos do portão, de visão e de transcrição vêm da configuração, quando definidos (A15, A46)', () => {
   const config = lerConfig({
     ...BASE,
-    OPENAI_MODEL_PORTAO: 'portao-x',
     OPENAI_MODEL_VISAO: 'visao-x',
     OPENAI_MODEL_TRANSCRICAO: 'transcricao-x',
   });
-  assert.equal(config.openai.modeloPortao, 'portao-x');
   assert.equal(config.openai.modeloVisao, 'visao-x');
   assert.equal(config.openai.modeloTranscricao, 'transcricao-x');
 });

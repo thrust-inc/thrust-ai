@@ -11,12 +11,7 @@ import {
   pastaDosModelos,
   relogioDoSistema,
 } from '@thrust/domain';
-import {
-  criarLeitorDeMidiaOpenAI,
-  criarModeloOpenAI,
-  criarVerificadorOpenAI,
-  type ServicosDeEntrada,
-} from '@thrust/agent';
+import { criarLeitorDeMidiaOpenAI, criarModeloOpenAI, type ServicosDeEntrada } from '@thrust/agent';
 import {
   buscarAnuncioMeta,
   criarCanalRoteado,
@@ -46,7 +41,6 @@ console.log(
     ? `modelos de atendimento: ${[...modelos.values()].map((m) => m.versao).join(', ')}`
     : 'modelos de atendimento: nenhum',
 );
-const verificador = criarVerificadorOpenAI({ apiKey: config.openai.apiKey, modelo: config.openai.modeloPortao });
 
 // O simulador sempre atende. O número real entra quando a configuração da Meta está completa.
 if (config.whatsapp) {
@@ -130,7 +124,6 @@ const runner = await run({
     canal,
     modelo,
     modelos,
-    verificador,
     entrada,
     urlDaMidia,
     email,

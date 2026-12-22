@@ -5,16 +5,16 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { lerArquivoProduto, lerModelosDeAtendimento } from '@thrust/domain';
+import { lerArquivoProduto, lerModelosDeAtendimento, pastaDosModelos } from '@thrust/domain';
 import {
-  INSTRUCOES,
-  INSTRUCOES_ATENDIMENTO,
-  DEFINICOES_TOOLS,
-  PROMPT_VERSION,
+  NUCLEO_DO_AGENTE,
+  NOMES_DAS_TOOLS,
+  VERSAO_DO_NUCLEO,
   definicoesDasTools,
   instrucoesDoAtendimento,
   lerNucleo,
   textoDaDefinicao,
+  versaoDoAtendimento,
   versaoDoNucleo,
 } from '../../src/index.ts';
 
@@ -36,10 +36,14 @@ const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const cita = (texto: string, termo: string) =>
   new RegExp(`(?<![\\p{L}\\d_-])${escapar(termo)}(?![\\p{L}\\d_-])`, 'iu').test(texto);
 
-test('o prompt do núcleo vem de prompts/nucleo.md', () => {
+const TESTE = lerModelosDeAtendimento(new URL('../../../domain/test/unit/atendimento/modelos/', import.meta.url)).get(
+  'teste',
+)!;
+
+test('o núcleo vem de prompts/nucleo.md', () => {
   const arquivo = readFileSync(new URL('../../prompts/nucleo.md', import.meta.url), 'utf8');
-  assert.equal(INSTRUCOES, arquivo.trim());
-  assert.match(INSTRUCOES, /^# Quem você é/);
+  assert.equal(NUCLEO_DO_AGENTE, arquivo.trim());
+  assert.match(NUCLEO_DO_AGENTE, /^# Quem você é/);
 });
 
 test('sem o arquivo do núcleo, ou com ele vazio, a leitura falha e o worker não sobe', () => {
@@ -47,17 +51,17 @@ test('sem o arquivo do núcleo, ou com ele vazio, a leitura falha e o worker nã
   assert.throws(() => lerNucleo(new URL('data:text/plain,')), /prompt do núcleo/);
 });
 
-test('a versão do prompt é o hash que o git dá ao arquivo do núcleo, sem nome manual', () => {
+test('a versão do núcleo é o hash que o git dá ao arquivo, sem nome manual', () => {
   const arquivo = new URL('../../prompts/nucleo.md', import.meta.url);
   const blob = execFileSync('git', ['hash-object', fileURLToPath(arquivo)], { encoding: 'utf8' }).trim();
-  assert.equal(PROMPT_VERSION, `nucleo@${blob.slice(0, 7)}`);
+  assert.equal(VERSAO_DO_NUCLEO, `nucleo@${blob.slice(0, 7)}`);
 });
 
 test('qualquer mudança no texto muda a versão', () => {
-  const pasta = mkdtempSync(join(tmpdir(), 'nucleo-'));
+  const dir = mkdtempSync(join(tmpdir(), 'nucleo-'));
   const escrever = (nome: string, texto: string) => {
-    writeFileSync(join(pasta, nome), texto);
-    return pathToFileURL(join(pasta, nome));
+    writeFileSync(join(dir, nome), texto);
+    return pathToFileURL(join(dir, nome));
   };
   const a = versaoDoNucleo(escrever('a.md', 'texto do núcleo'));
   const b = versaoDoNucleo(escrever('b.md', 'texto do núcleo.'));
@@ -65,54 +69,39 @@ test('qualquer mudança no texto muda a versão', () => {
   assert.notEqual(a, b);
 });
 
-test('o núcleo diz o que fazer com a triagem do contexto (A46)', () => {
-  const abertura = /# Abertura\n([\s\S]*?)\n# /.exec(INSTRUCOES)?.[1] ?? '';
-  for (const termo of ['triagem', 'nomePreferido', 'resposta', '[aviso automático]']) {
-    assert.ok(abertura.includes(termo), termo);
-  }
+test('a versão gravada no turno junta a do núcleo e a da definição', () => {
+  assert.equal(versaoDoAtendimento(TESTE), `${VERSAO_DO_NUCLEO}+${TESTE.versao}`);
 });
 
-test('o prompt do núcleo não contém o nome de nenhum produto, persona ou código de categoria do catálogo', () => {
+test('o núcleo é geral: não cita produto, persona, categoria nem modelo de atendimento', () => {
   assert.ok(proibidos.length > 20);
-  const citados = [...new Set(proibidos)].filter((t) => cita(INSTRUCOES, t));
+  const citados = [...new Set(proibidos)].filter((t) => cita(NUCLEO_DO_AGENTE, t));
   assert.deepEqual(citados, []);
+  // Nada do que é de um modelo de atendimento: o nome da agente e o programa vêm da definição.
+  for (const m of lerModelosDeAtendimento(pastaDosModelos()).values()) {
+    assert.ok(!cita(NUCLEO_DO_AGENTE, m.definicao.agente.nome), m.definicao.agente.nome);
+    assert.ok(!cita(NUCLEO_DO_AGENTE, m.definicao.nome), m.definicao.nome);
+  }
+  assert.doesNotMatch(NUCLEO_DO_AGENTE, /Minha Casa/);
 });
 
-test('as descrições das tools também não citam o catálogo', () => {
-  const texto = JSON.stringify(DEFINICOES_TOOLS);
-  assert.deepEqual(
-    [...new Set(proibidos)].filter((t) => cita(texto, t)),
-    [],
-  );
-});
-
-test('as 13 tools estão definidas, sem ids de lead, conversa ou turno no schema', () => {
-  assert.equal(DEFINICOES_TOOLS.length, 13);
-  for (const t of DEFINICOES_TOOLS) {
-    for (const campo of ['leadId', 'conversaId', 'turnId', 'tenantId']) {
-      assert.ok(!(campo in t.parametros.properties), `${t.nome}.${campo}`);
-    }
+test('o núcleo não traz a conduta que saiu com os modelos de atendimento', () => {
+  for (const termo of [
+    'persona',
+    'marcarQualificado',
+    'conversaReal',
+    'triagem',
+    'registrarQualificacao',
+    'buscarProdutos',
+    'definirPerfilComprador',
+  ]) {
+    assert.ok(!NUCLEO_DO_AGENTE.includes(termo), termo);
   }
 });
 
-// Conversa conduzida por um modelo de atendimento.
-const TESTE = lerModelosDeAtendimento(new URL('../../../domain/test/unit/atendimento/modelos/', import.meta.url)).get(
-  'teste',
-)!;
-
-test('o núcleo do atendimento é geral: não cita produto, persona, categoria nem modelo de atendimento', () => {
-  const citados = [...new Set(proibidos)].filter((t) => cita(INSTRUCOES_ATENDIMENTO, t));
-  assert.deepEqual(citados, []);
-  for (const termo of ['Laura', 'MCMV', 'Minha Casa']) assert.ok(!INSTRUCOES_ATENDIMENTO.includes(termo), termo);
-  // O que saiu do núcleo com a conversa conduzida.
-  for (const termo of ['persona', 'marcarQualificado', 'conversaReal', 'triagem', 'registrarQualificacao']) {
-    assert.ok(!INSTRUCOES_ATENDIMENTO.includes(termo), termo);
-  }
-});
-
-test('as instruções da conversa conduzida são o núcleo do atendimento seguido da definição', () => {
+test('as instruções do turno são o núcleo seguido da definição', () => {
   const texto = instrucoesDoAtendimento(TESTE);
-  assert.ok(texto.startsWith(INSTRUCOES_ATENDIMENTO));
+  assert.ok(texto.startsWith(NUCLEO_DO_AGENTE));
   assert.ok(texto.endsWith(textoDaDefinicao(TESTE)));
 });
 
@@ -133,10 +122,31 @@ test('a definição vira texto com a identidade, os objetivos em ordem, as trava
   assert.match(texto, /## Nunca\n\n- Não promete aprovação de crédito\./);
 });
 
-test('as tools da conversa conduzida também não levam ids no schema', () => {
-  for (const t of definicoesDasTools(['responder', 'registrarResposta', 'transferirParaHumano'], TESTE)) {
-    for (const campo of ['leadId', 'conversaId', 'turnId', 'tenantId']) {
+test('as tools estão definidas, sem ids no schema e sem citar o catálogo', () => {
+  const tools = definicoesDasTools(NOMES_DAS_TOOLS, TESTE);
+  assert.deepEqual(
+    tools.map((t) => t.nome),
+    [
+      'responder',
+      'registrarResposta',
+      'encerrarConversa',
+      'enviarMidia',
+      'consultarProduto',
+      'obterJanelaVisitas',
+      'agendarVisita',
+      'transferirParaHumano',
+      'alterarVisita',
+      'registrarResultadoVisita',
+    ],
+  );
+  for (const t of tools) {
+    for (const campo of ['leadId', 'conversaId', 'turnId', 'tenantId', 'produtoId']) {
       assert.ok(!(campo in t.parametros.properties), `${t.nome}.${campo}`);
     }
   }
+  const texto = JSON.stringify(tools);
+  assert.deepEqual(
+    [...new Set(proibidos)].filter((t) => cita(texto, t)),
+    [],
+  );
 });

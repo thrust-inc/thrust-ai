@@ -8,7 +8,6 @@ import {
   ferramentasDoTurno,
   modeloDaConversa,
   montarContextoConduzido,
-  montarContextoTurno,
   ErroTurnoPerdido,
   ErroTurnoSubstituido,
   finalizarTurno,
@@ -26,9 +25,8 @@ import {
 import { lerMidiasDoTurno, moderarTurno, type ServicosDeEntrada } from './entrada.ts';
 import { entradaDoHistorico, TOOLS_NO_HISTORICO } from './historico.ts';
 import type { ItemEntrada, Modelo, Uso } from './modelo.ts';
-import { passarPeloPortao, type Verificador } from './portao.ts';
 import { definicoesDasTools, ErroArgumento, TOOLS, type ContextoTool } from './tools.ts';
-import { INSTRUCOES, instrucoesDoAtendimento, itemContexto, PROMPT_VERSION, versaoDoAtendimento } from './prompt.ts';
+import { instrucoesDoAtendimento, itemContexto, versaoDoAtendimento, VERSAO_DO_NUCLEO } from './prompt.ts';
 
 /** Teto de idas ao modelo num turno, contra laço infinito. */
 export const MAX_PASSOS = 6;
@@ -45,21 +43,19 @@ export type DependenciasAgente = {
   modelo: Modelo;
   relogio: Relogio;
   /**
-   * Os modelos de atendimento lidos na subida. O produto que aponta para um deles é conduzido pelo
-   * motor; sem modelo, o atendimento é o de sempre.
+   * Os modelos de atendimento lidos na subida. O agente só atende a conversa cujo produto aponta para
+   * um deles: a conversa sem modelo o Controle já passou para a equipe.
    */
-  modelos?: ModelosDeAtendimento;
+  modelos: ModelosDeAtendimento;
   /** Leitura de mídia e Moderation. Sem ela (evals, simulador), o turno vai direto ao agente. */
   entrada?: ServicosDeEntrada;
-  /** Lê as respostas do lead no portão de triagem (A46). Sem ele, o que a regra não decide abre o portão. */
-  verificador?: Verificador;
   /** Recebe o que deu errado sem derrubar o turno. O worker põe no log do job. */
   avisar?: (aviso: string) => void;
 };
 
 export type FimAgente = { status: 'ok' | 'falhou' | 'perdido' | 'substituido' };
 
-const TOOLS_DE_CONSULTA = ['consultarProduto', 'buscarProdutos'];
+const TOOLS_DE_CONSULTA = ['consultarProduto'];
 const CONSULTA_DEPOIS_DA_RESPOSTA = {
   ok: false,
   codigo: 'fora_de_ordem',
@@ -81,8 +77,6 @@ const RESPOSTA_JUNTO_DO_REGISTRO = {
     'Esta mensagem não foi enviada: ela foi escrita junto com registrarResposta, antes de você ler o próximo objetivo. Leia o resultado do registro e só então chame responder.',
 };
 
-const SEM_MODELOS: ModelosDeAtendimento = new Map();
-
 /** A passagem para a equipe já leva a mensagem ao lead (A39): outra, depois dela, seria um aviso repetido. */
 const RESPOSTA_DEPOIS_DA_PASSAGEM = {
   ok: false,
@@ -100,9 +94,8 @@ export async function rodarAgente(
     aoAtender?: () => void;
   } = {},
 ): Promise<FimAgente> {
-  const { db, modelo, relogio, entrada: servicos, verificador, avisar } = deps;
-  const modelos = deps.modelos ?? SEM_MODELOS;
-  let promptVersion = PROMPT_VERSION;
+  const { db, modelo, modelos, relogio, entrada: servicos, avisar } = deps;
+  let promptVersion = VERSAO_DO_NUCLEO;
   const fim = (status: 'ok' | 'falhou', lastError?: string) =>
     finalizarTurno(db, turno, { status, ...(lastError ? { lastError } : {}) }, relogio).then((gravou): FimAgente => ({
       status: gravou ? status : 'perdido',
@@ -138,40 +131,29 @@ export async function rodarAgente(
         return { status: gravou ? 'falhou' : 'perdido' };
       }
     }
-    // O produto com modelo de atendimento é conduzido pelo motor, do começo: não passa pelo portão.
+    // O modelo de atendimento do produto conduz a conversa, do começo.
     const conduzido = await modeloDaConversa(db.cliente(CTX_AGENTE), turn.conversaId, modelos);
-    if (conduzido) {
-      promptVersion = versaoDoAtendimento(conduzido.modelo);
-      // Sem portão, o lead vai receber a resposta do agente: é a hora do indicador de digitação.
-      if (turn.trigger === 'mensagem_lead') opcoes.aoAtender?.();
-    }
-    // Duas perguntas fixas antes do agente (A46). Fora do portão, o turno segue direto.
-    if (!conduzido && turn.trigger === 'mensagem_lead') {
-      const fimDoPortao = await passarPeloPortao({ db, relogio, verificador, avisar }, turno, opcoes);
-      if (fimDoPortao !== 'silencio') opcoes.aoAtender?.();
-      if (fimDoPortao !== 'agente') return { status: 'ok' };
-    }
+    if (!conduzido)
+      return await fim('falhou', 'conversa sem modelo de atendimento: o Controle deveria tê-la passado para a equipe');
+    promptVersion = versaoDoAtendimento(conduzido.modelo);
     // A Moderation classifica o que veio de uma pessoa. Nudge e envio de visita não passam por ela.
     const moderacao =
       servicos && turn.trigger === 'mensagem_lead' ? await moderarTurno({ db, entrada: servicos }, turno, opcoes) : [];
 
     // O perfil e o contexto são calculados no início do turno e valem para o turno inteiro.
-    const montado = conduzido
-      ? await montarContextoConduzido(
-          db.cliente(CTX_AGENTE),
-          { conversaId: turn.conversaId, produtoId: conduzido.produtoId },
-          conduzido.modelo,
-          relogio.agora(),
-          turn,
-        )
-      : await montarContextoTurno(db.cliente(CTX_AGENTE), turn.conversaId, relogio.agora(), turn);
+    const montado = await montarContextoConduzido(
+      db.cliente(CTX_AGENTE),
+      { conversaId: turn.conversaId, produtoId: conduzido.produtoId },
+      conduzido.modelo,
+      relogio.agora(),
+      turn,
+    );
     const { contexto: contextoBase, leadId, produtoAtivoId } = montado;
     const contexto = moderacao.length > 0 ? { ...contextoBase, moderacao } : contextoBase;
-    // Na conversa conduzida, as ferramentas mudam dentro do turno, a cada resposta registrada.
-    let habilitadas: readonly string[] = 'ferramentas' in montado ? montado.ferramentas : montado.perfil.tools;
-    const devidaNoInicio = 'ferramentas' in montado ? (montado.contexto.atendimento.passagem?.motivo ?? null) : null;
-    let tools = definicoesDasTools(habilitadas, conduzido?.modelo, devidaNoInicio);
-    const instrucoes = conduzido ? instrucoesDoAtendimento(conduzido.modelo) : INSTRUCOES;
+    // As ferramentas mudam dentro do turno, a cada resposta registrada.
+    let habilitadas: readonly string[] = montado.ferramentas;
+    let tools = definicoesDasTools(habilitadas, conduzido.modelo, contexto.atendimento.passagem?.motivo ?? null);
+    const instrucoes = instrucoesDoAtendimento(conduzido.modelo);
     const ctx: ContextoTool = {
       db,
       relogio,
@@ -179,7 +161,7 @@ export async function rodarAgente(
       conversaId: turn.conversaId,
       leadId,
       produtoAtivoId,
-      ...(conduzido ? { atendimento: conduzido.modelo } : {}),
+      atendimento: conduzido.modelo,
     };
     const mensagens = await obterHistoricoConversa(db, turn.conversaId);
     const consultas = await obterConsultasConversa(db, turn.conversaId, {
@@ -234,7 +216,7 @@ export async function rodarAgente(
         // O aviso da passagem é a resposta do turno.
         if (chamada.nome === 'transferirParaHumano' && ok) passou = respondeu = true;
         // O registro muda o andamento: as ferramentas da próxima chamada já são as novas.
-        if (conduzido && chamada.nome === 'registrarResposta' && ok) {
+        if (chamada.nome === 'registrarResposta' && ok) {
           const cliente = db.cliente(CTX_AGENTE);
           const andamento = await andamentoDaConversa(cliente, turn.conversaId, modelos);
           if (andamento) {
@@ -258,7 +240,7 @@ export async function rodarAgente(
 const invalido = (orientacao: string) => ({ ok: false, codigo: 'parametro_invalido', orientacao });
 
 /**
- * GUARD: toda chamada passa por aqui antes do DOMAIN. Tool desconhecida, fora do perfil do turno ou
+ * GUARD: toda chamada passa por aqui antes do DOMAIN. Tool desconhecida, não liberada neste momento ou
  * com argumento do tipo errado volta como parametro_invalido; o resto das regras é do DOMAIN.
  */
 async function guard(

@@ -112,6 +112,8 @@ A divisão é a mesma das dúvidas frequentes. O modelo de atendimento diz que a
 
 Torre Bela Vista está com o atendimento desligado e não precisa ser preservado. Se voltar, ganha uma definição própria.
 
+O agente só atende a conversa cujo produto tem modelo de atendimento. A conversa sem produto, ou de produto sem modelo, vai para a equipe quando o lead escreve. É o caso de quem chega sem anúncio, como pelo link do quiz: até a etapa 5, que reconhece a mensagem do formulário e sabe de qual produto ela é, esse lead é atendido pela equipe. O sistema não deduz o produto.
+
 ## Decisões já tomadas
 
 **Arquitetura**

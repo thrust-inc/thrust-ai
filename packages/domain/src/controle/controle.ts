@@ -1,12 +1,13 @@
 // Controle: decide o caminho do turno por regras determinísticas, sem LLM. A ordem é retomar a
-// conversa, opt-out por palavra-chave, agente pausado, com_humano, limite por conversa e, então, o agente.
+// conversa, opt-out por palavra-chave, agente pausado, com_humano, conversa sem modelo de atendimento,
+// limite por conversa e, então, o agente.
 // Quando pula o agente, o próprio Controle encerra o turno, e o indicador de digitação não sai (A3).
 import type { Db, Relogio, Transacao } from '../base/index.ts';
 import type { AlvoDigitando } from '../canal/index.ts';
 import { comoDono, encerrarTurno, type TurnoDono, type TurnoEmCurso } from '../turnos/index.ts';
 import { enfileirarEnvio } from '../saida/index.ts';
 import { TEXTOS_FIXOS } from './textos.ts';
-import { aberturaDoPortao, estaNoPortao } from '../portao/index.ts';
+import { modeloDaConversa, type ModelosDeAtendimento } from '../atendimento/index.ts';
 import { registrarEvento } from '../auditoria/index.ts';
 import { ehConfirmacaoOptOut, ehPalavraChaveOptOut } from './opt-out.ts';
 
@@ -21,12 +22,10 @@ export type DecisaoControle =
       trigger: TurnoDono['trigger'];
       /** Para o indicador de digitação: a última mensagem do lead neste turno. */
       ultimaMensagemLead: AlvoDigitando | null;
-      /** O portão de triagem ainda vai decidir (A46): o indicador espera, porque pode não sair nada. */
-      noPortao: boolean;
     }
   | { acao: 'pular'; motivo: MotivoPular };
 
-type MotivoPular = 'agente_pausado' | 'com_humano' | 'limite_conversa' | 'opt_out';
+type MotivoPular = 'agente_pausado' | 'com_humano' | 'sem_modelo' | 'limite_conversa' | 'opt_out';
 
 export type OpcoesControle = {
   /**
@@ -34,13 +33,19 @@ export type OpcoesControle = {
    * passa para a equipe, como no "assumir" do CHAT, e continua com ela quando a chave é desligada.
    */
   agentePausado?: boolean;
+  /**
+   * Os modelos de atendimento lidos na subida. O agente só atende a conversa cujo produto aponta para
+   * um deles: a conversa sem produto, ou de produto sem modelo, passa para a equipe quando o lead
+   * escreve. O sistema não deduz o produto.
+   */
+  modelos: ModelosDeAtendimento;
 };
 
 export async function controlarTurno(
   db: Db,
   turno: TurnoEmCurso,
   relogio: Relogio,
-  opcoes: OpcoesControle = {},
+  opcoes: OpcoesControle,
 ): Promise<DecisaoControle> {
   return comoDono(db, turno, relogio, async (tx, turn, agora) => {
     const pular = async (motivo: MotivoPular) => {
@@ -108,6 +113,25 @@ export async function controlarTurno(
     // Em com_humano, a mensagem já gravada aparece no CHAT, e a equipe responde.
     if (conversa.status === 'com_humano') return pular('com_humano');
 
+    if (!(await modeloDaConversa(tx, conversa.id, opcoes.modelos))) {
+      // Sem o lead ter escrito (nudge, envio de visita), não há o que passar: o turno só não roda.
+      if (ultima) {
+        await passarParaEquipe(tx, conversa, agora);
+        await registrarEvento(
+          tx,
+          {
+            tipo: 'conversa_assumida',
+            entidade: 'Conversas',
+            entidadeId: conversa.id,
+            ator: 'sistema',
+            dados: { motivo: 'sem_modelo_de_atendimento' },
+          },
+          relogio,
+        );
+      }
+      return pular('sem_modelo');
+    }
+
     if (ultima) {
       const umaHoraAtras = new Date(agora.getTime() - HORA_MS);
       const naHora = await tx.mensagens.count({
@@ -131,7 +155,6 @@ export async function controlarTurno(
       acao: 'agente',
       conversaId: conversa.id,
       trigger: turn.trigger,
-      noPortao: turn.trigger === 'mensagem_lead' && (await estaNoPortao(tx, conversa.id)),
       ultimaMensagemLead: ultima?.waMessageId
         ? { phoneNumberId: conversa.waAccount.phoneNumberId, waMessageId: ultima.waMessageId }
         : null,
@@ -140,22 +163,21 @@ export async function controlarTurno(
 }
 
 /**
- * Com o agente pausado, a conversa vai para a equipe com os mesmos campos do "assumir" do CHAT: entra
- * na aba Conversas, sai da Triagem (A49) e não volta às perguntas do portão (A46).
+ * Com o agente pausado ou sem modelo de atendimento, a conversa vai para a equipe com os mesmos
+ * campos do "assumir" do CHAT: entra na aba Conversas e sai da Triagem (A49).
  */
 async function passarParaEquipe(
   tx: Transacao,
-  c: { id: string; status: string; dataPrimeiraPassagem: Date | null; etapaPortao: string },
+  c: { id: string; status: string; dataPrimeiraPassagem: Date | null },
   agora: Date,
 ): Promise<void> {
-  const noMeioDoPortao = c.etapaPortao === 'pergunta' || c.etapaPortao === 'nome';
   await tx.conversas.update({
     where: { id: c.id },
     data: {
       status: 'com_humano',
       dataPrimeiraPassagem: c.dataPrimeiraPassagem ?? agora,
       dataEnvioTriagem: null,
-      ...(noMeioDoPortao ? aberturaDoPortao('equipe', agora) : { etapaPortao: 'aberto' as const }),
+      etapaPortao: 'aberto',
       updatedAt: agora,
     },
   });

@@ -1,12 +1,13 @@
-// Prompt do núcleo, em prompts/nucleo.md: igual para todos os produtos, sem citar nenhum produto,
-// persona ou código. O que é do produto e da persona chega pelo contexto do turno (A14) e pelas
-// tools. O núcleo é lido uma vez, na subida: sem o arquivo, o import falha e o worker não sobe.
-// A versão vai para Turns e para as evals. Ela não é um nome manual: é o início do hash que o git dá
-// ao arquivo (git hash-object), então muda sozinha com o texto, e
+// Instruções do agente: o núcleo, em prompts/nucleo.md, igual para todos os atendimentos, seguido da
+// definição do modelo de atendimento, em texto. Os dois são fixos por modelo, então o prefixo
+// continua aproveitável no cache de prompt. O objetivo da vez muda a cada turno e vai no contexto.
+// O núcleo é lido uma vez, na subida: sem o arquivo, o import falha e o worker não sobe.
+// A versão vai para Turns. Ela não é um nome manual: é o início do hash que o git dá ao arquivo do
+// núcleo (git hash-object), junto com a versão da definição, então muda sozinha com o texto, e
 // `git log --find-object=<hash> -- packages/agent/prompts/nucleo.md` leva ao commit e ao diff.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import type { ContextoConduzido, ContextoTurno, ModeloDeAtendimento } from '@thrust/domain';
+import type { ContextoConduzido, ModeloDeAtendimento } from '@thrust/domain';
 import type { ItemEntrada } from './modelo.ts';
 
 const NUCLEO = new URL('../prompts/nucleo.md', import.meta.url);
@@ -32,23 +33,16 @@ export function versaoDoNucleo(arquivo: URL = NUCLEO): string {
   return `nucleo@${hash.slice(0, 7)}`;
 }
 
-export const INSTRUCOES = lerNucleo();
-export const PROMPT_VERSION = versaoDoNucleo();
+export const NUCLEO_DO_AGENTE = lerNucleo();
+export const VERSAO_DO_NUCLEO = versaoDoNucleo();
 
 /**
  * O contexto do turno muda a cada turno e fecha a entrada, depois do histórico: o cache de prompt
  * da OpenAI é por prefixo, então instruções e histórico continuam aproveitáveis entre turnos.
  */
-export function itemContexto(contexto: ContextoTurno | ContextoConduzido): ItemEntrada {
+export function itemContexto(contexto: ContextoConduzido): ItemEntrada {
   return { tipo: 'mensagem', papel: 'developer', texto: `# Contexto do turno\n\n${JSON.stringify(contexto)}` };
 }
-
-// Conversa conduzida por um modelo de atendimento: o núcleo é outro, curto e geral, e a definição
-// do modelo vem logo depois dele, em texto. Os dois são fixos por modelo, então o prefixo continua
-// aproveitável no cache. O objetivo da vez muda a cada turno e vai no contexto.
-const NUCLEO_ATENDIMENTO = new URL('../prompts/nucleo-atendimento.md', import.meta.url);
-export const INSTRUCOES_ATENDIMENTO = lerNucleo(NUCLEO_ATENDIMENTO);
-const VERSAO_NUCLEO_ATENDIMENTO = versaoDoNucleo(NUCLEO_ATENDIMENTO).replace(/^nucleo@/, 'atendimento@');
 
 /** A definição do modelo como o agente a lê. As opções que vêm do produto ficam para o contexto do turno. */
 export function textoDaDefinicao({ definicao: d }: ModeloDeAtendimento): string {
@@ -100,17 +94,17 @@ export function textoDaDefinicao({ definicao: d }: ModeloDeAtendimento): string 
 
 const instrucoesPorVersao = new Map<string, string>();
 
-/** As instruções da conversa conduzida: o núcleo do atendimento e a definição do modelo. */
+/** As instruções do turno: o núcleo e a definição do modelo de atendimento. */
 export function instrucoesDoAtendimento(modelo: ModeloDeAtendimento): string {
   let texto = instrucoesPorVersao.get(modelo.versao);
   if (!texto) {
-    texto = `${INSTRUCOES_ATENDIMENTO}\n\n${textoDaDefinicao(modelo)}`;
+    texto = `${NUCLEO_DO_AGENTE}\n\n${textoDaDefinicao(modelo)}`;
     instrucoesPorVersao.set(modelo.versao, texto);
   }
   return texto;
 }
 
-/** Versão gravada no turno conduzido: a do núcleo do atendimento e a da definição. */
+/** Versão gravada no turno: a do núcleo e a da definição. */
 export function versaoDoAtendimento(modelo: ModeloDeAtendimento): string {
-  return `${VERSAO_NUCLEO_ATENDIMENTO}+${modelo.versao}`;
+  return `${VERSAO_DO_NUCLEO}+${modelo.versao}`;
 }

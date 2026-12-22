@@ -4,19 +4,15 @@
 // com visita passada, para o relato do lead quando a equipe já consolidou a visita.
 import type { Cliente, Transacao } from '../base/index.ts';
 
+/** Todas as tools que o agente pode ter. Quais valem numa conversa, quem diz é a definição do modelo de atendimento. */
 export const TOOLS_DO_AGENTE = [
   'responder',
-  // Só na conversa conduzida por um modelo de atendimento: fica fora dos perfis abaixo.
   'registrarResposta',
   'encerrarConversa',
-  'definirPerfilComprador',
   'enviarMidia',
   'consultarProduto',
-  'buscarProdutos',
   'obterJanelaVisitas',
   'agendarVisita',
-  'registrarQualificacao',
-  'marcarQualificado',
   'transferirParaHumano',
   'alterarVisita',
   'registrarResultadoVisita',
@@ -25,29 +21,9 @@ export type NomeTool = (typeof TOOLS_DO_AGENTE)[number];
 
 export type Perfil = 'qualificar_agendar' | 'pos_visita';
 
-const QUALIFICAR_AGENDAR: NomeTool[] = [
-  'responder',
-  'encerrarConversa',
-  'definirPerfilComprador',
-  'enviarMidia',
-  'consultarProduto',
-  'buscarProdutos',
-  'obterJanelaVisitas',
-  'agendarVisita',
-  'registrarQualificacao',
-  'marcarQualificado',
-  'transferirParaHumano',
-];
-const POS_VISITA: NomeTool[] = [
-  'responder',
-  'encerrarConversa',
-  'registrarResultadoVisita',
-  'consultarProduto',
-  'buscarProdutos',
-  'obterJanelaVisitas',
-  'agendarVisita',
-  'transferirParaHumano',
-];
+/** As tools de visita que o momento da conversa comporta. As outras não dependem do perfil. */
+const QUALIFICAR_AGENDAR: NomeTool[] = ['obterJanelaVisitas', 'agendarVisita'];
+const POS_VISITA: NomeTool[] = ['registrarResultadoVisita', 'obterJanelaVisitas', 'agendarVisita'];
 
 export interface VisitaEmFoco {
   id: string;
