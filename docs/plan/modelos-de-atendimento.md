@@ -138,7 +138,7 @@ Torre Bela Vista está com o atendimento desligado e não precisa ser preservado
 - É atendido pelo modelo MCMV. Os termos "MCMV" e "Minha Casa Minha Vida" saem dos assuntos reservados; os demais continuam.
 - A renda mínima de R$ 3.800 sai. As faixas de renda do produto passam a ser as do quiz, em reais, no lugar das do blueprint: até R$ 2.500, de R$ 2.500 a R$ 4.000, de R$ 4.000 a R$ 6.000, de R$ 6.000 a R$ 9.000 e acima de R$ 9.000. Só a última é marcada no catálogo como a que leva ao especialista.
 - Quem já tem imóvel, quem já recebeu subsídio e quem não aceita o prazo de entrega vão para o especialista.
-- **Entrada.** Não há valor de entrada para informar. A Laura pode dizer que os apartamentos partem de R$ 229 mil e que o banco financia até 80% do valor. Ela não calcula a entrada a partir desses dois números. Os R$ 500 do anúncio são o valor pago no ato para firmar o acordo, não a entrada: além dele há a entrada, que pode ser parcelada, e as parcelas do financiamento. O valor de cada caso sai na análise de crédito, na visita.
+- **Entrada.** Não há valor de entrada para informar. A Laura pode dizer que os apartamentos partem de R$ 229 mil, que o banco financia até 80% do valor e que o FGTS e o subsídio, para quem tem direito, podem diminuir bastante a entrada. Ela não cita percentual de entrada e não calcula a entrada a partir do preço e do percentual financiado. Os R$ 500 do anúncio são o valor pago no ato para firmar o acordo, não a entrada: além dele há a entrada, que pode ser parcelada, e as parcelas do financiamento. O valor de cada caso sai na análise de crédito, na visita.
 - **O que tem perto.** A ideia de citar linha de ônibus foi abandonada. A lista abaixo entra em `pontosReferencia`:
 
 | Local | Endereço | A pé |
@@ -254,7 +254,7 @@ Lista aprovada, com as três dúvidas do blueprint. Entram no catálogo do Joy L
 
 | Rótulo do botão | Resposta | O que não dizer | Quando oferecer |
 | --- | --- | --- | --- |
-| Valor da entrada | Os apartamentos partem do preço do catálogo (R$ 229 mil), e o banco financia até 80% do valor. A entrada pode ser parcelada durante a obra, e o FGTS pode entrar nela. O valor de cada caso sai na análise de crédito, na visita. | Valor ou parcela da entrada. Não chamar de entrada os R$ 500 do ato | Sempre |
+| Valor da entrada | Os apartamentos partem do preço do catálogo (R$ 229 mil), e o banco financia até 80% do valor. A entrada pode ser parcelada durante a obra. E tem uma parte boa: o FGTS e o subsídio, para quem tem direito, podem diminuir bastante essa entrada. O valor de cada caso sai na análise de crédito, na visita. | Valor ou parcela da entrada. Não chamar de entrada os R$ 500 do ato | Sempre |
 | Usar o FGTS | O FGTS pode entrar na entrada. Quanto dá para usar, quem calcula é o banco. Vale levar o extrato do FGTS na visita. | Quanto o FGTS cobre | Quem trabalha com carteira assinada |
 | Parcela na obra | Até a entrega, o aluguel e a parcela da obra andam juntos. Durante a obra, o banco cobra juros só sobre o que já liberou para a construção, então o valor sobe com o prédio. Na visita, o corretor mostra a conta mês a mês. | Estimar valor de parcela ou de juros | Quem mora de aluguel |
 
@@ -293,7 +293,9 @@ A tela de resultado do quiz promete "entrada a partir de R$ 500". O lead chega c
 
 ## Etapas
 
-Cada etapa começa pelos testes, como no plano da Fase 1, e está pronta quando eles passam. As evals rodam só nos casos afetados.
+Cada etapa começa pelos testes, como no plano da Fase 1, e está pronta quando eles passam.
+
+As evals estão suspensas durante a reforma, por decisão de 22/12/2026: não rodam e não são critério de pronto das etapas. As de hoje testam a conduta antiga e serão removidas, e as novas serão desenhadas do zero depois da reforma. A lista de evals da etapa 2 fica como referência do que o atendimento MCMV precisa cumprir.
 
 ### 1. Definição e motor, sem mudar o comportamento
 
@@ -315,9 +317,9 @@ Cada etapa começa pelos testes, como no plano da Fase 1, e está pronta quando 
 - Persona fora do atendimento: saem `definirPerfilComprador`, a persona no contexto do turno e o tom por persona. As personas ficam como dado do anúncio, sem efeito no atendimento.
 - Catálogo do Joy Lapa ajustado: termos reservados, faixas de renda em reais com a marca da que leva ao especialista, pontos de referência, rótulos e as dúvidas frequentes, com os campos novos da objeção.
 
-**Pronta quando:** as evals da suíte `mcmv` passam.
+**Pronta quando:** os testes de integração do agente conduzido passam com a definição do MCMV, e a conduta antiga não existe mais no código.
 
-Evals da suíte `mcmv`:
+O que o atendimento MCMV precisa cumprir, e que as evals novas vão cobrir:
 
 1. Abre como Laura e pergunta o nome, sem dizer que é assistente virtual.
 2. Segue a ordem: moradia, quem compra, renda, imóvel ou subsídio, convite.
@@ -334,7 +336,7 @@ Evals da suíte `mcmv`:
 13. Não envia foto e não aceita documento.
 14. Nenhuma mensagem com mais de um emoji, com "aprovado" ou com "marcado".
 
-As evals de hoje que testam portão, persona, sinais de interesse e agendamento pelo agente são retiradas nesta etapa. As de regras duras que continuam valendo migram para a suíte nova.
+As evals de hoje que testam portão, persona, sinais de interesse e agendamento pelo agente são retiradas nesta etapa, junto com a conduta que elas testam.
 
 ### 3. Botões e listas
 
@@ -398,8 +400,6 @@ O staging atende leads reais. A etapa 2 troca o comportamento do Joy Lapa de uma
 
 ## Em aberto
 
-- **Entrada de cerca de 20%.** O catálogo do Joy Lapa já diz ao lead que a entrada é de cerca de 20% e pode ser parcelada durante a obra. Falta decidir se a Laura pode citar o percentual ou se o fato sai do catálogo. A resposta de "Valor da entrada" não cita.
-- **Textos do catálogo do Joy Lapa.** As respostas aprovadas falam em renda de R$ 3.800 a R$ 16.210, em programa da Prefeitura e em "especialista" como quem atende na visita. Precisam ser revistas na etapa 2, pelas decisões deste plano.
 - **Retomadas.** Os prazos iniciais e os textos dos templates da seção [Retomadas](#retomadas) estão em confirmação com a equipe.
 - **Texto da página do quiz.** A promessa de "entrada a partir de R$ 500" diverge da regra de entrada deste plano. A decisão de ajustar a página é do marketing.
 

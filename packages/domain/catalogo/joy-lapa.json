@@ -287,7 +287,7 @@
       {
         "id": "condicoes_lancamento",
         "tema": "condicoes",
-        "texto": "Ato a partir de R$ 500, uso do FGTS na entrada e Escritura Grátis na campanha de lançamento. A entrada, de cerca de 20%, pode ser parcelada durante a obra. Tudo sujeito à análise de crédito.",
+        "texto": "Ato a partir de R$ 500, uso do FGTS na entrada e Escritura Grátis na campanha de lançamento. O banco financia até 80% do valor, e a entrada pode ser parcelada durante a obra. O FGTS e o subsídio, para quem tem direito, podem diminuir bastante essa entrada. Tudo sujeito à análise de crédito.",
         "exposicao": "proativo"
       },
       {
@@ -356,7 +356,7 @@
         "tema": "entrada",
         "rotuloBotao": "Valor da entrada",
         "oferecerNoConvite": true,
-        "respostaAprovada": "Os apartamentos partem de R$ 229 mil, e o banco financia até 80% do valor. A entrada pode ser parcelada durante a obra, e o FGTS pode entrar nela. O valor de cada caso sai na análise de crédito, na visita.",
+        "respostaAprovada": "Os apartamentos partem de R$ 229 mil, e o banco financia até 80% do valor. A entrada pode ser parcelada durante a obra. E tem uma parte boa: o FGTS e o subsídio, para quem tem direito, podem diminuir bastante essa entrada. O valor de cada caso sai na análise de crédito, na visita.",
         "naoDizer": "Valor ou parcela da entrada. Não calcular a entrada a partir do preço e do percentual financiado. Não chamar de entrada o valor pago no ato para firmar o acordo.",
         "quandoOferecer": "Sempre"
       },
@@ -387,7 +387,7 @@
       },
       {
         "tema": "prazo_entrega",
-        "respostaAprovada": "A entrega está prevista para novembro de 2029. Até lá, a entrada de cerca de 20% pode ser parcelada durante a obra, e dá para usar o FGTS."
+        "respostaAprovada": "A entrega está prevista para novembro de 2029. Até lá, a entrada pode ser parcelada durante a obra, e dá para usar o FGTS."
       },
       {
         "tema": "garden",

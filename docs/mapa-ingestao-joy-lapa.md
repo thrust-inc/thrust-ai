@@ -135,7 +135,9 @@ O atendimento do Joy Lapa passa a ser conduzido pelo modelo MCMV ([plano dos mod
 - **Papéis.** Quem atende na visita é o corretor (`rotuloAtendente`), e os textos que citavam o especialista na visita foram ajustados. O especialista é o atendente da equipe, na conversa.
 - **Pontos de referência.** Entraram os sete locais do plano, com o endereço.
 
-Ficou como estava, à espera de decisão: o fato `condicoes_lancamento` e a objeção `prazo_entrega` ainda dizem que a entrada é de cerca de 20%. As personas, os critérios de qualificação e a pergunta do portão continuam no arquivo e não têm efeito no atendimento conduzido.
+- **Entrada (decisão de 22/dez/2026).** O percentual de "cerca de 20%" saiu do fato `condicoes_lancamento` e da objeção `prazo_entrega`. O que se diz é que o banco financia até 80% do valor e que o FGTS e o subsídio, para quem tem direito, podem diminuir bastante a entrada.
+
+As personas, os critérios de qualificação e a pergunta do portão continuam no arquivo e não têm efeito no atendimento conduzido.
 
 ---
 

@@ -116,6 +116,10 @@ test('as três dúvidas frequentes aprovadas são oferecidas no convite, com ró
   assert.match(entrada, /R\$ 229 mil/);
   assert.match(entrada, /80%/);
   assert.doesNotMatch(entrada, /R\$ 500/);
+  assert.match(entrada, /o FGTS e o subsídio, para quem tem direito, podem diminuir bastante essa entrada/);
+  // Decisão de 22/12/2026: nenhum texto ao lead cita percentual de entrada.
+  const textos = JSON.stringify(c.notas.filter((n) => n.exposicao !== 'interno').map((n) => n.texto));
+  assert.doesNotMatch(textos, /20 ?%/);
 });
 
 test('os pontos de referência do plano estão no catálogo, com o endereço', () => {
