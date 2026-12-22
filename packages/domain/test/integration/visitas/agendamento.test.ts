@@ -20,7 +20,6 @@ const T0 = new Date('2026-11-30T15:00:00Z');
 let relogio: ReturnType<typeof relogioFixo>;
 const arquivo = (nome: string) => lerArquivoProduto(JSON.parse(readFileSync(urlDoProduto(nome), 'utf8')));
 let aurora: string;
-let mirante: string;
 let leadId: string;
 let conversaId: string;
 const um = async (sql: string, p: unknown[] = []) => (await pool.query(sql, p)).rows[0];
@@ -30,7 +29,6 @@ beforeEach(async () => {
   await limparTabelas(pool);
   relogio = relogioFixo(T0);
   aurora = (await importarProduto(db, arquivo('ficticio-jardim-aurora.json'), relogio)).produtoId;
-  mirante = (await importarProduto(db, arquivo('ficticio-mirante-do-rio.json'), relogio)).produtoId;
   const wa = await um(
     `INSERT INTO "WaAccounts" (id, "wabaId", "phoneNumberId", "updatedAt") VALUES (gen_random_uuid(), 'w', 'p', now()) RETURNING id`,
   );
@@ -98,24 +96,14 @@ test('agendar grava a visita, o aviso, o evento da Meta, o acesso e o nome compl
 
 test('a visita não depende da qualificação do lead no produto, nem do nome completo', async () => {
   // Quem marca é o especialista: lead em andamento, ou sem qualificação nenhuma no produto, recebe visita.
+  const semNome = (horario: string) =>
+    tx((t) => agendarVisita(t, { leadId, conversaId, produtoId: aurora, horario: new Date(horario) }, relogio));
   await qualificar(aurora, 'em_andamento');
-  const r = await tx((t) =>
-    agendarVisita(
-      t,
-      { leadId, conversaId, produtoId: aurora, horario: new Date('2026-12-03T10:00:00-03:00') },
-      relogio,
-    ),
-  );
+  const r = await semNome('2026-12-03T10:00:00-03:00');
   assert.ok(r.ok);
-  const outro = await tx((t) =>
-    agendarVisita(
-      t,
-      { leadId, conversaId, produtoId: mirante, horario: new Date('2026-12-03T10:00:00-03:00') },
-      relogio,
-    ),
-  );
-  assert.ok(outro.ok);
-  assert.equal(await contar('Visitas'), 2);
+  await alterar({ leadId, visitaId: r.visitaId, acao: 'cancelar' });
+  await pool.query(`DELETE FROM "Qualificacoes"`);
+  assert.ok((await semNome('2026-12-03T11:00:00-03:00')).ok);
   assert.equal((await um(`SELECT "nomeCompleto" FROM "Leads"`)).nomeCompleto, null);
 });
 

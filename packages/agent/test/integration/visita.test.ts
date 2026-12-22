@@ -152,6 +152,8 @@ test('do convite à visita marcada pelo especialista, com o lembrete da véspera
   assert.equal((await saidas()).at(-1), LEMBRETE);
 
   // Duas horas antes, o segundo lembrete, com a orientação dele.
+  // O lead confirma à noite: a janela de 24 h segue aberta até depois da visita.
+  irPara(new Date('2026-12-04T23:00:00Z'));
   await leadEscreve('confirmo!');
   await rodar([[{ nome: 'responder', argumentos: { texto: 'Combinado, Ana!' } }], []]);
   irPara(new Date(SABADO_10H.getTime() - 2 * HORA));
