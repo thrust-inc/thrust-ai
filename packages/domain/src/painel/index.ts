@@ -15,6 +15,8 @@ export type { Pendencia, ComAgente } from './hoje.ts';
 export { listarLeads, ETAPAS_DO_LEAD } from './leads.ts';
 export type { EtapaDoLead, LeadEmAberto } from './leads.ts';
 export { registrarResultadoDaEquipe } from './resultado.ts';
+export { horariosParaVisita, marcarVisitaPeloPainel } from './visita.ts';
+export type { ErroMarcarVisita, HorariosParaVisita } from './visita.ts';
 export type { ResultadoDaEquipe } from './resultado.ts';
 export {
   listarConversas,

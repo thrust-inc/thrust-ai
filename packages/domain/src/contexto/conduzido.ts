@@ -11,6 +11,7 @@ import {
   type Andamento,
   type AtendimentoParaAgente,
   type ModeloDeAtendimento,
+  type MomentoDeLembrete,
 } from '../atendimento/index.ts';
 import type { Cliente, Transacao } from '../base/index.ts';
 import { consultarProduto, resolverAnuncio, type AnuncioResolvido, type ItemProduto } from '../catalogo/index.ts';
@@ -30,7 +31,8 @@ async function resumo(db: Cliente | Transacao, produtoId: string) {
 export interface ContextoConduzido {
   agora: { data: string; hora: string; diaSemana: string; fuso: string };
   /** Por que o turno roda. Fora de mensagem_lead, o lead não escreveu: é a Thrust que inicia. */
-  motivoDoTurno: { tipo: MotivoDoTurno; visitaId?: string };
+  /** Nos lembretes da visita, vai junto o que a definição orienta para aquele momento. */
+  motivoDoTurno: { tipo: MotivoDoTurno; visitaId?: string; orientacao?: string; falaExemplo?: string };
   /** Categorias que a Moderation marcou nas mensagens do lead deste turno. Só vem quando há alguma. */
   moderacao?: string[];
   atendimento: AtendimentoParaAgente;
@@ -45,6 +47,12 @@ export interface ContextoConduzido {
   visitaEmFoco: { id: string; produto: string; dataHora: string } | null;
   visitas: { id: string; produto: string; dataHora: string; status: string }[];
 }
+
+/** O envio do Agendador que corresponde a cada lembrete da definição. */
+const MOMENTO_DO_LEMBRETE: Partial<Record<MotivoDoTurno, MomentoDeLembrete>> = {
+  confirmacao: 'vespera',
+  lembrete: 'duas_horas_antes',
+};
 
 /** Ferramentas de visita que só cabem quando a conversa tem a visita certa. */
 const SO_COM_VISITA: readonly NomeTool[] = ['alterarVisita', 'registrarResultadoVisita'];
@@ -102,12 +110,16 @@ export async function montarContextoConduzido(
   }));
   const foco = perfil.visitaEmFoco ? visitasCtx.find((v) => v.id === perfil.visitaEmFoco!.id) : undefined;
   const f = formatarNoFuso(agora, produto.fusoHorario);
+  const momento = turn && MOMENTO_DO_LEMBRETE[turn.trigger];
+  const lembrete = momento ? modelo.definicao.lembretes.find((l) => l.quando === momento) : undefined;
   return {
     contexto: {
       agora: { data: f.data, hora: f.hora, diaSemana: f.diaSemana, fuso: produto.fusoHorario },
       motivoDoTurno: {
         tipo: turn?.trigger ?? 'mensagem_lead',
         ...(turn?.visitaId ? { visitaId: turn.visitaId } : {}),
+        ...(lembrete ? { orientacao: lembrete.orientacao } : {}),
+        ...(lembrete?.falaExemplo ? { falaExemplo: lembrete.falaExemplo } : {}),
       },
       atendimento: atendimentoParaAgente(modelo.definicao, andamento),
       lead: { nome: conversa.lead.nomePreferido },

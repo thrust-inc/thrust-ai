@@ -1,7 +1,7 @@
 // Definição de um modelo de atendimento: um arquivo por público, numa pasta de modelos.
 // Função pura na leitura do arquivo: confere tudo e recusa com todos os problemas, como o arquivo
 // de produto. As seções são as do plano (docs/plan/modelos-de-atendimento.md); as que ainda não
-// têm quem as consuma (lembretes, resumo da visita, entradas prontas) entram com a etapa delas.
+// têm quem as consuma (entradas prontas) entram com a etapa delas.
 // A versão não é um nome manual: é o início do hash que o git dá ao arquivo (git hash-object),
 // então muda sozinha com o texto.
 import { createHash } from 'node:crypto';
@@ -89,6 +89,24 @@ export interface ValidadoresDeSaida {
   palavrasProibidas: string[];
 }
 
+/** Os momentos em que o agente lembra o lead da visita marcada. */
+export const MOMENTOS_DE_LEMBRETE = ['vespera', 'duas_horas_antes'] as const;
+export type MomentoDeLembrete = (typeof MOMENTOS_DE_LEMBRETE)[number];
+
+/** O que o agente diz num lembrete da visita. Quando o lembrete sai, quem decide é o Agendador. */
+export interface Lembrete {
+  quando: MomentoDeLembrete;
+  orientacao: string;
+  falaExemplo: string | null;
+}
+
+/** O que o corretor recebe sobre o lead antes da visita: respostas de objetivos, cada uma com o seu rótulo. */
+export interface ResumoDaVisitaDefinido {
+  campos: { objetivo: string; rotulo: string }[];
+  /** O que o lead vai fazer na visita. */
+  objetivoDaVisita: string;
+}
+
 export interface DefinicaoModelo {
   codigo: string;
   nome: string;
@@ -107,6 +125,9 @@ export interface DefinicaoModelo {
   /** O que o agente nunca diz ou faz. */
   regrasDeConteudo: string[];
   validadores: ValidadoresDeSaida;
+  lembretes: Lembrete[];
+  /** Vazio = o modelo não manda resumo ao corretor. */
+  resumoDaVisita: ResumoDaVisitaDefinido | null;
 }
 
 export interface ModeloDeAtendimento {
@@ -346,8 +367,43 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
     palavrasProibidas: textos(v.palavrasProibidas, 'validadores.palavrasProibidas'),
   };
 
+  const momentos = new Set<string>();
+  const lembretes = lista(raiz.lembretes, 'lembretes').map((x, i): Lembrete => {
+    const onde = `lembretes[${i}].`;
+    const quando = texto(x, 'quando', onde, true) ?? '';
+    if (quando && !(MOMENTOS_DE_LEMBRETE as readonly string[]).includes(quando)) {
+      problemas.push(`${onde}quando: ${aspas(quando)} não é momento de lembrete (${MOMENTOS_DE_LEMBRETE.join(', ')})`);
+    } else if (momentos.has(quando)) {
+      problemas.push(`${onde}quando: ${aspas(quando)} aparece mais de uma vez`);
+    }
+    momentos.add(quando);
+    return {
+      quando: quando as MomentoDeLembrete,
+      orientacao: texto(x, 'orientacao', onde, true) ?? '',
+      falaExemplo: texto(x, 'falaExemplo', onde),
+    };
+  });
+
+  if (raiz.resumoDaVisita !== undefined && raiz.resumoDaVisita !== null && !ehObj(raiz.resumoDaVisita)) {
+    problemas.push('resumoDaVisita: deve ser um objeto');
+  }
+  const r = ehObj(raiz.resumoDaVisita) ? raiz.resumoDaVisita : null;
+  const resumoDaVisita: ResumoDaVisitaDefinido | null = r && {
+    campos: lista(r.campos, 'resumoDaVisita.campos').map((x, i) => {
+      const onde = `resumoDaVisita.campos[${i}].`;
+      const objetivo = texto(x, 'objetivo', onde, true) ?? '';
+      if (objetivo && !posicao.has(objetivo)) {
+        problemas.push(`${onde}objetivo: ${aspas(objetivo)} não é objetivo da definição`);
+      }
+      return { objetivo, rotulo: texto(x, 'rotulo', onde, true) ?? '' };
+    }),
+    objetivoDaVisita: texto(r, 'objetivoDaVisita', 'resumoDaVisita.', true) ?? '',
+  };
+
   if (problemas.length) throw new ErroDefinicaoModelo(problemas);
   return {
+    lembretes,
+    resumoDaVisita,
     codigo,
     nome,
     agente,

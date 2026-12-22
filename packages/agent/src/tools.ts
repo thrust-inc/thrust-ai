@@ -199,18 +199,17 @@ const tools: Tool[] = [
   },
   {
     nome: 'agendarVisita',
-    descricao:
-      'Agenda a visita num dos horários devolvidos por obterJanelaVisitas. Confirme antes o nome completo do lead.',
+    descricao: 'Agenda a visita num dos horários devolvidos por obterJanelaVisitas.',
     parametros: schema(
       {
         horario: { type: 'string', description: 'Um dos horários de obterJanelaVisitas, em ISO 8601.' },
-        nomeCompleto: { type: 'string' },
+        nomeCompleto: { type: 'string', description: 'O nome completo do lead, se ele já disse.' },
       },
-      ['horario', 'nomeCompleto'],
+      ['horario'],
     ),
     executar: async (a, ctx) => {
       const horario = data(a, 'horario')!;
-      const nomeCompleto = texto(a, 'nomeCompleto', true)!;
+      const nomeCompleto = texto(a, 'nomeCompleto') ?? undefined;
       return comoDonoDo(ctx, (tx) =>
         agendarVisita(
           tx,

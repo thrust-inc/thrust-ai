@@ -161,7 +161,7 @@ async function agendarEnviosDaVisita(
     where: { id: visitaId },
     include: {
       conversa: true,
-      lead: { select: { nomeCompleto: true } },
+      lead: { select: { nomeCompleto: true, nomePreferido: true, nomePerfil: true } },
       produto: true,
       resultados: { where: { origem: 'lead' }, select: { id: true }, take: 1 },
     },
@@ -259,13 +259,15 @@ async function agendarEnviosDaVisita(
   }
 }
 
+const primeiroNome = (nome: string | null) => nome?.trim().split(/\s+/)[0] || null;
+
 async function parametrosDoTemplate(
   tx: Transacao,
   visita: {
     leadId: string;
     produtoId: string;
     dataHora: Date;
-    lead: { nomeCompleto: string | null };
+    lead: { nomeCompleto: string | null; nomePreferido: string | null; nomePerfil: string | null };
     produto: {
       nome: string;
       endereco: string | null;
@@ -289,8 +291,12 @@ async function parametrosDoTemplate(
     produto.enderecoVisita ??
     [produto.endereco, produto.bairro].filter((p, i, todos) => p && !(i === 1 && todos[0]?.includes(p))).join(', ');
   const todos: Record<string, string> = {
-    // agendarVisita exige o nome completo, então toda visita tem nome.
-    nome: visita.lead.nomeCompleto?.trim().split(/\s+/)[0] ?? '',
+    // O primeiro nome: o completo, se houver; senão o que o lead deu na conversa; senão o do perfil do WhatsApp.
+    nome:
+      primeiroNome(visita.lead.nomeCompleto) ??
+      primeiroNome(visita.lead.nomePreferido) ??
+      primeiroNome(visita.lead.nomePerfil) ??
+      '',
     produto: produto.nome,
     data,
     hora,

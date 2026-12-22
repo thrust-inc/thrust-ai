@@ -78,7 +78,13 @@
       "orientacao": "Pergunte o dia e se é de manhã ou à tarde. Você não confirma horário: quem confirma é o especialista. Registre o dia e o período como a pessoa disse."
     }
   ],
-  "ferramentas": ["responder", "consultarProduto", "transferirParaHumano", "encerrarConversa"],
+  "ferramentas": [
+    "responder",
+    "consultarProduto",
+    "transferirParaHumano",
+    "encerrarConversa",
+    "registrarResultadoVisita"
+  ],
   "travas": [
     { "objetivo": "convite", "depoisDe": ["renda", "imovel_subsidio"] },
     { "objetivo": "dia_periodo", "depoisDe": ["convite"] }
@@ -212,5 +218,27 @@
     "Não diz que a pessoa está fora do programa nem que não se encaixa.",
     "Não cita linha de ônibus."
   ],
-  "validadores": { "maximoEmojis": 1, "palavrasProibidas": ["aprovado", "marcado"] }
+  "validadores": { "maximoEmojis": 1, "palavrasProibidas": ["aprovado", "marcado"] },
+  "lembretes": [
+    {
+      "quando": "vespera",
+      "orientacao": "Lembre o dia, a hora e o endereço da visita e diga como chegar, com os pontos de referência do produto. Pergunte se a pessoa confirma. Recomende levar os documentos, para o corretor fazer a análise de crédito na hora: o que levar está no tema visita de consultarProduto. Diga que, se faltar algum, vale ir assim mesmo. Diga que a visita é amanhã, sem a palavra que é só do especialista.",
+      "falaExemplo": "Oi, Ana! Passando para lembrar que amanhã, às 10h, é a visita de vocês ao decorado. Podemos contar com vocês?"
+    },
+    {
+      "quando": "duas_horas_antes",
+      "orientacao": "Lembre a hora e o endereço da visita, em tom animado, e diga que o corretor espera por eles.",
+      "falaExemplo": "Ana, daqui a pouco, às 10h, é a visita de vocês! O corretor já espera por vocês 😊"
+    }
+  ],
+  "resumoDaVisita": {
+    "campos": [
+      { "objetivo": "moradia", "rotulo": "Moradia hoje" },
+      { "objetivo": "compra", "rotulo": "Quem compra" },
+      { "objetivo": "renda", "rotulo": "Renda somada" },
+      { "objetivo": "imovel_subsidio", "rotulo": "Imóvel ou subsídio anterior" },
+      { "objetivo": "primeira_duvida", "rotulo": "Quis saber primeiro" }
+    ],
+    "objetivoDaVisita": "Conhecer o apartamento e fazer a análise de crédito."
+  }
 }

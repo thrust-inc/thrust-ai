@@ -18,7 +18,12 @@ export type {
   Passagem,
   Trava,
   ValidadoresDeSaida,
+  Lembrete,
+  MomentoDeLembrete,
+  ResumoDaVisitaDefinido,
 } from './definicao.ts';
+export { montarResumoDaVisita } from './resumo.ts';
+export type { ResumoDaVisita } from './resumo.ts';
 export { registrarResposta, lerRespostas, lerPassagensFeitas } from './respostas.ts';
 export type { Respostas } from './respostas.ts';
 export { calcularAndamento, avaliarRegistro } from './motor.ts';
