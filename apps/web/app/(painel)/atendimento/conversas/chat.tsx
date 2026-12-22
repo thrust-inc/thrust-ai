@@ -20,6 +20,7 @@ import { useParams, usePathname, useSearchParams } from 'next/navigation';
 import { ArrowLeft, ArrowUp, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Bolha, Digitando } from '@/components/painel/bolha';
+import { Opcoes } from '@/components/painel/opcoes';
 import { CabecalhoPainel } from '@/components/painel/cabecalho-painel';
 import { EVENTO_AVISOS } from '@/components/painel/avisos';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { formatarDataHora, formatarHora, formatarTelefone } from '@/lib/formato';
 import { avisoDaModeracao } from '@/lib/moderacao';
+import { comoRespondeu, resumoDasOpcoes } from '@/lib/opcoes';
 import { cn } from '@/lib/utils';
 import { agrupar } from './grupos.ts';
 import { estadosDo, FILTROS_TRIAGEM, naTriagem, ROTULO_TRIAGEM } from './paginas.ts';
@@ -679,11 +681,12 @@ function Conversa({
 
       <div ref={rolagem} aria-live="polite" className="min-h-0 flex-1 overflow-y-auto p-4 md:px-6">
         <div className="flex min-h-full flex-col justify-end gap-2">
-          {conversa.mensagens.map((m) => (
+          {conversa.mensagens.map((m, i) => (
             <Mensagem
               key={m.id}
               conversaId={conversa.id}
               mensagem={m}
+              resposta={comoRespondeu(conversa.mensagens, i)}
               buscarMidia={(midiaId) => acao(`midias/${midiaId}/buscar`)}
             />
           ))}
@@ -718,10 +721,13 @@ function Conversa({
 function Mensagem({
   conversaId,
   mensagem: m,
+  resposta,
   buscarMidia,
 }: {
   conversaId: string;
   mensagem: MensagemDaTela;
+  /** Como o lead respondeu a uma mensagem com opções: tocou ou escreveu. */
+  resposta: string | null;
   buscarMidia: (midiaId: string) => Promise<unknown>;
 }) {
   if (m.interna) {
@@ -733,14 +739,20 @@ function Mensagem({
   }
   const nossa = m.direcao === 'saida';
   const rodape = nossa
-    ? [ROTULO_ORIGEM[m.origem] ?? m.origem, formatarHora(m.data), m.status && (ROTULO_ENVIO[m.status] ?? m.status)]
+    ? [
+        ROTULO_ORIGEM[m.origem] ?? m.origem,
+        formatarHora(m.data),
+        m.status && (ROTULO_ENVIO[m.status] ?? m.status),
+        m.opcoes && resumoDasOpcoes(m.opcoes),
+      ]
         .filter(Boolean)
         .join(' · ')
-    : formatarHora(m.data);
+    : [formatarHora(m.data), resposta].filter(Boolean).join(' · ');
   return (
     <Bolha
       lado={nossa ? 'nosso' : 'deles'}
       rodape={rodape}
+      opcoes={m.opcoes && <Opcoes opcoes={m.opcoes} lado={nossa ? 'nosso' : 'deles'} />}
       anexo={m.midias.map((midia) => (
         <Midia key={midia.id} conversaId={conversaId} midia={midia} buscar={() => buscarMidia(midia.id)} />
       ))}

@@ -32,6 +32,20 @@ export function lerIdDaOpcao(id: string): { chave: string; valor: string } | nul
   return m ? { chave: m[1]!, valor: m[2]! } : null;
 }
 
+/** As opções gravadas numa mensagem, para as telas. Nulo quando a mensagem saiu sem opções. */
+export function lerOpcoesEnviadas(valor: unknown): OpcoesEnviadas | null {
+  if (typeof valor !== 'object' || valor === null) return null;
+  const { objetivo, formato, itens } = valor as Record<string, unknown>;
+  if (typeof objetivo !== 'string' || (formato !== 'botoes' && formato !== 'lista')) return null;
+  if (!Array.isArray(itens) || !itens.length) return null;
+  const lidos: OpcoesEnviadas['itens'] = [];
+  for (const item of itens as Record<string, unknown>[]) {
+    if (typeof item?.id !== 'string' || typeof item.rotulo !== 'string') return null;
+    lidos.push({ id: item.id, rotulo: item.rotulo });
+  }
+  return { objetivo, formato, itens: lidos };
+}
+
 const tamanho = (s: string) => [...s].length;
 
 /**

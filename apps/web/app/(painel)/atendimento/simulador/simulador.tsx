@@ -4,15 +4,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowUp } from 'lucide-react';
 import { Bolha, Digitando } from '@/components/painel/bolha';
+import { Opcoes } from '@/components/painel/opcoes';
 import { CabecalhoPainel } from '@/components/painel/cabecalho-painel';
 import { Ponto } from '@/components/painel/ponto';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { comoRespondeu, opcoesAtivas, type MensagemComOpcoes } from '@/lib/opcoes';
 
-type Mensagem = {
-  id: string;
-  direcao: 'entrada' | 'saida';
+type Mensagem = MensagemComOpcoes & {
   origem: string;
   texto: string | null;
   status: string | null;
@@ -40,6 +40,8 @@ export function Simulador() {
   const [texto, setTexto] = useState('');
   const [conversa, setConversa] = useState<Conversa | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  // A mensagem cujas opções a pessoa acabou de tocar: elas apagam na hora, sem esperar a leitura.
+  const [tocada, setTocada] = useState<string | null>(null);
 
   useEffect(() => {
     let ativo = true;
@@ -56,22 +58,35 @@ export function Simulador() {
     };
   }, [telefone]);
 
-  async function enviar(e: FormEvent) {
-    e.preventDefault();
-    if (!texto.trim()) return;
+  /** Manda a mensagem do lead: o que ele escreveu, ou o rótulo da opção em que tocou, com o id dela. */
+  async function mandar(mensagem: string, opcaoId?: string): Promise<boolean> {
     setErro(null);
     const r = await fetch('/api/simulador', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ telefone, nome, texto, sourceId }),
+      body: JSON.stringify({ telefone, nome, texto: mensagem, sourceId, opcaoId }),
     });
     if (!r.ok) {
       setErro(((await r.json().catch(() => ({}))) as { erro?: string }).erro ?? `erro ${r.status}`);
-      return;
+      return false;
     }
-    setTexto('');
     setSourceId(''); // o referral vem só na primeira mensagem de cada clique no anúncio
+    return true;
   }
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    if (!texto.trim()) return;
+    if (await mandar(texto)) setTexto('');
+  }
+
+  async function tocar(mensagemId: string, item: { id: string; rotulo: string }) {
+    setTocada(mensagemId);
+    if (!(await mandar(item.rotulo, item.id))) setTocada(null);
+  }
+
+  const mensagens = conversa?.mensagens ?? [];
+  const ativa = opcoesAtivas(mensagens);
 
   return (
     <main className="grid gap-8 lg:grid-cols-[minmax(0,20rem)_minmax(0,28rem)] lg:items-start lg:justify-center">
@@ -124,15 +139,35 @@ export function Simulador() {
             {!conversa && (
               <p className="self-center py-10 text-sm text-muted-foreground">Nenhuma mensagem deste telefone ainda.</p>
             )}
-            {conversa?.mensagens.map((m) => (
-              <Bolha
-                key={m.id}
-                lado={m.direcao === 'entrada' ? 'nosso' : 'deles'}
-                rodape={m.direcao === 'saida' ? `${ROTULO_ORIGEM[m.origem] ?? m.origem} · ${m.status}` : undefined}
-              >
-                {m.texto}
-              </Bolha>
-            ))}
+            {mensagens.map((m, i) => {
+              const lado = m.direcao === 'entrada' ? 'nosso' : 'deles';
+              const daVez = m.id === ativa && m.id !== tocada;
+              return (
+                <Bolha
+                  key={m.id}
+                  lado={lado}
+                  rodape={
+                    m.direcao === 'saida'
+                      ? [ROTULO_ORIGEM[m.origem] ?? m.origem, m.status, daVez && 'toque para responder']
+                          .filter(Boolean)
+                          .join(' · ')
+                      : (comoRespondeu(mensagens, i) ?? undefined)
+                  }
+                  opcoes={
+                    m.opcoes && (
+                      <Opcoes
+                        opcoes={m.opcoes}
+                        lado={lado}
+                        apagadas={!daVez}
+                        aoTocar={daVez ? (item) => void tocar(m.id, item) : undefined}
+                      />
+                    )
+                  }
+                >
+                  {m.texto}
+                </Bolha>
+              );
+            })}
             {conversa?.digitando && <Digitando />}
           </div>
         </div>
@@ -140,7 +175,7 @@ export function Simulador() {
           <Input
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
-            placeholder="Escreva como o lead"
+            placeholder={ativa ? 'Ou escreva como o lead' : 'Escreva como o lead'}
             aria-label="Mensagem do lead"
             className="rounded-full"
           />

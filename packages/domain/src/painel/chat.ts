@@ -1,6 +1,7 @@
 // CHAT do painel (B3): a equipe lê as conversas, assume a que quiser, responde na que está com
 // ela e devolve ao agente. Toda mudança de estado é gravada em Eventos com quem fez.
 import type { CtxUsuario, Db, Relogio, Transacao } from '../base/index.ts';
+import { lerOpcoesEnviadas, type OpcoesEnviadas } from '../atendimento/index.ts';
 import { registrarEvento } from '../auditoria/index.ts';
 import { estadoDaBusca, LIMITE_TEXTO_RESPOSTA, type EstadoBuscaMidia } from '../conversas/index.ts';
 import { enfileirarTurno } from '../entrada/index.ts';
@@ -28,6 +29,10 @@ export type MensagemDoChat = {
   interna: boolean;
   data: Date;
   midias: MidiaDoChat[];
+  /** Os botões ou a lista que saíram com a mensagem. */
+  opcoes: OpcoesEnviadas | null;
+  /** A opção em que o lead tocou, quando a mensagem dele veio de um toque. */
+  opcaoId: string | null;
 };
 
 /** Mídia de uma mensagem, sem o endereço do arquivo: a tela pede o arquivo pela rota da mídia. */
@@ -297,6 +302,8 @@ export async function obterConversa(
       status: m.status,
       interna: m.interna,
       data: m.dataWhatsapp ?? m.createdAt,
+      opcoes: lerOpcoesEnviadas(m.opcoes),
+      opcaoId: m.opcaoId,
       midias: m.midias.map((a) => ({
         id: a.id,
         tipo: a.tipo,

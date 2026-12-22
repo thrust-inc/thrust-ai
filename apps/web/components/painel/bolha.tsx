@@ -10,12 +10,15 @@ export function Bolha({
   lado,
   rodape,
   anexo,
+  opcoes,
   children,
 }: {
   lado: 'nosso' | 'deles';
   rodape?: ReactNode;
   /** Imagem ou áudio da mensagem, acima do texto. */
   anexo?: ReactNode;
+  /** Os botões ou a lista que saíram com a mensagem, abaixo do texto. */
+  opcoes?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -34,6 +37,7 @@ export function Bolha({
       >
         {children}
       </p>
+      {opcoes}
       {rodape && <span className="text-[11px] text-muted-foreground">{rodape}</span>}
     </div>
   );
