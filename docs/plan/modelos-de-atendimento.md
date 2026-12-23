@@ -190,6 +190,8 @@ Uma retomada com prazo de até 24 horas pode ficar sem template. Nesse caso, se 
 
 Recebe retomada a conversa em que o lead já respondeu pelo menos três objetivos da definição. No MCMV, isso é ter dito o nome, a moradia e quem compra junto. O critério substitui a "conversa real", que era um julgamento do agente a cada resposta. As respostas que chegam pelo quiz contam como objetivos respondidos. O opt-out continua valendo. Não recebe retomada a conversa com visita marcada, em que valem os lembretes da visita, nem a que já foi passada ao especialista, em que o follow-up é dele. Nada sai das 22h às 8h: a retomada que vence de madrugada espera as 8h.
 
+Cada retomada vale do prazo dela até o prazo da seguinte, e a última por mais 24 horas. Passada a validade, ela é contada sem sair. Assim, depois de uma parada do sistema, ou quando alguém acrescenta uma retomada à lista, a conversa antiga não recebe várias mensagens em sequência.
+
 Configuração inicial do MCMV:
 
 | Retomada | Prazo | Template | Orientação |
@@ -377,7 +379,7 @@ As evals de hoje que testam portão, persona, sinais de interesse e agendamento 
 - Aba Modelos no painel, com a tela do modelo na fase 1: todas as seções em leitura, a partir do arquivo, e a lista de retomadas editável. A lista recusa prazo acima de 24 horas sem template e só oferece templates aprovados.
 - Só para a conversa com pelo menos três objetivos respondidos, no lugar de `conversaReal`.
 - Meio decidido na hora do envio: janela aberta, um turno em que a Laura escreve; janela fechada, o template da retomada.
-- Template de retomada ligado pela configuração, e não pelo nome, com as variáveis `nome` e `produto`.
+- Template de retomada ligado pela configuração, pelo nome dele na conta do WhatsApp, com as variáveis `nome` e `produto`. A configuração inicial do MCMV entra pela migration; os três templates precisam estar aprovados na conta para a retomada por template sair, e até lá ela é pulada, com registro em Eventos.
 
 **Pronta quando:** uma conversa parada recebe a primeira retomada escrita pela Laura e as duas seguintes por template, a mudança de um prazo na tela muda o envio sem deploy, e nenhuma retomada sai depois de opt-out ou de visita marcada.
 

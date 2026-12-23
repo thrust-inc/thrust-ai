@@ -14,6 +14,18 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Modelos — Thrust' };
 
 const CARD = 'rounded-2xl border border-border bg-card shadow-soft';
+const SECOES = [
+  ['objetivos', 'Objetivos'],
+  ['retomadas', 'Retomadas'],
+  ['travas', 'Travas'],
+  ['passagens', 'Passagens'],
+  ['agendamento', 'Agendamento'],
+  ['visita', 'Lembretes e resumo'],
+  ['formulario', 'Formulário'],
+  ['qualificacao', 'Qualificação'],
+  ['orientacoes', 'Objeções e desvios'],
+  ['regras', 'Regras de conteúdo'],
+] as const;
 const ROTULO_LEMBRETE = { vespera: 'Na véspera', duas_horas_antes: '2 horas antes' } as const;
 const ROTULO_FONTE = {
   faixasRenda: 'as faixas de renda do produto',
@@ -46,6 +58,14 @@ export default async function PaginaModelos({ searchParams }: { searchParams: Pr
   if (!modelo) notFound();
   const d = modelo.definicao;
   const objetivo = (chave: string) => d.objetivos.find((o) => o.chave === chave)?.dado ?? chave;
+  const secoesPresentes = new Set<string>(
+    SECOES.map(([id]) => id).filter(
+      (id) =>
+        (id !== 'agendamento' || d.agendamento) &&
+        (id !== 'visita' || d.lembretes.length > 0 || d.resumoDaVisita) &&
+        (id !== 'formulario' || d.formulario),
+    ),
+  );
   const passagem = (motivo: string) => d.passagens.find((p) => p.motivo === motivo)?.descricao ?? motivo;
 
   return (
@@ -81,6 +101,18 @@ export default async function PaginaModelos({ searchParams }: { searchParams: Pr
           agente, o tom e o ritmo são iguais em todo atendimento e não aparecem aqui.
         </p>
       </header>
+
+      <nav aria-label="Seções do modelo" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        {SECOES.filter(([id]) => secoesPresentes.has(id)).map(([id, nome]) => (
+          <a
+            key={id}
+            href={`#secao-${id}`}
+            className="py-1 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {nome}
+          </a>
+        ))}
+      </nav>
 
       <Secao
         id="objetivos"
@@ -250,8 +282,9 @@ function Secao({
 }) {
   return (
     <section
+      id={`secao-${id}`}
       aria-labelledby={`titulo-${id}`}
-      className={cn(CARD, 'space-y-4 p-5 sm:p-6', marca && 'border-foreground')}
+      className={cn(CARD, 'scroll-mt-4 space-y-4 p-5 sm:p-6', marca && 'border-foreground')}
     >
       <div className="space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-3">
