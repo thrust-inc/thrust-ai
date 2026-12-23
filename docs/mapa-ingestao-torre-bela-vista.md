@@ -134,4 +134,4 @@ Preço, condomínio e IPTU, sauna e mirante, distâncias, áreas comuns, vagas e
 
 Segue pendente:
 
-1. **Ganchos por criativo:** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.
+1. **Ganchos por criativo (sem efeito desde 23/12/2026, quando o gancho saiu do sistema):** só vieram os ganchos padrão de cada persona. Os 35 ganchos individuais (`{GANCHO}` por vídeo) não estão em nenhum material.

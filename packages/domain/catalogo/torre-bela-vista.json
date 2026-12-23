@@ -376,7 +376,6 @@
         "Proximidade é ponto de conexão, não dor obrigatória: se trabalha longe ou já mora perto, siga a motivação real.",
         "Se usa carro, registrar; não oferecer vaga."
       ],
-      "ganchoPadrao": "morar a poucos minutos dos órgãos públicos do Centro",
       "tipologiasFoco": ["Studio", "2 dormitórios"],
       "categoriasElegiveis": ["R2V", "HMP", "HIS-2"],
       "formatosAtendimento": ["visita_presencial"],
@@ -427,7 +426,6 @@
         "Não exigir que os dois venham à visita.",
         "Se o lead perguntar preço ou quiser visitar, priorizar a conversão sobre o lifestyle."
       ],
-      "ganchoPadrao": "viver a gastronomia e a cultura do Centro",
       "tipologiasFoco": ["2 dormitórios", "Studio"],
       "categoriasElegiveis": ["R2V", "HMP", "HIS-2"],
       "formatosAtendimento": ["visita_presencial"],
@@ -478,7 +476,6 @@
         "Enxuto tende ao studio e premium ao 2 dormitórios, mas é tendência, não regra.",
         "Não explicar o básico a quem já opera imóveis; adaptar ao nível do lead."
       ],
-      "ganchoPadrao": "investir em studios prontos no Centro",
       "tipologiasFoco": ["Studio", "2 dormitórios"],
       "categoriasElegiveis": ["R2V"],
       "formatosAtendimento": ["reuniao_online", "visita_presencial"],
@@ -526,7 +523,6 @@
         "Perguntar mobília e gestão só se o uso pretendido for híbrido.",
         "Cidade de origem e região dos compromissos ficam para depois do agendamento."
       ],
-      "ganchoPadrao": "ter uma base própria pronta em São Paulo sem depender de hotel",
       "tipologiasFoco": ["Studio", "2 dormitórios"],
       "categoriasElegiveis": ["R2V", "HMP", "HIS-2"],
       "formatosAtendimento": ["reuniao_online", "visita_presencial"],
@@ -573,40 +569,5 @@
       "status": "pausada",
       "nota": "Criativos 18 a 25 pausados na Onda 1; não aparece no PDF de personas. Se acionado, usa personaPadrao."
     }
-  ],
-  "anuncios": {
-    "chaveResolucao": "ID do anúncio (ou da campanha) para produto e persona. O prefixo do utm_content não identifica o produto: outros produtos também terão personas como 'casal' ou 'jovem'.",
-    "regraParser": "Regra usada pela equipe no TBV, válida só dentro do produto: separar persona e número do criativo no último '_c' do utm_content (ex.: servidor_c03 = persona servidor, criativo 03).",
-    "faixas": [
-      {
-        "de": 1,
-        "ate": 9,
-        "persona": "servidor"
-      },
-      {
-        "de": 10,
-        "ate": 17,
-        "persona": "casal"
-      },
-      {
-        "de": 18,
-        "ate": 25,
-        "persona": null,
-        "observacao": "pausados, usam personaPadrao"
-      },
-      {
-        "de": 26,
-        "ate": 30,
-        "persona": "investidor_airbnb"
-      },
-      {
-        "de": 31,
-        "ate": 35,
-        "persona": "viajante"
-      }
-    ],
-    "ganchosPorCriativo": [],
-    "observacao": "Os ganchos individuais não vieram em nenhum material. Os docx pedem também o texto do anúncio e o CTA usado.",
-    "lista": []
-  }
+  ]
 }

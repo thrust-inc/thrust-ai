@@ -55,7 +55,6 @@ export interface ContextoConduzido {
   duvidasFrequentes: { rotulo: string; tema: string; quandoOferecer: string | null }[];
   /** O anúncio pelo qual o lead chegou: um dado sobre a origem. */
   anuncio: AnuncioResolvido['anuncio'];
-  gancho: string | null;
   visitaEmFoco: { id: string; produto: string; dataHora: string } | null;
   visitas: { id: string; produto: string; dataHora: string; status: string }[];
 }
@@ -211,7 +210,6 @@ export async function montarContextoConduzido(
       produtoAtivo: { id: p.produtoId, ...resumoProduto },
       duvidasFrequentes: duvidas,
       anuncio: anuncio.anuncio,
-      gancho: anuncio.gancho,
       ...(doFormulario
         ? {
             formulario: {

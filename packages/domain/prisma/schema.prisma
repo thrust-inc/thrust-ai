@@ -899,7 +899,6 @@ model PerfisComprador {
   tom                     String?
   emojisMaximo            Int?
   anguloConexao           String?
-  ganchoPadrao            String?
   descobrirAntesDoConvite String[]
   regraRenda              RegraRenda?
   perguntasComplementares String[]
@@ -961,7 +960,6 @@ model AnunciosMeta {
   sincronizadoEm    DateTime? @db.Timestamptz(3) // primeira leitura na Meta; vazio = nunca lido
   produtoId         String?   @db.Uuid
   perfilCompradorId String?   @db.Uuid // persona que o anúncio mirava (A31); vazio = sem persona
-  gancho            String?
   textoAnuncio      String?
   cta               String?
   mensagemPronta    String? // A46: o texto que o anúncio deixa pronto para o lead enviar; acompanha a Meta

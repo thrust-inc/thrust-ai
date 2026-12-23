@@ -487,7 +487,6 @@
         "Não exigir que os dois venham à visita.",
         "A idade fica para depois do agendamento: serve para o prazo do financiamento."
       ],
-      "ganchoPadrao": "sair do aluguel para o primeiro apartamento próprio, com lazer de clube",
       "tipologiasFoco": ["Select", "Prime"],
       "categoriasElegiveis": ["HIS-1", "HIS-2", "HMP"],
       "formatosAtendimento": ["visita_presencial"],
@@ -536,7 +535,6 @@
         "Quem conversa pode não ser quem paga a entrada: se os pais participam, pergunte quem decide.",
         "A idade fica para depois do agendamento."
       ],
-      "ganchoPadrao": "conquistar o primeiro apartamento perto da Estação Lapa",
       "tipologiasFoco": ["Smart", "Select"],
       "categoriasElegiveis": ["HIS-1", "HIS-2", "HMP"],
       "formatosAtendimento": ["visita_presencial"],
@@ -572,7 +570,6 @@
         "Nunca diga que o bairro é seguro: fale da estrutura do condomínio.",
         "Vaga de garagem costuma ser a maior objeção desta persona: só responda se perguntarem."
       ],
-      "ganchoPadrao": "o primeiro apartamento da família, com quarto para o filho e lazer infantil no prédio",
       "tipologiasFoco": ["Prime", "Select"],
       "categoriasElegiveis": ["HIS-1", "HIS-2", "HMP"],
       "formatosAtendimento": ["visita_presencial"],
@@ -616,7 +613,6 @@
         "A planta depende de quem vai morar: Smart ou Select para quem mora sozinho, Select ou Prime para família.",
         "A idade fica para depois do agendamento."
       ],
-      "ganchoPadrao": "morar a 5 minutos a pé da Estação Lapa",
       "tipologiasFoco": ["Smart", "Select", "Prime"],
       "categoriasElegiveis": ["HIS-1", "HIS-2", "HMP"],
       "formatosAtendimento": ["visita_presencial"],
@@ -665,7 +661,6 @@
         "Se o lead teve imóvel numa partilha, não conclua nada: registre para o especialista verificar se ainda consta imóvel no nome dele.",
         "Dúvida de partilha, estado civil ou documentação vai para o especialista."
       ],
-      "ganchoPadrao": "um quarto só do filho e lazer completo para os fins de semana",
       "tipologiasFoco": ["Select", "Prime"],
       "categoriasElegiveis": ["HIS-1", "HIS-2", "HMP"],
       "formatosAtendimento": ["visita_presencial"],
@@ -716,13 +711,5 @@
       "status": "sem_trilha",
       "nota": "A persona J5 do PDF (casal ou pequena família de 6 a 10 salários mínimos, foco no Prime) não ganhou docx. Se aparecer anúncio para ela, usa a persona padrão."
     }
-  ],
-  "anuncios": {
-    "chaveResolucao": "ID do anúncio (ou da campanha) para produto e persona. Os prefixos do utm_content não identificam o produto: outros produtos também têm personas de casal e de jovem.",
-    "regraParser": "Prefixos usados pela equipe no Joy Lapa, válidos só dentro do produto: casal_aluguel_, jovem_independencia_, casal_filho_, tempo_trajeto_, pai_filho_ e contingencia.",
-    "faixas": [],
-    "ganchosPorCriativo": [],
-    "observacao": "Os IDs dos anúncios e os ganchos de cada criativo não vieram no material (mapa do Joy Lapa, seção 8, item 1). Sem anúncio cadastrado, o lead que chega usa a persona padrão.",
-    "lista": []
-  }
+  ]
 }

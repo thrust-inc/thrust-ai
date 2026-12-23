@@ -141,7 +141,6 @@ export interface CargaProduto {
     tom: string | null;
     emojisMaximo: number | null;
     anguloConexao: string | null;
-    ganchoPadrao: string | null;
     descobrirAntesDoConvite: string[];
     regraRenda: RegraRenda | null;
     perguntasComplementares: string[];
@@ -153,14 +152,6 @@ export interface CargaProduto {
     categoriasElegiveis: string[];
     formatosAtendimento: FormatoAtendimento[];
     instrucoesPorPolitica: InstrucoesPorPolitica;
-  }[];
-  anuncios: {
-    sourceId: string;
-    nome: string | null;
-    persona: string | null;
-    gancho: string | null;
-    textoAnuncio: string | null;
-    cta: string | null;
   }[];
 }
 
@@ -637,7 +628,6 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       tom: texto(x, 'tom', onde),
       emojisMaximo: emojis,
       anguloConexao: texto(x, 'anguloConexao', onde),
-      ganchoPadrao: texto(x, 'ganchoPadrao', onde),
       descobrirAntesDoConvite: textos(x.descobrirAntesDoConvite, `${onde}.descobrirAntesDoConvite`),
       regraRenda: valorDe(RegraRenda, x.regraRenda, `${onde}.regraRenda`),
       perguntasComplementares: textos(x.perguntasComplementares, `${onde}.perguntasComplementares`),
@@ -662,27 +652,12 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     personas.flatMap((x) => x.codigoAnuncio ?? []),
     'personas.codigoAnuncio',
   );
-  const codigosPersona = new Set(personas.map((x) => x.codigo));
 
-  // Anúncios: sem persona, o anúncio usa a persona padrão do produto (A20).
-  const anunciosArq = ehObj(raiz.anuncios) ? raiz.anuncios : {};
-  const anuncios = lista(anunciosArq.lista, 'anuncios.lista').map((a, i) => {
-    const onde = `anuncios.lista[${i}]`;
-    const persona = texto(a, 'persona', onde);
-    if (persona && !codigosPersona.has(persona)) problemas.push(`${onde}.persona: persona ${persona} não existe`);
-    return {
-      sourceId: texto(a, 'sourceId', onde, true) ?? '',
-      nome: texto(a, 'nome', onde),
-      persona: persona === PERSONA_PADRAO ? null : persona,
-      gancho: texto(a, 'gancho', onde),
-      textoAnuncio: texto(a, 'textoAnuncio', onde),
-      cta: texto(a, 'cta', onde),
-    };
-  });
-  repetidos(
-    anuncios.map((a) => a.sourceId),
-    'anuncios.lista',
-  );
+  // Os anúncios vêm da sincronização com a Meta, ligados ao produto e à persona pelo nome da
+  // campanha. O arquivo que ainda traz a lista é de antes disso.
+  if (ehObj(raiz.anuncios) && lista(raiz.anuncios.lista, 'anuncios.lista').length) {
+    problemas.push('anuncios.lista: saiu do formato (os anúncios vêm da sincronização com a Meta)');
+  }
 
   function repetidos(codigos: string[], onde: string) {
     const vistos = new Set<string>();
@@ -710,5 +685,5 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
 
   const tenant = { nome: texto(p, 'incorporadora', 'produto', true) ?? '' };
   if (problemas.length) throw new ErroArquivoProduto(problemas);
-  return { tenant, produto, tipologias, categorias, politicas, notas, janelas, personas, anuncios };
+  return { tenant, produto, tipologias, categorias, politicas, notas, janelas, personas };
 }

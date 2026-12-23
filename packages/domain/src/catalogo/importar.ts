@@ -99,23 +99,11 @@ export async function importarProduto(
         })),
       });
 
-      const personaIds = new Map<string, string>();
       for (const p of carga.personas) {
         const dados = { ...p, instrucoesPorPolitica: json(p.instrucoesPorPolitica) };
-        const r = await tx.perfisComprador.upsert({
+        await tx.perfisComprador.upsert({
           where: { produtoId_codigo: { produtoId, codigo: p.codigo } },
           create: { ...dados, produtoId, ...datas },
-          update: { ...dados, updatedAt: agora },
-        });
-        personaIds.set(p.codigo, r.id);
-      }
-
-      // O anúncio pode já existir sem produto, criado pela ENTRADA quando chegou antes do import (A20).
-      for (const { persona, ...a } of carga.anuncios) {
-        const dados = { ...a, produtoId, perfilCompradorId: persona ? personaIds.get(persona)! : null };
-        await tx.anunciosMeta.upsert({
-          where: { sourceId: a.sourceId },
-          create: { ...dados, ...datas },
           update: { ...dados, updatedAt: agora },
         });
       }
