@@ -86,7 +86,7 @@ test('o produto com modelo recebe o núcleo do atendimento, a definição e o ob
   const [pedido] = modelo.pedidos;
   assert.equal(pedido!.instrucoes, instrucoesDoAtendimento(TESTE));
   assert.match(pedido!.instrucoes, /# Modelo de atendimento: Modelo de teste/);
-  assert.match(pedido!.instrucoes, /Bia/);
+  assert.match(pedido!.instrucoes, /Você se apresenta como Laura\./);
   const contexto = contextoDe(pedido!);
   assert.equal(contexto.atendimento.objetivoDaVez.chave, 'nome');
   assert.ok(!('personas' in contexto) && !('triagem' in contexto));

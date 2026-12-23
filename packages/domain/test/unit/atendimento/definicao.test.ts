@@ -156,14 +156,8 @@ test('arquivo inválido na pasta, ou com código diferente do nome do arquivo, i
   assert.throws(() => lerModelosDeAtendimento(pathToFileURL(`${quebrada}/`)), /teste\.json: não é JSON/);
 });
 
-test('a definição traz a identidade da agente, as passagens, a qualificação, as orientações e os validadores', () => {
+test('a definição traz as passagens, a qualificação, as orientações e os validadores', () => {
   const d = lerDefinicaoModelo(TESTE);
-  assert.deepEqual(d.agente, {
-    nome: 'Bia',
-    tom: 'Frases curtas e simples.',
-    ritmo: 'Direto: explica o motivo e pergunta.',
-    maximoEmojis: 1,
-  });
   assert.deepEqual(
     d.passagens.map((p) => [p.motivo, p.quando]),
     [
@@ -184,7 +178,7 @@ test('a definição traz a identidade da agente, as passagens, a qualificação,
     },
   ]);
   assert.deepEqual(d.regrasDeConteudo, ['Não promete aprovação de crédito.']);
-  assert.deepEqual(d.validadores, { maximoEmojis: 1, palavrasProibidas: ['aprovado', 'marcado'] });
+  assert.deepEqual(d.validadores, { palavrasProibidas: ['aprovado', 'marcado'] });
 });
 
 test('o que é opcional fica vazio: sem passagens, sem conclusão, sem validadores', () => {
@@ -207,12 +201,11 @@ test('o que é opcional fica vazio: sem passagens, sem conclusão, sem validador
   assert.deepEqual(d.qualificacao, []);
   assert.deepEqual(d.orientacoes, []);
   assert.deepEqual(d.regrasDeConteudo, []);
-  assert.deepEqual(d.validadores, { maximoEmojis: null, palavrasProibidas: [] });
+  assert.deepEqual(d.validadores, { palavrasProibidas: [] });
 });
 
 test('passagem, conclusão e qualificação só apontam para o que a definição declara', () => {
   const a = copia();
-  delete a.agente;
   a.objetivos[1].opcoes[0].passagem = 'sem_renda';
   a.objetivos[2].papel = 'telefone';
   a.aoConcluir = { passagem: 'outra' };
@@ -220,7 +213,6 @@ test('passagem, conclusão e qualificação só apontam para o que a definição
   a.passagens.push({ motivo: 'pediu_pessoa', descricao: 'Repetida' });
   const p = problemas(a);
   for (const esperado of [
-    'agente: obrigatório',
     'objetivos[1].opcoes[0].passagem: "sem_renda" não é passagem da definição',
     'objetivos[2].papel: valor desconhecido "telefone"',
     'aoConcluir.passagem: "outra" não é passagem da definição',
@@ -363,4 +355,13 @@ test('agendamento com passagem que não existe, ou preferência que não é obje
   const p = problemas(a).join('\n');
   assert.match(p, /agendamento\.passagem.*marcar/);
   assert.match(p, /agendamento\.preferencia.*turno/);
+});
+
+test('a identidade da agente e o limite de emoji saíram da definição: o arquivo que os traz é recusado', () => {
+  const a = copia();
+  a.agente = { nome: 'Bia', tom: 'Curto.', ritmo: 'Direto.' };
+  a.validadores.maximoEmojis = 1;
+  const p = problemas(a).join('\n');
+  assert.match(p, /agente: saiu do formato/);
+  assert.match(p, /validadores\.maximoEmojis: saiu do formato/);
 });

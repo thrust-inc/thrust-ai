@@ -60,12 +60,6 @@
       "depoisDe": ["nome"]
     }
   ],
-  "agente": {
-    "nome": "Bia",
-    "tom": "Frases curtas e simples.",
-    "ritmo": "Direto: explica o motivo e pergunta.",
-    "maximoEmojis": 1
-  },
   "passagens": [
     {
       "motivo": "imovel_proprio",
@@ -102,7 +96,6 @@
   ],
   "regrasDeConteudo": ["Não promete aprovação de crédito."],
   "validadores": {
-    "maximoEmojis": 1,
     "palavrasProibidas": ["aprovado", "marcado"]
   },
   "lembretes": [

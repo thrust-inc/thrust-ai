@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validarTextoDoModelo, type ValidadoresDeSaida } from '../../../src/index.ts';
 
-const V: ValidadoresDeSaida = { maximoEmojis: 1, palavrasProibidas: ['aprovado', 'marcado'] };
+const V: ValidadoresDeSaida = { palavrasProibidas: ['aprovado', 'marcado'] };
 const recusa = (texto: string, v = V) => validarTextoDoModelo(v, texto);
 
 test('texto dentro das regras passa', () => {
@@ -11,13 +11,8 @@ test('texto dentro das regras passa', () => {
   assert.equal(recusa('Vamos marcar a sua visita?'), null);
 });
 
-test('mais emojis que o limite é recusado; emoji composto conta como um', () => {
-  const r = recusa('Ótima notícia 🎉 vamos lá 😊');
-  assert.equal(r?.codigo, 'fora_do_modelo');
-  assert.match(r!.orientacao, /no máximo 1 emoji/);
-  assert.equal(recusa('Vocês dois 👨‍👩‍👧 são bem-vindos'), null);
-  assert.equal(recusa('Combinado 👍🏽'), null);
-  assert.equal(recusa('Visita amanhã às 10h, no número 381'), null, 'dígito não é emoji');
+test('não há limite de emoji: a mensagem com vários passa', () => {
+  assert.equal(recusa('Ótima notícia 🎉 vamos lá 😊'), null);
 });
 
 test('palavra proibida é recusada inteira, sem olhar acento, caixa, gênero ou plural', () => {
@@ -41,5 +36,5 @@ test('palavra parecida não é recusada', () => {
 });
 
 test('sem validadores na definição, nada é conferido', () => {
-  assert.equal(recusa('Aprovado 🎉🎉🎉', { maximoEmojis: null, palavrasProibidas: [] }), null);
+  assert.equal(recusa('Aprovado 🎉🎉🎉', { palavrasProibidas: [] }), null);
 });

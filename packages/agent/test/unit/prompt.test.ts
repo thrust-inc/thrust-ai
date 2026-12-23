@@ -77,9 +77,8 @@ test('o núcleo é geral: não cita produto, persona, categoria nem modelo de at
   assert.ok(proibidos.length > 20);
   const citados = [...new Set(proibidos)].filter((t) => cita(NUCLEO_DO_AGENTE, t));
   assert.deepEqual(citados, []);
-  // Nada do que é de um modelo de atendimento: o nome da agente e o programa vêm da definição.
+  // Nada do que é de um modelo de atendimento: o programa vem da definição.
   for (const m of lerModelosDeAtendimento(pastaDosModelos()).values()) {
-    assert.ok(!cita(NUCLEO_DO_AGENTE, m.definicao.agente.nome), m.definicao.agente.nome);
     assert.ok(!cita(NUCLEO_DO_AGENTE, m.definicao.nome), m.definicao.nome);
   }
   assert.doesNotMatch(NUCLEO_DO_AGENTE, /Minha Casa/);
@@ -105,11 +104,11 @@ test('as instruções do turno são o núcleo seguido da definição', () => {
   assert.ok(texto.endsWith(textoDaDefinicao(TESTE)));
 });
 
-test('a definição vira texto com a identidade, os objetivos em ordem, as travas, as passagens e o que nunca dizer', () => {
+test('a definição vira texto com os objetivos em ordem, as travas, as passagens e o que nunca dizer', () => {
   const texto = textoDaDefinicao(TESTE);
   assert.match(texto, /^# Modelo de atendimento: Modelo de teste/);
-  assert.match(texto, /Você se apresenta como Bia\./);
-  assert.match(texto, /No máximo 1 emoji por mensagem\./);
+  // Quem a agente é, o tom e o ritmo são do núcleo, iguais em todo atendimento.
+  assert.doesNotMatch(texto, /Quem você é|se apresenta como|Tom:|Ritmo:|emoji/);
   const ordem = ['1. nome:', '2. moradia:', '3. renda:', '4. convite:'].map((t) => texto.indexOf(t));
   assert.ok(
     ordem.every((p, i) => p >= 0 && (i === 0 || p > ordem[i - 1]!)),
@@ -149,4 +148,11 @@ test('as tools estão definidas, sem ids no schema e sem citar o catálogo', () 
     [...new Set(proibidos)].filter((t) => cita(texto, t)),
     [],
   );
+});
+
+test('a identidade é do núcleo: o nome da agente, o tom e o ritmo, sem limite de emoji', () => {
+  assert.match(NUCLEO_DO_AGENTE, /Você se apresenta como Laura\./);
+  assert.match(NUCLEO_DO_AGENTE, /Tom:/);
+  assert.match(NUCLEO_DO_AGENTE, /Ritmo:/);
+  assert.doesNotMatch(NUCLEO_DO_AGENTE, /emoji/i);
 });

@@ -28,7 +28,6 @@ const COMPLETO = { nome: 'Ana', moradia: 'aluguel', compra: 'com_alguem', renda:
 test('a pasta de modelos do repositório é lida, e o MCMV está nela', () => {
   assert.ok(mcmv);
   assert.match(mcmv.versao, /^mcmv@[0-9a-f]{7}$/);
-  assert.equal(d.agente.nome, 'Laura');
 });
 
 test('a ordem é a do blueprint: nome, moradia, quem compra, renda, imóvel ou subsídio, dúvida, convite, dia', () => {
@@ -109,7 +108,7 @@ test('as falas de exemplo da própria definição passam pelos validadores dela'
   ].filter((f): f is string => f !== null);
   assert.ok(falas.length > 20);
   for (const fala of falas) assert.equal(validarTextoDoModelo(d.validadores, fala), null, fala);
-  assert.deepEqual(d.validadores, { maximoEmojis: 1, palavrasProibidas: ['aprovado', 'marcado'] });
+  assert.deepEqual(d.validadores, { palavrasProibidas: ['aprovado', 'marcado'] });
 });
 
 test('o texto segue as decisões do plano: especialista e corretor, sem consultor, sem prazo e sem ônibus nas falas', () => {
