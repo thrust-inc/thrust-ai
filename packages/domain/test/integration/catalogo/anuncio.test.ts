@@ -146,6 +146,5 @@ test('as personas vão ao contexto sem código de categoria nem de tipologia', a
   const persona = (await resolver()).personas.find((p) => p.codigo === 'investidor_temporada')!;
   assert.deepEqual(persona.categoriasElegiveis, ['todas as unidades']);
   assert.deepEqual(persona.tipologiasFoco, ['Studio']);
-  assert.equal(persona.rotuloAtendente, 'especialista de investimentos', 'a persona sobrepõe o rótulo do produto');
   assert.match(persona.instrucoesPorPolitica.composicao_renda ?? '', /uma pessoa só/);
 });

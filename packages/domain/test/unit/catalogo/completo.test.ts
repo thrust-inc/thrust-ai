@@ -58,7 +58,7 @@ test('cada item da lista bloqueia sozinho', () => {
   }
 });
 
-test('o que não bloqueia vira aviso: política, objeção e fato sem resposta, rótulo do atendente', () => {
+test('o que não bloqueia vira aviso: política, objeção e fato sem resposta', () => {
   const r = avaliarProdutoCompleto(lerArquivoProduto(arquivo('torre-bela-vista.json')));
   assert.deepEqual(r.avisos, [], 'o Torre Bela Vista não tem item sem resposta');
 
@@ -73,12 +73,11 @@ test('o que não bloqueia vira aviso: política, objeção e fato sem resposta, 
   const a = structuredClone(AURORA);
   a.produto.objecoes.push({ tema: 'acessibilidade' });
   a.produto.fatos.push({ id: 'portaria_24h', tema: 'seguranca' });
-  delete a.produto.rotuloAtendente;
   const avisosAurora = avaliarProdutoCompleto(lerArquivoProduto(a)).avisos.join('\n');
   assert.match(avisosAurora, /política locacao_temporada sem resposta/);
   assert.match(avisosAurora, /objeção acessibilidade sem resposta/);
   assert.match(avisosAurora, /fato portaria_24h sem texto/);
-  assert.match(avisosAurora, /rótulo do atendente/);
+  assert.doesNotMatch(avisosAurora, /rótulo do atendente/);
 });
 
 test('produto com modelo de atendimento não precisa da faixa "prefiro não informar": quem conduz a recusa é o modelo', () => {

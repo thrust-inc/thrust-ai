@@ -75,8 +75,7 @@ beforeEach(async () => {
 const CORPOS = {
   confirmacao:
     'Olá, {{nome}}! Passando para confirmar sua visita ao {{produto}} amanhã, {{data}}, às {{hora}}.\n\nO endereço é {{endereco}}. Você confirma?',
-  lembrete:
-    'Oi, {{nome}}! Sua visita ao {{produto}} é hoje, às {{hora}}.\n\nO endereço é {{endereco}}, e quem vai te receber é o {{atendente}}.',
+  lembrete: 'Oi, {{nome}}! Sua visita ao {{produto}} é hoje, às {{hora}}.\n\nO endereço é {{endereco}}.',
   verificacao_1: 'Oi, {{nome}}! Sua visita ao {{produto}} estava marcada para hoje. Ela aconteceu?',
   verificacao_2: 'Olá, {{nome}}! Sua visita ao {{produto}} estava marcada para ontem. Você conseguiu ir?',
 };
@@ -238,7 +237,8 @@ test('linha sem corpo não é usada: vale como sem template', async () => {
 
 test('template com variável que o Agendador não sabe preencher não sai, com registro em Eventos', async () => {
   await pool.query(`UPDATE "Templates" SET corpo = $1 WHERE finalidade = 'confirmacao'`, [
-    'Olá, {{nome}}! Seu cupom é {{cupom}} e o código é {{1}}.',
+    // O rótulo do atendente deixou de ser variável conhecida.
+    'Olá, {{nome}}! Seu cupom é {{cupom}}, o código é {{1}} e quem recebe é o {{atendente}}.',
   ]);
   irPara(-24 * HORA);
   await rodar();
@@ -249,7 +249,11 @@ test('template com variável que o Agendador não sabe preencher não sai, com r
     {
       tipo: 'envio_visita_sem_template',
       entidadeId: visitaId,
-      dados: { envio: 'confirmacao', template: 'visita_confirmacao', variaveisDesconhecidas: ['cupom', '1'] },
+      dados: {
+        envio: 'confirmacao',
+        template: 'visita_confirmacao',
+        variaveisDesconhecidas: ['cupom', '1', 'atendente'],
+      },
     },
   ]);
 });
@@ -399,7 +403,7 @@ test('a SAÍDA envia o template pelo canal, mesmo com a janela fechada, e respei
       destino: { telefone: TELEFONE, bsuid: null },
       nome: 'visita_lembrete',
       idioma: 'pt_BR',
-      parametros: ['atendente', 'endereco', 'hora', 'nome', 'produto'],
+      parametros: ['endereco', 'hora', 'nome', 'produto'],
     },
   );
   assert.equal((await templates())[0].status, 'enviada');

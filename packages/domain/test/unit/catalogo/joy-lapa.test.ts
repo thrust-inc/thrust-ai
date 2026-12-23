@@ -90,7 +90,6 @@ test('o catálogo não diz mais a renda mínima nem o teto antigo, nem que a pes
 });
 
 test('quem atende na visita é o corretor: o especialista é quem atende na conversa', () => {
-  assert.equal(c.produto.rotuloAtendente, 'corretor');
   const texto = JSON.stringify(c.notas.filter((n) => n.exposicao !== 'interno').map((n) => n.texto));
   assert.doesNotMatch(texto, /especialista/i);
 });

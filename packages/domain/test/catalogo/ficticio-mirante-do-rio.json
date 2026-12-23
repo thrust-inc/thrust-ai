@@ -17,7 +17,6 @@
       "uf": "AM"
     },
     "situacaoObra": "pronto",
-    "rotuloAtendente": "especialista de vendas",
     "prazoMaximoMeses": 12,
     "precoAPartirDe": {
       "valor": 450000
@@ -171,8 +170,7 @@
       "instrucoesPorPolitica": [
         "locacaoTemporada: use como argumento principal, sem prometer diária, ocupação ou retorno.",
         "composicaoRenda: se o lead quiser somar rendas, diga com clareza que o financiamento considera uma pessoa só e consulte outros produtos."
-      ],
-      "rotuloAtendente": "especialista de investimentos"
+      ]
     },
     {
       "id": "executivo_transferido",

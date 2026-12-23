@@ -542,11 +542,12 @@ test('o que saiu do produto com os modelos de atendimento é recusado no arquivo
   a.produto.criteriosQualificacao = { obrigatorios: ['objetivo'] };
   a.produto.rendaMinima = 3800;
   a.produto.perguntaPortao = 'Para quem é o imóvel?';
+  a.produto.rotuloAtendente = 'corretor';
   assert.throws(
     () => lerArquivoProduto(a),
     (e: unknown) =>
       e instanceof ErroArquivoProduto &&
-      ['criteriosQualificacao', 'rendaMinima', 'perguntaPortao'].every((campo) =>
+      ['criteriosQualificacao', 'rendaMinima', 'perguntaPortao', 'rotuloAtendente'].every((campo) =>
         e.problemas.includes(`produto.${campo}: saiu do formato (a conduta vem do modelo de atendimento)`),
       ),
   );

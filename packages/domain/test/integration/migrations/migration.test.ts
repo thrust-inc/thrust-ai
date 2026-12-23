@@ -119,6 +119,10 @@ test('a migration aplica do zero num banco vazio', async () => {
       'status',
       'updatedAt',
     ]);
+    // O rótulo do atendente saiu do produto e da persona: nenhum template usa mais a variável.
+    for (const tabela of ['Produtos', 'PerfisComprador']) {
+      assert.ok(!(await colunas(tabela)).includes('rotuloAtendente'), tabela);
+    }
     // O portão de triagem saiu: nenhuma coluna nem enum dele fica no banco.
     for (const tabela of ['Conversas', 'Turns', 'Produtos', 'WaAccounts']) {
       assert.deepEqual(

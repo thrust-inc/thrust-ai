@@ -2,13 +2,7 @@ import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
 import { criarBase } from '../fixtures.ts';
-import {
-  ctxAdmin,
-  inserirAviso,
-  inserirLeadComConversa,
-  inserirProduto,
-  inserirVisita,
-} from './apoio.ts';
+import { ctxAdmin, inserirAviso, inserirLeadComConversa, inserirProduto, inserirVisita } from './apoio.ts';
 import {
   criarDb,
   relogioFixo,
