@@ -430,7 +430,6 @@ class Semeador {
         mensagens: [...atendimento(a, primeiro, 15), lead('Quero falar com alguém sobre o financiamento', 3)],
       });
       await this.qualificar(leadId, a, 'alto', 'Família de 3, renda de R$ 9 mil, quer morar e usar o FGTS na entrada.');
-      await this.dados(leadId, { renda: 9000, prazoMeses: 360 });
       await this.aviso(conversaId, 'handoff', 10);
     }
     // Com a equipe e esperando resposta há mais de 5 min, com visita agendada.
@@ -453,7 +452,6 @@ class Semeador {
         ],
       });
       await this.qualificar(leadId, b, 'alto', 'Casal, renda de R$ 9 mil, quer visitar no sábado.');
-      await this.dados(leadId, { renda: 9000, prazoMeses: 300 });
       await this.visita({ leadId, conversaId, produto: b, dataHora: futuro(6, 13), status: 'agendada', nova: true });
     }
     // Com a equipe, já respondida.
@@ -505,7 +503,6 @@ class Semeador {
         i < 2 ? 'alto' : 'medio',
         i < 2 ? 'Visita marcada; quer 2 dormitórios com vaga.' : 'Decide junto com a esposa; prazo de 6 meses.',
       );
-      await this.dados(leadId, { renda: 7000 + i * 1500, prazoMeses: 360 });
       if (i < 2) await this.visita({ leadId, conversaId, produto: prod, dataHora: mesmoHorario, status: 'agendada' });
     }
     // Real, mas fora da janela: só sai por template.
@@ -635,32 +632,6 @@ class Semeador {
         objecoes: ['Achou o condomínio alto'],
         pontosVerificar: ['Confirmar se vai usar o FGTS'],
         abordagemSugerida: 'Mostrar a simulação com o FGTS na entrada.',
-        createdAt: this.agora,
-        updatedAt: this.agora,
-      },
-    });
-    // Quem qualificou deu os dados: o painel do lead nunca vem vazio para um qualificado.
-    await this.dados(leadId, { renda: 8000, prazoMeses: 360 });
-  }
-
-  /** Grava os dados do lead, ou troca a renda e o prazo dos que já tem. */
-  private async dados(leadId: string, d: { renda: number; prazoMeses: number }): Promise<void> {
-    await this.tx.dadosLead.upsert({
-      where: { leadId },
-      update: { renda: d.renda, prazoMeses: d.prazoMeses },
-      create: {
-        leadId,
-        finalidade: 'morar',
-        usoPretendido: 'moradia',
-        paraQuem: 'Para a família',
-        motivacao: 'Sair do aluguel',
-        situacaoMoradia: 'Aluguel',
-        regioes: ['Lapa', 'Pinheiros'],
-        renda: d.renda,
-        prazoMeses: d.prazoMeses,
-        formaPagamento: 'financiado',
-        fgtsOuEntrada: 'FGTS de uns R$ 30 mil',
-        possuiImovel: false,
         createdAt: this.agora,
         updatedAt: this.agora,
       },

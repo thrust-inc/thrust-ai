@@ -1,6 +1,6 @@
 # Schema do banco — módulo de atendimento (Fase 1)
 
-As 30 tabelas da [especificação](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH) (rev. 935), mais CategoriasUnidade e PoliticasProduto (A19), as quatro do login (Sessoes, Contas, Verificacoes e LimitesTaxa, B2), Convites (B10) as duas tabelas das evals, e RespostasObjetivo e Retomadas (do [plano dos modelos de atendimento](modelos-de-atendimento.md)), 41 no total, com os campos das lacunas resolvidas no [plano](plano-desenvolvimento-fase-1.md). Os campos vindos de lacunas trazem o número delas no comentário (por exemplo, `A5`). O comentário "plano" marca um campo que o plano precisou e que a spec não lista.
+As 30 tabelas da [especificação](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH) (rev. 935), mais CategoriasUnidade e PoliticasProduto (A19), as quatro do login (Sessoes, Contas, Verificacoes e LimitesTaxa, B2), Convites (B10) as duas tabelas das evals, e RespostasObjetivo e Retomadas (do [plano dos modelos de atendimento](modelos-de-atendimento.md)), menos DadosLead, removida com os modelos de atendimento: 40 no total, com os campos das lacunas resolvidas no [plano](plano-desenvolvimento-fase-1.md). Os campos vindos de lacunas trazem o número delas no comentário (por exemplo, `A5`). O comentário "plano" marca um campo que o plano precisou e que a spec não lista.
 
 Convenções da spec:
 
@@ -64,7 +64,6 @@ erDiagram
   Produtos ||--o{ Visitas : ""
   Conversas ||--o{ Visitas : ""
   Visitas ||--o{ ResultadosVisita : ""
-  Leads ||--o| DadosLead : ""
   Leads ||--o{ Qualificacoes : ""
   Produtos ||--o{ Qualificacoes : ""
   PerfisComprador |o--o{ Qualificacoes : ""
@@ -565,7 +564,6 @@ erDiagram
   Leads ||--o{ Visitas : ""
   Produtos ||--o{ Visitas : ""
   Visitas ||--o{ ResultadosVisita : ""
-  Leads ||--o| DadosLead : ""
   Leads ||--o{ Qualificacoes : ""
   Produtos ||--o{ Qualificacoes : ""
   PerfisComprador |o--o{ Qualificacoes : "persona do lead, definida pelo agente, FK composta com produtoId"
@@ -611,27 +609,6 @@ erDiagram
     string motivo
     string relatadoPor FK "Users, quando equipe"
     datetime dataRelato
-  }
-  DadosLead {
-    string id PK
-    string leadId FK "UK"
-    enum finalidade "morar, investir, base_na_cidade, uso_misto"
-    enum usoPretendido "A21, moradia, locacao_tradicional, locacao_temporada"
-    string paraQuem "A23"
-    string motivacao "A23"
-    string situacaoMoradia "A23"
-    string[] regioes
-    decimal renda
-    decimal rendaMinSm "A23, faixa em salários mínimos"
-    decimal rendaMaxSm "A23"
-    boolean rendaRecusada "A23, prefiro não informar"
-    decimal parcela
-    int prazoMeses
-    enum formaPagamento "A23, a_vista, financiado, a_definir"
-    string fgtsOuEntrada "A23"
-    string quemDecideJunto
-    string financiamento
-    boolean possuiImovel "tem imóvel próprio; só reprova no produto que exige não ter"
   }
   Qualificacoes {
     string id PK
@@ -750,5 +727,4 @@ Os índices únicos parciais ficam no `schema.prisma`, com `@@unique(..., where:
 | CategoriasUnidade | Único em (`produtoId`, `id`)                                           | FK composta de Tipologias: a categoria é sempre do mesmo produto (A29)                      |
 | PoliticasProduto  | Único em (`produtoId`, `tipo`)                                         | Uma política de cada tipo por produto (A19)                                                 |
 | AcessosLead       | Índice em (`tenantId`, `leadId`)                                       | Escopo de dados por tenant                                                                  |
-| DadosLead         | Único em `leadId`                                                      | Uma linha por lead                                                                          |
 | ResultadosEval    | Único em (`execucaoId`, `suite`, `caso`, `produto`, `repeticao`)       | Um resultado por caso, produto e repetição em cada execução                                 |

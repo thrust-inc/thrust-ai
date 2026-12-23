@@ -200,12 +200,6 @@ enum RegraRenda {
   se_financiado
 }
 
-enum FormaPagamento {
-  a_vista
-  financiado
-  a_definir
-}
-
 enum NivelIntencao {
   alto
   medio
@@ -236,13 +230,6 @@ enum Impressao {
   positiva
   duvida
   negativa
-}
-
-enum Finalidade {
-  morar
-  investir
-  base_na_cidade
-  uso_misto
 }
 
 enum StatusQualificacao {
@@ -498,7 +485,6 @@ model Leads {
   conversas     Conversas[]
   acessos       AcessosLead[]
   visitas       Visitas[]
-  dadosLead     DadosLead?
   qualificacoes Qualificacoes[]
 }
 
@@ -1088,32 +1074,6 @@ model ResultadosVisita {
   relator Users?  @relation(fields: [relatadoPor], references: [id])
 
   @@index([visitaId])
-}
-
-model DadosLead {
-  id              String          @id @default(uuid(7)) @db.Uuid
-  leadId          String          @unique @db.Uuid
-  finalidade      Finalidade?
-  usoPretendido   UsoImovel? // A21, entra no enquadramento
-  paraQuem        String? // A23
-  motivacao       String? // A23
-  situacaoMoradia String? // A23
-  regioes         String[]
-  renda           Decimal?        @db.Decimal(12, 2)
-  rendaMinSm      Decimal?        @db.Decimal(6, 2) // A23, faixa informada em salários mínimos
-  rendaMaxSm      Decimal?        @db.Decimal(6, 2)
-  rendaRecusada   Boolean         @default(false) // "prefiro não informar"
-  parcela         Decimal?        @db.Decimal(12, 2)
-  prazoMeses      Int?
-  formaPagamento  FormaPagamento? // A23
-  fgtsOuEntrada   String? // A23
-  quemDecideJunto String?
-  financiamento   String?
-  possuiImovel    Boolean? // tem imóvel próprio; só reprova no produto com criteriosQualificacao.semImovelProprio
-  createdAt       DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime        @updatedAt @db.Timestamptz(3)
-
-  lead Leads @relation(fields: [leadId], references: [id])
 }
 
 model Qualificacoes {

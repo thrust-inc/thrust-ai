@@ -24,7 +24,7 @@ export type {
 } from './definicao.ts';
 export { montarResumoDaVisita } from './resumo.ts';
 export type { ResumoDaVisita } from './resumo.ts';
-export { registrarResposta, lerRespostas, lerPassagensFeitas, lerSituacao } from './respostas.ts';
+export { registrarResposta, lerRespostas, lerPassagensFeitas, lerSituacao, informouRenda } from './respostas.ts';
 export type { Respostas } from './respostas.ts';
 export { calcularAndamento, avaliarRegistro } from './motor.ts';
 export type { Andamento, AvaliacaoRegistro, PassagemDevida, Situacao } from './motor.ts';

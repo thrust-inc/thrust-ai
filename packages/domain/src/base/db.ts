@@ -16,7 +16,6 @@ export const TABELAS_COM_ESCOPO = Object.freeze([
   'Visitas',
   'ResultadosVisita',
   'Qualificacoes',
-  'DadosLead',
   'AcessosLead',
   'RespostasObjetivo',
   'Convites',

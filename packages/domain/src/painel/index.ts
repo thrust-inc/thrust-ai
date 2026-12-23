@@ -48,7 +48,7 @@ export type {
   ErroChat,
 } from './chat.ts';
 export { obterLeadDaConversa } from './lead.ts';
-export type { LeadDaConversa, DadosDoLead, QualificacaoNoPainel, RespostasNoPainel, VisitaNoPainel } from './lead.ts';
+export type { LeadDaConversa, RespostasNoPainel, VisitaNoPainel } from './lead.ts';
 export { descreverPassagem } from './passagem.ts';
 export type { PassagemNoPainel } from './passagem.ts';
 export {

@@ -107,6 +107,7 @@ A divisão é a mesma das dúvidas frequentes. O modelo de atendimento diz que a
 | `enviarMidia`, no MCMV | O agente não envia foto nem planta |
 | Nudges fixos de 2 horas | Dão lugar às retomadas configuradas no painel |
 | `conversaReal`, informada pelo agente a cada resposta | A retomada passa a depender de três objetivos respondidos |
+| Tabela `DadosLead` (renda, regiões, finalidade e os outros dados que a agente anotava) | O que o lead conta fica nas respostas dos objetivos, por conversa. A tabela foi removida do banco, e o item do catálogo que depende da renda passa a sair para quem respondeu o objetivo da renda |
 
 Torre Bela Vista está com o atendimento desligado e não precisa ser preservado. Se voltar, ganha uma definição própria.
 

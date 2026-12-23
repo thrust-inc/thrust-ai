@@ -12,6 +12,7 @@ import {
   consultarProduto,
   encerrarConversa,
   enviarMidia,
+  informouRenda,
   lerSituacao,
   lerRespostas,
   montarOpcoes,
@@ -184,12 +185,17 @@ const tools: Tool[] = [
     descricao:
       'Consulta um tema do produto, entre os temas listados no contexto. Item com semResposta não tem resposta aprovada: não improvise. Item com naoDizer traz o limite da resposta: respeite.',
     parametros: schema({ tema: { type: 'string', description: 'Um dos temas do produto.' } }, ['tema']),
-    executar: (a, ctx) =>
-      consultarProduto(ctx.db.cliente(CTX_AGENTE), {
+    executar: async (a, ctx) => {
+      const tema = texto(a, 'tema', true)!;
+      const cliente = ctx.db.cliente(CTX_AGENTE);
+      // O item do catálogo que depende da renda sai para quem já respondeu o objetivo da renda.
+      const respostas = await lerRespostas(cliente, ctx.conversaId);
+      return consultarProduto(cliente, {
         produtoId: ctx.produtoAtivoId,
-        tema: texto(a, 'tema', true)!,
-        leadId: ctx.leadId,
-      }),
+        tema,
+        rendaInformada: informouRenda(ctx.atendimento.definicao, respostas),
+      });
+    },
   },
   {
     nome: 'obterJanelaVisitas',

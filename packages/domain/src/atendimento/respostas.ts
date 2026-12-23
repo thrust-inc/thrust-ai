@@ -2,6 +2,7 @@
 // Guarda e lê, sem conferir a definição: quem confere é o motor, antes de gravar. A chave que saiu
 // da definição continua gravada, para a versão nova da definição não perder o que o lead já disse.
 import type { Cliente, Relogio, Transacao } from '../base/index.ts';
+import type { DefinicaoModelo } from './definicao.ts';
 import type { Situacao } from './motor.ts';
 
 /** Chave do objetivo → valor respondido. */
@@ -26,6 +27,13 @@ export async function registrarResposta(
 export async function lerRespostas(db: Cliente | Transacao, conversaId: string): Promise<Respostas> {
   const linhas = await db.respostasObjetivo.findMany({ where: { conversaId }, select: { chave: true, valor: true } });
   return Object.fromEntries(linhas.map((l) => [l.chave, l.valor]));
+}
+
+/** O lead já respondeu a renda: o objetivo cujas opções são as faixas de renda do produto. */
+export function informouRenda(definicao: DefinicaoModelo, respostas: Respostas): boolean {
+  return definicao.objetivos.some(
+    (o) => o.opcoesDoProduto?.fonte === 'faixasRenda' && respostas[o.chave] !== undefined,
+  );
 }
 
 /** Motivos pelos quais a conversa já foi passada para a equipe, pelos eventos de passagem. */
