@@ -13,7 +13,6 @@ import { importarProduto } from '../catalogo/index.ts';
 import type {
   DirecaoMensagem,
   MotivoParada,
-  NivelIntencao,
   OrigemMensagem,
   StatusConversa,
   StatusVisita,
@@ -429,7 +428,7 @@ class Semeador {
         passagemMin: 10,
         mensagens: [...atendimento(a, primeiro, 15), lead('Quero falar com alguém sobre o financiamento', 3)],
       });
-      await this.qualificar(leadId, a, 'alto', 'Família de 3, renda de R$ 9 mil, quer morar e usar o FGTS na entrada.');
+      await this.qualificar(leadId, a);
       await this.aviso(conversaId, 'handoff', 10);
     }
     // Com a equipe e esperando resposta há mais de 5 min, com visita agendada.
@@ -451,7 +450,7 @@ class Semeador {
           lead('Pode confirmar. Preciso levar algum documento?', 20),
         ],
       });
-      await this.qualificar(leadId, b, 'alto', 'Casal, renda de R$ 9 mil, quer visitar no sábado.');
+      await this.qualificar(leadId, b);
       await this.visita({ leadId, conversaId, produto: b, dataHora: futuro(6, 13), status: 'agendada', nova: true });
     }
     // Com a equipe, já respondida.
@@ -470,7 +469,7 @@ class Semeador {
           humano('Oi! A incorporadora avalia permuta caso a caso. Vou te passar com o gerente comercial.', 4 * 60 - 5),
         ],
       });
-      await this.qualificar(leadId, c, 'medio', 'Quer dar o apartamento atual como parte do pagamento.');
+      await this.qualificar(leadId, c);
     }
     // Reais com o agente, na janela, qualificadas; duas com visita agendada no mesmo horário.
     const mesmoHorario = futuro(8, 17);
@@ -497,12 +496,7 @@ class Semeador {
           ),
         ],
       });
-      await this.qualificar(
-        leadId,
-        prod,
-        i < 2 ? 'alto' : 'medio',
-        i < 2 ? 'Visita marcada; quer 2 dormitórios com vaga.' : 'Decide junto com a esposa; prazo de 6 meses.',
-      );
+      await this.qualificar(leadId, prod);
       if (i < 2) await this.visita({ leadId, conversaId, produto: prod, dataHora: mesmoHorario, status: 'agendada' });
     }
     // Real, mas fora da janela: só sai por template.
@@ -542,7 +536,6 @@ class Semeador {
           produtoId: a.id,
           status: 'desqualificado',
           motivoDesqualificacao: 'Renda abaixo da mínima do produto',
-          categoriasElegiveis: [],
           createdAt: this.agora,
           updatedAt: this.agora,
         },
@@ -605,7 +598,7 @@ class Semeador {
         real: true,
         mensagens: [...atendimento(prod, primeiro, a0), lead(v.texto, a0 - 24 * 60)],
       });
-      await this.qualificar(leadId, prod, 'medio', 'Visitou o decorado.');
+      await this.qualificar(leadId, prod);
       await this.visita({
         leadId,
         conversaId,
@@ -616,25 +609,9 @@ class Semeador {
     }
   }
 
-  private async qualificar(leadId: string, prod: Produto, nivel: NivelIntencao, resumo: string): Promise<void> {
+  private async qualificar(leadId: string, prod: Produto): Promise<void> {
     await this.tx.qualificacoes.create({
-      data: {
-        leadId,
-        produtoId: prod.id,
-        status: 'qualificado',
-        perfilCompradorId: prod.persona,
-        tipologiaInteresse: prod.tipologia,
-        categoriasElegiveis: [],
-        sinaisInteresse: ['motivacao', 'recursos'],
-        nivelIntencao: nivel,
-        resumo,
-        valoriza: 'Localização perto do trabalho e varanda',
-        objecoes: ['Achou o condomínio alto'],
-        pontosVerificar: ['Confirmar se vai usar o FGTS'],
-        abordagemSugerida: 'Mostrar a simulação com o FGTS na entrada.',
-        createdAt: this.agora,
-        updatedAt: this.agora,
-      },
+      data: { leadId, produtoId: prod.id, status: 'qualificado', createdAt: this.agora, updatedAt: this.agora },
     });
   }
 

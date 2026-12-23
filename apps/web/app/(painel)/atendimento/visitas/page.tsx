@@ -160,7 +160,7 @@ export default async function PaginaVisitas() {
                     )}
                   </TableCell>
                   <TableCell className="space-y-1 pr-4 whitespace-normal sm:pr-6">
-                    <ParaSaberAntes visita={v} resumo={resumos[v.id]} />
+                    <ParaSaberAntes resumo={resumos[v.id]} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -202,9 +202,9 @@ function NomeDoLead({ visita: v }: { visita: VisitaNaLista }) {
 
 /**
  * O que o corretor lê antes de receber o lead: o resumo do modelo de atendimento, com as respostas
- * do lead. Sem ele, vale o que a qualificação anotou.
+ * do lead. Produto sem modelo, ou modelo sem resumo da visita, não tem o que mostrar.
  */
-function ParaSaberAntes({ visita: v, resumo }: { visita: VisitaNaLista; resumo: ResumoDaVisita | undefined }) {
+function ParaSaberAntes({ resumo }: { resumo: ResumoDaVisita | undefined }) {
   if (resumo) {
     return (
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
@@ -217,12 +217,5 @@ function ParaSaberAntes({ visita: v, resumo }: { visita: VisitaNaLista; resumo: 
       </dl>
     );
   }
-  return (
-    <>
-      <p>{v.resumo ?? <span className="text-muted-foreground">Sem resumo.</span>}</p>
-      {v.pontosVerificar.length > 0 && (
-        <p className="text-muted-foreground">Verificar: {v.pontosVerificar.join('; ')}</p>
-      )}
-    </>
-  );
+  return <p className="text-muted-foreground">Sem resumo.</p>;
 }

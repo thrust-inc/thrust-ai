@@ -18,7 +18,7 @@ export type Passo = {
 export type EstadoFinal = {
   /** conversaReal (A45): o que o agente disse por último sobre o lead ter conversado de fato. */
   conversa: { status: string; pedidoOptOut: boolean; optOut: boolean; conversaReal: boolean };
-  qualificacoes: { produto: string; status: string; marcado: boolean }[];
+  qualificacoes: { produto: string; status: string }[];
   visitas: { status: string; inicio: string }[];
   notificacoes: string[];
   /** Conversa conduzida por modelo de atendimento: o que ficou respondido, por objetivo. */

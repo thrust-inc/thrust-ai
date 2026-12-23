@@ -281,11 +281,6 @@ async function parametrosDoTemplate(
 ): Promise<Record<string, string>> {
   const { produto } = visita;
   const { data, hora } = dataEHoraPorExtenso(visita.dataHora, produto.fusoHorario);
-  // A persona definida para o lead no produto pode ter um rótulo próprio para quem atende.
-  const qualificacao = await tx.qualificacoes.findUnique({
-    where: { leadId_produtoId: { leadId: visita.leadId, produtoId: visita.produtoId } },
-    select: { perfilComprador: { select: { rotuloAtendente: true } } },
-  });
   // O local da visita (stand, central de vendas) vale sobre o endereço do produto.
   const endereco =
     produto.enderecoVisita ??
@@ -301,7 +296,7 @@ async function parametrosDoTemplate(
     data,
     hora,
     endereco,
-    atendente: qualificacao?.perfilComprador?.rotuloAtendente ?? produto.rotuloAtendente ?? ROTULO_ATENDENTE_PADRAO,
+    atendente: produto.rotuloAtendente ?? ROTULO_ATENDENTE_PADRAO,
   };
   return Object.fromEntries(variaveis.map((v) => [v, todos[v] ?? '']));
 }

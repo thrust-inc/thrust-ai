@@ -1,8 +1,8 @@
-// Listas do painel na etapa 5 (B5, B6): visitas e leads qualificados, para o repasse à
-// incorporadora, e os leads marcados para indicação (A37). Só leitura.
+// Listas do painel: as visitas, para o repasse à incorporadora, e os leads marcados para
+// indicação (A37). Só leitura.
 import { FINALIDADE } from '../agendador/index.ts';
 import type { CtxUsuario, Db } from '../base/index.ts';
-import type { NivelIntencao, StatusVisita } from '../generated/prisma/enums.ts';
+import type { StatusVisita } from '../generated/prisma/enums.ts';
 import { MOTIVOS_INDICACAO, type MotivoIndicacao } from '../indicacao/index.ts';
 import { exigirPermissao, filtroDeProduto } from './escopo.ts';
 
@@ -43,9 +43,6 @@ export type VisitaNaLista = {
   outrasNoMesmoHorario: number;
   agendadaEm: Date;
   confirmacao: EstadoConfirmacao;
-  /** O que o agente anotou sobre o lead neste produto, para quem vai receber. */
-  resumo: string | null;
-  pontosVerificar: string[];
 };
 
 /** Por quanto tempo a visita que passou fica à espera de alguém dizer como foi. */
@@ -102,12 +99,7 @@ export async function listarVisitas(db: Db, ctx: CtxUsuario): Promise<VisitaNaLi
           },
         },
       },
-      lead: {
-        select: {
-          ...LEAD.select,
-          qualificacoes: { select: { produtoId: true, resumo: true, pontosVerificar: true } },
-        },
-      },
+      lead: LEAD,
       produto: { select: { nome: true, fusoHorario: true } },
       notificacoes: {
         where: { tenantId: ctx.tenantId, tipo: 'visita_nova', vistaEm: null },
@@ -127,7 +119,6 @@ export async function listarVisitas(db: Db, ctx: CtxUsuario): Promise<VisitaNaLi
     if (v.status === 'agendada') agendadasPorHorario.set(chave(v), (agendadasPorHorario.get(chave(v)) ?? 0) + 1);
   }
 
-  const qualificacao = (v: (typeof visitas)[number]) => v.lead.qualificacoes.find((q) => q.produtoId === v.produtoId);
   const lista = visitas.map((v) => ({
     id: v.id,
     conversaId: v.conversaId,
@@ -140,65 +131,9 @@ export async function listarVisitas(db: Db, ctx: CtxUsuario): Promise<VisitaNaLi
     outrasNoMesmoHorario: v.status === 'agendada' ? (agendadasPorHorario.get(chave(v)) ?? 1) - 1 : 0,
     agendadaEm: v.createdAt,
     confirmacao: estadoDaConfirmacao(v),
-    resumo: qualificacao(v)?.resumo ?? null,
-    pontosVerificar: qualificacao(v)?.pontosVerificar ?? [],
   }));
   // A ordenação é estável: dentro de cada grupo fica a ordem por data que veio do banco.
   return lista.sort((a, b) => Number(b.nova) - Number(a.nova));
-}
-
-export type LeadQualificado = {
-  /** Id da qualificação: o mesmo lead pode estar qualificado em mais de um produto. */
-  id: string;
-  lead: LeadNaLista;
-  conversaId: string | null;
-  produto: string;
-  fusoHorario: string;
-  persona: string | null;
-  nivelIntencao: NivelIntencao | null;
-  resumo: string | null;
-  /** Visita agendada do lead neste produto, se houver. */
-  visitaEm: Date | null;
-  qualificadoEm: Date;
-};
-
-/** Leads qualificados, do mais recente ao mais antigo. */
-export async function listarLeadsQualificados(db: Db, ctx: CtxUsuario): Promise<LeadQualificado[]> {
-  const cliente = db.cliente(ctx);
-  const qualificacoes = await cliente.qualificacoes.findMany({
-    where: { status: 'qualificado', ...(await filtroDeProduto(db, ctx)) },
-    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-    take: LIMITE_LISTA_PAINEL,
-    select: {
-      id: true,
-      leadId: true,
-      produtoId: true,
-      nivelIntencao: true,
-      resumo: true,
-      updatedAt: true,
-      produto: { select: { nome: true, fusoHorario: true } },
-      perfilComprador: { select: { nome: true } },
-      lead: {
-        select: {
-          ...LEAD.select,
-          conversas: { select: { id: true }, orderBy: { createdAt: 'desc' }, take: 1 },
-          visitas: { where: { status: 'agendada' }, select: { produtoId: true, dataHora: true } },
-        },
-      },
-    },
-  });
-  return qualificacoes.map((q) => ({
-    id: q.id,
-    lead: leadNaLista(q.lead),
-    conversaId: q.lead.conversas[0]?.id ?? null,
-    produto: q.produto.nome,
-    fusoHorario: q.produto.fusoHorario,
-    persona: q.perfilComprador?.nome ?? null,
-    nivelIntencao: q.nivelIntencao,
-    resumo: q.resumo,
-    visitaEm: q.lead.visitas.find((v) => v.produtoId === q.produtoId)?.dataHora ?? null,
-    qualificadoEm: q.updatedAt,
-  }));
 }
 
 export type IndicacaoPendente = {

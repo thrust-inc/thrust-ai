@@ -190,7 +190,6 @@ async function lerEstadoFinal(db: Db): Promise<EstadoFinal> {
     qualificacoes: qualificacoes.map((q) => ({
       produto: q.produto.codigo ?? q.produto.nome,
       status: q.status,
-      marcado: q.dataMarcacaoInteresse !== null,
     })),
     visitas: visitas.map((v) => ({ status: v.status, inicio: v.dataHora.toISOString() })),
     notificacoes: notificacoes.map((n) => n.tipo),

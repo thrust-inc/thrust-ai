@@ -2,14 +2,8 @@
 export { ErroSemPermissao, exigirPermissao } from './escopo.ts';
 export { contarAvisosNaoVistos, marcarAvisosVistos } from './avisos.ts';
 export type { AvisosNaoVistos, AlvoDoAviso } from './avisos.ts';
-export {
-  listarVisitas,
-  listarLeadsQualificados,
-  listarIndicacoesPendentes,
-  precisaDeResultado,
-  LIMITE_LISTA_PAINEL,
-} from './listas.ts';
-export type { EstadoConfirmacao, VisitaNaLista, LeadQualificado, LeadNaLista, IndicacaoPendente } from './listas.ts';
+export { listarVisitas, listarIndicacoesPendentes, precisaDeResultado, LIMITE_LISTA_PAINEL } from './listas.ts';
+export type { EstadoConfirmacao, VisitaNaLista, LeadNaLista, IndicacaoPendente } from './listas.ts';
 export { listarPendencias, contarComAgente, AVISO_JANELA_MS } from './hoje.ts';
 export type { Pendencia, ComAgente } from './hoje.ts';
 export { listarLeads, ETAPAS_DO_LEAD } from './leads.ts';

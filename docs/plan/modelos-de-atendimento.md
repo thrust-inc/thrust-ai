@@ -108,6 +108,7 @@ A divisão é a mesma das dúvidas frequentes. O modelo de atendimento diz que a
 | Nudges fixos de 2 horas | Dão lugar às retomadas configuradas no painel |
 | `conversaReal`, informada pelo agente a cada resposta | A retomada passa a depender de três objetivos respondidos |
 | Tabela `DadosLead` (renda, regiões, finalidade e os outros dados que a agente anotava) | O que o lead conta fica nas respostas dos objetivos, por conversa. A tabela foi removida do banco, e o item do catálogo que depende da renda passa a sair para quem respondeu o objetivo da renda |
+| Na qualificação, o resumo, a persona do lead, a intenção, os sinais de interesse e os outros campos que a agente anotava | A qualificação fica só com o status, que o motor grava pela regra da definição. O corretor lê o resumo da visita, montado das respostas. As colunas foram removidas do banco |
 
 Torre Bela Vista está com o atendimento desligado e não precisa ser preservado. Se voltar, ganha uma definição própria.
 

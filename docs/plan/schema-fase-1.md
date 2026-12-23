@@ -66,7 +66,6 @@ erDiagram
   Visitas ||--o{ ResultadosVisita : ""
   Leads ||--o{ Qualificacoes : ""
   Produtos ||--o{ Qualificacoes : ""
-  PerfisComprador |o--o{ Qualificacoes : ""
 
   EventosEntrada {
     string id PK
@@ -549,7 +548,7 @@ erDiagram
 
 PerfisComprador é a persona do produto. Não há cadastro global: o mesmo código (por exemplo, `casal`) pode existir em vários produtos, cada um com as próprias regras. A persona não aponta para uma tipologia; `tipologiasFoco` e `categoriasElegiveis` são preferências, validadas na carga.
 
-A persona do anúncio (`AnunciosMeta.perfilCompradorId`) é só um dado sobre a origem do lead. A persona do lead fica em `Qualificacoes.perfilCompradorId` e é definida pelo agente, com `definirPerfilComprador`, a partir do que o lead conta. Enquanto está vazia, vale a persona padrão do produto; se nenhuma persona serve ao lead, fica vazia. Uma persona que sai do ar deixa de valer como persona do lead.
+A persona do anúncio (`AnunciosMeta.perfilCompradorId`) é só um dado sobre a origem do lead. A persona do lead, que a agente definia em `Qualificacoes.perfilCompradorId`, saiu com os modelos de atendimento.
 
 O que é verdade do produto fica em PoliticasProduto, CategoriasUnidade e NotasProduto. Não há status de validação: item preenchido vale, e item em branco (política sem valor, nota sem texto) não tem resposta, e o agente diz que o especialista confirma. A persona só diz como agir diante de cada política (`instrucoesPorPolitica`). A tool de produto não devolve nada `interno` e troca códigos de categoria pelo `rotuloCliente` (A22). `exposicao` não tem padrão: quem carrega a ficha decide. O item `com_renda` fala das categorias de unidade: fica fora do resumo e só sai pela consulta do tema depois que o lead informou a renda; antes disso, a consulta diz que falta a renda. O resumo do produto não lista as categorias.
 
@@ -566,7 +565,6 @@ erDiagram
   Visitas ||--o{ ResultadosVisita : ""
   Leads ||--o{ Qualificacoes : ""
   Produtos ||--o{ Qualificacoes : ""
-  PerfisComprador |o--o{ Qualificacoes : "persona do lead, definida pelo agente, FK composta com produtoId"
   Users |o--o{ Visitas : "agendadaPor"
   Users |o--o{ ResultadosVisita : "relatadoPor"
   Users |o--o{ Qualificacoes : "qualificadoPor"
@@ -616,28 +614,13 @@ erDiagram
     string produtoId FK
     enum status "em_andamento, qualificado, desqualificado"
     string motivoDesqualificacao
-    string[] requisitosSemContorno "A36, contornáveis que o lead disse não ter como contornar"
-    string perfilCompradorId FK "persona do lead, definida pelo agente (A23, A31)"
-    string[] categoriasElegiveis "A21, calculadas pelo DOMAIN"
-    boolean enquadramentoAConfirmar "A21"
-    enum[] sinaisInteresse "B9, prazo, recursos, motivacao, decisao, perguntas_comprador, visita"
-    datetime dataMarcacaoInteresse "B9, preenchida enquanto o lead está marcado"
-    enum saidaMarcacao "B9, curiosidade, compatibilidade"
-    string tipologiaInteresse "A23, nome da planta (A29)"
-    enum nivelIntencao "A23, alto, medio, baixo"
-    json objecoes
-    string valoriza "A23"
-    string[] pontosVerificar "A23"
-    string abordagemSugerida "A23"
-    string resumo "A23"
-    json extras "A23, camposHandoffExtras da persona"
     enum origem "agente, equipe, manual"
     string qualificadoPor FK "Users, quando equipe"
     string motivoManual
   }
 ```
 
-A qualificação junta a compatibilidade, calculada pelo DOMAIN, com o interesse real, marcado pelo modelo com `marcarQualificado` (B9). `sinaisInteresse` guarda os últimos sinais da marcação e `dataMarcacaoInteresse` fica preenchida enquanto ela vale. Quando a marcação sai, por um dado novo que quebra a compatibilidade ou por sinal de curiosidade, a data é apagada, os sinais ficam e `saidaMarcacao` diz o motivo. Uma nova marcação pode usar os sinais guardados.
+A qualificação guarda só o status, que o motor grava pela regra da definição do [modelo de atendimento](modelos-de-atendimento.md): qualificado quando o lead respondeu os objetivos que ela pede, em andamento no resto. O motor não desqualifica ninguém; o valor `desqualificado` fica para as linhas antigas. O resumo, a persona do lead, a intenção, os sinais de interesse e os demais campos que a agente de antes preenchia foram removidos em 23/12/2026.
 
 `usoPretendido` (A21) entra no enquadramento com a faixa de renda e as categorias do produto. Um requisito contornável que não bate deixa a qualificação em andamento; quando o lead diz que não tem como contornar, o agente o lista em `requisitosSemContorno` e o lead fica desqualificado no produto (A36). Os requisitos em `criteriosQualificacao.impeditivos` desqualificam na hora.
 
@@ -719,7 +702,7 @@ Os índices únicos parciais ficam no `schema.prisma`, com `@@unique(..., where:
 | AnunciosMeta      | Único em `sourceId`                                                    | Um anúncio por id do referral                                                               |
 | PerfisComprador   | Único em (`produtoId`, `codigoAnuncio`)                                | A persona no nome do anúncio aponta para uma só persona do produto (A41)                    |
 | PerfisComprador   | Único em (`produtoId`, `codigo`)                                       | O código é o valor do enum de `definirPerfilComprador`, e se repete entre produtos (A19)    |
-| PerfisComprador   | Único em (`produtoId`, `id`)                                           | FK composta de AnunciosMeta e Qualificacoes: a persona é sempre do mesmo produto (A20, A23) |
+| PerfisComprador   | Único em (`produtoId`, `id`)                                           | FK composta de AnunciosMeta: a persona é sempre do mesmo produto (A20)                       |
 | PerfisComprador   | Único parcial em `produtoId` onde `padrao` = true (A19)                | Uma persona padrão por produto                                                              |
 | Tipologias        | Único em (`produtoId`, `id`)                                           | FK composta de NotasProduto                                                                 |
 | Tipologias        | Único em (`produtoId`, `codigo`)                                       | Chave do import: uma tipologia por planta, área e categoria (A29)                           |
