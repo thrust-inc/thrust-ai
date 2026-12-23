@@ -19,6 +19,12 @@ const FUSO_PADRAO = 'America/Sao_Paulo';
 const MINUTO_MS = 60_000;
 /** Acima deste prazo a retomada sempre cai fora da janela do WhatsApp, e só sai por template. */
 export const PRAZO_SEM_TEMPLATE_MIN = JANELA_MS / MINUTO_MS;
+/**
+ * A retomada vale do prazo dela até o prazo da seguinte; a última, por este tempo depois do prazo.
+ * Passada a validade, ela é contada sem sair: a conversa antiga não recebe a lista inteira de uma
+ * vez depois de uma parada, nem a retomada nova que alguém acrescentou à lista.
+ */
+export const VALIDADE_DA_ULTIMA_MIN = 24 * 60;
 /** O que o template de retomada pode trazer. O nome é só o que o lead deu na conversa. */
 const VARIAVEIS_DA_RETOMADA = ['nome', 'produto'];
 
@@ -73,6 +79,10 @@ export async function lerRetomadas(db: Cliente | Transacao, modelo: string): Pro
 
 export async function agendarRetomadas(db: Db, relogio: Relogio): Promise<void> {
   const cliente = db.cliente(CTX_SISTEMA);
+  // Além do maior prazo mais a validade da última, nenhuma retomada de nenhum modelo vale mais.
+  const maior = (await cliente.retomadas.aggregate({ _max: { prazoMinutos: true } }))._max.prazoMinutos;
+  if (maior === null) return;
+  const limite = new Date(relogio.agora().getTime() - (maior + VALIDADE_DA_ULTIMA_MIN) * MINUTO_MS);
   const candidatas = await cliente.conversas.findMany({
     where: {
       status: 'ativa',
@@ -80,13 +90,19 @@ export async function agendarRetomadas(db: Db, relogio: Relogio): Promise<void> 
       dataPedidoOptOut: null,
       conversaReal: true,
       dataPrimeiraPassagem: null,
-      dataUltimaEntrada: { not: null },
+      dataUltimaEntrada: { gt: limite },
     },
     select: { id: true },
   });
   for (const c of candidatas) {
     await cliente.$transaction((tx) => retomar(tx, c.id, relogio));
   }
+}
+
+/** Até quantos minutos de conversa parada a retomada desta posição ainda sai. */
+function fimDaValidade(retomadas: readonly Retomada[], posicao: number): number {
+  const seguinte = retomadas[posicao + 1];
+  return seguinte ? seguinte.prazoMinutos : retomadas[posicao]!.prazoMinutos + VALIDADE_DA_ULTIMA_MIN;
 }
 
 async function retomar(tx: Transacao, conversaId: string, relogio: Relogio): Promise<void> {
@@ -111,10 +127,16 @@ async function retomar(tx: Transacao, conversaId: string, relogio: Relogio): Pro
   const produto = conversa.produtoAtivo ?? conversa.atribuicaoAtiva?.anuncio.produto;
   if (!produto?.modeloAtendimento) return;
   const retomadas = await lerRetomadas(tx, produto.modeloAtendimento);
-  const ordem = conversa.nudgesEnviados + 1;
+  const parada = (agora.getTime() - conversa.dataUltimaEntrada.getTime()) / MINUTO_MS;
+  // As que já perderam a validade são contadas sem sair.
+  let vencidas = conversa.nudgesEnviados;
+  while (retomadas[vencidas] && parada >= fimDaValidade(retomadas, vencidas)) vencidas++;
+  if (vencidas !== conversa.nudgesEnviados) {
+    await tx.conversas.update({ where: { id: conversaId }, data: { nudgesEnviados: vencidas, updatedAt: agora } });
+  }
+  const ordem = vencidas + 1;
   const retomada = retomadas[ordem - 1];
-  if (!retomada) return;
-  if (agora.getTime() - conversa.dataUltimaEntrada.getTime() < retomada.prazoMinutos * MINUTO_MS) return;
+  if (!retomada || parada < retomada.prazoMinutos) return;
   // A retomada que vence no silêncio espera as 8h.
   if (emSilencio(agora, produto.fusoHorario ?? FUSO_PADRAO)) return;
 

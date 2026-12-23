@@ -98,7 +98,7 @@ function lerLista(lista: unknown): (Retomada | null)[] | null {
 
 /**
  * Troca a lista de retomadas do modelo. As regras valem aqui, e não só na tela: prazos crescentes,
- * template em toda retomada acima de 24 horas, e template que esteja aprovado na conta. A lista
+ * template em toda retomada acima de 24 horas, e template novo que esteja aprovado na conta. A lista
  * nova vale a partir da próxima passada do Agendador.
  */
 export async function salvarRetomadas(
@@ -116,11 +116,17 @@ export async function salvarRetomadas(
   const tortas = lidas.flatMap((r, i) => (r ? [] : [{ ordem: i + 1, problema: 'formato' as const }]));
   if (tortas.length) return { ok: false, codigo: 'invalida', problemas: tortas };
   const retomadas = lidas as Retomada[];
-  const aprovados = new Set(await templatesAprovados(db, ctx));
+  // O template que a lista salva já traz não é conferido de novo: a configuração inicial entra antes
+  // de os templates existirem na conta, e mudar um prazo não pode depender disso. O que é ligado
+  // agora precisa estar aprovado.
+  const aceitos = new Set([
+    ...(await templatesAprovados(db, ctx)),
+    ...(await lerRetomadas(db.cliente(ctx), codigo)).flatMap((r) => (r.template ? [r.template] : [])),
+  ]);
   const problemas: ProblemaAoSalvar[] = [
     ...validarRetomadas(retomadas),
     ...retomadas.flatMap((r, i) =>
-      r.template && !aprovados.has(r.template) ? [{ ordem: i + 1, problema: 'template_desconhecido' as const }] : [],
+      r.template && !aceitos.has(r.template) ? [{ ordem: i + 1, problema: 'template_desconhecido' as const }] : [],
     ),
   ].sort((a, b) => a.ordem - b.ordem);
   if (problemas.length) return { ok: false, codigo: 'invalida', problemas };
