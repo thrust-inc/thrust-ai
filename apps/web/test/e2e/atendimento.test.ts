@@ -292,7 +292,8 @@ test('clicar no nome do lead abre a qualificação dele à direita, e o X fecha'
   const painel = pagina.getByRole('complementary', { name: 'Qualificação do lead' });
   await painel.getByText('Quer sair do aluguel até março.').waitFor();
   assert.match(await painel.innerText(), /Pinheiros/);
-  assert.match(await painel.innerText(), /Qualificado/);
+  // A etiqueta de qualificado, na situação: o CSS a escreve em maiúsculas.
+  assert.match(await painel.innerText(), /Com o agente\s+Qualificado/i);
   assert.match(pagina.url(), /[?&]lead=1/);
 
   // Fica aberto quando a conversa é lida de novo.
