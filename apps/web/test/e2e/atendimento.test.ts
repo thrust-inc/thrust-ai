@@ -270,8 +270,8 @@ test('os grupos continuam como a pessoa deixou ao trocar de aba, abrir conversa 
 test('clicar no nome do lead abre a qualificação dele à direita, e o X fecha', async () => {
   const { rows } = await db.pool.query(`SELECT l.id FROM "Leads" l WHERE l.telefone = $1`, [lead(3).telefone]);
   await db.pool.query(
-    `INSERT INTO "Qualificacoes" (id, "leadId", "produtoId", status, "nivelIntencao", resumo, "updatedAt")
-     VALUES (gen_random_uuid(), $1, $2, 'qualificado', 'alto', 'Quer sair do aluguel até março.', now())`,
+    `INSERT INTO "Qualificacoes" (id, "leadId", "produtoId", status, "updatedAt")
+     VALUES (gen_random_uuid(), $1, $2, 'qualificado', now())`,
     [rows[0].id, produtoId],
   );
   await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
@@ -286,8 +286,6 @@ test('clicar no nome do lead abre a qualificação dele à direita, e o X fecha'
   await conversa.getByRole('button', { name: lead(3).nome }).click();
   const painel = pagina.getByRole('complementary', { name: 'Qualificação do lead' });
   await painel.getByText('Com o agente', { exact: true }).waitFor();
-  // O resumo que a agente de antes dos modelos escrevia não aparece mais.
-  assert.equal(await painel.getByText('Quer sair do aluguel até março.').count(), 0);
   // A etiqueta de qualificado, na situação: o CSS a escreve em maiúsculas.
   assert.match(await painel.innerText(), /Com o agente\s+Qualificado/i);
   assert.match(pagina.url(), /[?&]lead=1/);

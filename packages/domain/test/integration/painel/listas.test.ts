@@ -7,14 +7,12 @@ import {
   inserirAviso,
   inserirLeadComConversa,
   inserirProduto,
-  inserirQualificacao,
   inserirVisita,
 } from './apoio.ts';
 import {
   criarDb,
   relogioFixo,
   listarVisitas,
-  listarLeadsQualificados,
   listarIndicacoesPendentes,
   marcarAvisosVistos,
   ErroSemPermissao,
@@ -107,51 +105,7 @@ test('as visitas novas vêm primeiro, e depois as demais pela data da visita', a
   );
 });
 
-test('a lista de leads traz só os qualificados, com produto, persona e resumo, do mais recente ao mais antigo', async () => {
-  const l2 = await inserirLeadComConversa(pool, base.waAccountId, '5511999990001', 'Paulo');
-  const l3 = await inserirLeadComConversa(pool, base.waAccountId, '5511999990002');
-  const antiga = await inserirQualificacao(pool, {
-    ...base,
-    resumo: 'Casal, primeiro imóvel.',
-    updatedAt: new Date('2026-11-28T12:00:00Z'),
-  });
-  const recente = await inserirQualificacao(pool, {
-    ...l2,
-    produtoId: base.produtoId,
-    updatedAt: new Date('2026-11-30T12:00:00Z'),
-  });
-  await inserirQualificacao(pool, { ...l3, produtoId: base.produtoId, status: 'em_andamento' });
-  const persona = (
-    await pool.query(
-      `INSERT INTO "PerfisComprador" (id, "produtoId", codigo, nome, "updatedAt")
-       VALUES (gen_random_uuid(), $1, 'primeiro_imovel', 'Primeiro imóvel', now()) RETURNING id`,
-      [base.produtoId],
-    )
-  ).rows[0];
-  await pool.query(`UPDATE "Qualificacoes" SET "perfilCompradorId" = $1 WHERE id = $2`, [persona.id, antiga]);
-
-  const lista = await listarLeadsQualificados(db, ctx);
-  assert.deepEqual(
-    lista.map((q) => q.id),
-    [recente, antiga],
-  );
-  assert.equal(lista[0]?.lead.nome, 'Paulo');
-  assert.equal(lista[0]?.persona, null);
-  assert.equal(lista[1]?.produto, 'Residencial Teste');
-  assert.equal(lista[1]?.persona, 'Primeiro imóvel');
-  assert.equal(lista[1]?.resumo, 'Casal, primeiro imóvel.');
-  assert.equal(lista[1]?.conversaId, base.conversaId);
-});
-
-test('o lead qualificado com visita agendada no produto traz a data da visita', async () => {
-  await inserirQualificacao(pool, base);
-  await inserirVisita(pool, { ...base, dataHora: SABADO_10H });
-
-  const [q] = await listarLeadsQualificados(db, ctx);
-  assert.deepEqual(q?.visitaEm, SABADO_10H);
-});
-
-test('o tenant vem do ctx: a incorporadora vê só os leads e as visitas dos produtos dela', async () => {
+test('o tenant vem do ctx: a incorporadora vê só as visitas dos produtos dela', async () => {
   const outroTenant = (
     await pool.query(
       `INSERT INTO "Tenants" (id, nome, tipo, "updatedAt") VALUES (gen_random_uuid(), 'Incorporadora Y', 'incorporadora', now()) RETURNING id`,
@@ -161,21 +115,14 @@ test('o tenant vem do ctx: a incorporadora vê só os leads e as visitas dos pro
   const l2 = await inserirLeadComConversa(pool, base.waAccountId, '5511999990001');
   const visitaX = await inserirVisita(pool, { ...base, dataHora: SABADO_10H });
   await inserirVisita(pool, { ...l2, produtoId: produtoY, dataHora: SABADO_10H });
-  const qualX = await inserirQualificacao(pool, base);
-  await inserirQualificacao(pool, { ...l2, produtoId: produtoY });
 
   const daX: CtxUsuario = { ...ctx, tenantId: base.tenantId };
   assert.deepEqual(
     (await listarVisitas(db, daX)).map((v) => v.id),
     [visitaX],
   );
-  assert.deepEqual(
-    (await listarLeadsQualificados(db, daX)).map((q) => q.id),
-    [qualX],
-  );
   // A equipe da Thrust, no tenant da plataforma, vê os dois.
   assert.equal((await listarVisitas(db, ctx)).length, 2);
-  assert.equal((await listarLeadsQualificados(db, ctx)).length, 2);
 });
 
 // ---------- Leads marcados para indicação (A37) ----------

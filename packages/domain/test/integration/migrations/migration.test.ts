@@ -106,6 +106,19 @@ test('a migration aplica do zero num banco vazio', async () => {
     assert.ok((await colunas('Conversas')).includes('produtoOrigemId'));
     // DadosLead saiu com os modelos de atendimento: o que o lead conta fica em RespostasObjetivo.
     assert.deepEqual(await colunas('DadosLead'), []);
+    // A qualificação ficou só com o status, a origem e quem qualificou à mão.
+    assert.deepEqual((await colunas('Qualificacoes')).sort(), [
+      'createdAt',
+      'id',
+      'leadId',
+      'motivoDesqualificacao',
+      'motivoManual',
+      'origem',
+      'produtoId',
+      'qualificadoPor',
+      'status',
+      'updatedAt',
+    ]);
     // O portão de triagem saiu: nenhuma coluna nem enum dele fica no banco.
     for (const tabela of ['Conversas', 'Turns', 'Produtos', 'WaAccounts']) {
       assert.deepEqual(

@@ -50,12 +50,12 @@ export async function inserirVisita(
 
 export async function inserirQualificacao(
   pool: pg.Pool,
-  p: { leadId: string; produtoId: string; status?: string; resumo?: string; updatedAt?: Date },
+  p: { leadId: string; produtoId: string; status?: string; updatedAt?: Date },
 ): Promise<string> {
   const { rows } = await pool.query(
-    `INSERT INTO "Qualificacoes" (id, "leadId", "produtoId", status, resumo, "updatedAt")
-     VALUES (gen_random_uuid(), $1, $2, $3, $4, $5) RETURNING id`,
-    [p.leadId, p.produtoId, p.status ?? 'qualificado', p.resumo ?? null, p.updatedAt ?? new Date()],
+    `INSERT INTO "Qualificacoes" (id, "leadId", "produtoId", status, "updatedAt")
+     VALUES (gen_random_uuid(), $1, $2, $3, $4) RETURNING id`,
+    [p.leadId, p.produtoId, p.status ?? 'qualificado', p.updatedAt ?? new Date()],
   );
   return rows[0].id as string;
 }
