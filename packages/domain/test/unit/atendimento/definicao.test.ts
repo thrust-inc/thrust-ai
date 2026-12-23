@@ -36,6 +36,7 @@ test('o arquivo vira a definição, com os objetivos na ordem em que foram escri
   );
   assert.deepEqual(d.objetivos[0], {
     chave: 'nome',
+    titulo: 'Nome',
     dado: 'Como o lead quer ser chamado',
     falaExemplo: 'Como posso te chamar?',
     orientacao: null,

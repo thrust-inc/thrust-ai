@@ -2,7 +2,7 @@ import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
 import { criarBase } from '../fixtures.ts';
-import { ctxAdmin, inserirLeadComConversa, inserirProduto, inserirVisita } from './apoio.ts';
+import { ctxAdmin, inserirLeadComConversa, inserirProduto, inserirQualificacao, inserirVisita } from './apoio.ts';
 import { criarDb, relogioFixo, indicadoresDoAtendimento, type CtxUsuario } from '../../../src/index.ts';
 
 const db = criarDb(novoPool());
@@ -51,7 +51,8 @@ test('sem conversa nenhuma, os contadores são zero e os indicadores de resposta
     primeiraRespostaSeg: null,
     taxaResposta: null,
     naTriagemHoje: 0,
-    passaramPeloPortaoHoje: 0,
+    qualificadosHoje: 0,
+    passadosHoje: 0,
   });
 });
 
@@ -122,35 +123,43 @@ test('a 1ª resposta é a mediana do tempo entre a primeira mensagem do lead hoj
   assert.equal(i.taxaResposta, 0.75);
 });
 
-test('o portão não conta como resposta, e o tempo é o da mensagem que o abriu (A46)', async () => {
-  const noPortao = await inserirLeadComConversa(pool, base.waAccountId, '5511999990001');
-  await pool.query(`UPDATE "Conversas" SET "etapaPortao" = 'pergunta' WHERE id = $1`, [noPortao.conversaId]);
-  await mensagem(noPortao.conversaId, 'entrada', min(30));
-  await mensagem(noPortao.conversaId, 'saida', min(30), 'sistema');
-
-  // Perguntado aos 60 min, respondeu aos 20, e o agente respondeu 15 s depois.
-  await mensagem(base.conversaId, 'entrada', min(60));
-  await mensagem(base.conversaId, 'saida', min(59), 'sistema');
-  await mensagem(base.conversaId, 'entrada', min(20));
-  await mensagem(base.conversaId, 'saida', new Date(min(20).getTime() + 15_000));
-  await pool.query(
-    `UPDATE "Conversas" SET "etapaPortao" = 'aberto', "motivoAberturaPortao" = 'respondeu', "dataAberturaPortao" = $2, "dataConversaReal" = $2 WHERE id = $1`,
-    [base.conversaId, new Date(min(20).getTime() + 8_000)],
-  );
-
-  const i = await indicadoresDoAtendimento(db, ctx, relogio);
-  assert.deepEqual(
-    [i.chatsHoje, i.primeiraRespostaSeg, i.taxaResposta, i.naTriagemHoje, i.passaramPeloPortaoHoje],
-    [2, 15, 1, 1, 1],
-  );
-  // A liberação da equipe e a falha do verificador abrem o portão sem o lead ter passado por ele.
-  for (const motivo of ['equipe', 'verificador_falhou']) {
-    await pool.query(`UPDATE "Conversas" SET "motivoAberturaPortao" = $2::"MotivoAberturaPortao" WHERE id = $1`, [
-      base.conversaId,
-      motivo,
-    ]);
-    assert.equal((await indicadoresDoAtendimento(db, ctx, relogio)).passaramPeloPortaoHoje, 0, motivo);
+/** A qualificação e o evento que diz quando ela mudou de status, como o motor os grava. */
+async function qualificacao(leadId: string, produtoId: string, status: string, eventos: [string, Date][]) {
+  const id = await inserirQualificacao(pool, { leadId, produtoId, status });
+  for (const [para, quando] of eventos) {
+    await pool.query(
+      `INSERT INTO "Eventos" (id, tipo, entidade, "entidadeId", ator, dados, "createdAt", "updatedAt")
+       VALUES (gen_random_uuid(), 'qualificacao_status', 'Qualificacoes', $1, 'agente', $2, $3, $3)`,
+      [id, JSON.stringify({ de: 'em_andamento', para, regra: 'modelo_de_atendimento' }), quando],
+    );
   }
+}
+
+test('qualificados hoje conta o lead que ficou qualificado hoje pela regra do modelo, uma vez, e só se continua', async () => {
+  // Qualificou hoje, duas vezes: voltou a em andamento no meio.
+  await qualificacao(base.leadId, base.produtoId, 'qualificado', [
+    ['qualificado', min(120)],
+    ['em_andamento', min(90)],
+    ['qualificado', min(60)],
+  ]);
+  // Qualificou ontem.
+  const ontem = await inserirLeadComConversa(pool, base.waAccountId, '5511999990001');
+  await qualificacao(ontem.leadId, base.produtoId, 'qualificado', [['qualificado', new Date('2026-11-30T18:00:00Z')]]);
+  // Qualificou hoje e deixou de estar.
+  const voltou = await inserirLeadComConversa(pool, base.waAccountId, '5511999990002');
+  await qualificacao(voltou.leadId, base.produtoId, 'em_andamento', [['qualificado', min(30)]]);
+
+  assert.equal((await indicadoresDoAtendimento(db, ctx, relogio)).qualificadosHoje, 1);
+});
+
+test('passados hoje conta a conversa que foi para o especialista pela primeira vez hoje', async () => {
+  await pool.query(`UPDATE "Conversas" SET "dataPrimeiraPassagem" = $2 WHERE id = $1`, [base.conversaId, min(10)]);
+  const ontem = await inserirLeadComConversa(pool, base.waAccountId, '5511999990001');
+  await pool.query(`UPDATE "Conversas" SET "dataPrimeiraPassagem" = $2 WHERE id = $1`, [
+    ontem.conversaId,
+    new Date('2026-11-30T18:00:00Z'),
+  ]);
+  assert.equal((await indicadoresDoAtendimento(db, ctx, relogio)).passadosHoje, 1);
 });
 
 test('resposta gravada antes da primeira mensagem de hoje não conta como resposta a ela', async () => {

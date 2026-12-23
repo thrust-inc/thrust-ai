@@ -3,7 +3,7 @@
 import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
-import { criarCanal } from '../conversa.ts';
+import { criarCanal, MODELOS_DE_TESTE as modelos } from '../conversa.ts';
 import { ctxAdmin, inserirLeadComConversa, inserirProduto, inserirVisita } from './apoio.ts';
 import { criarDb, obterLeadDaConversa, relogioFixo, type CtxUsuario } from '../../../src/index.ts';
 
@@ -37,7 +37,13 @@ async function qualificar(produtoId: string, campos: Record<string, unknown>) {
 }
 
 test('sem nada registrado, o painel vem vazio', async () => {
-  assert.deepEqual(await obterLeadDaConversa(db, ctx, conversaId), { dados: null, qualificacoes: [], visitas: [] });
+  assert.deepEqual(await obterLeadDaConversa(db, ctx, conversaId, modelos), {
+    situacao: { status: 'ativa', qualificado: false, passagem: null },
+    respostas: null,
+    dados: null,
+    qualificacoes: [],
+    visitas: [],
+  });
 });
 
 test('traz os dados do lead, a qualificação com a persona e a tipologia pelo nome, e a visita agendada', async () => {
@@ -71,7 +77,7 @@ test('traz os dados do lead, a qualificação com a persona e a tipologia pelo n
   await inserirVisita(pool, { leadId, conversaId, produtoId: canal.produtoId, dataHora: T0 });
   await inserirVisita(pool, { leadId, conversaId, produtoId: canal.produtoId, dataHora: T0, status: 'cancelada' });
 
-  const painel = await obterLeadDaConversa(db, ctx, conversaId);
+  const painel = await obterLeadDaConversa(db, ctx, conversaId, modelos);
   assert.ok(painel);
   assert.deepEqual(painel.dados, {
     finalidade: 'morar',
@@ -125,12 +131,12 @@ test('o tenant vê só a qualificação e a visita dos produtos dele, e só da c
   await inserirVisita(pool, { leadId, conversaId, produtoId: outroProduto, dataHora: T0 });
 
   const daIncorporadora: CtxUsuario = { ...ctx, tenantId: canal.tenantId };
-  assert.equal(await obterLeadDaConversa(db, daIncorporadora, conversaId), null);
+  assert.equal(await obterLeadDaConversa(db, daIncorporadora, conversaId, modelos), null);
   await pool.query(
     `INSERT INTO "AcessosLead" (id, "leadId", "tenantId", motivo, "produtoId", "updatedAt") VALUES (gen_random_uuid(), $1, $2, 'agendou', $3, now())`,
     [leadId, canal.tenantId, canal.produtoId],
   );
-  const painel = await obterLeadDaConversa(db, daIncorporadora, conversaId);
+  const painel = await obterLeadDaConversa(db, daIncorporadora, conversaId, modelos);
   assert.deepEqual(
     painel?.qualificacoes.map((q) => q.resumo),
     ['do produto do canal'],
@@ -138,7 +144,85 @@ test('o tenant vê só a qualificação e a visita dos produtos dele, e só da c
   assert.deepEqual(painel?.visitas, []);
 
   // A equipe da Thrust vê tudo.
-  const tudo = await obterLeadDaConversa(db, ctx, conversaId);
+  const tudo = await obterLeadDaConversa(db, ctx, conversaId, modelos);
   assert.equal(tudo?.qualificacoes.length, 2);
   assert.equal(tudo?.visitas.length, 1);
+});
+
+const responder = (chave: string, valor: string) =>
+  pool.query(
+    `INSERT INTO "RespostasObjetivo" (id, "conversaId", chave, valor, "updatedAt") VALUES (gen_random_uuid(), $1, $2, $3, now())`,
+    [conversaId, chave, valor],
+  );
+const passagem = (motivo: string, quando: Date, ator = 'agente') =>
+  pool.query(
+    `INSERT INTO "Eventos" (id, tipo, entidade, "entidadeId", ator, dados, "createdAt", "updatedAt")
+     VALUES (gen_random_uuid(), 'handoff', 'Conversas', $1, $2, $3, $4, $4)`,
+    [conversaId, ator, JSON.stringify({ motivo }), quando],
+  );
+const conduzir = () =>
+  pool.query(
+    `WITH p AS (UPDATE "Produtos" SET "modeloAtendimento" = 'teste', status = 'ativo' WHERE id = $2 RETURNING id)
+     UPDATE "Conversas" SET "produtoAtivoId" = $2 WHERE id = $1`,
+    [conversaId, canal.produtoId],
+  );
+
+test('as respostas vêm na ordem da definição, com o nome curto do objetivo e o rótulo da opção', async () => {
+  await conduzir();
+  await responder('renda', 'ate_4000');
+  await responder('nome', 'Marina');
+  await responder('moradia', 'aluguel');
+  // O que o formulário anotou fora dos objetivos leva o rótulo do resumo da visita.
+  await responder('trabalho', 'CLT');
+  await responder('fora_da_definicao', 'x');
+  await pool.query(
+    `INSERT INTO "Mensagens" (id, "conversaId", direcao, origem, texto, formulario, "updatedAt")
+     VALUES (gen_random_uuid(), $1, 'entrada', 'lead', 'Respondi o formulário', 'quiz:aprovado', now())`,
+    [conversaId],
+  );
+
+  const painel = await obterLeadDaConversa(db, ctx, conversaId, modelos);
+  assert.deepEqual(painel?.respostas, {
+    produto: 'Residencial Teste',
+    itens: [
+      { chave: 'nome', titulo: 'Nome', resposta: 'Marina' },
+      { chave: 'moradia', titulo: 'Moradia', resposta: 'Moro de aluguel' },
+      { chave: 'renda', titulo: 'Renda', resposta: 'Até R$ 4.000' },
+      { chave: 'trabalho', titulo: 'Trabalho', resposta: 'CLT' },
+    ],
+    objetivos: 4,
+    formulario: 'aprovado',
+  });
+});
+
+test('a situação diz com quem a conversa está, se o lead está qualificado e a última passagem, com a descrição da definição', async () => {
+  await conduzir();
+  await passagem('pediu_pessoa', new Date(T0.getTime() - 3600_000));
+  // O formulário não aprovado grava um evento por motivo, no mesmo instante.
+  await passagem('imovel_proprio', T0, 'sistema');
+  await passagem('formulario', T0, 'sistema');
+  await pool.query(`UPDATE "Conversas" SET status = 'com_humano' WHERE id = $1`, [conversaId]);
+  await qualificar(canal.produtoId, { status: 'qualificado' });
+
+  const painel = await obterLeadDaConversa(db, ctx, conversaId, modelos);
+  assert.equal(painel?.situacao.status, 'com_humano');
+  assert.equal(painel?.situacao.qualificado, true);
+  assert.deepEqual(painel?.situacao.passagem?.em, T0);
+  assert.deepEqual(painel?.situacao.passagem?.motivos.map((m) => m.descricao).sort(), [
+    'Já tem imóvel próprio',
+    'Não aprovado no formulário',
+  ]);
+});
+
+test('a incorporadora lê as respostas e a passagem da conversa a que tem acesso', async () => {
+  await conduzir();
+  await responder('moradia', 'familia');
+  await passagem('pediu_pessoa', T0);
+  await pool.query(
+    `INSERT INTO "AcessosLead" (id, "leadId", "tenantId", motivo, "produtoId", "updatedAt") VALUES (gen_random_uuid(), $1, $2, 'agendou', $3, now())`,
+    [leadId, canal.tenantId, canal.produtoId],
+  );
+  const painel = await obterLeadDaConversa(db, { ...ctx, tenantId: canal.tenantId }, conversaId, modelos);
+  assert.deepEqual(painel?.respostas?.itens, [{ chave: 'moradia', titulo: 'Moradia', resposta: 'Moro com a família' }]);
+  assert.equal(painel?.situacao.passagem?.motivos[0]?.descricao, 'Pediu para falar com uma pessoa');
 });

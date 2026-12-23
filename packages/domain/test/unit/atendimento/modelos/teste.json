@@ -4,12 +4,14 @@
   "objetivos": [
     {
       "chave": "nome",
+      "titulo": "Nome",
       "dado": "Como o lead quer ser chamado",
       "falaExemplo": "Como posso te chamar?",
       "papel": "nome"
     },
     {
       "chave": "moradia",
+      "titulo": "Moradia",
       "dado": "Onde o lead mora hoje",
       "falaExemplo": "Hoje você mora de aluguel ou com a família?",
       "opcoes": [
@@ -31,6 +33,7 @@
     },
     {
       "chave": "renda",
+      "titulo": "Renda",
       "dado": "Faixa de renda de quem compra",
       "opcoes": [
         {
@@ -45,6 +48,7 @@
     },
     {
       "chave": "convite",
+      "titulo": "Convite",
       "dado": "Se o lead aceita o convite para a visita",
       "falaExemplo": "Vamos marcar a sua visita?"
     }

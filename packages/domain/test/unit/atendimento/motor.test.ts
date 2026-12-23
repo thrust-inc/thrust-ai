@@ -66,7 +66,7 @@ test('a definição mais nova vale para a conversa em andamento, sem perder o qu
   const respostas = { nome: 'Marina', moradia: 'aluguel', renda: 'ate_4000', fgts: 'sim' };
   // Entra um objetivo novo no meio, a renda muda de faixas e "fgts" não existe na definição.
   const nova = structuredClone(TESTE);
-  nova.objetivos.splice(1, 0, { chave: 'compra', dado: 'Com quem o lead compra' });
+  nova.objetivos.splice(1, 0, { chave: 'compra', titulo: 'Compra', dado: 'Com quem o lead compra' });
   nova.objetivos[3].opcoes = [
     { valor: 'ate_2500', rotulo: 'Até R$ 2.500' },
     { valor: 'acima_2500', rotulo: 'Acima de R$ 2.500' },

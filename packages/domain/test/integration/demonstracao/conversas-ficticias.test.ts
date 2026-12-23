@@ -30,7 +30,7 @@ const pool = novoPool();
 const T0 = new Date('2026-12-16T15:00:00Z');
 const relogio = relogioFixo(T0);
 const DIA = 24 * 3600_000;
-const ESTADOS_TRIAGEM = ['chegou', 'aguardando_resposta', 'aguardando_nome', 'parou', 'sem_conversa'] as const;
+const ESTADOS_TRIAGEM = ['em_andamento', 'parada'] as const;
 const cargas = ['ficticio-jardim-aurora.json', 'ficticio-mirante-do-rio.json', 'ficticio-bosque-aurora.json'].map(
   (nome) => lerArquivoProduto(JSON.parse(readFileSync(urlDoProduto(nome), 'utf8'))),
 );
@@ -77,7 +77,7 @@ test('as conversas abertas trazem as mensagens, e o painel do lead traz os dados
   assert.ok(conversa.mensagens.length >= 4);
   assert.ok(conversa.mensagens.some((m) => m.direcao === 'entrada'));
   assert.ok(conversa.mensagens.some((m) => m.direcao === 'saida'));
-  const lead = await obterLeadDaConversa(db, ctx, qualificado.conversaId);
+  const lead = await obterLeadDaConversa(db, ctx, qualificado.conversaId, new Map());
   assert.ok(lead);
   assert.ok(lead.dados);
   assert.ok(lead.qualificacoes.some((q) => q.status === 'qualificado'));

@@ -227,7 +227,6 @@ test('com o agente pausado, a conversa ativa passa para a equipe e a mensagem fi
   assert.equal(c.status, 'com_humano', 'a conversa vai para o topo da aba Conversas, aguardando resposta');
   assert.equal(c.dataPrimeiraPassagem.getTime(), relogio.agora().getTime());
   assert.equal(c.dataEnvioTriagem, null);
-  assert.equal(c.etapaPortao, 'aberto', 'quem a equipe atendeu não volta às perguntas do portão (A46)');
   const turn = (await turnsDa(pool, conversaId)).find((t) => t.id === turno.turnId);
   assert.equal(turn.status, 'ok');
   assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0, 'nada sai para o lead');

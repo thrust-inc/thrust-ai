@@ -74,8 +74,8 @@ test('a conversa com o agente vai para a Triagem sem a marca de conversa real, e
     ['ativa', false, null, T0, relogio.agora(), 'aberto'],
   );
   assert.deepEqual(await eventosDaEquipe(), [{ tipo: 'conversa_enviada_triagem', userId: ctx.userId }]);
-  // Na Triagem, ela fica no estado de quem passou pelo portão e não conversou.
-  assert.equal((await listarTriagem(db, ctx, relogio)).conversas[0]?.triagem, 'sem_conversa');
+  // Na Triagem, ela segue em andamento enquanto a janela do lead está aberta.
+  assert.equal((await listarTriagem(db, ctx, relogio)).conversas[0]?.triagem, 'em_andamento');
 });
 
 test('a conversa com a equipe volta para o agente e vai para a Triagem', async () => {
