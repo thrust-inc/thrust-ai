@@ -16,7 +16,6 @@ export * from './anuncios/index.ts';
 export * from './visitas/index.ts';
 export * from './agendador/index.ts';
 export * from './efeitos/index.ts';
-export * from './portao/index.ts';
 export * from './contexto/index.ts';
 export * from './atendimento/index.ts';
 export * from './evals/index.ts';

@@ -215,7 +215,6 @@ async function passarParaEquipe(
       status: 'com_humano',
       dataPrimeiraPassagem: c.dataPrimeiraPassagem ?? agora,
       dataEnvioTriagem: null,
-      etapaPortao: 'aberto',
       updatedAt: agora,
     },
   });

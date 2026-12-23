@@ -27,6 +27,8 @@ export type PapelObjetivo = (typeof PAPEIS_DE_OBJETIVO)[number];
 export interface Objetivo {
   /** Identifica a resposta na conversa. Não muda quando a ordem ou o texto mudam. */
   chave: string;
+  /** O nome curto, que a equipe lê no painel ao lado da resposta. */
+  titulo: string;
   /** O que o agente precisa saber do lead. */
   dado: string;
   /** Exemplo de tom, e não texto literal. */
@@ -275,6 +277,7 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
     }
     return {
       chave,
+      titulo: texto(o, 'titulo', onde, true) ?? '',
       dado: texto(o, 'dado', onde, true) ?? '',
       falaExemplo: texto(o, 'falaExemplo', onde),
       orientacao: texto(o, 'orientacao', onde),

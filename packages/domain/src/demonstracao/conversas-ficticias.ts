@@ -10,10 +10,8 @@
 import { CTX_SISTEMA, type Db, type Relogio, type Transacao } from '../base/index.ts';
 import type { CargaProduto } from '../catalogo/index.ts';
 import { importarProduto } from '../catalogo/index.ts';
-import { TENTATIVAS_DO_PORTAO } from '../portao/index.ts';
 import type {
   DirecaoMensagem,
-  EtapaPortao,
   MotivoParada,
   NivelIntencao,
   OrigemMensagem,
@@ -194,11 +192,6 @@ type NovaConversa = {
   enviadaTriagemMin?: number;
   motivoParada?: MotivoParada;
   optOut?: boolean;
-  etapaPortao?: EtapaPortao;
-  tentativasPortao?: number;
-  perguntaPortao?: string;
-  respostaPortao?: string;
-  nomeOferecidoPortao?: string;
 };
 
 class Semeador {
@@ -242,7 +235,6 @@ class Semeador {
     const entradas = c.mensagens.filter((m) => m.direcao === 'entrada');
     const ultimaEntrada = entradas.length ? this.antes(Math.min(...entradas.map((m) => m.aMin))) : null;
     const real = c.real ?? false;
-    const etapa = c.etapaPortao ?? (real || c.passagemMin !== undefined ? 'aberto' : 'pendente');
 
     const l = await tx.leads.create({
       data: {
@@ -271,13 +263,6 @@ class Semeador {
         dataConversaReal: real || c.enviadaTriagemMin !== undefined ? inicio : null,
         dataPrimeiraPassagem: c.passagemMin !== undefined ? this.antes(c.passagemMin) : null,
         dataEnvioTriagem: c.enviadaTriagemMin !== undefined ? this.antes(c.enviadaTriagemMin) : null,
-        etapaPortao: etapa,
-        tentativasPortao: c.tentativasPortao ?? 0,
-        perguntaPortao: c.perguntaPortao ?? null,
-        respostaPortao: c.respostaPortao ?? null,
-        nomeOferecidoPortao: c.nomeOferecidoPortao ?? null,
-        motivoAberturaPortao: etapa === 'aberto' ? 'respondeu' : null,
-        dataAberturaPortao: etapa === 'aberto' ? inicio : null,
         createdAt: inicio,
         updatedAt: this.agora,
       },
@@ -328,9 +313,6 @@ class Semeador {
         nome: this.nome(),
         produto: prod,
         produtoOrigem: prod,
-        etapaPortao: 'pergunta',
-        tentativasPortao: i % 3 === 0 ? 1 : 0,
-        perguntaPortao: pergunta(prod),
         mensagens: [lead(`Olá! Quero saber mais sobre o ${prod.nome}.`, a + 2), sistema(pergunta(prod), a + 1)],
       });
     }
@@ -345,10 +327,6 @@ class Semeador {
         nome,
         produto: prod,
         produtoOrigem: prod,
-        etapaPortao: 'nome',
-        perguntaPortao: pergunta(prod),
-        respostaPortao: resposta,
-        nomeOferecidoPortao: primeiro,
         mensagens: [
           lead(`Olá! Quero saber mais sobre o ${prod.nome}.`, a + 10),
           sistema(pergunta(prod), a + 9),
@@ -365,9 +343,6 @@ class Semeador {
         nome: this.nome(),
         produto: prod,
         produtoOrigem: prod,
-        etapaPortao: 'pergunta',
-        tentativasPortao: TENTATIVAS_DO_PORTAO,
-        perguntaPortao: pergunta(prod),
         mensagens: [
           lead(`Olá! Quero saber mais sobre o ${prod.nome}.`, a + 30),
           sistema(pergunta(prod), a + 29),
@@ -388,9 +363,6 @@ class Semeador {
         nomePreferido: primeiro,
         produto: prod,
         produtoOrigem: prod,
-        etapaPortao: 'aberto',
-        perguntaPortao: pergunta(prod),
-        respostaPortao: 'Só queria ver o preço',
         mensagens: [
           lead(`Olá! Quero saber mais sobre o ${prod.nome}.`, a + 20),
           sistema(pergunta(prod), a + 19),
