@@ -43,11 +43,7 @@ before(recriarBanco);
 beforeEach(async () => {
   await limparTabelas(pool);
   produtoId = (await criarCanal(pool)).produtoId;
-  // O portão ligado mostra que a conversa conduzida não passa por ele.
-  await pool.query(
-    `UPDATE "Produtos" SET "modeloAtendimento" = 'teste', portao = true, "perguntaPortao" = 'Para quem é o imóvel?' WHERE id = $1`,
-    [produtoId],
-  );
+  await pool.query(`UPDATE "Produtos" SET "modeloAtendimento" = 'teste' WHERE id = $1`, [produtoId]);
   relogio = relogioFixo(T0);
   await receberTexto(db, relogio, 'oi, quero saber do apartamento');
   conversaId = (await conversaDoLead(pool)).id;

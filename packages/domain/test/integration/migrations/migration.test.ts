@@ -104,6 +104,16 @@ test('a migration aplica do zero num banco vazio', async () => {
       ['nenhum', 'mesma_incorporadora', 'todos'],
     );
     assert.ok((await colunas('Conversas')).includes('produtoOrigemId'));
+    // O portão de triagem saiu: nenhuma coluna nem enum dele fica no banco.
+    for (const tabela of ['Conversas', 'Turns', 'Produtos', 'WaAccounts']) {
+      assert.deepEqual(
+        (await colunas(tabela)).filter((c) => /portao/i.test(c)),
+        [],
+        tabela,
+      );
+    }
+    const enums = await pool.query(`SELECT typname FROM pg_type WHERE typname ILIKE '%portao%'`);
+    assert.deepEqual(enums.rows, []);
     const avisos = await pool.query(`SELECT unnest(enum_range(NULL::"TipoNotificacao"))::text AS v`);
     assert.deepEqual(
       avisos.rows.map((r) => r.v),
