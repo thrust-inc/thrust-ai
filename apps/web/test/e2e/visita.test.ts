@@ -184,6 +184,9 @@ test('o especialista marca, remarca e cancela a visita, e o corretor lê o resum
   assert.notEqual(remarcada.dataHora.getTime(), marcada.dataHora.getTime());
   assert.equal(remarcada.status, 'agendada');
 
+  // A visita remarcada pode mudar de dia na agenda, e a linha é redesenhada: recarrega antes de seguir.
+  await pagina.reload({ waitUntil: 'networkidle' });
+
   // Cancelar pede um segundo clique.
   const depois = pagina.getByRole('row', { name: /Marina/ });
   await depois.getByRole('button', { name: 'Cancelar visita' }).click();

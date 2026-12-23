@@ -216,7 +216,8 @@ test('a conversa que não virou real fica no grupo Triagem, e assumir a leva par
   const abas = pagina.getByRole('navigation', { name: 'Atendimento' });
   assert.deepEqual(
     (await abas.getByRole('link').allInnerTexts()).map((t) => t.split('\n')[0]),
-    ['Hoje', 'Conversas', 'Visitas', 'Leads'],
+    // O admin da plataforma gere o atendimento, então vê também a aba Modelos.
+    ['Hoje', 'Conversas', 'Visitas', 'Leads', 'Modelos'],
   );
   const lista = pagina.getByRole('complementary', { name: 'Lista de conversas' });
   const grupo = (nome: RegExp) => lista.getByRole('button', { name: nome });
