@@ -156,7 +156,7 @@ test('a barra lateral mostra a marca só com a palavra, sem o ícone', async () 
   assert.equal(await marca.locator('img').count(), 0);
 });
 
-test('a lista diz a situação em texto, sem etiqueta, e a marca de conversa real fica no painel do lead', async () => {
+test('a lista diz a situação em texto, sem etiqueta, e o painel do lead diz com quem a conversa está', async () => {
   // O Lead 02 foi real um dia, mas o agente tirou a marca: continua em Conversas, sem ela.
   await db.pool.query(
     `UPDATE "Conversas" c SET "conversaReal" = false FROM "Leads" l WHERE l.id = c."leadId" AND l.telefone = $1`,
@@ -183,11 +183,13 @@ test('a lista diz a situação em texto, sem etiqueta, e a marca de conversa rea
 
     const painel = pagina.getByRole('complementary', { name: 'Qualificação do lead' });
     await item(1).getByRole('link').click();
-    await painel.getByText('Conversa real').waitFor();
-    assert.match(await painel.innerText(), /Conversa real\s+Sim/);
-    await item(2).getByRole('link').click();
-    await pagina.getByRole('region', { name: 'Conversa' }).getByText('mensagem do lead 2').waitFor();
-    assert.match(await painel.innerText(), /Conversa real\s+Não/);
+    await painel.getByText('Com o agente', { exact: true }).waitFor();
+    // Sem produto com modelo de atendimento, não há respostas a mostrar, e a marca de conversa real saiu.
+    await painel.getByText('A conversa não tem produto com modelo de atendimento.').waitFor();
+    assert.equal(await painel.getByText('Conversa real').count(), 0);
+    await item(4).getByRole('link').click();
+    await pagina.getByRole('region', { name: 'Conversa' }).getByText('mensagem do lead 4').waitFor();
+    await painel.getByText('Com especialista', { exact: true }).waitFor();
   } finally {
     await passar('ativa');
   }

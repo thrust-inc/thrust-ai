@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Pendencia } from '@thrust/domain';
 import { itemDaFila } from '../../app/(painel)/atendimento/hoje/fila.ts';
-import { passoDoLead } from '../../app/(painel)/atendimento/leads/passo.ts';
+import { motivoDaPassagem, passoDoLead } from '../../app/(painel)/atendimento/leads/passo.ts';
 import { agruparPorDia } from '../../app/(painel)/atendimento/visitas/agenda.ts';
 
 const AGORA = new Date('2026-12-17T14:00:00Z'); // 11:00 em São Paulo
@@ -16,13 +16,17 @@ test('cada pendência diz o que fazer, o prazo e para onde ir', () => {
     return [tempo, rotulo, titulo, urgente, href];
   };
   const conversa = '/atendimento/conversas/c1';
-  assert.deepEqual(item({ ...base, tipo: 'responder', quando: em(-0.2), motivo: null, mensagem: 'oi' }), [
+  assert.deepEqual(item({ ...base, tipo: 'responder', quando: em(-0.2), passagem: null, mensagem: 'oi' }), [
     '12 min',
     'esperando',
     'Responder Marina',
     true,
     conversa,
   ]);
+  assert.deepEqual(
+    item({ ...base, tipo: 'marcar', quando: em(-2), produto: 'Residencial Teste', preferencia: [], mensagem: null }),
+    ['2 h', 'esperando horário', 'Marcar a visita de Marina', true, `${conversa}?lead=1`],
+  );
   assert.deepEqual(item({ ...base, tipo: 'janela', quando: em(2) }), [
     '13:00',
     'a janela fecha',
@@ -60,6 +64,38 @@ test('cada pendência diz o que fazer, o prazo e para onde ir', () => {
   ]);
 });
 
+test('a espera diz por que a conversa foi para o especialista, e a de marcar a visita, quando o lead prefere ir', () => {
+  const passagem = {
+    em: em(-1),
+    motivos: [
+      { motivo: 'imovel_proprio', descricao: 'Já tem imóvel próprio' },
+      { motivo: 'formulario', descricao: 'Não aprovado no formulário' },
+    ],
+  };
+  assert.equal(motivoDaPassagem(passagem), 'Já tem imóvel próprio; Não aprovado no formulário');
+  assert.equal(motivoDaPassagem(null), null);
+  const contexto = (p: Pendencia) => itemDaFila(p, AGORA).contexto;
+  assert.equal(
+    contexto({ ...base, tipo: 'responder', quando: em(-1), passagem, mensagem: 'consigo comprar?' }),
+    'Já tem imóvel próprio; Não aprovado no formulário. “consigo comprar?”',
+  );
+  assert.equal(
+    contexto({ ...base, tipo: 'responder', quando: em(-1), passagem: null, mensagem: null }),
+    'Chegou para a equipe, e ninguém abriu ainda.',
+  );
+  assert.equal(
+    contexto({
+      ...base,
+      tipo: 'marcar',
+      quando: em(-1),
+      produto: 'Residencial Teste',
+      preferencia: ['Fim de semana', 'sábado de manhã'],
+      mensagem: 'e aí?',
+    }),
+    'Prefere: Fim de semana, sábado de manhã. Residencial Teste. “e aí?”',
+  );
+});
+
 test('o lead sem nome aparece pelo telefone', () => {
   const lead = { ...base.lead, nome: null };
   const { titulo } = itemDaFila({ ...base, lead, tipo: 'parada', quando: em(-49) }, AGORA);
@@ -84,7 +120,10 @@ test('o próximo passo do lead sai da etapa e de quem está com a conversa', () 
   };
   const texto = (p: Partial<Parameters<typeof passoDoLead>[0]>) => passoDoLead({ ...l, ...p }, AGORA);
   assert.deepEqual(texto({}), { texto: 'O agente está conversando', atencao: false });
-  assert.deepEqual(texto({ status: 'com_humano' }), { texto: 'A equipe está conversando', atencao: false });
+  assert.deepEqual(texto({ etapa: 'com_especialista', status: 'com_humano' }), {
+    texto: 'A equipe está conversando',
+    atencao: false,
+  });
   assert.deepEqual(texto({ etapa: 'com_visita', visita: v, status: 'com_humano', aguardandoResposta: true }), {
     texto: 'Responder: espera há 1 h',
     atencao: true,
@@ -94,8 +133,8 @@ test('o próximo passo do lead sai da etapa e de quem está com a conversa', () 
     texto: 'Dizer como foi a visita',
     atencao: true,
   });
-  assert.deepEqual(texto({ etapa: 'sem_visita' }), { texto: 'O agente busca marcar a visita', atencao: false });
-  assert.deepEqual(texto({ etapa: 'sem_visita', status: 'com_humano' }), { texto: 'Marcar a visita', atencao: true });
+  assert.deepEqual(texto({ etapa: 'qualificado' }), { texto: 'O agente segue para o convite', atencao: false });
+  assert.deepEqual(texto({ etapa: 'qualificado', status: 'com_humano' }), { texto: 'Marcar a visita', atencao: true });
   assert.deepEqual(texto({ etapa: 'para_indicar', motivoIndicacao: 'pediu_outro_produto' }), {
     texto: 'Pediu outras opções',
     atencao: true,

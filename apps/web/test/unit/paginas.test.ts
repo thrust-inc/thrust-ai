@@ -4,6 +4,7 @@ import {
   FILTROS_TRIAGEM,
   ROTULO_TRIAGEM,
   naTriagem,
+  situacaoNaTriagem,
   lerFiltro,
   lerPagina,
 } from '../../app/(painel)/atendimento/conversas/paginas.ts';
@@ -31,4 +32,13 @@ test('o endereço leva o filtro e a página, e o que é padrão não aparece', (
 test('os dois filtros dividem os estados da Triagem, sem sobra nem repetição', () => {
   const estados = FILTROS_TRIAGEM.flatMap((f) => [...f.estados]);
   assert.deepEqual(estados.sort(), Object.keys(ROTULO_TRIAGEM).sort());
+});
+
+test('a linha da Triagem diz quantas respostas o lead deu, e se parou', () => {
+  const linha = (triagem: 'em_andamento' | 'parada', respostas: number) => situacaoNaTriagem({ triagem, respostas });
+  assert.equal(linha('em_andamento', 0), 'Sem resposta ainda');
+  assert.equal(linha('em_andamento', 1), '1 resposta');
+  assert.equal(linha('em_andamento', 2), '2 respostas');
+  assert.equal(linha('parada', 0), 'Sem resposta · parou');
+  assert.equal(linha('parada', 2), '2 respostas · parou');
 });
