@@ -26,7 +26,7 @@ export type IndicadoresDoAtendimento = {
   naTriagemHoje: number;
   /** Leads que ficaram qualificados hoje, pela regra da definição do modelo de atendimento. */
   qualificadosHoje: number;
-  /** Conversas que foram para o especialista pela primeira vez hoje. */
+  /** Conversas que o agente ou o sistema passou para o especialista hoje. A que a equipe assumiu não conta. */
   passadosHoje: number;
   /** Mediana, em segundos, entre a primeira mensagem do lead hoje e a primeira resposta. */
   primeiraRespostaSeg: number | null;
@@ -46,6 +46,51 @@ function mediana(valores: number[]): number | null {
   return v.length % 2 ? (v[meio] as number) : ((v[meio - 1] as number) + (v[meio] as number)) / 2;
 }
 
+/** Os números do cartão da aba Hoje. São contagens no banco: a tela relê a cada poucos segundos. */
+export type NumerosDoDia = Pick<
+  IndicadoresDoAtendimento,
+  'chatsHoje' | 'qualificadosHoje' | 'passadosHoje' | 'agendadosHoje'
+>;
+
+export async function numerosDoDia(db: Db, ctx: CtxUsuario, relogio: Relogio): Promise<NumerosDoDia> {
+  const hoje = inicioDoDia(relogio.agora());
+  const cliente = db.cliente(ctx);
+  const [daConversa, doProduto] = await Promise.all([filtroDeConversa(db, ctx), filtroDeProduto(db, ctx)]);
+  const [chatsHoje, agendadosHoje, passagens, viraramQualificados] = await Promise.all([
+    cliente.conversas.count({ where: { ...daConversa, dataUltimaEntrada: { gte: hoje } } }),
+    cliente.visitas.count({ where: { ...doProduto, createdAt: { gte: hoje }, status: { not: 'cancelada' } } }),
+    cliente.eventos.findMany({
+      where: { tipo: 'handoff', entidade: 'Conversas', createdAt: { gte: hoje } },
+      distinct: ['entidadeId'],
+      select: { entidadeId: true },
+    }),
+    cliente.eventos.findMany({
+      where: {
+        tipo: 'qualificacao_status',
+        entidade: 'Qualificacoes',
+        createdAt: { gte: hoje },
+        dados: { path: ['para'], equals: 'qualificado' },
+      },
+      select: { entidadeId: true },
+    }),
+  ]);
+  // O evento diz quando; a conversa e a qualificação, lidas com o acesso do tenant, dizem de quem é.
+  const passadosHoje = passagens.length
+    ? await cliente.conversas.count({ where: { ...daConversa, id: { in: passagens.map((e) => e.entidadeId) } } })
+    : 0;
+  const qualificadas = [...new Set(viraramQualificados.map((e) => e.entidadeId))];
+  const qualificadosHoje = qualificadas.length
+    ? (
+        await cliente.qualificacoes.findMany({
+          where: { id: { in: qualificadas }, status: 'qualificado', ...doProduto },
+          distinct: ['leadId'],
+          select: { leadId: true },
+        })
+      ).length
+    : 0;
+  return { chatsHoje, qualificadosHoje, passadosHoje, agendadosHoje };
+}
+
 export async function indicadoresDoAtendimento(
   db: Db,
   ctx: CtxUsuario,
@@ -54,10 +99,10 @@ export async function indicadoresDoAtendimento(
   const agora = relogio.agora();
   const hoje = inicioDoDia(agora);
   const cliente = db.cliente(ctx);
-  const [daConversa, doProduto] = await Promise.all([filtroDeConversa(db, ctx), filtroDeProduto(db, ctx)]);
+  const daConversa = await filtroDeConversa(db, ctx);
   const naoInterna = { interna: false };
 
-  const [doDia, comEquipe, agendadosHoje, naTriagemHoje, passadosHoje, viraramQualificados] = await Promise.all([
+  const [doDia, comEquipe, naTriagemHoje, { agendadosHoje, qualificadosHoje, passadosHoje }] = await Promise.all([
     cliente.conversas.findMany({
       where: { ...daConversa, dataUltimaEntrada: { gte: hoje } },
       orderBy: { dataUltimaEntrada: 'desc' },
@@ -81,31 +126,9 @@ export async function indicadoresDoAtendimento(
         },
       },
     }),
-    cliente.visitas.count({ where: { ...doProduto, createdAt: { gte: hoje }, status: { not: 'cancelada' } } }),
     cliente.conversas.count({ where: { ...daConversa, ...NA_ABA.triagem, dataUltimaEntrada: { gte: hoje } } }),
-    cliente.conversas.count({ where: { ...daConversa, dataPrimeiraPassagem: { gte: hoje } } }),
-    cliente.eventos.findMany({
-      where: {
-        tipo: 'qualificacao_status',
-        entidade: 'Qualificacoes',
-        createdAt: { gte: hoje },
-        dados: { path: ['para'], equals: 'qualificado' },
-      },
-      select: { entidadeId: true },
-    }),
+    numerosDoDia(db, ctx, relogio),
   ]);
-  // O evento diz quando; a qualificação, lida com o acesso do tenant, diz se ainda vale e de quem é.
-  const qualificadas = [...new Set(viraramQualificados.map((e) => e.entidadeId))];
-  const qualificadosHoje = qualificadas.length
-    ? (
-        await cliente.qualificacoes.findMany({
-          where: { id: { in: qualificadas }, status: 'qualificado', ...doProduto },
-          distinct: ['leadId'],
-          select: { leadId: true },
-        })
-      ).length
-    : 0;
-
   const esperando = comEquipe.map((c) => c.mensagens[0]).filter((m) => m?.direcao === 'entrada');
   const limiteEspera = agora.getTime() - ESPERA_DESTACADA_MS;
 

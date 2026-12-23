@@ -9,7 +9,7 @@ import type { MotivoIndicacao } from '../indicacao/index.ts';
 import { lerConversas, NA_ABA, type ConversaNaLista } from './chat.ts';
 import { filtroDeConversa, filtroDeProduto } from './escopo.ts';
 import { LIMITE_LISTA_PAINEL, listarIndicacoesPendentes, precisaDeResultado, type LeadNaLista } from './listas.ts';
-import { passagensDasConversas, type PassagemNoPainel } from './passagem.ts';
+import { passagensDasConversas, tenantDoFiltro, type PassagemNoPainel } from './passagem.ts';
 
 /**
  * com_especialista: a conversa está com a equipe e o lead não está qualificado. O qualificado sem
@@ -87,6 +87,7 @@ export async function listarLeads(
       cliente,
       [...porLead.values()].map((c) => c.id),
       modelos,
+      tenantDoFiltro(doProduto),
     ),
   ]);
 

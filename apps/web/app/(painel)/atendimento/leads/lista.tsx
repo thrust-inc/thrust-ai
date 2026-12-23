@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { PainelDoLead } from '../conversas/painel-do-lead.tsx';
+import { FILTROS, passa, type Filtro } from './filtros.ts';
 import type { LeadDaTela } from '../conversas/tipos.ts';
 
 export type LinhaDeLead = {
@@ -28,29 +29,6 @@ export type LinhaDeLead = {
   quandoPassou: string | null;
   passo: { texto: string; atencao: boolean };
 };
-
-type Filtro = 'todos' | 'equipe' | EtapaDoLead;
-const FILTROS: { id: Filtro; rotulo: string }[] = [
-  { id: 'todos', rotulo: 'Todos' },
-  { id: 'equipe', rotulo: 'Dependem da equipe' },
-  { id: 'em_conversa', rotulo: 'Em conversa' },
-  { id: 'qualificado', rotulo: 'Qualificado' },
-  { id: 'com_especialista', rotulo: 'Com especialista' },
-  { id: 'com_visita', rotulo: 'Com visita' },
-  { id: 'visitou', rotulo: 'Já visitou' },
-  { id: 'para_indicar', rotulo: 'Para indicar' },
-];
-/**
- * Dois filtros olham além da etapa: "Qualificado" mostra os qualificados com e sem visita, e "Com
- * especialista", toda conversa que está com a equipe.
- */
-function passa(l: LinhaDeLead, f: Filtro): boolean {
-  if (f === 'todos') return true;
-  if (f === 'equipe') return l.passo.atencao;
-  if (f === 'qualificado') return l.qualificado;
-  if (f === 'com_especialista') return l.comEquipe;
-  return l.etapa === f;
-}
 
 export function ListaDeLeads({ leads }: { leads: LinhaDeLead[] }) {
   const [filtro, setFiltro] = useState<Filtro>('todos');

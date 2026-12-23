@@ -21,15 +21,17 @@ export function descreverPassagem(definicao: DefinicaoModelo | undefined, motivo
   return definicao?.passagens.find((p) => p.motivo === motivo)?.descricao ?? DESCRICAO_PADRAO[motivo] ?? motivo;
 }
 
-const PRODUTO = { select: { nome: true, modeloAtendimento: true } } as const;
+const PRODUTO = { select: { tenantId: true, modeloAtendimento: true } } as const;
 
-/** A definição do modelo do produto de cada conversa: o que o lead escolheu ou o do anúncio. */
-export async function definicoesDasConversas(
+/**
+ * O produto de cada conversa, o que o lead escolheu ou o do anúncio, com a definição do modelo dele.
+ * A conversa sem produto fica de fora.
+ */
+async function produtosDasConversas(
   db: Cliente | Transacao,
   conversaIds: string[],
   modelos: ModelosDeAtendimento,
-): Promise<Map<string, DefinicaoModelo>> {
-  if (!conversaIds.length) return new Map();
+): Promise<Map<string, { tenantId: string; definicao: DefinicaoModelo | undefined }>> {
   const conversas = await db.conversas.findMany({
     where: { id: { in: conversaIds } },
     select: {
@@ -38,38 +40,47 @@ export async function definicoesDasConversas(
       atribuicaoAtiva: { select: { anuncio: { select: { produto: PRODUTO } } } },
     },
   });
-  const definicoes = new Map<string, DefinicaoModelo>();
+  const produtos = new Map<string, { tenantId: string; definicao: DefinicaoModelo | undefined }>();
   for (const c of conversas) {
-    const codigo = (c.produtoAtivo ?? c.atribuicaoAtiva?.anuncio.produto)?.modeloAtendimento;
-    const definicao = codigo ? modelos.get(codigo)?.definicao : undefined;
-    if (definicao) definicoes.set(c.id, definicao);
+    const produto = c.produtoAtivo ?? c.atribuicaoAtiva?.anuncio.produto;
+    if (!produto) continue;
+    const codigo = produto.modeloAtendimento;
+    produtos.set(c.id, { tenantId: produto.tenantId, definicao: codigo ? modelos.get(codigo)?.definicao : undefined });
   }
-  return definicoes;
+  return produtos;
 }
+
+/** O tenant do filtro de produto: nulo para a equipe da plataforma, que vê todos. */
+export const tenantDoFiltro = (doProduto: { produto?: { tenantId: string } }) => doProduto.produto?.tenantId ?? null;
 
 /**
  * A última passagem de cada conversa. As conversas são as que quem chama já filtrou pelo acesso do
- * tenant. Os eventos gravados no mesmo instante são da mesma passagem.
+ * tenant. O acesso é ao lead, e ele pode ter conversa de produto de outro tenant: com `soDoTenant`,
+ * só vem a passagem da conversa cujo produto é dele. Os eventos gravados no mesmo instante são da
+ * mesma passagem.
  */
 export async function passagensDasConversas(
   db: Cliente | Transacao,
   conversaIds: string[],
   modelos: ModelosDeAtendimento,
+  soDoTenant: string | null,
 ): Promise<Map<string, PassagemNoPainel>> {
   if (!conversaIds.length) return new Map();
-  const [eventos, definicoes] = await Promise.all([
+  const [eventos, produtos] = await Promise.all([
     db.eventos.findMany({
       where: { tipo: 'handoff', entidade: 'Conversas', entidadeId: { in: conversaIds } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { entidadeId: true, dados: true, createdAt: true },
     }),
-    definicoesDasConversas(db, conversaIds, modelos),
+    produtosDasConversas(db, conversaIds, modelos),
   ]);
   const passagens = new Map<string, PassagemNoPainel>();
   for (const e of eventos) {
     const motivo = (e.dados as { motivo?: unknown } | null)?.motivo;
     if (typeof motivo !== 'string') continue;
-    const item = { motivo, descricao: descreverPassagem(definicoes.get(e.entidadeId), motivo) };
+    const produto = produtos.get(e.entidadeId);
+    if (soDoTenant && produto?.tenantId !== soDoTenant) continue;
+    const item = { motivo, descricao: descreverPassagem(produto?.definicao, motivo) };
     const atual = passagens.get(e.entidadeId);
     if (atual && atual.em.getTime() === e.createdAt.getTime()) {
       if (!atual.motivos.some((m) => m.motivo === motivo)) atual.motivos.push(item);

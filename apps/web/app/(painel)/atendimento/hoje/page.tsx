@@ -1,11 +1,5 @@
 import Link from 'next/link';
-import {
-  contarComAgente,
-  indicadoresDoAtendimento,
-  listarPendencias,
-  listarVisitas,
-  relogioDoSistema,
-} from '@thrust/domain';
+import { contarComAgente, listarPendencias, listarVisitas, numerosDoDia, relogioDoSistema } from '@thrust/domain';
 import { Atualizar } from '@/components/painel/atualizar';
 import { Ponto } from '@/components/painel/ponto';
 import { Button } from '@/components/ui/button';
@@ -30,7 +24,7 @@ export default async function PaginaHoje() {
     listarPendencias(db(), sessao.ctx, relogioDoSistema, modelos()),
     listarVisitas(db(), sessao.ctx),
     contarComAgente(db(), sessao.ctx, relogioDoSistema),
-    indicadoresDoAtendimento(db(), sessao.ctx, relogioDoSistema),
+    numerosDoDia(db(), sessao.ctx, relogioDoSistema),
   ]);
   const proximas = visitas
     .filter((v) => v.status === 'agendada' && v.dataHora > agora)

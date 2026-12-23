@@ -5,7 +5,7 @@ import type { CtxUsuario, Db, Relogio } from '../base/index.ts';
 import type { MotivoIndicacao } from '../indicacao/index.ts';
 import { JANELA_MS } from '../saida/index.ts';
 import { NA_ABA } from './chat.ts';
-import { filtroDeConversa } from './escopo.ts';
+import { filtroDeConversa, filtroDeProduto } from './escopo.ts';
 import {
   LEAD,
   LIMITE_LISTA_PAINEL,
@@ -15,7 +15,7 @@ import {
   precisaDeResultado,
   type LeadNaLista,
 } from './listas.ts';
-import { passagensDasConversas, type PassagemNoPainel } from './passagem.ts';
+import { passagensDasConversas, tenantDoFiltro, type PassagemNoPainel } from './passagem.ts';
 import { listarEsperandoHorario } from './visita.ts';
 
 /** Com quanta antecedência a janela de 24 h que vai fechar entra na fila. */
@@ -136,6 +136,7 @@ async function conversasDaEquipe(
     cliente,
     conversas.map((c) => c.id),
     modelos,
+    tenantDoFiltro(await filtroDeProduto(db, ctx)),
   );
   return conversas.flatMap((c): Pendencia[] => {
     const ultima = c.mensagens[0];

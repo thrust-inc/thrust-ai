@@ -14,7 +14,7 @@ import type {
   UsoImovel,
 } from '../generated/prisma/enums.ts';
 import { filtroDeConversa, filtroDeProduto } from './escopo.ts';
-import { passagensDasConversas, type PassagemNoPainel } from './passagem.ts';
+import { passagensDasConversas, tenantDoFiltro, type PassagemNoPainel } from './passagem.ts';
 
 export type DadosDoLead = {
   finalidade: Finalidade | null;
@@ -76,7 +76,7 @@ export type RespostasNoPainel = {
 export type LeadDaConversa = {
   /** Com quem a conversa está, se o lead está qualificado em algum produto e a última passagem. */
   situacao: { status: StatusConversa; qualificado: boolean; passagem: PassagemNoPainel | null };
-  /** Nulo na conversa sem produto, ou de produto sem modelo de atendimento. */
+  /** Nulo na conversa sem produto, de produto sem modelo de atendimento ou de produto de outro tenant. */
   respostas: RespostasNoPainel | null;
   dados: DadosDoLead | null;
   qualificacoes: QualificacaoNoPainel[];
@@ -103,8 +103,8 @@ export async function obterLeadDaConversa(
   if (!conversa) return null;
   const { leadId } = conversa;
   const [passagens, respostas] = await Promise.all([
-    passagensDasConversas(cliente, [conversaId], modelos),
-    respostasDaConversa(cliente, conversaId, modelos),
+    passagensDasConversas(cliente, [conversaId], modelos, tenantDoFiltro(doProduto)),
+    respostasDaConversa(cliente, conversaId, modelos, tenantDoFiltro(doProduto)),
   ]);
 
   const [dados, qualificacoes, visitas] = await Promise.all([
@@ -190,19 +190,25 @@ async function respostasDaConversa(
   cliente: ReturnType<Db['cliente']>,
   conversaId: string,
   modelos: ModelosDeAtendimento,
+  soDoTenant: string | null,
 ): Promise<RespostasNoPainel | null> {
   const conduzido = await modeloDaConversa(cliente, conversaId, modelos);
   if (!conduzido) return null;
   const { definicao } = conduzido.modelo;
   const [dadas, produto, formulario] = await Promise.all([
     lerRespostas(cliente, conversaId),
-    cliente.produtos.findUniqueOrThrow({ where: { id: conduzido.produtoId }, select: { nome: true } }),
+    cliente.produtos.findUniqueOrThrow({
+      where: { id: conduzido.produtoId },
+      select: { nome: true, tenantId: true },
+    }),
     cliente.mensagens.findFirst({
       where: { conversaId, formulario: { not: null } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       select: { formulario: true },
     }),
   ]);
+  // O acesso é ao lead: o que ele respondeu sobre o produto de outro tenant não é deste.
+  if (soDoTenant && produto.tenantId !== soDoTenant) return null;
   const itens = definicao.objetivos.flatMap((o) => {
     const valor = dadas[o.chave];
     if (valor === undefined) return [];
