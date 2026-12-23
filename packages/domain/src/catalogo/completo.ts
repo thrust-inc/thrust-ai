@@ -50,7 +50,6 @@ export function avaliarProdutoCompleto(c: CargaProduto): ProdutoCompleto {
     if (n.texto) continue;
     avisos.push(n.tipo === 'objecao' ? `objeção ${n.tema} sem resposta` : `${n.tipo} ${n.titulo} sem texto`);
   }
-  if (!produto.rotuloAtendente) avisos.push('rótulo do atendente vazio: o agente diz "especialista"');
   const temPolitica = new Set(c.politicas.map((p) => p.tipo));
   for (const p of c.personas) {
     for (const tipo of Object.keys(p.instrucoesPorPolitica)) {

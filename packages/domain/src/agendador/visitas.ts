@@ -23,7 +23,6 @@ const HORA = 3600_000;
 export const HORA_VERIFICACAO_2 = 10;
 /** Sem relato esse tempo depois da segunda verificação, a visita fica sem_resultado. */
 export const PRAZO_SEM_RESULTADO_MS = 24 * HORA;
-const ROTULO_ATENDENTE_PADRAO = 'especialista do empreendimento';
 
 const MARCA = {
   confirmacao: 'dataEnvioConfirmacao',
@@ -274,7 +273,6 @@ async function parametrosDoTemplate(
       bairro: string | null;
       enderecoVisita: string | null;
       fusoHorario: string;
-      rotuloAtendente: string | null;
     };
   },
   variaveis: readonly string[],
@@ -296,7 +294,6 @@ async function parametrosDoTemplate(
     data,
     hora,
     endereco,
-    atendente: produto.rotuloAtendente ?? ROTULO_ATENDENTE_PADRAO,
   };
   return Object.fromEntries(variaveis.map((v) => [v, todos[v] ?? '']));
 }

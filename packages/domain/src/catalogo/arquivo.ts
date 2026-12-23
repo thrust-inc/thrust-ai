@@ -69,7 +69,6 @@ export interface CargaProduto {
     enderecoVisita: string | null;
     fusoHorario: string;
     estagioObra: EstagioObra | null;
-    rotuloAtendente: string | null;
     formatosAtendimento: FormatoAtendimento[];
     faixasRenda: FaixaRenda[];
     /** Os formulários cuja mensagem pronta o sistema reconhece. O lead que chega por um deles é deste produto. */
@@ -154,7 +153,6 @@ export interface CargaProduto {
     categoriasElegiveis: string[];
     formatosAtendimento: FormatoAtendimento[];
     instrucoesPorPolitica: InstrucoesPorPolitica;
-    rotuloAtendente: string | null;
   }[];
   anuncios: {
     sourceId: string;
@@ -271,7 +269,6 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     enderecoVisita: ehObj(p.janelaVisitas) ? texto(p.janelaVisitas, 'endereco', 'produto.janelaVisitas') : null,
     fusoHorario: texto(p, 'fusoHorario', 'produto') ?? 'America/Sao_Paulo',
     estagioObra: valorDe(EstagioObra, p.situacaoObra, 'produto.situacaoObra'),
-    rotuloAtendente: texto(p, 'rotuloAtendente', 'produto'),
     formatosAtendimento: enums(FormatoAtendimento, p.formatosAtendimento, 'produto.formatosAtendimento'),
     faixasRenda: lista(p.faixasRenda, 'produto.faixasRenda').map((f, i) => lerFaixa(f, `produto.faixasRenda[${i}]`)),
     formularios: lista(p.formularios, 'produto.formularios').map((f, i) =>
@@ -304,6 +301,7 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     'rendaMinima',
     'perguntaPortao',
     'mensagensProntas',
+    'rotuloAtendente',
   ]) {
     if (campo in p) problemas.push(`produto.${campo}: saiu do formato (a conduta vem do modelo de atendimento)`);
   }
@@ -651,7 +649,6 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       categoriasElegiveis,
       formatosAtendimento: enums(FormatoAtendimento, x.formatosAtendimento, `${onde}.formatosAtendimento`),
       instrucoesPorPolitica,
-      rotuloAtendente: texto(x, 'rotuloAtendente', onde),
     };
   };
   const personas = lista(raiz.personas, 'personas').map((x, i) => lerPersona(x, `personas[${i}]`, false));

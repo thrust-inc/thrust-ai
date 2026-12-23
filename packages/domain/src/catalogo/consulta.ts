@@ -38,7 +38,6 @@ export interface ResumoProduto {
     /** Onde a visita acontece, quando não é no endereço do produto; null, no endereço do produto. */
     enderecoVisita: string | null;
     estagioObra: string | null;
-    rotuloAtendente: string;
     formatosAtendimento: string[];
     /**
      * As plantas do produto (A29, A30): as tipologias agrupadas pelo nome, com as áreas em que a
@@ -204,7 +203,6 @@ export async function consultarProduto(
       uf: produto.uf,
       enderecoVisita: produto.enderecoVisita,
       estagioObra: produto.estagioObra,
-      rotuloAtendente: produto.rotuloAtendente ?? 'especialista',
       formatosAtendimento: produto.formatosAtendimento,
       tipologias: [...new Set(produto.tipologias.map((t) => t.nome))].map((nome) => {
         const daPlanta = produto.tipologias.filter((t) => t.nome === nome);

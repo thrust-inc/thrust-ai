@@ -1,6 +1,5 @@
 // Resolução do anúncio (A20): de onde o lead veio dá o produto e o gancho do turno. A persona do
-// anúncio é só um dado sobre a origem: diz quem a campanha mirava, e não quem o lead é (A31). Quem
-// define a persona do lead é o agente, e por isso todas as personas ativas do produto vão ao contexto.
+// anúncio é só um dado sobre a origem: diz quem a campanha mirava, e não quem o lead é (A31).
 // Anúncio sem persona, ou com persona que não está ativa, não tem persona do anúncio.
 // Anúncio de produto que não está ativo conta como desconhecido (A24). Se o lead trocou de
 // produto, nem a persona nem o gancho do anúncio antigo se aplicam.
@@ -10,7 +9,7 @@ import type { FormatoAtendimento, RegraRenda } from '../generated/prisma/enums.t
 import type { InstrucoesPorPolitica } from './arquivo.ts';
 
 export interface PersonaContexto {
-  /** Identificador interno: só para definirPerfilComprador, nunca para o lead. */
+  /** Identificador interno, nunca para o lead. */
   codigo: string;
   nome: string;
   padrao: boolean;
@@ -30,7 +29,6 @@ export interface PersonaContexto {
   categoriasElegiveis: string[];
   formatosAtendimento: FormatoAtendimento[];
   instrucoesPorPolitica: InstrucoesPorPolitica;
-  rotuloAtendente: string;
 }
 
 export interface AnuncioResolvido {
@@ -63,7 +61,7 @@ export async function resolverAnuncio(db: Cliente | Transacao, conversaId: strin
     return { produto: null, personas: [], personaDoAnuncio: null, gancho: null, anuncio: resumoAnuncio };
   }
 
-  // A padrão primeiro: é a que vale enquanto a persona do lead não está definida.
+  // A padrão primeiro.
   const ativas = produto.perfisComprador
     .filter((p) => p.status === 'ativa')
     .sort((a, b) => Number(b.padrao) - Number(a.padrao));
@@ -92,7 +90,6 @@ export async function resolverAnuncio(db: Cliente | Transacao, conversaId: strin
     categoriasElegiveis: persona.categoriasElegiveis.flatMap((c) => rotuloCategoria.get(c) ?? []),
     formatosAtendimento: persona.formatosAtendimento,
     instrucoesPorPolitica: (persona.instrucoesPorPolitica ?? {}) as InstrucoesPorPolitica,
-    rotuloAtendente: persona.rotuloAtendente ?? produto.rotuloAtendente ?? 'especialista',
   }));
 
   return {

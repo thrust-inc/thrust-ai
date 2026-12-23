@@ -33,7 +33,6 @@
     },
     "situacaoObra": "lancamento",
     "escopoVenda": "residencial",
-    "rotuloAtendente": "corretor",
     "assuntosReservados": [
       {
         "assunto": "categorias de unidade",

@@ -31,7 +31,6 @@
     },
     "situacaoObra": "pronto",
     "escopoVenda": "residencial",
-    "rotuloAtendente": "especialista do empreendimento",
     "assuntosReservados": [
       {
         "assunto": "categorias de unidade",
@@ -474,7 +473,6 @@
         "interessePacoteMobilia",
         "faixaCapitalEntrada"
       ],
-      "rotuloAtendente": "especialista de investimentos",
       "armadilhas": [
         "Nunca prometer retorno, ocupação, valor de diária nem que a renda cobre a parcela.",
         "Enxuto tende ao studio e premium ao 2 dormitórios, mas é tendência, não regra.",

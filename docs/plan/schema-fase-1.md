@@ -443,7 +443,6 @@ erDiagram
     string siteUrl
     string[] precoPlantaExige "A29, o que o lead informa antes do preço de uma planta; vazio = regra geral"
     json assuntosReservados "o que o agente sabe e não diz ao lead: assunto, saber, dizer e termos vetados"
-    string rotuloAtendente "A19"
     enum[] formatosAtendimento "A19, visita_presencial, reuniao_online"
     json criteriosQualificacao "A19, obrigatórios e condicionais; semImovelProprio exige não ter imóvel próprio; impeditivos (A36)"
     json faixasRenda "A19, codigo, rotuloCliente, deSm, ateSm"
@@ -512,7 +511,6 @@ erDiagram
     string[] categoriasElegiveis "A19, códigos de CategoriasUnidade"
     enum[] formatosAtendimento "A19"
     json instrucoesPorPolitica "A19, por tipo de política"
-    string rotuloAtendente "A19, sobrepõe o do produto"
   }
   NotasProduto {
     string id PK
