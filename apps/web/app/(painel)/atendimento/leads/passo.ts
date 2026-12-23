@@ -1,4 +1,4 @@
-// As etapas da aba Leads em palavras, e o próximo passo de cada lead.
+// As etapas da aba Leads em palavras, o próximo passo de cada lead e o motivo da passagem.
 import type { EtapaDoLead, LeadEmAberto } from '@thrust/domain';
 import { formatarDataHora } from '../../../../lib/formato.ts';
 import { formatarEspera, type Situacao } from '../conversas/situacao.ts';
@@ -6,12 +6,17 @@ import { ROTULO_MOTIVO_INDICACAO } from '../indicacao.ts';
 
 export const ROTULO_ETAPA: Record<EtapaDoLead, string> = {
   em_conversa: 'Em conversa',
+  com_especialista: 'Com especialista',
   para_indicar: 'Para indicar',
-  sem_visita: 'Qualificado, sem visita',
+  qualificado: 'Qualificado',
   com_visita: 'Com visita',
   visitou: 'Já visitou',
-  desqualificado: 'Não se enquadra',
 };
+
+/** Os motivos da última passagem numa linha. Sem passagem, ou sem motivo conhecido, nulo. */
+export function motivoDaPassagem(passagem: { motivos: { descricao: string }[] } | null): string | null {
+  return passagem?.motivos.map((m) => m.descricao).join('; ') || null;
+}
 
 type ComPasso = Pick<
   LeadEmAberto,
@@ -38,15 +43,15 @@ export function passoDoLead(l: ComPasso, agora: Date): Situacao {
         texto: l.motivoIndicacao ? ROTULO_MOTIVO_INDICACAO[l.motivoIndicacao] : 'Sem produto a indicar',
         atencao: true,
       };
-    case 'sem_visita':
+    case 'qualificado':
       return comEquipe
         ? { texto: 'Marcar a visita', atencao: true }
-        : { texto: 'O agente busca marcar a visita', atencao: false };
+        : { texto: 'O agente segue para o convite', atencao: false };
     case 'visitou':
       return { texto: 'Acompanhar depois da visita', atencao: false };
-    case 'desqualificado':
-      return { texto: 'Nada a fazer por enquanto', atencao: false };
+    case 'com_especialista':
+      return { texto: 'A equipe está conversando', atencao: false };
     case 'em_conversa':
-      return { texto: comEquipe ? 'A equipe está conversando' : 'O agente está conversando', atencao: false };
+      return { texto: 'O agente está conversando', atencao: false };
   }
 }

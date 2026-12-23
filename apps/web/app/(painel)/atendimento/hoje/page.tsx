@@ -1,5 +1,11 @@
 import Link from 'next/link';
-import { contarComAgente, listarPendencias, listarVisitas, relogioDoSistema } from '@thrust/domain';
+import {
+  contarComAgente,
+  indicadoresDoAtendimento,
+  listarPendencias,
+  listarVisitas,
+  relogioDoSistema,
+} from '@thrust/domain';
 import { Atualizar } from '@/components/painel/atualizar';
 import { Ponto } from '@/components/painel/ponto';
 import { Button } from '@/components/ui/button';
@@ -7,6 +13,7 @@ import { diasAte } from '@/lib/dia';
 import { formatarHora, formatarTelefone } from '@/lib/formato';
 import { cn } from '@/lib/utils';
 import { db } from '../../../../lib/db.ts';
+import { modelos } from '../../../../lib/modelos.ts';
 import { exigirSessao } from '../../../../lib/sessao.ts';
 import { Confirmacao } from '../visitas/confirmacao.tsx';
 import { itemDaFila } from './fila.ts';
@@ -19,10 +26,11 @@ const CARD = 'overflow-hidden rounded-2xl border border-border bg-card shadow-so
 export default async function PaginaHoje() {
   const sessao = await exigirSessao();
   const agora = relogioDoSistema.agora();
-  const [pendencias, visitas, comAgente] = await Promise.all([
-    listarPendencias(db(), sessao.ctx, relogioDoSistema),
+  const [pendencias, visitas, comAgente, doDia] = await Promise.all([
+    listarPendencias(db(), sessao.ctx, relogioDoSistema, modelos()),
     listarVisitas(db(), sessao.ctx),
     contarComAgente(db(), sessao.ctx, relogioDoSistema),
+    indicadoresDoAtendimento(db(), sessao.ctx, relogioDoSistema),
   ]);
   const proximas = visitas
     .filter((v) => v.status === 'agendada' && v.dataHora > agora)
@@ -53,7 +61,7 @@ export default async function PaginaHoje() {
                   key={`${p.tipo}:${'visitaId' in p ? p.visitaId : p.conversaId}:${p.quando.getTime()}`}
                   className={cn(
                     'grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 px-4 py-3.5 sm:grid-cols-[6.5rem_minmax(0,1fr)_auto] sm:px-6',
-                    p.tipo === 'responder' && 'bg-warning-surface/50',
+                    (p.tipo === 'responder' || p.tipo === 'marcar') && 'bg-warning-surface/50',
                   )}
                 >
                   <div>
@@ -114,11 +122,24 @@ export default async function PaginaHoje() {
             ))}
           </div>
         </section>
-        <section aria-labelledby="titulo-agente" className={cn(CARD, 'px-5 py-4')}>
-          <h2 id="titulo-agente" className="text-lg leading-6">
-            Com o agente
+        <section aria-labelledby="titulo-dia" className={cn(CARD, 'px-5 py-4')}>
+          <h2 id="titulo-dia" className="text-lg leading-6">
+            Números de hoje
           </h2>
-          <dl className="mt-2 grid grid-cols-[1fr_auto] gap-y-1 text-sm">
+          <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
+            <dt className="text-muted-foreground">Conversas em que o lead escreveu</dt>
+            <dd className="font-medium tabular-nums">{doDia.chatsHoje}</dd>
+            <dt className="text-muted-foreground">Qualificados</dt>
+            <dd className="font-medium tabular-nums">{doDia.qualificadosHoje}</dd>
+            <dt className="text-muted-foreground">Passados ao especialista</dt>
+            <dd className="font-medium tabular-nums">{doDia.passadosHoje}</dd>
+            <dt className="text-muted-foreground">Visitas marcadas</dt>
+            <dd className="font-medium tabular-nums">{doDia.agendadosHoje}</dd>
+          </dl>
+          <h3 id="titulo-agente" className="label-mono mt-4 text-muted-foreground">
+            Com o agente
+          </h3>
+          <dl aria-labelledby="titulo-agente" className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
             <dt className="text-muted-foreground">Em conversa nas últimas 24 h</dt>
             <dd className="font-medium tabular-nums">{comAgente.conversas}</dd>
             <dt className="text-muted-foreground">Na triagem nas últimas 24 h</dt>
