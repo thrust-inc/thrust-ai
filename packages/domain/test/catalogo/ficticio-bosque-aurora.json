@@ -164,7 +164,6 @@
         "maximoPorMensagem": 1
       },
       "anguloConexao": "trocar o aluguel por uma parcela que vira patrimônio",
-      "ganchoPadrao": "sair do aluguel com uma parcela que cabe no bolso",
       "descobrirAntesDoConvite": ["objetivo", "composicao", "faixaRenda", "regiao"],
       "regraRenda": "sempre",
       "perguntasComplementares": ["moradiaAtual", "recursosEntrada", "prazoCompra"],
@@ -189,7 +188,6 @@
         "maximoPorMensagem": 1
       },
       "anguloConexao": "espaço para a família e lazer seguro dentro do condomínio",
-      "ganchoPadrao": "dois dormitórios com varanda e lazer para as crianças",
       "descobrirAntesDoConvite": ["objetivo", "paraQuem", "faixaRenda"],
       "regraRenda": "sempre",
       "perguntasComplementares": ["moradiaAtual", "prazoCompra", "decisor"],
@@ -212,24 +210,5 @@
     "regraRenda": "sempre",
     "perguntasComplementares": ["moradiaAtual", "prazoCompra"],
     "formatosAtendimento": ["visita_presencial"]
-  },
-  "anuncios": {
-    "lista": [
-      {
-        "sourceId": "ficticio-bosque-01",
-        "nome": "primeiro_imovel_c01",
-        "persona": "primeiro_imovel",
-        "gancho": "troque o aluguel por um apartamento seu"
-      },
-      {
-        "sourceId": "ficticio-bosque-02",
-        "nome": "familia_c01",
-        "persona": "familia_crescendo"
-      },
-      {
-        "sourceId": "ficticio-bosque-03",
-        "nome": "institucional"
-      }
-    ]
   }
 }

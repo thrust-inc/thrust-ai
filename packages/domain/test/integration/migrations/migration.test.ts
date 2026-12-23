@@ -119,6 +119,9 @@ test('a migration aplica do zero num banco vazio', async () => {
       'status',
       'updatedAt',
     ]);
+    // O gancho saiu do anúncio e da persona: ia ao contexto da agente sem orientação de uso.
+    assert.ok(!(await colunas('AnunciosMeta')).includes('gancho'));
+    assert.ok(!(await colunas('PerfisComprador')).includes('ganchoPadrao'));
     // O rótulo do atendente saiu do produto e da persona: nenhum template usa mais a variável.
     for (const tabela of ['Produtos', 'PerfisComprador']) {
       assert.ok(!(await colunas(tabela)).includes('rotuloAtendente'), tabela);

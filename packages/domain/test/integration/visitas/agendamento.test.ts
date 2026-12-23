@@ -11,7 +11,7 @@ import {
   agendarVisita,
   alterarVisita,
 } from '../../../src/index.ts';
-import { urlDoProduto } from '../../catalogo.ts';
+import { ANUNCIOS_AURORA, inserirAnuncios, urlDoProduto } from '../../catalogo.ts';
 
 const db = criarDb(novoPool());
 const pool = novoPool();
@@ -29,6 +29,7 @@ beforeEach(async () => {
   await limparTabelas(pool);
   relogio = relogioFixo(T0);
   aurora = (await importarProduto(db, arquivo('ficticio-jardim-aurora.json'), relogio)).produtoId;
+  await inserirAnuncios(pool, aurora, ANUNCIOS_AURORA);
   const wa = await um(
     `INSERT INTO "WaAccounts" (id, "wabaId", "phoneNumberId", "updatedAt") VALUES (gen_random_uuid(), 'w', 'p', now()) RETURNING id`,
   );

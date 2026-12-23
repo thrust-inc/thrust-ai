@@ -266,23 +266,19 @@ test('o formato não tem mais status, pendências nem fatosUsados', () => {
   );
 });
 
-test('anúncios da lista apontam para a persona pelo código; sem persona, usam a padrão', () => {
+test('a lista de anúncios saiu do arquivo: os anúncios vêm da sincronização com a Meta', () => {
   const a = copia();
-  a.anuncios.lista = [
-    { sourceId: '1201', nome: 'servidor_c03', persona: 'servidor', gancho: 'a 5 minutos do Fórum' },
-    { sourceId: '1202', nome: 'generico' },
-  ];
-  assert.deepEqual(lerArquivoProduto(a).anuncios, [
-    {
-      sourceId: '1201',
-      nome: 'servidor_c03',
-      persona: 'servidor',
-      gancho: 'a 5 minutos do Fórum',
-      textoAnuncio: null,
-      cta: null,
-    },
-    { sourceId: '1202', nome: 'generico', persona: null, gancho: null, textoAnuncio: null, cta: null },
-  ]);
+  a.anuncios = { lista: [{ sourceId: '1201', nome: 'servidor_c03', persona: 'servidor' }] };
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) =>
+      e instanceof ErroArquivoProduto &&
+      e.problemas.includes('anuncios.lista: saiu do formato (os anúncios vêm da sincronização com a Meta)'),
+  );
+  // O arquivo antigo com a seção vazia continua valendo.
+  a.anuncios = { lista: [] };
+  assert.ok(lerArquivoProduto(a));
+  assert.equal('anuncios' in lerArquivoProduto(copia()), false);
 });
 
 test('arquivo inconsistente é recusado com todos os problemas de uma vez', () => {
@@ -291,13 +287,12 @@ test('arquivo inconsistente é recusado com todos os problemas de uma vez', () =
   a.personas[0].tipologiasFoco.push('cobertura');
   a.personas[1].categoriasElegiveis.push('HIS-9');
   a.produto.faixasRenda[0].deSm = undefined;
-  a.anuncios.lista = [{ sourceId: '1', persona: 'astronauta' }];
   assert.throws(
     () => lerArquivoProduto(a),
     (e: unknown) => {
       assert.ok(e instanceof ErroArquivoProduto);
       const texto = e.problemas.join('\n');
-      for (const trecho of ['produto.codigo', 'cobertura', 'HIS-9', 'faixasRenda[0]', 'astronauta']) {
+      for (const trecho of ['produto.codigo', 'cobertura', 'HIS-9', 'faixasRenda[0]']) {
         assert.ok(texto.includes(trecho), trecho);
       }
       return true;
@@ -384,10 +379,6 @@ test('indicação entre produtos (A37): os produtos reais não indicam nem são 
   assert.equal(bosque.produto.status, 'ativo');
   assert.equal(bosque.tenant.nome, aurora.tenant.nome);
   assert.notEqual(bosque.tenant.nome, mirante.tenant.nome);
-  // Códigos de anúncio próprios: o import não pode tomar os anúncios do Jardim Aurora.
-  const doAurora = new Set(aurora.anuncios.map((x) => x.sourceId));
-  assert.ok(bosque.anuncios.length > 0);
-  assert.ok(bosque.anuncios.every((x) => !doAurora.has(x.sourceId)));
 });
 
 test('código de anúncio (A41): opcional no produto e na persona, e repetido entre as personas é recusado', () => {

@@ -157,7 +157,6 @@
         "maximoPorMensagem": 0
       },
       "anguloConexao": "localização perto da marina e locação por temporada permitida",
-      "ganchoPadrao": "studio pronto com locação por temporada liberada",
       "descobrirAntesDoConvite": ["objetivo", "formaPagamento", "prazo"],
       "regraRenda": "se_financiado",
       "perguntasComplementares": ["experienciaComTemporada", "recursosEntrada"],
@@ -182,7 +181,6 @@
         "maximoPorMensagem": 1
       },
       "anguloConexao": "mudança rápida para um prédio pronto",
-      "ganchoPadrao": "pronto para morar, com vista para o rio",
       "descobrirAntesDoConvite": ["objetivo", "prazo", "paraQuem"],
       "regraRenda": "se_financiado",
       "perguntasComplementares": ["dataMudanca", "decisor"],
@@ -204,20 +202,5 @@
     "regraRenda": "se_financiado",
     "perguntasComplementares": ["moradiaAtual", "decisor"],
     "formatosAtendimento": ["visita_presencial", "reuniao_online"]
-  },
-  "anuncios": {
-    "lista": [
-      {
-        "sourceId": "ficticio-mirante-01",
-        "nome": "investidor_c01",
-        "persona": "investidor_temporada"
-      },
-      {
-        "sourceId": "ficticio-mirante-02",
-        "nome": "executivo_c01",
-        "persona": "executivo_transferido",
-        "gancho": "chegou a Manaus? more pronto, de frente para o rio"
-      }
-    ]
   }
 }
