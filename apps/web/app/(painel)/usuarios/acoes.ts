@@ -48,6 +48,7 @@ export const ROTULO_DA_PERMISSAO: Record<string, string> = {
   'usuarios.gerir': 'Gerir pessoas e convites',
   'papeis.gerir': 'Gerir papéis',
   'tenants.gerir': 'Gerir clientes',
+  'atendimento.gerir': 'Gerir atendimento',
 };
 
 export const rotuloDaPermissao = (chave: string) => ROTULO_DA_PERMISSAO[chave] ?? chave;

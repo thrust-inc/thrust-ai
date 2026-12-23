@@ -5,6 +5,7 @@ import {
   type CodigoErroUsuarios,
   type ErroChat,
   type ErroMarcarVisita,
+  type ErroRetomadas,
   type ErroUsuarios,
   type SessaoPainel,
 } from '@thrust/domain';
@@ -58,6 +59,13 @@ const STATUS_DA_VISITA: Record<ErroMarcarVisita['codigo'], number> = {
 /** Resultado de marcar, remarcar ou cancelar visita como resposta HTTP, com o código do erro no corpo. */
 export function respostaDaVisita(r: { ok: true } | ErroMarcarVisita): Response {
   return r.ok ? Response.json(r) : Response.json({ erro: r.codigo }, { status: STATUS_DA_VISITA[r.codigo] });
+}
+
+/** Resultado de salvar as retomadas de um modelo: a lista recusada volta com o problema de cada retomada. */
+export function respostaDasRetomadas(r: { ok: true } | ErroRetomadas): Response {
+  if (r.ok) return Response.json(r);
+  if (r.codigo === 'nao_encontrado') return NAO_ENCONTRADO();
+  return Response.json({ erro: r.codigo, problemas: r.problemas }, { status: 400 });
 }
 
 /**

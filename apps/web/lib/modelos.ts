@@ -14,7 +14,9 @@ export function modelos(): ModelosDeAtendimento {
     // O servidor do Next roda na pasta do app, em dev e no build standalone.
     const pasta = process.env.PASTA_MODELOS ?? join(process.cwd(), '..', '..', 'packages', 'domain', 'modelos');
     // Pasta ausente não é "sem modelos": é o build sem os arquivos, e a aba Visitas ficaria muda.
-    if (!existsSync(pasta)) throw new Error(`pasta dos modelos de atendimento não encontrada: ${pasta}`);
+    // O comentário evita que o empacotador rastreie o projeto inteiro por causa do caminho montado.
+    if (!existsSync(/*turbopackIgnore: true*/ pasta))
+      throw new Error(`pasta dos modelos de atendimento não encontrada: ${pasta}`);
     global.__thrustModelos = lerModelosDeAtendimento(pathToFileURL(`${pasta}/`));
   }
   return global.__thrustModelos;

@@ -188,7 +188,7 @@ Na hora do envio:
 
 Uma retomada com prazo de até 24 horas pode ficar sem template. Nesse caso, se o silêncio das 22h às 8h empurrar o envio para depois da janela, ela é pulada. Com template ligado, sai por ele.
 
-Recebe retomada a conversa em que o lead já respondeu pelo menos três objetivos da definição. No MCMV, isso é ter dito o nome, a moradia e quem compra junto. O critério substitui a "conversa real", que era um julgamento do agente a cada resposta. As respostas que chegam pelo quiz contam como objetivos respondidos. O opt-out continua valendo.
+Recebe retomada a conversa em que o lead já respondeu pelo menos três objetivos da definição. No MCMV, isso é ter dito o nome, a moradia e quem compra junto. O critério substitui a "conversa real", que era um julgamento do agente a cada resposta. As respostas que chegam pelo quiz contam como objetivos respondidos. O opt-out continua valendo. Não recebe retomada a conversa com visita marcada, em que valem os lembretes da visita, nem a que já foi passada ao especialista, em que o follow-up é dele. Nada sai das 22h às 8h: a retomada que vence de madrugada espera as 8h.
 
 Configuração inicial do MCMV:
 
