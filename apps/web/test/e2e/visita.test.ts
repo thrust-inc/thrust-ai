@@ -176,9 +176,10 @@ test('o especialista marca, remarca e cancela a visita, e o corretor lê o resum
   await linha.getByText('Até R$ 4.000').waitFor();
   await linha.getByText('Conhecer o apartamento e fazer a análise de crédito.').waitFor();
 
-  // Remarcar: outro horário do mesmo dia.
+  // Remarcar: outro dia. O dia que vem escolhido pode ser hoje, e no fim da tarde ele quase não tem hora livre.
   await linha.getByRole('button', { name: 'Remarcar' }).click();
-  await linha.getByRole('group', { name: 'Hora da visita de Marina' }).getByRole('button').nth(1).click();
+  await linha.getByRole('group', { name: 'Dia da visita de Marina' }).getByRole('button').nth(2).click();
+  await linha.getByRole('group', { name: 'Hora da visita de Marina' }).getByRole('button').first().click();
   await linha.getByRole('button', { name: 'Remarcar', exact: true }).click();
   const [remarcada] = await esperar(visitas, (v) => v[0].dataHora.getTime() !== marcada.dataHora.getTime());
   assert.notEqual(remarcada.dataHora.getTime(), marcada.dataHora.getTime());
