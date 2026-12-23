@@ -51,3 +51,5 @@ export { obterLeadDaConversa } from './lead.ts';
 export type { LeadDaConversa, DadosDoLead, QualificacaoNoPainel, VisitaNoPainel } from './lead.ts';
 export { indicadoresDoAtendimento, inicioDoDia, FUSO_DA_EQUIPE, ESPERA_DESTACADA_MS } from './indicadores.ts';
 export type { IndicadoresDoAtendimento } from './indicadores.ts';
+export { listarModelos, obterModelo, salvarRetomadas } from './modelos.ts';
+export type { ModeloNaLista, ModeloAberto, ErroRetomadas, ProblemaAoSalvar } from './modelos.ts';

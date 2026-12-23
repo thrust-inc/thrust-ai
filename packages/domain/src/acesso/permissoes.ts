@@ -13,7 +13,7 @@ export const PERMISSOES_DE_TENANT = Object.freeze([
   'papeis.gerir',
 ] as const);
 
-export const PERMISSOES_DE_PLATAFORMA = Object.freeze(['tenants.gerir'] as const);
+export const PERMISSOES_DE_PLATAFORMA = Object.freeze(['tenants.gerir', 'atendimento.gerir'] as const);
 
 export const PERMISSOES = Object.freeze([...PERMISSOES_DE_TENANT, ...PERMISSOES_DE_PLATAFORMA] as const);
 
