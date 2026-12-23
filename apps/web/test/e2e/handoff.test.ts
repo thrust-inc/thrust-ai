@@ -293,9 +293,9 @@ test('a visita que passou aparece em Hoje, e a equipe diz como foi na aba Visita
 
   await pagina.goto(`${BASE}/atendimento/hoje`, { waitUntil: 'networkidle' });
   const fila = pagina.getByRole('region', { name: 'Quem precisa da equipe' });
-  // Os números do dia: a Marina foi passada pelo agente, e o Paulo, assumido pela equipe.
+  // Os números do dia: a Marina foi passada pelo agente. O Paulo, que a equipe assumiu, não conta.
   const numeros = pagina.getByRole('region', { name: 'Números de hoje' });
-  assert.match(await numeros.innerText(), /Passados ao especialista\s+2/);
+  assert.match(await numeros.innerText(), /Passados ao especialista\s+1/);
   assert.match(await numeros.innerText(), /Qualificados\s+0/);
   await fila.getByRole('link', { name: 'Registrar: Dizer como foi a visita de Marina' }).click();
   await pagina.waitForURL(`${BASE}/atendimento/visitas`);

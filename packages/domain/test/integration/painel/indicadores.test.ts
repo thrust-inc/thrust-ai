@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
 import { criarBase } from '../fixtures.ts';
 import { ctxAdmin, inserirLeadComConversa, inserirProduto, inserirQualificacao, inserirVisita } from './apoio.ts';
-import { criarDb, relogioFixo, indicadoresDoAtendimento, type CtxUsuario } from '../../../src/index.ts';
+import { criarDb, relogioFixo, indicadoresDoAtendimento, numerosDoDia, type CtxUsuario } from '../../../src/index.ts';
 
 const db = criarDb(novoPool());
 const pool = novoPool();
@@ -152,14 +152,40 @@ test('qualificados hoje conta o lead que ficou qualificado hoje pela regra do mo
   assert.equal((await indicadoresDoAtendimento(db, ctx, relogio)).qualificadosHoje, 1);
 });
 
-test('passados hoje conta a conversa que foi para o especialista pela primeira vez hoje', async () => {
-  await pool.query(`UPDATE "Conversas" SET "dataPrimeiraPassagem" = $2 WHERE id = $1`, [base.conversaId, min(10)]);
+test('passados hoje conta a conversa que o agente passou hoje, uma vez, e não a que a equipe assumiu', async () => {
+  const passagem = (conversaId: string, motivo: string, quando: Date) =>
+    pool.query(
+      `INSERT INTO "Eventos" (id, tipo, entidade, "entidadeId", ator, dados, "createdAt", "updatedAt")
+       VALUES (gen_random_uuid(), 'handoff', 'Conversas', $1, 'agente', $2, $3, $3)`,
+      [conversaId, JSON.stringify({ motivo }), quando],
+    );
+  // Passada ontem e de novo hoje, por dois motivos: conta uma vez.
+  await passagem(base.conversaId, 'pediu_pessoa', new Date('2026-11-30T18:00:00Z'));
+  await passagem(base.conversaId, 'imovel_proprio', min(20));
+  await passagem(base.conversaId, 'formulario', min(20));
   const ontem = await inserirLeadComConversa(pool, base.waAccountId, '5511999990001');
-  await pool.query(`UPDATE "Conversas" SET "dataPrimeiraPassagem" = $2 WHERE id = $1`, [
-    ontem.conversaId,
-    new Date('2026-11-30T18:00:00Z'),
+  await passagem(ontem.conversaId, 'pediu_pessoa', new Date('2026-11-30T18:00:00Z'));
+  // Assumida pela equipe hoje: tem a data da primeira passagem, e não tem evento de passagem.
+  const assumida = await inserirLeadComConversa(pool, base.waAccountId, '5511999990002');
+  await pool.query(`UPDATE "Conversas" SET status = 'com_humano', "dataPrimeiraPassagem" = $2 WHERE id = $1`, [
+    assumida.conversaId,
+    min(10),
   ]);
   assert.equal((await indicadoresDoAtendimento(db, ctx, relogio)).passadosHoje, 1);
+  // A incorporadora sem acesso ao lead não conta a conversa dele.
+  assert.equal((await numerosDoDia(db, { ...ctx, tenantId: base.tenantId }, relogio)).passadosHoje, 0);
+});
+
+test('os números do dia são os mesmos dos indicadores', async () => {
+  await mensagem(base.conversaId, 'entrada', min(10));
+  const i = await indicadoresDoAtendimento(db, ctx, relogio);
+  assert.deepEqual(await numerosDoDia(db, ctx, relogio), {
+    chatsHoje: i.chatsHoje,
+    qualificadosHoje: i.qualificadosHoje,
+    passadosHoje: i.passadosHoje,
+    agendadosHoje: i.agendadosHoje,
+  });
+  assert.equal(i.chatsHoje, 1);
 });
 
 test('resposta gravada antes da primeira mensagem de hoje não conta como resposta a ela', async () => {

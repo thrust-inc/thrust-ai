@@ -227,3 +227,24 @@ test('a incorporadora lê as respostas e a passagem da conversa a que tem acesso
   assert.deepEqual(painel?.respostas?.itens, [{ chave: 'moradia', titulo: 'Moradia', resposta: 'Moro com a família' }]);
   assert.equal(painel?.situacao.passagem?.motivos[0]?.descricao, 'Pediu para falar com uma pessoa');
 });
+
+test('a incorporadora com acesso ao lead não lê as respostas nem o motivo da conversa de produto de outro tenant', async () => {
+  await conduzir();
+  await responder('moradia', 'familia');
+  await passagem('pediu_pessoa', T0);
+  const outroTenant = (
+    await pool.query(
+      `INSERT INTO "Tenants" (id, nome, tipo, "updatedAt") VALUES (gen_random_uuid(), 'Outra', 'incorporadora', now()) RETURNING id`,
+    )
+  ).rows[0].id;
+  const outroProduto = await inserirProduto(pool, outroTenant, 'Outro Produto');
+  // O acesso veio por outro produto, o dela.
+  await pool.query(
+    `INSERT INTO "AcessosLead" (id, "leadId", "tenantId", motivo, "produtoId", "updatedAt") VALUES (gen_random_uuid(), $1, $2, 'agendou', $3, now())`,
+    [leadId, outroTenant, outroProduto],
+  );
+  const painel = await obterLeadDaConversa(db, { ...ctx, tenantId: outroTenant }, conversaId, modelos);
+  assert.ok(painel);
+  assert.equal(painel.respostas, null);
+  assert.equal(painel.situacao.passagem, null);
+});
