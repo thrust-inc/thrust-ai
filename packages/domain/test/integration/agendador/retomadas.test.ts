@@ -145,7 +145,9 @@ test('quando o lead escreve, a lista recomeça da mensagem dele', async () => {
   irPara(20 * HORA);
   await rodar();
   assert.equal(await turnosDeRetomada(), 1);
-  relogio.avancar(HORA);
+  await encerrarTurns();
+  // O lead volta ao meio-dia: 20 horas depois são 8h, fora do silêncio.
+  relogio.avancar(4 * HORA);
   const escreveuEm = relogio.agora();
   await receberTexto(db, relogio, 'voltei');
   await pool.query(`UPDATE "Conversas" SET "nudgesEnviados" = 0 WHERE id = $1`, [conversaId]); // o Controle zera

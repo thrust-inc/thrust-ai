@@ -600,6 +600,22 @@ model RespostasObjetivo {
   @@unique([conversaId, chave])
 }
 
+/// As retomadas de um modelo de atendimento: quando o agente volta a falar com quem parou de
+/// responder. O modelo é o código da definição; o template é o nome dele na conta do WhatsApp.
+model Retomadas {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  modelo       String
+  ordem        Int
+  prazoMinutos Int // contado da última mensagem do lead
+  template     String? // obrigatório acima de 24 h: fora da janela só sai template
+  orientacao   String? // o que o agente pretende com a mensagem, quando é ele que escreve
+  updatedBy    String?  @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([modelo, ordem])
+}
+
 model AtribuicoesAnuncio {
   id           String   @id @default(uuid(7)) @db.Uuid
   conversaId   String   @db.Uuid

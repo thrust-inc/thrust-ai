@@ -10,7 +10,6 @@
 import { CTX_SISTEMA, type Db, type Relogio, type Transacao } from '../base/index.ts';
 import type { CargaProduto } from '../catalogo/index.ts';
 import { importarProduto } from '../catalogo/index.ts';
-import { NUDGES_POR_JANELA } from '../agendador/index.ts';
 import { TENTATIVAS_DO_PORTAO } from '../portao/index.ts';
 import type {
   DirecaoMensagem,
@@ -24,6 +23,8 @@ import type {
 
 /** DDI 55 e DDD 00: nenhum telefone fictício é de alguém. */
 export const PREFIXO_TELEFONE_FICTICIO = '550099';
+/** Acima de qualquer lista de retomadas: a conversa fictícia não recebe nenhuma. */
+const RETOMADAS_GASTAS = 1000;
 const PHONE_NUMBER_ID_SIMULADOR = 'simulador';
 
 const MIN = 60_000;
@@ -241,8 +242,6 @@ class Semeador {
     const entradas = c.mensagens.filter((m) => m.direcao === 'entrada');
     const ultimaEntrada = entradas.length ? this.antes(Math.min(...entradas.map((m) => m.aMin))) : null;
     const real = c.real ?? false;
-    // Janela aberta e conversa real: sem os nudges gastos, o agendador mandaria um a cada 2 h.
-    const janelaAberta = !!ultimaEntrada && this.agora.getTime() - ultimaEntrada.getTime() < DIA;
     const etapa = c.etapaPortao ?? (real || c.passagemMin !== undefined ? 'aberto' : 'pendente');
 
     const l = await tx.leads.create({
@@ -266,7 +265,8 @@ class Semeador {
         produtoOrigemId: c.produtoOrigem?.id ?? null,
         motivoParada: c.motivoParada ?? null,
         dataParada: c.motivoParada ? ultimaEntrada : null,
-        nudgesEnviados: real && janelaAberta ? NUDGES_POR_JANELA : 0,
+        // Com as retomadas todas contadas, o agendador não manda nenhuma à conversa fictícia.
+        nudgesEnviados: real ? RETOMADAS_GASTAS : 0,
         conversaReal: real,
         dataConversaReal: real || c.enviadaTriagemMin !== undefined ? inicio : null,
         dataPrimeiraPassagem: c.passagemMin !== undefined ? this.antes(c.passagemMin) : null,

@@ -14,7 +14,7 @@ import {
   type ModeloDeAtendimento,
   type MomentoDeLembrete,
 } from '../atendimento/index.ts';
-import { FINALIDADE } from '../agendador/index.ts';
+import { FINALIDADE, lerRetomadas } from '../agendador/index.ts';
 import type { Cliente, Transacao } from '../base/index.ts';
 import { consultarProduto, resolverAnuncio, type AnuncioResolvido, type ItemProduto } from '../catalogo/index.ts';
 import { calcularPerfil, formatarNoFuso, type NomeTool, type PerfilDoTurno } from '../visitas/index.ts';
@@ -83,6 +83,20 @@ export function ferramentasDoTurno(andamento: Andamento, perfil: PerfilDoTurno):
   const liberadas = andamento.ferramentas.filter((f) => !SO_COM_VISITA.includes(f) || perfil.tools.includes(f));
   const registra = !andamento.passagem && andamento.pendentes.length > 0;
   return registra ? [...liberadas, 'registrarResposta'] : liberadas;
+}
+
+/** A retomada que este turno escreve: a última que o Agendador contou na conversa. */
+async function retomadaDoTurno(
+  db: Cliente | Transacao,
+  conversaId: string,
+  modelo: string,
+): Promise<{ orientacao: string; falaExemplo?: null } | undefined> {
+  const { nudgesEnviados } = await db.conversas.findUniqueOrThrow({
+    where: { id: conversaId },
+    select: { nudgesEnviados: true },
+  });
+  const retomada = (await lerRetomadas(db, modelo))[nudgesEnviados - 1];
+  return retomada?.orientacao ? { orientacao: retomada.orientacao } : undefined;
 }
 
 /**
@@ -177,7 +191,12 @@ export async function montarContextoConduzido(
         })
       : null;
   const momento = turn && MOMENTO_DO_LEMBRETE[turn.trigger];
-  const lembrete = momento ? modelo.definicao.lembretes.find((l) => l.quando === momento) : undefined;
+  const lembrete =
+    turn?.trigger === 'nudge'
+      ? await retomadaDoTurno(db, p.conversaId, modelo.definicao.codigo)
+      : momento
+        ? modelo.definicao.lembretes.find((l) => l.quando === momento)
+        : undefined;
   return {
     contexto: {
       agora: { data: f.data, hora: f.hora, diaSemana: f.diaSemana, fuso: produto.fusoHorario },

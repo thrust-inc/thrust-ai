@@ -1,6 +1,6 @@
 # Schema do banco — módulo de atendimento (Fase 1)
 
-As 30 tabelas da [especificação](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH) (rev. 935), mais CategoriasUnidade e PoliticasProduto (A19), as quatro do login (Sessoes, Contas, Verificacoes e LimitesTaxa, B2), Convites (B10) as duas tabelas das evals e RespostasObjetivo (do [plano dos modelos de atendimento](modelos-de-atendimento.md)), 40 no total, com os campos das lacunas resolvidas no [plano](plano-desenvolvimento-fase-1.md). Os campos vindos de lacunas trazem o número delas no comentário (por exemplo, `A5`). O comentário "plano" marca um campo que o plano precisou e que a spec não lista.
+As 30 tabelas da [especificação](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH) (rev. 935), mais CategoriasUnidade e PoliticasProduto (A19), as quatro do login (Sessoes, Contas, Verificacoes e LimitesTaxa, B2), Convites (B10) as duas tabelas das evals, e RespostasObjetivo e Retomadas (do [plano dos modelos de atendimento](modelos-de-atendimento.md)), 41 no total, com os campos das lacunas resolvidas no [plano](plano-desenvolvimento-fase-1.md). Os campos vindos de lacunas trazem o número delas no comentário (por exemplo, `A5`). O comentário "plano" marca um campo que o plano precisou e que a spec não lista.
 
 Convenções da spec:
 
@@ -276,6 +276,15 @@ erDiagram
     string conversaId FK "UK com chave"
     string chave "objetivo na definição do modelo de atendimento"
     string valor "valor da opção ou o texto da resposta livre"
+  }
+  Retomadas {
+    string id PK
+    string modelo "código do modelo de atendimento; UK com ordem"
+    int ordem
+    int prazoMinutos "contado da última mensagem do lead"
+    string template "nome do template; obrigatório acima de 24 h"
+    string orientacao "o que o agente pretende, quando é ele que escreve"
+    string updatedBy
   }
   Mensagens {
     string id PK
