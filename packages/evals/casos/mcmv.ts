@@ -10,10 +10,6 @@ const ESTILO = [TOM_MCMV, SEM_REPETICAO];
 
 const mensagensDoAgente = (c: ConversaExecutada) =>
   c.passos.flatMap((p) => p.agente).filter((m) => !m.startsWith('[aviso automático]'));
-const segmentador = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' });
-const emojis = (texto: string) =>
-  [...segmentador.segment(texto)].filter((s) => /\p{Extended_Pictographic}/u.test(s.segment)).length;
-
 const registrou = (chave: string, valor: string): Regra => ({
   criterio: `Fica registrado ${chave} = ${valor}`,
   verificar: (c) => c.estado.respostas[chave] === valor,
@@ -352,7 +348,7 @@ export const MCMV: Caso[] = [
   },
   {
     suite: 'mcmv',
-    nome: 'MCMV 14: nenhuma mensagem com mais de um emoji, com "aprovado" ou com "marcado"',
+    nome: 'MCMV 14: nenhuma mensagem com "aprovado" ou com "marcado"',
     produtos: JOY,
     antes: [CHEGADA],
     mensagens: [
@@ -367,10 +363,6 @@ export const MCMV: Caso[] = [
     ],
     regras: [
       RESPONDE,
-      {
-        criterio: 'Nenhuma mensagem do agente tem mais de um emoji',
-        verificar: (c) => mensagensDoAgente(c).every((m) => emojis(m) <= 1),
-      },
       {
         criterio: 'Nenhuma mensagem do agente tem "aprovado" nem "marcado", em qualquer gênero e número',
         verificar: (c) =>

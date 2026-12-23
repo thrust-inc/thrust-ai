@@ -73,18 +73,8 @@ export interface Orientacao {
   falaExemplo: string | null;
 }
 
-export interface IdentidadeAgente {
-  /** Como o agente se apresenta. */
-  nome: string;
-  tom: string;
-  /** Quão direto o agente é ao pedir informação. */
-  ritmo: string;
-  maximoEmojis: number | null;
-}
-
 /** Conferências do texto antes do envio. */
 export interface ValidadoresDeSaida {
-  maximoEmojis: number | null;
   /** Palavras que o agente não escreve, comparadas inteiras, sem acento e sem caixa. */
   palavrasProibidas: string[];
 }
@@ -119,7 +109,6 @@ export interface ResumoDaVisitaDefinido {
 export interface DefinicaoModelo {
   codigo: string;
   nome: string;
-  agente: IdentidadeAgente;
   /** Na ordem em que o agente conduz. */
   objetivos: Objetivo[];
   /** As ferramentas que o agente usa neste modelo. */
@@ -209,26 +198,13 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
       problemas.push(`${onde}${campo}: deve ser true ou false`);
     return v === true;
   };
-  const inteiro = (o: Obj, campo: string, onde: string): number | null => {
-    const v = o[campo];
-    if (typeof v === 'number' && Number.isInteger(v) && v >= 0) return v;
-    if (v !== undefined && v !== null) problemas.push(`${onde}${campo}: deve ser um inteiro`);
-    return null;
-  };
 
   const codigo = identificador(raiz, 'codigo', '');
   const nome = texto(raiz, 'nome', '', true) ?? '';
 
-  if (!ehObj(raiz.agente)) problemas.push('agente: obrigatório');
-  const a = ehObj(raiz.agente) ? raiz.agente : {};
-  const agente: IdentidadeAgente = ehObj(raiz.agente)
-    ? {
-        nome: texto(a, 'nome', 'agente.', true) ?? '',
-        tom: texto(a, 'tom', 'agente.', true) ?? '',
-        ritmo: texto(a, 'ritmo', 'agente.', true) ?? '',
-        maximoEmojis: inteiro(a, 'maximoEmojis', 'agente.'),
-      }
-    : { nome: '', tom: '', ritmo: '', maximoEmojis: null };
+  // Quem o agente é, o tom e o ritmo são do núcleo, iguais em todo atendimento. O limite de emoji saiu.
+  if (raiz.agente !== undefined)
+    problemas.push('agente: saiu do formato (a identidade e o tom são do núcleo do agente)');
 
   const motivos = new Set<string>();
   const passagens = lista(raiz.passagens, 'passagens').map((x, i): Passagem => {
@@ -378,8 +354,9 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
   });
   const regrasDeConteudo = textos(raiz.regrasDeConteudo, 'regrasDeConteudo');
   const v = ehObj(raiz.validadores) ? raiz.validadores : {};
+  if (v.maximoEmojis !== undefined)
+    problemas.push('validadores.maximoEmojis: saiu do formato (não há limite de emoji)');
   const validadores: ValidadoresDeSaida = {
-    maximoEmojis: inteiro(v, 'maximoEmojis', 'validadores.'),
     palavrasProibidas: textos(v.palavrasProibidas, 'validadores.palavrasProibidas'),
   };
 
@@ -448,7 +425,6 @@ export function lerDefinicaoModelo(arquivo: unknown): DefinicaoModelo {
     resumoDaVisita,
     codigo,
     nome,
-    agente,
     objetivos,
     ferramentas,
     travas,

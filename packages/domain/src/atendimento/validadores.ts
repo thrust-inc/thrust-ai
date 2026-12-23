@@ -8,16 +8,6 @@ export interface RecusaDoModelo {
   orientacao: string;
 }
 
-const segmentador = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' });
-/** Um grafema é emoji quando tem um pictograma: dígito, # e * sozinhos não contam. */
-const EMOJI = /\p{Extended_Pictographic}/u;
-
-export function contarEmojis(texto: string): number {
-  let n = 0;
-  for (const { segment } of segmentador.segment(texto)) if (EMOJI.test(segment)) n++;
-  return n;
-}
-
 const semAcento = (s: string) =>
   s
     .normalize('NFD')
@@ -42,14 +32,6 @@ export function validarTextoDoModelo(validadores: ValidadoresDeSaida, texto: str
       ok: false,
       codigo: 'fora_do_modelo',
       orientacao: `A mensagem não foi enviada: neste atendimento você não escreve "${proibida}". Reescreva sem essa palavra e sem afirmar o que ela afirma, e envie de novo.`,
-    };
-  }
-  const maximo = validadores.maximoEmojis;
-  if (maximo !== null && contarEmojis(texto) > maximo) {
-    return {
-      ok: false,
-      codigo: 'fora_do_modelo',
-      orientacao: `A mensagem não foi enviada: use no máximo ${maximo} emoji por mensagem. Reescreva e envie de novo.`,
     };
   }
   return null;

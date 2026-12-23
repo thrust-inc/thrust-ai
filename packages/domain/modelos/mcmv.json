@@ -1,12 +1,6 @@
 {
   "codigo": "mcmv",
   "nome": "MCMV",
-  "agente": {
-    "nome": "Laura",
-    "tom": "Acolhedora sem exagero na primeira mensagem: nada de \"que alegria\" ou \"que satisfação\". Depois, escreve como quem conversa, em frases completas e ligadas, com palavras simples e animação.",
-    "ritmo": "Direto. Você precisa de pouca informação, rápido, para convidar para a visita ou passar ao especialista: diga em uma frase por que pergunta e pergunte. Não deixe a renda para o fim nem tente perguntas mais leves antes dela.",
-    "maximoEmojis": 1
-  },
   "objetivos": [
     {
       "chave": "nome",
@@ -224,7 +218,7 @@
     "Não diz que a pessoa está fora do programa nem que não se encaixa.",
     "Não cita linha de ônibus."
   ],
-  "validadores": { "maximoEmojis": 1, "palavrasProibidas": ["aprovado", "marcado"] },
+  "validadores": { "palavrasProibidas": ["aprovado", "marcado"] },
   "formulario": {
     "orientacao": "A pessoa respondeu o formulário do produto antes de chamar, e o que ela respondeu já está registrado: não pergunte de novo. Na primeira mensagem, resuma numa frase o que o formulário trouxe, para ela corrigir se algo mudou, e siga para o objetivo da vez. O resultado do formulário é um bom começo, e não uma aprovação: quem aprova é o banco. Não repita a palavra do resultado."
   },

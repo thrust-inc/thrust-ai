@@ -10,7 +10,6 @@ export {
 } from './definicao.ts';
 export type {
   DefinicaoModelo,
-  IdentidadeAgente,
   ModeloDeAtendimento,
   Objetivo,
   OpcaoObjetivo,
@@ -47,7 +46,7 @@ export {
   LIMITES_INTERATIVA,
 } from './interativa.ts';
 export type { OpcoesEnviadas } from './interativa.ts';
-export { validarTextoDoModelo, contarEmojis } from './validadores.ts';
+export { validarTextoDoModelo } from './validadores.ts';
 export type { RecusaDoModelo } from './validadores.ts';
 export { lerMensagemDeFormulario, citaFormulario, reconhecerFormularioDoTurno } from './formulario.ts';
 export type { FormularioLido, FormularioDoTurno } from './formulario.ts';

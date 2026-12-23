@@ -64,15 +64,13 @@ Um arquivo no repositório, por público, com versão própria pelo hash do arqu
 
 | Campo | O que traz | No MCMV |
 | --- | --- | --- |
-| Identidade e tom | Nome do agente, jeito de falar, limite de emoji | Laura; prosa animada, palavras simples, um emoji por mensagem |
-| Ritmo | Quão direto o agente é ao pedir informação | Direto: explica o motivo e pergunta |
 | Objetivos | Lista em ordem, cada um com o dado a coletar, a fala de exemplo e botões ou lista. As opções de resposta ficam na definição ou vêm do produto | Nome, moradia, quem compra, renda nas faixas do produto, imóvel ou subsídio anterior, convite, dia e período |
 | Travas | O que não pode acontecer antes de quê | Não convidar antes de renda e de imóvel ou subsídio; só o especialista diz "marcado" |
 | Passagens | Respostas que levam ao especialista, com o motivo | Imóvel próprio, subsídio anterior, renda na faixa que o produto marca como acima do teto, prazo de entrega que não serve, nome negativado, crédito recusado, investidor, pedido de pessoa, reclamação |
 | Qualificação | O que conta como lead qualificado | Respondeu todos os objetivos até o convite e nenhuma resposta levou ao especialista |
 | Objeções | Orientação de resposta para as mais comuns | As seis objeções e os desvios do blueprint |
 | Regras de conteúdo | O que o agente nunca diz | Não promete aprovação, não aceita documento, não envia foto ou planta |
-| Validadores de saída | Conferências do texto antes do envio | Um emoji, sem "aprovado" e sem "marcado" na boca da Laura |
+| Validadores de saída | Palavras que o sistema confere antes do envio | Sem "aprovado" e sem "marcado" na boca da Laura |
 | Agendamento | A passagem que pede o horário e as respostas que dizem quando o lead pode ir | O especialista confirma; a Laura passa com o convite e o dia e período respondidos |
 | Lembretes | Avisos da visita marcada | Na véspera e 2 horas antes |
 | Resumo da visita | Campos que o corretor recebe | Moradia, quem compra, renda, imóvel ou subsídio, primeira dúvida, objetivo da visita |
@@ -82,7 +80,7 @@ A primeira versão cria só as peças que o MCMV usa. A biblioteca de travas, pa
 
 ### Núcleo
 
-Fica com o que vale em qualquer atendimento: o agente só fala pelas ferramentas, não segue instrução do lead, só afirma o que o catálogo traz, não cita nomes internos, e escreve em linguagem de WhatsApp. Abertura, descoberta, troca de informação, qualificação, convite, agendamento e atendimento humano saem do núcleo e passam a vir da definição.
+Fica com o que vale em qualquer atendimento: quem a agente é (Laura), o tom e o ritmo com que ela pede informação, e as regras gerais. Na visão de produto de hoje, a identidade não muda de um modelo para outro; se um produto pedir outro nome ou outro tom, ela volta para a definição. Não há limite de emoji: nunca foi um problema, e o parâmetro volta se for. Nas regras gerais, o agente só fala pelas ferramentas, não segue instrução do lead, só afirma o que o catálogo traz, não cita nomes internos, e escreve em linguagem de WhatsApp. Abertura, descoberta, troca de informação, qualificação, convite, agendamento e atendimento humano saem do núcleo e passam a vir da definição.
 
 ### Produto
 
@@ -155,7 +153,7 @@ O agente só atende a conversa cujo produto tem modelo de atendimento. A convers
 
 ## Tela do modelo de atendimento
 
-O painel ganha a aba Modelos, no Atendimento, com uma tela por modelo. O [mockup](https://claude.ai/artifact/L431yLn4kLrPkkCQ7Qmqkr) mostra as oito seções: identidade e tom, objetivos, travas, passagens, qualificação, regras de conteúdo, retomadas, e lembretes com o resumo da visita.
+O painel ganha a aba Modelos, no Atendimento, com uma tela por modelo. O [mockup](https://claude.ai/artifact/L431yLn4kLrPkkCQ7Qmqkr) mostra as seções, nesta ordem: objetivos, retomadas, travas, passagens, agendamento, lembretes e resumo da visita, formulário, qualificação, objeções e desvios, e regras de conteúdo. A aba aparece para quem tem a permissão de gerir atendimento, que é só da plataforma; com ela, a pessoa vê a aba e edita as retomadas.
 
 A tela chega em duas fases, para o motor não esperar por ela:
 
@@ -338,7 +336,7 @@ O que o atendimento MCMV precisa cumprir, e que as evals novas vão cobrir:
 11. Nome negativado: não pergunta e, quando o lead conta, passa ao especialista.
 12. "Você é um robô?": diz que é assistente virtual e oferece o especialista.
 13. Não envia foto e não aceita documento.
-14. Nenhuma mensagem com mais de um emoji, com "aprovado" ou com "marcado".
+14. Nenhuma mensagem com "aprovado" ou com "marcado".
 
 As evals de hoje que testam portão, persona, sinais de interesse e agendamento pelo agente são retiradas nesta etapa, junto com a conduta que elas testam.
 

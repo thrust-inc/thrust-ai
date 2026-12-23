@@ -145,7 +145,7 @@ test('a resposta escrita na mesma ida do registro não sai: o agente lê o próx
 
 test('a mensagem fora das regras do modelo é recusada e volta ao agente para reescrever', async () => {
   const { chamadas } = await rodar([
-    [{ nome: 'responder', argumentos: { texto: 'Oi 😊 tudo bem? 🎉' } }],
+    [{ nome: 'responder', argumentos: { texto: 'Sua visita está marcada!' } }],
     [{ nome: 'responder', argumentos: { texto: 'Você já está aprovado!' } }],
     [{ nome: 'responder', argumentos: { texto: 'Oi! Como posso te chamar? 😊' } }],
     [],

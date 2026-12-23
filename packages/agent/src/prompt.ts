@@ -46,12 +46,9 @@ export function itemContexto(contexto: ContextoConduzido): ItemEntrada {
 
 /** A definição do modelo como o agente a lê. As opções que vêm do produto ficam para o contexto do turno. */
 export function textoDaDefinicao({ definicao: d }: ModeloDeAtendimento): string {
+  // Quem o agente é, o tom e o ritmo são do núcleo: valem para todo modelo de atendimento.
   const linhas: string[] = [`# Modelo de atendimento: ${d.nome}`, ''];
-  linhas.push('## Quem você é neste atendimento', '');
-  linhas.push(`- Você se apresenta como ${d.agente.nome}.`, `- Tom: ${d.agente.tom}`, `- Ritmo: ${d.agente.ritmo}`);
-  if (d.agente.maximoEmojis !== null) linhas.push(`- No máximo ${d.agente.maximoEmojis} emoji por mensagem.`);
-
-  linhas.push('', '## Objetivos, nesta ordem', '');
+  linhas.push('## Objetivos, nesta ordem', '');
   d.objetivos.forEach((o, i) => {
     linhas.push(`${i + 1}. ${o.chave}: ${o.dado}`);
     if (o.falaExemplo) linhas.push(`   - Exemplo de fala: "${o.falaExemplo}"`);
