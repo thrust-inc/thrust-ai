@@ -132,7 +132,7 @@ O atendimento do Joy Lapa passa a ser conduzido pelo modelo MCMV ([plano dos mod
 - **Renda.** A renda mínima de R$ 3.800 saiu. As faixas são as do quiz, em reais, e só a de acima de R$ 9.000 é marcada como a que leva ao especialista. Não há faixa "prefiro não informar": a recusa é conduzida pelo modelo.
 - **Objeções retiradas.** `renda_acima_do_teto` e `imovel_proprio` diziam ao lead que ele não se encaixava. Nos dois casos, a conversa agora vai para o especialista.
 - **Dúvidas frequentes.** Três objeções marcadas para o convite: `entrada` (Valor da entrada, que substitui a objeção `parcela`), `fgts` (Usar o FGTS) e `parcela_obra` (Parcela na obra), com o texto aprovado no plano.
-- **Papéis.** Quem atende na visita é o corretor (`rotuloAtendente`), e os textos que citavam o especialista na visita foram ajustados. O especialista é o atendente da equipe, na conversa.
+- **Papéis.** Quem atende na visita é o corretor, e os textos que citavam o especialista na visita foram ajustados. O especialista é o atendente da equipe, na conversa.
 - **Pontos de referência.** Entraram os sete locais do plano, com o endereço.
 
 - **Entrada (decisão de 22/dez/2026).** O percentual de "cerca de 20%" saiu do fato `condicoes_lancamento` e da objeção `prazo_entrega`. O que se diz é que o banco financia até 80% do valor e que o FGTS e o subsídio, para quem tem direito, podem diminuir bastante a entrada.
