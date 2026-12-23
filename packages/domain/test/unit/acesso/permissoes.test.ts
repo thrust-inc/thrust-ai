@@ -12,7 +12,8 @@ test('o catálogo separa as permissões de tenant das de plataforma, sem repeti�
   assert.deepEqual([...PERMISSOES].sort(), [...PERMISSOES_DE_TENANT, ...PERMISSOES_DE_PLATAFORMA].sort());
   assert.equal(new Set(PERMISSOES).size, PERMISSOES.length);
   assert.ok(PERMISSOES_DE_TENANT.includes('usuarios.gerir') && PERMISSOES_DE_TENANT.includes('papeis.gerir'));
-  assert.deepEqual([...PERMISSOES_DE_PLATAFORMA], ['tenants.gerir']);
+  // Gerir atendimento é ver a aba Modelos e editar as retomadas: conduta da equipe da plataforma.
+  assert.deepEqual([...PERMISSOES_DE_PLATAFORMA], ['tenants.gerir', 'atendimento.gerir']);
 });
 
 test('só o tenant da plataforma alcança as permissões de plataforma', () => {
