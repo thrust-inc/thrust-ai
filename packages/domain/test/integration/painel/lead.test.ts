@@ -40,79 +40,18 @@ test('sem nada registrado, o painel vem vazio', async () => {
   assert.deepEqual(await obterLeadDaConversa(db, ctx, conversaId, modelos), {
     situacao: { status: 'ativa', qualificado: false, passagem: null },
     respostas: null,
-    dados: null,
-    qualificacoes: [],
     visitas: [],
   });
 });
 
-test('traz os dados do lead, a qualificação com a persona e a tipologia pelo nome, e a visita agendada', async () => {
-  await pool.query(
-    `INSERT INTO "DadosLead" (id, "leadId", finalidade, regioes, renda, "rendaRecusada", "prazoMeses", "possuiImovel", "updatedAt")
-     VALUES (gen_random_uuid(), $1, 'morar', '{Pinheiros,Lapa}', 8500.50, false, 360, false, now())`,
-    [leadId],
-  );
-  const persona = (
-    await pool.query(
-      `INSERT INTO "PerfisComprador" (id, "produtoId", codigo, nome, "updatedAt")
-       VALUES (gen_random_uuid(), $1, 'familia', 'Família em crescimento', now()) RETURNING id`,
-      [canal.produtoId],
-    )
-  ).rows[0].id;
-  await pool.query(
-    `INSERT INTO "Tipologias" (id, "produtoId", codigo, nome, dormitorios, "updatedAt")
-     VALUES (gen_random_uuid(), $1, '2d', '2 dormitórios com varanda', 2, now())`,
-    [canal.produtoId],
-  );
-  await qualificar(canal.produtoId, {
-    status: 'qualificado',
-    perfilCompradorId: persona,
-    nivelIntencao: 'alto',
-    tipologiaInteresse: '2d',
-    resumo: 'Casal com um filho, quer sair do aluguel.',
-    objecoes: JSON.stringify(['condomínio alto']),
-    pontosVerificar: ['FGTS'],
-    origem: 'agente',
-  });
+test('traz a visita agendada, sem a cancelada, e diz se o lead está qualificado', async () => {
+  await qualificar(canal.produtoId, { status: 'qualificado' });
   await inserirVisita(pool, { leadId, conversaId, produtoId: canal.produtoId, dataHora: T0 });
   await inserirVisita(pool, { leadId, conversaId, produtoId: canal.produtoId, dataHora: T0, status: 'cancelada' });
 
   const painel = await obterLeadDaConversa(db, ctx, conversaId, modelos);
   assert.ok(painel);
-  assert.deepEqual(painel.dados, {
-    finalidade: 'morar',
-    usoPretendido: null,
-    paraQuem: null,
-    motivacao: null,
-    situacaoMoradia: null,
-    regioes: ['Pinheiros', 'Lapa'],
-    renda: 8500.5,
-    rendaMinSm: null,
-    rendaMaxSm: null,
-    rendaRecusada: false,
-    parcela: null,
-    prazoMeses: 360,
-    formaPagamento: null,
-    fgtsOuEntrada: null,
-    quemDecideJunto: null,
-    financiamento: null,
-    possuiImovel: false,
-  });
-  assert.equal(painel.qualificacoes.length, 1);
-  const [q] = painel.qualificacoes;
-  assert.deepEqual(
-    [q?.status, q?.persona, q?.nivelIntencao, q?.tipologia, q?.resumo, q?.objecoes, q?.pontosVerificar, q?.origem],
-    [
-      'qualificado',
-      'Família em crescimento',
-      'alto',
-      '2 dormitórios com varanda',
-      'Casal com um filho, quer sair do aluguel.',
-      ['condomínio alto'],
-      ['FGTS'],
-      'agente',
-    ],
-  );
+  assert.equal(painel.situacao.qualificado, true);
   assert.deepEqual(
     painel.visitas.map((v) => [v.dataHora, v.produto]),
     [[T0, (await pool.query(`SELECT nome FROM "Produtos" WHERE id = $1`, [canal.produtoId])).rows[0].nome]],
@@ -126,8 +65,8 @@ test('o tenant vê só a qualificação e a visita dos produtos dele, e só da c
     )
   ).rows[0].id;
   const outroProduto = await inserirProduto(pool, outroTenant, 'Outro Produto');
-  await qualificar(canal.produtoId, { status: 'em_andamento', resumo: 'do produto do canal' });
-  await qualificar(outroProduto, { status: 'desqualificado', resumo: 'do outro tenant' });
+  await qualificar(canal.produtoId, { status: 'em_andamento' });
+  await qualificar(outroProduto, { status: 'qualificado' });
   await inserirVisita(pool, { leadId, conversaId, produtoId: outroProduto, dataHora: T0 });
 
   const daIncorporadora: CtxUsuario = { ...ctx, tenantId: canal.tenantId };
@@ -137,15 +76,13 @@ test('o tenant vê só a qualificação e a visita dos produtos dele, e só da c
     [leadId, canal.tenantId, canal.produtoId],
   );
   const painel = await obterLeadDaConversa(db, daIncorporadora, conversaId, modelos);
-  assert.deepEqual(
-    painel?.qualificacoes.map((q) => q.resumo),
-    ['do produto do canal'],
-  );
+  // Qualificado só no produto de outro tenant: para este, não está.
+  assert.equal(painel?.situacao.qualificado, false);
   assert.deepEqual(painel?.visitas, []);
 
   // A equipe da Thrust vê tudo.
   const tudo = await obterLeadDaConversa(db, ctx, conversaId, modelos);
-  assert.equal(tudo?.qualificacoes.length, 2);
+  assert.equal(tudo?.situacao.qualificado, true);
   assert.equal(tudo?.visitas.length, 1);
 });
 

@@ -79,8 +79,7 @@ test('as conversas abertas trazem as mensagens, e o painel do lead traz os dados
   assert.ok(conversa.mensagens.some((m) => m.direcao === 'saida'));
   const lead = await obterLeadDaConversa(db, ctx, qualificado.conversaId, new Map());
   assert.ok(lead);
-  assert.ok(lead.dados);
-  assert.ok(lead.qualificacoes.some((q) => q.status === 'qualificado'));
+  assert.equal(lead.situacao.qualificado, true);
 });
 
 test('as listas de visitas, qualificados e indicações vêm cheias', async () => {

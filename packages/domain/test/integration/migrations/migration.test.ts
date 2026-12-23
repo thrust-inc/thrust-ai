@@ -9,7 +9,7 @@ test('a migration aplica do zero num banco vazio', async () => {
     const tabelas = await pool.query(
       `SELECT count(*)::int AS n FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`,
     );
-    assert.equal(tabelas.rows[0].n, 41);
+    assert.equal(tabelas.rows[0].n, 40);
 
     const parciais = await pool.query(
       `SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexdef LIKE '%WHERE%' ORDER BY indexname`,
@@ -104,6 +104,8 @@ test('a migration aplica do zero num banco vazio', async () => {
       ['nenhum', 'mesma_incorporadora', 'todos'],
     );
     assert.ok((await colunas('Conversas')).includes('produtoOrigemId'));
+    // DadosLead saiu com os modelos de atendimento: o que o lead conta fica em RespostasObjetivo.
+    assert.deepEqual(await colunas('DadosLead'), []);
     // O portão de triagem saiu: nenhuma coluna nem enum dele fica no banco.
     for (const tabela of ['Conversas', 'Turns', 'Produtos', 'WaAccounts']) {
       assert.deepEqual(

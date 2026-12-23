@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calcularAndamento,
+  informouRenda,
   lerModelosDeAtendimento,
   pastaDosModelos,
   resolverDefinicao,
@@ -155,4 +156,10 @@ test('depois de uma visita cancelada, quem quer marcar de novo vai ao especialis
 test('quem chega pelo formulário ouve o resumo do que respondeu, e pré-aprovado não vira aprovação', () => {
   assert.match(d.formulario!.orientacao, /resum/i);
   assert.match(d.formulario!.orientacao, /bom começo/);
+});
+
+test('a renda está informada quando o objetivo das faixas de renda do produto foi respondido', () => {
+  assert.equal(informouRenda(d, {}), false);
+  assert.equal(informouRenda(d, { nome: 'Ana', moradia: 'aluguel' }), false);
+  assert.equal(informouRenda(d, { renda: FAIXAS[0]!.codigo }), true);
 });

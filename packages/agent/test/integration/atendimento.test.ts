@@ -20,6 +20,7 @@ import {
   CTX_AGENTE,
   type TurnoEmCurso,
 } from '@thrust/domain';
+import { TOOLS } from '../../src/tools.ts';
 import {
   rodarAgente,
   modeloRoteirizado,
@@ -281,4 +282,33 @@ test('o toque do lead numa opção é registrado antes de o agente rodar: o cont
   const contexto = contextoDe(modelo.pedidos[0]!);
   assert.deepEqual(contexto.atendimento.respondidos, [{ chave: 'moradia', resposta: 'Moro de aluguel' }]);
   assert.equal(contexto.atendimento.objetivoDaVez.chave, 'nome');
+});
+
+test('o item do catálogo que depende da renda sai na consulta depois que o lead responde o objetivo da renda', async () => {
+  await pool.query(
+    `INSERT INTO "NotasProduto" (id, "produtoId", tipo, tema, titulo, texto, exposicao, "updatedAt")
+     VALUES (gen_random_uuid(), $1, 'fato', 'unidades', 'unidades', 'Há unidades para cada faixa de renda.', 'com_renda', now())`,
+    [produtoId],
+  );
+  // O objetivo da renda é o que pega as opções das faixas do produto, como no MCMV.
+  const atendimento = structuredClone(TESTE);
+  atendimento.definicao.objetivos.find((o) => o.chave === 'renda')!.opcoesDoProduto = {
+    fonte: 'faixasRenda',
+    passagem: null,
+  };
+  const { leadId } = await conversaDoLead(pool);
+  const consultar = () =>
+    TOOLS.find((t) => t.nome === 'consultarProduto')!.executar(
+      { tema: 'unidades' },
+      { db, relogio, turno, conversaId, leadId, produtoAtivoId: produtoId, atendimento },
+    ) as Promise<{ itens: unknown[]; falta?: string[] }>;
+
+  const antes = await consultar();
+  assert.deepEqual([antes.itens.length, antes.falta], [0, ['renda']]);
+  await pool.query(
+    `INSERT INTO "RespostasObjetivo" (id, "conversaId", chave, valor, "updatedAt") VALUES (gen_random_uuid(), $1, 'renda', 'ate_4000', now())`,
+    [conversaId],
+  );
+  const depois = await consultar();
+  assert.deepEqual([depois.itens.length, depois.falta], [1, undefined]);
 });

@@ -274,11 +274,6 @@ test('clicar no nome do lead abre a qualificação dele à direita, e o X fecha'
      VALUES (gen_random_uuid(), $1, $2, 'qualificado', 'alto', 'Quer sair do aluguel até março.', now())`,
     [rows[0].id, produtoId],
   );
-  await db.pool.query(
-    `INSERT INTO "DadosLead" (id, "leadId", regioes, renda, "updatedAt") VALUES (gen_random_uuid(), $1, '{Pinheiros}', 9000, now())`,
-    [rows[0].id],
-  );
-
   await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
   await lista()
     .locator('li')
@@ -290,8 +285,9 @@ test('clicar no nome do lead abre a qualificação dele à direita, e o X fecha'
 
   await conversa.getByRole('button', { name: lead(3).nome }).click();
   const painel = pagina.getByRole('complementary', { name: 'Qualificação do lead' });
-  await painel.getByText('Quer sair do aluguel até março.').waitFor();
-  assert.match(await painel.innerText(), /Pinheiros/);
+  await painel.getByText('Com o agente', { exact: true }).waitFor();
+  // O resumo que a agente de antes dos modelos escrevia não aparece mais.
+  assert.equal(await painel.getByText('Quer sair do aluguel até março.').count(), 0);
   // A etiqueta de qualificado, na situação: o CSS a escreve em maiúsculas.
   assert.match(await painel.innerText(), /Com o agente\s+Qualificado/i);
   assert.match(pagina.url(), /[?&]lead=1/);
