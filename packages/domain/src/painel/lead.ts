@@ -66,7 +66,8 @@ export type RespostasNoPainel = {
   produto: string;
   /** Na ordem da definição. A resposta é o rótulo da opção escolhida ou, na livre, o que ele disse. */
   itens: { chave: string; titulo: string; resposta: string }[];
-  /** Quantos objetivos a definição tem. */
+  /** Quantos objetivos o lead respondeu, e quantos a definição tem. */
+  respondidos: number;
   objetivos: number;
   /** O resultado do último formulário que o lead mandou, como veio do catálogo do produto. */
   formulario: string | null;
@@ -207,6 +208,7 @@ async function respostasDaConversa(
     if (valor === undefined) return [];
     return [{ chave: o.chave, titulo: o.titulo, resposta: o.opcoes.find((x) => x.valor === valor)?.rotulo ?? valor }];
   });
+  const respondidos = itens.length;
   // O que o formulário anotou fora dos objetivos aparece com o rótulo que o resumo da visita lhe dá.
   for (const campo of definicao.resumoDaVisita?.campos ?? []) {
     const valor = dadas[campo.chave];
@@ -216,6 +218,7 @@ async function respostasDaConversa(
   return {
     produto: produto.nome,
     itens,
+    respondidos,
     objetivos: definicao.objetivos.length,
     // Gravado como "codigo:resultado".
     formulario: formulario?.formulario?.split(':').slice(1).join(':') || null,

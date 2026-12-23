@@ -190,6 +190,7 @@ test('as respostas vêm na ordem da definição, com o nome curto do objetivo e 
       { chave: 'renda', titulo: 'Renda', resposta: 'Até R$ 4.000' },
       { chave: 'trabalho', titulo: 'Trabalho', resposta: 'CLT' },
     ],
+    respondidos: 3,
     objetivos: 4,
     formulario: 'aprovado',
   });

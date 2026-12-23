@@ -4,7 +4,6 @@ import type { CtxUsuario, Db, Relogio, Transacao } from '../base/index.ts';
 import { lerOpcoesEnviadas, type OpcoesEnviadas } from '../atendimento/index.ts';
 import { registrarEvento } from '../auditoria/index.ts';
 import { estadoDaBusca, LIMITE_TEXTO_RESPOSTA, type EstadoBuscaMidia } from '../conversas/index.ts';
-import { enfileirarTurno } from '../entrada/index.ts';
 import { enfileirar, travarConversa } from '../fila/index.ts';
 import { enfileirarEnvio, JANELA_MS, validarEnvio } from '../saida/index.ts';
 import type { Prisma } from '../generated/prisma/client.ts';
