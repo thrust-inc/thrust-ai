@@ -1,6 +1,6 @@
 # Portão de triagem e eventos na conversa real (A46, A47, A48)
 
-> **Substituído em 22/12/2026.** O portão de triagem saiu com os [modelos de atendimento](modelos-de-atendimento.md): as duas perguntas fixas viraram os primeiros objetivos da definição, feitos pelo agente. O código do portão e do verificador foi removido. As colunas dele continuam no banco, e o painel ainda lê os estados na Triagem, até a etapa do painel e dos indicadores. Este documento fica como registro.
+> **Substituído em 22/12/2026.** O portão de triagem saiu com os [modelos de atendimento](modelos-de-atendimento.md): as duas perguntas fixas viraram os primeiros objetivos da definição, feitos pelo agente. O código do portão e do verificador foi removido. As colunas dele continuam no banco, sem uso: desde a etapa do painel e dos indicadores, a Triagem classifica as conversas pela última mensagem do lead, e o botão de liberar para o agente saiu. Este documento fica como registro.
 
 Spec de três mudanças, em duas entregas:
 

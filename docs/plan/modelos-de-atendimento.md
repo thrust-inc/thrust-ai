@@ -64,7 +64,7 @@ Um arquivo no repositório, por público, com versão própria pelo hash do arqu
 
 | Campo | O que traz | No MCMV |
 | --- | --- | --- |
-| Objetivos | Lista em ordem, cada um com o dado a coletar, a fala de exemplo e botões ou lista. As opções de resposta ficam na definição ou vêm do produto | Nome, moradia, quem compra, renda nas faixas do produto, imóvel ou subsídio anterior, convite, dia e período |
+| Objetivos | Lista em ordem, cada um com um nome curto, que a equipe lê no painel, o dado a coletar, a fala de exemplo e botões ou lista. As opções de resposta ficam na definição ou vêm do produto | Nome, moradia, quem compra, renda nas faixas do produto, imóvel ou subsídio anterior, convite, dia e período |
 | Travas | O que não pode acontecer antes de quê | Não convidar antes de renda e de imóvel ou subsídio; só o especialista diz "marcado" |
 | Passagens | Respostas que levam ao especialista, com o motivo | Imóvel próprio, subsídio anterior, renda na faixa que o produto marca como acima do teto, prazo de entrega que não serve, nome negativado, crédito recusado, investidor, pedido de pessoa, reclamação |
 | Qualificação | O que conta como lead qualificado | Respondeu todos os objetivos até o convite e nenhuma resposta levou ao especialista |
@@ -387,6 +387,15 @@ As evals de hoje que testam portão, persona, sinais de interesse e agendamento 
 
 - Status do lead no painel sem "desqualificado": no lugar, "com especialista", com o motivo da passagem.
 - "Qualificado" nos indicadores pela regra da definição.
+
+O [desenho](https://claude.ai/artifact/Q6fcmk4dXuHQx7oCFeGULh) mostra as quatro telas. O que ficou decidido:
+
+- **Etapas da aba Leads:** em conversa, com especialista, qualificado, com visita e já visitou. Cada lead tem uma etapa, nessa ordem de força: com visita, já visitou, qualificado, com especialista, em conversa. Dois filtros olham além da etapa: "Qualificado" mostra os qualificados com e sem visita, e "Com especialista" mostra toda conversa que está com a equipe, inclusive a do lead qualificado que espera o horário.
+- **Motivo da passagem:** é o da última vez em que a conversa foi para o especialista, com a descrição que a definição dá a ele. Continua na linha depois que a conversa volta para a agente. O formulário não aprovado pode trazer mais de um motivo.
+- **Painel do lead:** mostra com quem a conversa está, o motivo, e as respostas dos objetivos pelo nome curto de cada um. O que a agente de antes dos modelos preenchia aparece no fim, só para o lead que tem esses dados. A marca "conversa real" saiu da tela.
+- **Aba Hoje:** a fila diz o motivo de toda passagem. Quem aceitou a visita e espera o horário tem uma linha própria, "Marcar a visita", que fica até a visita ser marcada. O cartão lateral mostra os números do dia: conversas em que o lead escreveu, qualificados, passados ao especialista e visitas marcadas.
+- **Qualificado no dia:** o lead que ficou qualificado hoje pela regra da definição e continua qualificado.
+- **Triagem:** continua sendo a conversa que não virou real. O estado vem da última mensagem do lead: em andamento nas primeiras 24 horas, parada depois. Cada linha diz quantos objetivos ele respondeu. O botão de liberar do portão saiu, e as colunas do portão ficam no banco sem uso.
 
 **Pronta quando:** a lista de leads e os indicadores refletem os estados novos.
 
