@@ -18,6 +18,7 @@ import {
   pegarTurnPendente,
   lerModelosDeAtendimento,
   agendarEnviosDeVisita,
+  agendarRetomadas,
   marcarVisitaPeloPainel,
   devolverAoAgente,
   alterarVisitaPeloPainel,
@@ -265,4 +266,28 @@ test('com a janela fechada a véspera sai por template, e a orientação do lemb
   await leadEscreve('obrigada');
   const seguinte = await rodar([[{ nome: 'responder', argumentos: { texto: 'Até amanhã, Ana!' } }], []]);
   assert.equal(contextoDe(seguinte.modelo.pedidos[0]!).lembreteDaVisita, undefined);
+});
+
+test('a retomada com a janela aberta é um turno da agente, com a orientação configurada para ela', async () => {
+  await pool.query(
+    `INSERT INTO "Retomadas" (id, modelo, ordem, "prazoMinutos", orientacao, "updatedAt")
+     VALUES (gen_random_uuid(), 'teste', 1, 180, 'Retomar a dúvida que ficou aberta.', now())`,
+  );
+  await rodar([
+    registrar('nome', 'Ana'),
+    registrar('moradia', 'aluguel'),
+    registrar('renda', 'ate_4000'),
+    [{ nome: 'responder', argumentos: { texto: 'Vamos ver um dia para a visita, Ana?' } }],
+    [],
+  ]);
+  // Três horas sem resposta: o Agendador cria o turno, e a agente escreve.
+  relogio.avancar(3 * HORA);
+  await agendarRetomadas(db, relogio);
+  await pegarTurno();
+  const retomada = await rodar([[{ nome: 'responder', argumentos: { texto: 'Oi, Ana! Ficou alguma dúvida?' } }], []]);
+  assert.deepEqual(contextoDe(retomada.modelo.pedidos[0]!).motivoDoTurno, {
+    tipo: 'nudge',
+    orientacao: 'Retomar a dúvida que ficou aberta.',
+  });
+  assert.equal((await saidas()).at(-1), 'Oi, Ana! Ficou alguma dúvida?');
 });

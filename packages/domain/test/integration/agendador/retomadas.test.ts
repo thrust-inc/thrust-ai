@@ -20,6 +20,10 @@ import {
   modeloDaConversa,
   montarContextoConduzido,
   validarRetomadas,
+  enviarMensagem,
+  type CanalSaida,
+  type EnvioTemplate,
+  type ResultadoEnvio,
   CTX_AGENTE,
 } from '../../../src/index.ts';
 
@@ -281,6 +285,67 @@ test('com um Turn pendente, a retomada espera e não conta; com o agente pausado
   assert.equal(await turnosDeRetomada(), 0);
   await rodar();
   assert.equal(await turnosDeRetomada(), 1);
+});
+
+// A retomada vale do prazo dela até o prazo da seguinte; a última, por mais 24 horas. Depois disso
+// ela é contada sem sair: uma conversa antiga não recebe a lista inteira de uma vez.
+test('depois de uma parada do sistema, só a retomada que ainda vale sai, e as vencidas são contadas sem sair', async () => {
+  // Nada rodou por 4 dias: a primeira (20 h) venceu, e a segunda (3 dias) ainda vale até os 7 dias.
+  irPara(4 * DIA);
+  await rodar();
+  await rodar();
+  await rodar();
+  assert.equal(await turnosDeRetomada(), 0);
+  assert.deepEqual(await templates(), ['Oi, Ana! Ainda dá para conhecer o Residencial Teste.']);
+  assert.equal((await conversa()).nudgesEnviados, 2);
+});
+
+test('conversa parada há mais tempo que a lista inteira não recebe nada', async () => {
+  irPara(7 * DIA + 24 * HORA);
+  await rodar();
+  await rodar();
+  assert.equal(await turnosDeRetomada(), 0);
+  assert.deepEqual(await templates(), []);
+});
+
+test('retomada nova na lista não sai para quem já passou do prazo dela há mais de 24 horas', async () => {
+  // A conversa recebeu as três e está parada há 20 dias.
+  await pool.query(`UPDATE "Conversas" SET "nudgesEnviados" = 3 WHERE id = $1`, [conversaId]);
+  await retomada(4, 14 * 24 * 60, 'retomada_3');
+  irPara(20 * DIA);
+  await rodar();
+  assert.equal((await templates()).length, 0);
+  // Quem está dentro das 24 horas depois do prazo recebe.
+  await pool.query(`UPDATE "Conversas" SET "nudgesEnviados" = 3, "dataUltimaEntrada" = $2 WHERE id = $1`, [
+    conversaId,
+    new Date(relogio.agora().getTime() - 14 * DIA - HORA),
+  ]);
+  await rodar();
+  assert.equal((await templates()).length, 1);
+});
+
+test('a SAÍDA envia o template da retomada pelo canal, com a janela fechada', async () => {
+  await pool.query(`UPDATE "Conversas" SET "nudgesEnviados" = 1 WHERE id = $1`, [conversaId]);
+  irPara(3 * DIA);
+  await rodar();
+  const [m] = (await mensagensDa(pool, conversaId, 'saida')).filter((x) => x.origem === 'template');
+  const enviados: EnvioTemplate[] = [];
+  const naoUsado = async (): Promise<ResultadoEnvio> => ({ status: 'falhou', codigoErro: 'nao_usado' });
+  const canal: CanalSaida = {
+    enviarTexto: naoUsado,
+    enviarMidia: naoUsado,
+    enviarInterativa: naoUsado,
+    enviarTemplate: async (envio) => {
+      enviados.push(envio);
+      return { status: 'enviada', waMessageId: 'wamid.RETOMADA' };
+    },
+  };
+  await enviarMensagem(db, m.id, { canal, relogio });
+  assert.equal(enviados.length, 1);
+  assert.equal(enviados[0]!.nome, 'retomada_2');
+  assert.deepEqual(enviados[0]!.parametros, { nome: 'Ana', produto: 'Residencial Teste' });
+  const [enviada] = (await mensagensDa(pool, conversaId, 'saida')).filter((x) => x.origem === 'template');
+  assert.equal(enviada.status, 'enviada');
 });
 
 test('a lista de retomadas só vale com prazos crescentes e com template acima de 24 horas', () => {

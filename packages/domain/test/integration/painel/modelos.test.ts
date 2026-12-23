@@ -131,3 +131,19 @@ test('sem a permissão de gerir atendimento, nada é lido nem gravado', async ()
   await assert.rejects(() => obterModelo(db, semPermissao, 'teste', MODELOS_DE_TESTE), ErroSemPermissao);
   await assert.rejects(() => salvar(LISTA, semPermissao), ErroSemPermissao);
 });
+
+test('a lista que já está salva com template fora da conta continua editável: só o template trocado é conferido', async () => {
+  // Como a configuração inicial, que entra pela migration antes de os templates existirem na conta.
+  await pool.query(
+    `INSERT INTO "Retomadas" (id, modelo, ordem, "prazoMinutos", template, "updatedAt")
+     VALUES (gen_random_uuid(), 'teste', 1, 4320, 'retomada_3', now())`,
+  );
+  // Mudar o prazo, mantendo o template, é aceito.
+  assert.ok((await salvar([{ prazoMinutos: 5760, template: 'retomada_3', orientacao: null }])).ok);
+  // Ligar outro template que não está aprovado continua recusado.
+  assert.deepEqual(await salvar([{ prazoMinutos: 5760, template: 'nao_existe', orientacao: null }]), {
+    ok: false,
+    codigo: 'invalida',
+    problemas: [{ ordem: 1, problema: 'template_desconhecido' }],
+  });
+});
