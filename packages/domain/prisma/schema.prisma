@@ -478,8 +478,6 @@ model WaAccounts {
   wabaId         String
   phoneNumberId  String   @unique
   datasetId      String?
-  portao         Boolean  @default(false) // A46: chave do portão para a conversa sem produto ativo
-  perguntaPortao String?
   createdAt      DateTime @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @db.Timestamptz(3)
 
@@ -523,21 +521,6 @@ model AcessosLead {
 }
 
 /// Etapas do portão de triagem (A46).
-enum EtapaPortao {
-  pendente
-  pergunta
-  nome
-  aberto
-}
-
-enum MotivoAberturaPortao {
-  respondeu
-  pergunta_concreta
-  outro_pedido
-  verificador_falhou
-  equipe
-}
-
 model Conversas {
   id                   String                @id @default(uuid(7)) @db.Uuid
   leadId               String                @db.Uuid
@@ -558,13 +541,6 @@ model Conversas {
   turnoConversaReal    String?               @db.Uuid // turno que marcou por último: nele, o false do agente não apaga a marca
   dataPrimeiraPassagem DateTime?             @db.Timestamptz(3) // A48: a primeira vez em que a conversa foi para a equipe
   dataEnvioTriagem     DateTime?             @db.Timestamptz(3) // A49: a equipe mandou de volta para a Triagem; sai quando vira real de novo ou vai para a equipe
-  etapaPortao          EtapaPortao           @default(pendente) // A46: pendente = o primeiro turno do lead decide se passa pelo portão
-  tentativasPortao     Int                   @default(0) // vezes em que o lead não respondeu na etapa atual, até 2
-  perguntaPortao       String? // a pergunta do produto, como foi enviada
-  respostaPortao       String? // o que o lead respondeu a ela, em texto
-  nomeOferecidoPortao  String? // o nome do "posso te chamar de...?", que um "sim" confirma
-  motivoAberturaPortao MotivoAberturaPortao? // vazio = a conversa não passou pelo portão
-  dataAberturaPortao   DateTime?             @db.Timestamptz(3)
   createdAt            DateTime              @default(now()) @db.Timestamptz(3)
   updatedAt            DateTime              @updatedAt @db.Timestamptz(3)
 
@@ -728,9 +704,6 @@ model Turns {
   tokensCacheGravado  Int?
   promptVersion       String?
   modelo              String?
-  tokensPortaoEntrada Int? // A46: verificador do portão, outro modelo e outro preço
-  tokensPortaoSaida   Int?
-  modeloPortao        String?
   createdAt           DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt           DateTime    @updatedAt @db.Timestamptz(3)
 
@@ -852,8 +825,6 @@ model Produtos {
   criteriosQualificacao Json? // A19: campos obrigatórios e condicionais da qualificação
   faixasRenda           Json? // A19: [{ codigo, rotuloCliente, deSm, ateSm }]
   formularios           Json? // os formulários cuja mensagem pronta é reconhecida: [{ codigo, mensagens, respostas }]
-  portao                Boolean              @default(false) // A46: chave do portão de triagem; só liga com a pergunta. Não vem do arquivo do catálogo
-  perguntaPortao        String?
   mensagensProntas      String[] // A46: reserva, para o anúncio que a Meta devolve sem a mensagem pronta
   modeloAtendimento     String? // código da definição do modelo de atendimento; vazio = atendimento sem modelo
   createdBy             String?              @db.Uuid

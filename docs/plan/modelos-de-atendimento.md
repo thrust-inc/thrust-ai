@@ -395,7 +395,7 @@ O [desenho](https://claude.ai/artifact/Q6fcmk4dXuHQx7oCFeGULh) mostra as quatro 
 - **Painel do lead:** mostra com quem a conversa está, o motivo, e as respostas dos objetivos pelo nome curto de cada um. O que a agente de antes dos modelos preenchia aparece no fim, só para o lead que tem esses dados. A marca "conversa real" saiu da tela.
 - **Aba Hoje:** a fila diz o motivo de toda passagem. Quem aceitou a visita e espera o horário tem uma linha própria, "Marcar a visita", que fica até a visita ser marcada. O cartão lateral mostra os números do dia: conversas em que o lead escreveu, qualificados, passados ao especialista e visitas marcadas.
 - **Qualificado no dia:** o lead que ficou qualificado hoje pela regra da definição e continua qualificado.
-- **Triagem:** continua sendo a conversa que não virou real. O estado vem da última mensagem do lead: em andamento nas primeiras 24 horas, parada depois. Cada linha diz quantos objetivos ele respondeu. O botão de liberar do portão saiu, e as colunas do portão ficam no banco sem uso.
+- **Triagem:** continua sendo a conversa que não virou real. O estado vem da última mensagem do lead: em andamento nas primeiras 24 horas, parada depois. Cada linha diz quantos objetivos ele respondeu. O botão de liberar do portão saiu, e as colunas e os enums do portão foram removidos do banco.
 
 **Pronta quando:** a lista de leads e os indicadores refletem os estados novos.
 
