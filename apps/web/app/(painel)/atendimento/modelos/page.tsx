@@ -57,7 +57,7 @@ export default async function PaginaModelos({ searchParams }: { searchParams: Pr
   const modelo = await obterModelo(db(), sessao.ctx, pedido ?? lista[0]!.codigo, modelos());
   if (!modelo) notFound();
   const d = modelo.definicao;
-  const objetivo = (chave: string) => d.objetivos.find((o) => o.chave === chave)?.dado ?? chave;
+  const objetivo = (chave: string) => d.objetivos.find((o) => o.chave === chave)?.titulo ?? chave;
   const secoesPresentes = new Set<string>(
     SECOES.map(([id]) => id).filter(
       (id) =>
@@ -126,7 +126,10 @@ export default async function PaginaModelos({ searchParams }: { searchParams: Pr
               className="grid gap-x-6 gap-y-1 py-3 md:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1.6fr)]"
             >
               <span className="label-mono text-muted-foreground">{i + 1}</span>
-              <span className="font-medium">{o.dado}</span>
+              <span>
+                <span className="block font-medium">{o.titulo}</span>
+                <span className="block text-sm text-muted-foreground">{o.dado}</span>
+              </span>
               <span className="text-sm text-muted-foreground">{comoResponde(o)}</span>
               <span className="text-sm">{o.falaExemplo ? `“${o.falaExemplo}”` : ''}</span>
             </li>

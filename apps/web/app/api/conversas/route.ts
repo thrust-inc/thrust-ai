@@ -9,7 +9,7 @@ export function GET() {
   return comSessao(async (sessao) => {
     const [conversas, triagem] = await Promise.all([
       listarConversas(db(), sessao.ctx, relogioDoSistema),
-      contarTriagem(db(), sessao.ctx),
+      contarTriagem(db(), sessao.ctx, relogioDoSistema),
     ]);
     return Response.json({ conversas, triagem });
   });

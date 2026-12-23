@@ -36,7 +36,7 @@ import { avisoDaModeracao } from '@/lib/moderacao';
 import { comoRespondeu, resumoDasOpcoes } from '@/lib/opcoes';
 import { cn } from '@/lib/utils';
 import { agrupar } from './grupos.ts';
-import { estadosDo, FILTROS_TRIAGEM, naTriagem, ROTULO_TRIAGEM } from './paginas.ts';
+import { estadosDo, FILTROS_TRIAGEM, naTriagem, situacaoNaTriagem } from './paginas.ts';
 import { MarcarVisita } from '../visitas/marcar-visita.tsx';
 import { PainelDoLead } from './painel-do-lead.tsx';
 import { alternarGrupo, usePreferencias } from './preferencias.ts';
@@ -80,12 +80,6 @@ const MENSAGEM_DO_ERRO: Record<string, string> = {
   nao_encontrada: 'Conversa não encontrada.',
   parametro_invalido: 'A mensagem está vazia ou passa do limite do WhatsApp.',
   'sem permissão': 'Seu usuário não tem permissão para isso.',
-};
-
-const AVISO_DA_LIBERACAO: Record<string, string> = {
-  responde_agora: 'O agente vai responder agora.',
-  proxima_mensagem: 'O agente entra na próxima mensagem do lead.',
-  janela_fechada: 'A janela de 24 horas fechou. O agente só responde quando o lead escrever.',
 };
 
 /** O texto para a equipe do erro que a rota devolveu, se for um conhecido. */
@@ -312,7 +306,7 @@ export function ListaDoChat({
                   <ItemDaLista
                     key={c.id}
                     {...daConversa(c)}
-                    situacao={{ texto: ROTULO_TRIAGEM[c.triagem], atencao: false }}
+                    situacao={{ texto: situacaoNaTriagem(c), atencao: false }}
                   />
                 ))}
               </ul>
@@ -465,7 +459,6 @@ export function ConversaDoChat({
       {comLead && (
         <PainelDoLead
           lead={lead}
-          conversaReal={conversa.conversaReal}
           fechar={() => mostrarLead(false)}
           rodape={
             // Quem marca a visita é quem responde ao lead, com a conversa com a equipe: marcar
@@ -611,12 +604,6 @@ function Conversa({
     return feito;
   }
 
-  async function liberar() {
-    const r = await acao('liberar');
-    const aviso = r && AVISO_DA_LIBERACAO[String(r.agente)];
-    if (aviso) toast.success(aviso);
-  }
-
   async function enviar(e?: FormEvent) {
     e?.preventDefault();
     if (!texto.trim() || ocupado) return;
@@ -632,9 +619,7 @@ function Conversa({
 
   const bloqueio = !comEquipe
     ? conversa.status === 'ativa'
-      ? conversa.noPortao
-        ? 'O lead ainda responde às perguntas da triagem. Libere para o agente ou assuma para responder.'
-        : 'O agente está respondendo esta conversa. Assuma para responder.'
+      ? 'O agente está respondendo esta conversa. Assuma para responder.'
       : 'Conversa encerrada. Ela reabre quando o lead escrever.'
     : !conversa.janelaAberta
       ? 'A janela de 24 horas fechou. A equipe volta a poder responder quando o lead escrever.'
@@ -643,7 +628,7 @@ function Conversa({
         : null;
 
   const estado = [
-    conversa.status === 'ativa' && conversa.noPortao ? 'Na triagem' : ROTULO_STATUS[conversa.status],
+    ROTULO_STATUS[conversa.status],
     conversa.produto,
     conversa.janelaFechaEm &&
       (conversa.janelaAberta
@@ -678,11 +663,6 @@ function Conversa({
             <ArrowLeft strokeWidth={1.5} />
           </Link>
         </Button>
-        {podeAssumir && conversa.status === 'ativa' && conversa.noPortao && (
-          <Button size="sm" variant="outline" disabled={ocupado} onClick={liberar}>
-            Liberar<span className="max-sm:hidden"> para o agente</span>
-          </Button>
-        )}
         {podeAssumir && conversa.status === 'ativa' && (
           <Button size="sm" disabled={ocupado} onClick={() => acao('assumir')}>
             Assumir

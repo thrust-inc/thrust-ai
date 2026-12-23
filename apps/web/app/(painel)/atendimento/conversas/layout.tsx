@@ -13,7 +13,7 @@ export default async function LayoutConversas({ children }: { children: ReactNod
   const sessao = await exigirSessao();
   const [conversas, triagem] = await Promise.all([
     listarConversas(db(), sessao.ctx, relogioDoSistema),
-    contarTriagem(db(), sessao.ctx),
+    contarTriagem(db(), sessao.ctx, relogioDoSistema),
   ]);
   return (
     <ListaDoChat listaInicial={{ conversas: comoJson(conversas), triagem }} permissoes={[...sessao.ctx.permissoes]}>
