@@ -42,10 +42,7 @@ beforeEach(async () => {
   ({ id } = await conversaDoLead(pool));
   await pool.query(`UPDATE "Turns" SET status = 'ok'`);
   // O agente julgou a conversa real (A45): ela está na aba Conversas.
-  await pool.query(
-    `UPDATE "Conversas" SET "conversaReal" = true, "dataConversaReal" = $2, "etapaPortao" = 'aberto' WHERE id = $1`,
-    [id, T0],
-  );
+  await pool.query(`UPDATE "Conversas" SET "conversaReal" = true, "dataConversaReal" = $2 WHERE id = $1`, [id, T0]);
   relogio.avancar(60_000);
 });
 after(async () => {
@@ -70,12 +67,12 @@ test('a conversa com o agente vai para a Triagem sem a marca de conversa real, e
   assert.deepEqual(await abas(), { ...vazias, triagem: [id] });
   const c = await conversaDoLead(pool);
   assert.deepEqual(
-    [c.status, c.conversaReal, c.turnoConversaReal, c.dataConversaReal, c.dataEnvioTriagem, c.etapaPortao],
-    ['ativa', false, null, T0, relogio.agora(), 'aberto'],
+    [c.status, c.conversaReal, c.turnoConversaReal, c.dataConversaReal, c.dataEnvioTriagem],
+    ['ativa', false, null, T0, relogio.agora()],
   );
   assert.deepEqual(await eventosDaEquipe(), [{ tipo: 'conversa_enviada_triagem', userId: ctx.userId }]);
-  // Na Triagem, ela fica no estado de quem passou pelo portão e não conversou.
-  assert.equal((await listarTriagem(db, ctx, relogio)).conversas[0]?.triagem, 'sem_conversa');
+  // Na Triagem, ela segue em andamento enquanto a janela do lead está aberta.
+  assert.equal((await listarTriagem(db, ctx, relogio)).conversas[0]?.triagem, 'em_andamento');
 });
 
 test('a conversa com a equipe volta para o agente e vai para a Triagem', async () => {
@@ -132,7 +129,11 @@ test('volta para Conversas quando o agente passa para a equipe', async () => {
   const r = await transferirParaHumano(
     db,
     { turnId: pego.id, workerId: 'w' },
-    { motivo: 'reclamacao', mensagem: 'Vou chamar alguém da equipe.' },
+    {
+      motivo: 'reclamacao',
+      mensagem: 'Vou chamar alguém da equipe.',
+      modelo: { motivos: ['reclamacao'], devida: null },
+    },
     relogio,
   );
   assert.ok(r.ok);

@@ -90,6 +90,14 @@ export const botaoInterativo = recebida('wamid.INTERATIVO', {
   interactive: { type: 'button_reply', button_reply: { id: 'remarcar', title: 'Preciso remarcar' } },
 });
 
+export const itemDeLista = recebida('wamid.LISTA', {
+  type: 'interactive',
+  interactive: {
+    type: 'list_reply',
+    list_reply: { id: 'renda:de_2500_a_4000', title: 'De R$ 2.500 a R$ 4.000' },
+  },
+});
+
 export const localizacao = recebida('wamid.LOCAL', {
   type: 'location',
   location: {

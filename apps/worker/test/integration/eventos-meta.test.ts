@@ -33,7 +33,15 @@ after(async () => {
 });
 
 const tasks = (eventosMeta?: EnvioEventosMeta) =>
-  criarTasks({ db, relogio, canal: criarCanalSimulador(), modelo: {} as never, workerId: 'A', eventosMeta });
+  criarTasks({
+    db,
+    relogio,
+    canal: criarCanalSimulador(),
+    modelo: {} as never,
+    modelos: new Map(),
+    workerId: 'A',
+    eventosMeta,
+  });
 const status = async () => (await pool.query(`SELECT status FROM "EventosMeta"`)).rows[0].status;
 
 test('o evento pendente é enviado e fica como enviado', async () => {

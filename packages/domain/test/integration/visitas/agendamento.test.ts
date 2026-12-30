@@ -11,7 +11,7 @@ import {
   agendarVisita,
   alterarVisita,
 } from '../../../src/index.ts';
-import { urlDoProduto } from '../../catalogo.ts';
+import { ANUNCIOS_AURORA, inserirAnuncios, urlDoProduto } from '../../catalogo.ts';
 
 const db = criarDb(novoPool());
 const pool = novoPool();
@@ -20,7 +20,6 @@ const T0 = new Date('2026-11-30T15:00:00Z');
 let relogio: ReturnType<typeof relogioFixo>;
 const arquivo = (nome: string) => lerArquivoProduto(JSON.parse(readFileSync(urlDoProduto(nome), 'utf8')));
 let aurora: string;
-let mirante: string;
 let leadId: string;
 let conversaId: string;
 const um = async (sql: string, p: unknown[] = []) => (await pool.query(sql, p)).rows[0];
@@ -30,7 +29,7 @@ beforeEach(async () => {
   await limparTabelas(pool);
   relogio = relogioFixo(T0);
   aurora = (await importarProduto(db, arquivo('ficticio-jardim-aurora.json'), relogio)).produtoId;
-  mirante = (await importarProduto(db, arquivo('ficticio-mirante-do-rio.json'), relogio)).produtoId;
+  await inserirAnuncios(pool, aurora, ANUNCIOS_AURORA);
   const wa = await um(
     `INSERT INTO "WaAccounts" (id, "wabaId", "phoneNumberId", "updatedAt") VALUES (gen_random_uuid(), 'w', 'p', now()) RETURNING id`,
   );
@@ -96,15 +95,17 @@ test('agendar grava a visita, o aviso, o evento da Meta, o acesso e o nome compl
   assert.equal((await um(`SELECT "nomeCompleto" FROM "Leads"`)).nomeCompleto, 'Maria da Silva');
 });
 
-test('lead sem a qualificação qualificado no produto recebe nao_qualificado', async () => {
-  for (const status of ['em_andamento', 'desqualificado']) {
-    await qualificar(aurora, status);
-    const r = await agendar('2026-12-03T10:00:00-03:00');
-    assert.equal(r.ok ? null : r.codigo, 'nao_qualificado', status);
-  }
-  const r = await agendar('2026-12-03T10:00:00-03:00', mirante);
-  assert.equal(r.ok ? null : r.codigo, 'nao_qualificado', 'qualificado em outro produto não vale');
-  assert.equal(await contar('Visitas'), 0);
+test('a visita não depende da qualificação do lead no produto, nem do nome completo', async () => {
+  // Quem marca é o especialista: lead em andamento, ou sem qualificação nenhuma no produto, recebe visita.
+  const semNome = (horario: string) =>
+    tx((t) => agendarVisita(t, { leadId, conversaId, produtoId: aurora, horario: new Date(horario) }, relogio));
+  await qualificar(aurora, 'em_andamento');
+  const r = await semNome('2026-12-03T10:00:00-03:00');
+  assert.ok(r.ok);
+  await alterar({ leadId, visitaId: r.visitaId, acao: 'cancelar' });
+  await pool.query(`DELETE FROM "Qualificacoes"`);
+  assert.ok((await semNome('2026-12-03T11:00:00-03:00')).ok);
+  assert.equal((await um(`SELECT "nomeCompleto" FROM "Leads"`)).nomeCompleto, null);
 });
 
 test('horário fora da janela recebe horario_indisponivel', async () => {

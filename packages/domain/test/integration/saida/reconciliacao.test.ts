@@ -48,7 +48,7 @@ after(async () => {
 function canalQue(...resultados: ResultadoEnvio[]): CanalSaida {
   const enviar = async (): Promise<ResultadoEnvio> =>
     resultados.shift() ?? { status: 'enviada', waMessageId: 'wamid.X' };
-  return { enviarTexto: enviar, enviarMidia: enviar, enviarTemplate: enviar };
+  return { enviarTexto: enviar, enviarMidia: enviar, enviarInterativa: enviar, enviarTemplate: enviar };
 }
 
 /** Uma mensagem de saída que ficou incerta agora, por timeout no envio. */

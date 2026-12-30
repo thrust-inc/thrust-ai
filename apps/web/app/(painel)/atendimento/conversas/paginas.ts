@@ -3,20 +3,24 @@
 import type { EstadoTriagem } from '@thrust/domain';
 
 export const ROTULO_TRIAGEM: Record<EstadoTriagem, string> = {
-  chegou: 'Chegou agora',
-  aguardando_resposta: 'Aguardando resposta',
-  aguardando_nome: 'Aguardando nome',
-  parou: 'Parou',
-  sem_conversa: 'Sem conversa',
+  em_andamento: 'Em andamento',
+  parada: 'Parada',
 };
 
-/** Quem ainda está respondendo ao portão, e quem travou e talvez valha resgatar. */
+/** Quem escreveu nas últimas 24 horas, e quem parou e talvez valha resgatar. */
 export const FILTROS_TRIAGEM = [
-  { id: 'andamento', rotulo: 'Em andamento', estados: ['chegou', 'aguardando_resposta', 'aguardando_nome'] },
-  { id: 'parados', rotulo: 'Parados', estados: ['parou', 'sem_conversa'] },
+  { id: 'andamento', rotulo: 'Em andamento', estados: ['em_andamento'] },
+  { id: 'parados', rotulo: 'Parados', estados: ['parada'] },
 ] as const satisfies readonly { id: string; rotulo: string; estados: readonly EstadoTriagem[] }[];
 
 export type FiltroTriagem = (typeof FILTROS_TRIAGEM)[number]['id'];
+
+/** A linha de situação da conversa na Triagem: quantos objetivos o lead respondeu, e se parou. */
+export function situacaoNaTriagem(c: { triagem: EstadoTriagem; respostas: number }): string {
+  const parou = c.triagem === 'parada';
+  if (c.respostas === 0) return parou ? 'Sem resposta · parou' : 'Sem resposta ainda';
+  return `${c.respostas} ${c.respostas === 1 ? 'resposta' : 'respostas'}${parou ? ' · parou' : ''}`;
+}
 
 /** O filtro da URL. Valor desconhecido ou ausente mostra a Triagem inteira. */
 export function lerFiltro(valor: string | null | undefined): FiltroTriagem | undefined {

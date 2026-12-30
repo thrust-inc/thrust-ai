@@ -15,7 +15,7 @@ import {
   criarDb,
   criarPool,
   CTX_SISTEMA,
-  marcarIndicacaoPendente,
+  notificarEquipe,
   pegarTurnPendente,
   relogioDoSistema,
   semearAdmin,
@@ -77,7 +77,7 @@ before(async () => {
   const r = await transferirParaHumano(
     db,
     { turnId: pego.id, workerId: 'e2e' },
-    { motivo: 'reclamacao', mensagem: AVISO_DA_PASSAGEM },
+    { motivo: 'reclamacao', mensagem: AVISO_DA_PASSAGEM, modelo: { motivos: ['reclamacao'], devida: null } },
     daquiAPouco,
   );
   assert.ok(r.ok);
@@ -119,6 +119,7 @@ test('o handoff aparece no CHAT, a equipe responde e devolve ao agente', async (
   await pagina.waitForURL(`${BASE}/atendimento/hoje`);
   const fila = pagina.getByRole('region', { name: 'Quem precisa da equipe' });
   await fila.getByRole('heading', { name: 'Responder Marina' }).waitFor();
+  assert.match(await fila.innerText(), /Reclamou do atendimento\./);
   assert.equal(await fila.locator('li').count(), 1);
   await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
 
@@ -180,17 +181,28 @@ test('o lead marcado para indicação aparece na aba Leads, e abrir a conversa m
   // O Paulo chegou sem anúncio de produto, e a busca do agente não achou o que indicar: o DOMAIN
   // grava o aviso pela mesma função que a busca chama.
   const paulo = await conversaDoLead(db.pool, TELEFONE_OUTRO);
-  await db
-    .cliente(CTX_SISTEMA)
-    .$transaction((tx) =>
-      marcarIndicacaoPendente(tx, { conversaId: paulo.id, leadId: paulo.leadId }, relogioDoSistema),
-    );
+  await db.cliente(CTX_SISTEMA).$transaction((tx) =>
+    // A marcação que a busca do agente gravava: a busca saiu, e o painel ainda mostra as que existem.
+    notificarEquipe(
+      tx,
+      { conversaId: paulo.id, tipo: 'indicacao_pendente', payload: { motivo: 'sem_produto' } },
+      relogioDoSistema,
+    ),
+  );
 
   await pagina.goto(`${BASE}/atendimento/leads`, { waitUntil: 'networkidle' });
   const abaLeads = pagina.getByRole('navigation', { name: 'Atendimento' }).getByRole('link', { name: /Leads/ });
   await abaLeads.getByLabel('1 aviso não visto').waitFor();
   const linha = pagina.getByRole('region', { name: 'Leads' }).getByRole('row', { name: /Paulo/ });
   assert.match(await linha.innerText(), /Para indicar[\s\S]*Nenhum produto serviu/);
+  // A Marina foi passada por reclamação: o motivo fica na linha dela, e o filtro mostra quem está com a equipe.
+  const leads = pagina.getByRole('region', { name: 'Leads' });
+  assert.match(await leads.getByRole('row', { name: /Marina/ }).innerText(), /Reclamou do atendimento/);
+  const comEquipe = (await conversaDoLead(db.pool)).status === 'com_humano';
+  await leads.getByRole('button', { name: /^Com especialista/ }).click();
+  assert.equal(await leads.getByRole('row', { name: /Marina/ }).count(), comEquipe ? 1 : 0);
+  assert.equal(await leads.getByRole('row', { name: /Paulo/ }).count(), 0);
+  await leads.getByRole('button', { name: /^Todos/ }).click();
 
   await linha.getByRole('button', { name: 'Paulo' }).click();
   const painel = pagina.getByRole('complementary', { name: 'Qualificação do lead' });
@@ -213,7 +225,8 @@ test('a conversa que não virou real fica no grupo Triagem, e assumir a leva par
   const abas = pagina.getByRole('navigation', { name: 'Atendimento' });
   assert.deepEqual(
     (await abas.getByRole('link').allInnerTexts()).map((t) => t.split('\n')[0]),
-    ['Hoje', 'Conversas', 'Visitas', 'Leads'],
+    // O admin da plataforma gere o atendimento, então vê também a aba Modelos.
+    ['Hoje', 'Conversas', 'Visitas', 'Leads', 'Modelos'],
   );
   const lista = pagina.getByRole('complementary', { name: 'Lista de conversas' });
   const grupo = (nome: RegExp) => lista.getByRole('button', { name: nome });
@@ -236,30 +249,35 @@ test('a conversa que não virou real fica no grupo Triagem, e assumir a leva par
   assert.equal(await item.count(), 1);
 });
 
-test('a Triagem separa quem está em andamento de quem parou, e a equipe libera a conversa para o agente (A46)', async () => {
+test('a Triagem separa quem está em andamento de quem parou, pela última mensagem do lead', async () => {
   const telefone = '5511966665555';
   await receberTexto(db, relogioDoSistema, 'sei lá', { telefone, nome: 'Rita' });
   const { id } = await conversaDoLead(db.pool, telefone);
   await db.pool.query(`UPDATE "Turns" SET status = 'ok' WHERE "conversaId" = $1`, [id]);
-  await db.pool.query(`UPDATE "Conversas" SET "etapaPortao" = 'nome', "tentativasPortao" = 2 WHERE id = $1`, [id]);
 
   // O endereço da antiga aba leva ao grupo aberto.
   await pagina.goto(`${BASE}/atendimento/triagem`, { waitUntil: 'networkidle' });
   await pagina.waitForURL(`${BASE}/atendimento/conversas`);
   const lista = pagina.getByRole('complementary', { name: 'Lista de conversas' });
   const filtros = lista.getByRole('group', { name: 'Filtrar a triagem' });
+  const rita = lista.locator('li').filter({ hasText: 'Rita' });
   await filtros.getByRole('button', { name: /^Em andamento/ }).click();
-  await lista.getByText('Nenhuma conversa neste filtro.').waitFor();
+  await rita.getByText('Sem resposta ainda').waitFor();
   await filtros.getByRole('button', { name: /^Parados/ }).click();
-  await lista.locator('li').filter({ hasText: 'Rita' }).getByRole('link').click();
-  await pagina.waitForURL(`${BASE}/atendimento/conversas/${id}`);
+  await lista.getByText('Nenhuma conversa neste filtro.').waitFor();
 
+  // Dois dias sem escrever, e com uma resposta registrada: parou.
+  await db.pool.query(`UPDATE "Conversas" SET "dataUltimaEntrada" = now() - interval '2 days' WHERE id = $1`, [id]);
+  await db.pool.query(
+    `INSERT INTO "RespostasObjetivo" (id, "conversaId", chave, valor, "updatedAt") VALUES (gen_random_uuid(), $1, 'nome', 'Rita', now())`,
+    [id],
+  );
+  await rita.getByText('1 resposta · parou').waitFor();
+  await rita.getByRole('link').click();
+  await pagina.waitForURL(`${BASE}/atendimento/conversas/${id}`);
   const conversa = pagina.getByRole('region', { name: 'Conversa' });
-  await conversa.getByText(/responde às perguntas da triagem/).waitFor();
-  await conversa.getByRole('button', { name: /Liberar/ }).click();
-  await pagina.getByText('O agente vai responder agora.').waitFor();
-  await conversa.getByRole('button', { name: /Liberar/ }).waitFor({ state: 'detached' });
-  assert.equal((await conversaDoLead(db.pool, telefone)).etapaPortao, 'aberto');
+  await conversa.getByRole('button', { name: 'Assumir' }).waitFor();
+  assert.equal(await conversa.getByRole('button', { name: /Liberar/ }).count(), 0);
 });
 
 test('a visita que passou aparece em Hoje, e a equipe diz como foi na aba Visitas', async () => {
@@ -275,6 +293,10 @@ test('a visita que passou aparece em Hoje, e a equipe diz como foi na aba Visita
 
   await pagina.goto(`${BASE}/atendimento/hoje`, { waitUntil: 'networkidle' });
   const fila = pagina.getByRole('region', { name: 'Quem precisa da equipe' });
+  // Os números do dia: a Marina foi passada pelo agente. O Paulo, que a equipe assumiu, não conta.
+  const numeros = pagina.getByRole('region', { name: 'Números de hoje' });
+  assert.match(await numeros.innerText(), /Passados ao especialista\s+1/);
+  assert.match(await numeros.innerText(), /Qualificados\s+0/);
   await fila.getByRole('link', { name: 'Registrar: Dizer como foi a visita de Marina' }).click();
   await pagina.waitForURL(`${BASE}/atendimento/visitas`);
 

@@ -21,6 +21,7 @@ function canalReal() {
     enviarTexto: async () => ({ status: 'enviada', waMessageId: 'wamid.REAL' }),
     enviarMidia: async () => ({ status: 'enviada', waMessageId: 'wamid.REAL' }),
     enviarTemplate: async () => ({ status: 'enviada', waMessageId: 'wamid.REAL' }),
+    enviarInterativa: async () => ({ status: 'enviada', waMessageId: 'wamid.REAL' }),
     digitando: async () => {},
     baixarMidia: async () => ({ bytes: new Uint8Array([7]), mime: 'image/jpeg' }),
   };

@@ -10,13 +10,9 @@
 import { CTX_SISTEMA, type Db, type Relogio, type Transacao } from '../base/index.ts';
 import type { CargaProduto } from '../catalogo/index.ts';
 import { importarProduto } from '../catalogo/index.ts';
-import { NUDGES_POR_JANELA } from '../agendador/index.ts';
-import { TENTATIVAS_DO_PORTAO } from '../portao/index.ts';
 import type {
   DirecaoMensagem,
-  EtapaPortao,
   MotivoParada,
-  NivelIntencao,
   OrigemMensagem,
   StatusConversa,
   StatusVisita,
@@ -24,6 +20,8 @@ import type {
 
 /** DDI 55 e DDD 00: nenhum telefone fictício é de alguém. */
 export const PREFIXO_TELEFONE_FICTICIO = '550099';
+/** Acima de qualquer lista de retomadas: a conversa fictícia não recebe nenhuma. */
+const RETOMADAS_GASTAS = 1000;
 const PHONE_NUMBER_ID_SIMULADOR = 'simulador';
 
 const MIN = 60_000;
@@ -193,11 +191,6 @@ type NovaConversa = {
   enviadaTriagemMin?: number;
   motivoParada?: MotivoParada;
   optOut?: boolean;
-  etapaPortao?: EtapaPortao;
-  tentativasPortao?: number;
-  perguntaPortao?: string;
-  respostaPortao?: string;
-  nomeOferecidoPortao?: string;
 };
 
 class Semeador {
@@ -241,9 +234,6 @@ class Semeador {
     const entradas = c.mensagens.filter((m) => m.direcao === 'entrada');
     const ultimaEntrada = entradas.length ? this.antes(Math.min(...entradas.map((m) => m.aMin))) : null;
     const real = c.real ?? false;
-    // Janela aberta e conversa real: sem os nudges gastos, o agendador mandaria um a cada 2 h.
-    const janelaAberta = !!ultimaEntrada && this.agora.getTime() - ultimaEntrada.getTime() < DIA;
-    const etapa = c.etapaPortao ?? (real || c.passagemMin !== undefined ? 'aberto' : 'pendente');
 
     const l = await tx.leads.create({
       data: {
@@ -266,18 +256,12 @@ class Semeador {
         produtoOrigemId: c.produtoOrigem?.id ?? null,
         motivoParada: c.motivoParada ?? null,
         dataParada: c.motivoParada ? ultimaEntrada : null,
-        nudgesEnviados: real && janelaAberta ? NUDGES_POR_JANELA : 0,
+        // Com as retomadas todas contadas, o agendador não manda nenhuma à conversa fictícia.
+        nudgesEnviados: real ? RETOMADAS_GASTAS : 0,
         conversaReal: real,
         dataConversaReal: real || c.enviadaTriagemMin !== undefined ? inicio : null,
         dataPrimeiraPassagem: c.passagemMin !== undefined ? this.antes(c.passagemMin) : null,
         dataEnvioTriagem: c.enviadaTriagemMin !== undefined ? this.antes(c.enviadaTriagemMin) : null,
-        etapaPortao: etapa,
-        tentativasPortao: c.tentativasPortao ?? 0,
-        perguntaPortao: c.perguntaPortao ?? null,
-        respostaPortao: c.respostaPortao ?? null,
-        nomeOferecidoPortao: c.nomeOferecidoPortao ?? null,
-        motivoAberturaPortao: etapa === 'aberto' ? 'respondeu' : null,
-        dataAberturaPortao: etapa === 'aberto' ? inicio : null,
         createdAt: inicio,
         updatedAt: this.agora,
       },
@@ -328,9 +312,6 @@ class Semeador {
         nome: this.nome(),
         produto: prod,
         produtoOrigem: prod,
-        etapaPortao: 'pergunta',
-        tentativasPortao: i % 3 === 0 ? 1 : 0,
-        perguntaPortao: pergunta(prod),
         mensagens: [lead(`Olá! Quero saber mais sobre o ${prod.nome}.`, a + 2), sistema(pergunta(prod), a + 1)],
       });
     }
@@ -345,10 +326,6 @@ class Semeador {
         nome,
         produto: prod,
         produtoOrigem: prod,
-        etapaPortao: 'nome',
-        perguntaPortao: pergunta(prod),
-        respostaPortao: resposta,
-        nomeOferecidoPortao: primeiro,
         mensagens: [
           lead(`Olá! Quero saber mais sobre o ${prod.nome}.`, a + 10),
           sistema(pergunta(prod), a + 9),
@@ -365,9 +342,6 @@ class Semeador {
         nome: this.nome(),
         produto: prod,
         produtoOrigem: prod,
-        etapaPortao: 'pergunta',
-        tentativasPortao: TENTATIVAS_DO_PORTAO,
-        perguntaPortao: pergunta(prod),
         mensagens: [
           lead(`Olá! Quero saber mais sobre o ${prod.nome}.`, a + 30),
           sistema(pergunta(prod), a + 29),
@@ -388,9 +362,6 @@ class Semeador {
         nomePreferido: primeiro,
         produto: prod,
         produtoOrigem: prod,
-        etapaPortao: 'aberto',
-        perguntaPortao: pergunta(prod),
-        respostaPortao: 'Só queria ver o preço',
         mensagens: [
           lead(`Olá! Quero saber mais sobre o ${prod.nome}.`, a + 20),
           sistema(pergunta(prod), a + 19),
@@ -457,8 +428,7 @@ class Semeador {
         passagemMin: 10,
         mensagens: [...atendimento(a, primeiro, 15), lead('Quero falar com alguém sobre o financiamento', 3)],
       });
-      await this.qualificar(leadId, a, 'alto', 'Família de 3, renda de R$ 9 mil, quer morar e usar o FGTS na entrada.');
-      await this.dados(leadId, { renda: 9000, prazoMeses: 360 });
+      await this.qualificar(leadId, a);
       await this.aviso(conversaId, 'handoff', 10);
     }
     // Com a equipe e esperando resposta há mais de 5 min, com visita agendada.
@@ -480,8 +450,7 @@ class Semeador {
           lead('Pode confirmar. Preciso levar algum documento?', 20),
         ],
       });
-      await this.qualificar(leadId, b, 'alto', 'Casal, renda de R$ 9 mil, quer visitar no sábado.');
-      await this.dados(leadId, { renda: 9000, prazoMeses: 300 });
+      await this.qualificar(leadId, b);
       await this.visita({ leadId, conversaId, produto: b, dataHora: futuro(6, 13), status: 'agendada', nova: true });
     }
     // Com a equipe, já respondida.
@@ -500,7 +469,7 @@ class Semeador {
           humano('Oi! A incorporadora avalia permuta caso a caso. Vou te passar com o gerente comercial.', 4 * 60 - 5),
         ],
       });
-      await this.qualificar(leadId, c, 'medio', 'Quer dar o apartamento atual como parte do pagamento.');
+      await this.qualificar(leadId, c);
     }
     // Reais com o agente, na janela, qualificadas; duas com visita agendada no mesmo horário.
     const mesmoHorario = futuro(8, 17);
@@ -527,13 +496,7 @@ class Semeador {
           ),
         ],
       });
-      await this.qualificar(
-        leadId,
-        prod,
-        i < 2 ? 'alto' : 'medio',
-        i < 2 ? 'Visita marcada; quer 2 dormitórios com vaga.' : 'Decide junto com a esposa; prazo de 6 meses.',
-      );
-      await this.dados(leadId, { renda: 7000 + i * 1500, prazoMeses: 360 });
+      await this.qualificar(leadId, prod);
       if (i < 2) await this.visita({ leadId, conversaId, produto: prod, dataHora: mesmoHorario, status: 'agendada' });
     }
     // Real, mas fora da janela: só sai por template.
@@ -573,7 +536,6 @@ class Semeador {
           produtoId: a.id,
           status: 'desqualificado',
           motivoDesqualificacao: 'Renda abaixo da mínima do produto',
-          categoriasElegiveis: [],
           createdAt: this.agora,
           updatedAt: this.agora,
         },
@@ -636,7 +598,7 @@ class Semeador {
         real: true,
         mensagens: [...atendimento(prod, primeiro, a0), lead(v.texto, a0 - 24 * 60)],
       });
-      await this.qualificar(leadId, prod, 'medio', 'Visitou o decorado.');
+      await this.qualificar(leadId, prod);
       await this.visita({
         leadId,
         conversaId,
@@ -647,51 +609,9 @@ class Semeador {
     }
   }
 
-  private async qualificar(leadId: string, prod: Produto, nivel: NivelIntencao, resumo: string): Promise<void> {
+  private async qualificar(leadId: string, prod: Produto): Promise<void> {
     await this.tx.qualificacoes.create({
-      data: {
-        leadId,
-        produtoId: prod.id,
-        status: 'qualificado',
-        perfilCompradorId: prod.persona,
-        tipologiaInteresse: prod.tipologia,
-        categoriasElegiveis: [],
-        sinaisInteresse: ['motivacao', 'recursos'],
-        nivelIntencao: nivel,
-        resumo,
-        valoriza: 'Localização perto do trabalho e varanda',
-        objecoes: ['Achou o condomínio alto'],
-        pontosVerificar: ['Confirmar se vai usar o FGTS'],
-        abordagemSugerida: 'Mostrar a simulação com o FGTS na entrada.',
-        createdAt: this.agora,
-        updatedAt: this.agora,
-      },
-    });
-    // Quem qualificou deu os dados: o painel do lead nunca vem vazio para um qualificado.
-    await this.dados(leadId, { renda: 8000, prazoMeses: 360 });
-  }
-
-  /** Grava os dados do lead, ou troca a renda e o prazo dos que já tem. */
-  private async dados(leadId: string, d: { renda: number; prazoMeses: number }): Promise<void> {
-    await this.tx.dadosLead.upsert({
-      where: { leadId },
-      update: { renda: d.renda, prazoMeses: d.prazoMeses },
-      create: {
-        leadId,
-        finalidade: 'morar',
-        usoPretendido: 'moradia',
-        paraQuem: 'Para a família',
-        motivacao: 'Sair do aluguel',
-        situacaoMoradia: 'Aluguel',
-        regioes: ['Lapa', 'Pinheiros'],
-        renda: d.renda,
-        prazoMeses: d.prazoMeses,
-        formaPagamento: 'financiado',
-        fgtsOuEntrada: 'FGTS de uns R$ 30 mil',
-        possuiImovel: false,
-        createdAt: this.agora,
-        updatedAt: this.agora,
-      },
+      data: { leadId, produtoId: prod.id, status: 'qualificado', createdAt: this.agora, updatedAt: this.agora },
     });
   }
 

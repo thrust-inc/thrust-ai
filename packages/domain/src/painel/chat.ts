@@ -1,20 +1,13 @@
 // CHAT do painel (B3): a equipe lê as conversas, assume a que quiser, responde na que está com
 // ela e devolve ao agente. Toda mudança de estado é gravada em Eventos com quem fez.
 import type { CtxUsuario, Db, Relogio, Transacao } from '../base/index.ts';
+import { lerOpcoesEnviadas, type OpcoesEnviadas } from '../atendimento/index.ts';
 import { registrarEvento } from '../auditoria/index.ts';
 import { estadoDaBusca, LIMITE_TEXTO_RESPOSTA, type EstadoBuscaMidia } from '../conversas/index.ts';
-import { enfileirarTurno } from '../entrada/index.ts';
 import { enfileirar, travarConversa } from '../fila/index.ts';
-import { aberturaDoPortao, TENTATIVAS_DO_PORTAO } from '../portao/index.ts';
 import { enfileirarEnvio, JANELA_MS, validarEnvio } from '../saida/index.ts';
 import type { Prisma } from '../generated/prisma/client.ts';
-import type {
-  DirecaoMensagem,
-  EtapaPortao,
-  OrigemMensagem,
-  StatusConversa,
-  StatusMensagem,
-} from '../generated/prisma/enums.ts';
+import type { DirecaoMensagem, OrigemMensagem, StatusConversa, StatusMensagem } from '../generated/prisma/enums.ts';
 import { exigirPermissao, filtroDeConversa } from './escopo.ts';
 import { LEAD, LIMITE_LISTA_PAINEL, nomeDe, type LeadNaLista } from './listas.ts';
 
@@ -28,6 +21,10 @@ export type MensagemDoChat = {
   interna: boolean;
   data: Date;
   midias: MidiaDoChat[];
+  /** Os botões ou a lista que saíram com a mensagem. */
+  opcoes: OpcoesEnviadas | null;
+  /** A opção em que o lead tocou, quando a mensagem dele veio de um toque. */
+  opcaoId: string | null;
 };
 
 /** Mídia de uma mensagem, sem o endereço do arquivo: a tela pede o arquivo pela rota da mídia. */
@@ -50,8 +47,10 @@ export type MidiaDoChat = {
 
 export type ConversaNaLista = {
   id: string;
-  /** Em que ponto do portão a conversa está (A46). Só diz algo na aba Triagem. */
+  /** Se o lead escreveu nas últimas 24 horas. Só diz algo na aba Triagem. */
   triagem: EstadoTriagem;
+  /** Quantos objetivos do modelo de atendimento o lead já respondeu. */
+  respostas: number;
   status: StatusConversa;
   /** A marca atual de conversa real (A45), a que libera o nudge. Não é a data da primeira vez. */
   conversaReal: boolean;
@@ -69,12 +68,10 @@ export type ConversaNaLista = {
 
 export type ConversaAberta = Omit<
   ConversaNaLista,
-  'triagem' | 'ultimaMensagem' | 'ultimaAtividade' | 'aguardandoResposta'
+  'triagem' | 'respostas' | 'ultimaMensagem' | 'ultimaAtividade' | 'aguardandoResposta'
 > & {
   /** Quando a janela de 24 h fecha (ou fechou). Sem mensagem do lead, não há janela. */
   janelaFechaEm: Date | null;
-  /** O lead ainda responde às perguntas do portão de triagem (A46): dá para liberar para o agente. */
-  noPortao: boolean;
   /** Há um turno do agente rodando. */
   digitando: boolean;
   mensagens: MensagemDoChat[];
@@ -131,25 +128,24 @@ export async function listarConversas(db: Db, ctx: CtxUsuario, relogio: Relogio)
 /** Conversas da Triagem em cada página. */
 export const CONVERSAS_POR_PAGINA = 50;
 
-/** Onde parou cada conversa da Triagem. Sai só das colunas dela, para o filtro rodar no banco (A46). */
-export const ESTADOS_TRIAGEM = ['chegou', 'aguardando_resposta', 'aguardando_nome', 'parou', 'sem_conversa'] as const;
+/**
+ * Onde está cada conversa da Triagem: em andamento enquanto a janela de 24 horas do lead está aberta,
+ * parada depois. Sai da data da última mensagem dele, para o filtro rodar no banco.
+ */
+export const ESTADOS_TRIAGEM = ['em_andamento', 'parada'] as const;
 export type EstadoTriagem = (typeof ESTADOS_TRIAGEM)[number];
 
-const NO_ESTADO = {
-  chegou: { etapaPortao: 'pendente' },
-  aguardando_resposta: { etapaPortao: 'pergunta', tentativasPortao: { lt: TENTATIVAS_DO_PORTAO } },
-  aguardando_nome: { etapaPortao: 'nome', tentativasPortao: { lt: TENTATIVAS_DO_PORTAO } },
-  parou: { etapaPortao: { in: ['pergunta', 'nome'] }, tentativasPortao: { gte: TENTATIVAS_DO_PORTAO } },
-  sem_conversa: { etapaPortao: 'aberto' },
-} satisfies Record<EstadoTriagem, Prisma.ConversasWhereInput>;
+const noEstado = (agora: Date) => {
+  const limite = new Date(agora.getTime() - JANELA_MS);
+  return {
+    em_andamento: { dataUltimaEntrada: { gt: limite } },
+    parada: { OR: [{ dataUltimaEntrada: null }, { dataUltimaEntrada: { lte: limite } }] },
+  } satisfies Record<EstadoTriagem, Prisma.ConversasWhereInput>;
+};
 
-/** O mesmo que NO_ESTADO, para uma conversa já lida. */
-function estadoNaTriagem(etapa: EtapaPortao, tentativas: number): EstadoTriagem {
-  if (etapa === 'pendente') return 'chegou';
-  if (etapa === 'aberto') return 'sem_conversa';
-  if (tentativas >= TENTATIVAS_DO_PORTAO) return 'parou';
-  return etapa === 'pergunta' ? 'aguardando_resposta' : 'aguardando_nome';
-}
+/** O mesmo que noEstado, para uma conversa já lida. */
+const estadoNaTriagem = (dataUltimaEntrada: Date | null, agora: Date): EstadoTriagem =>
+  janela(dataUltimaEntrada, agora).janelaAberta ? 'em_andamento' : 'parada';
 
 export type PaginaDaTriagem = {
   conversas: ConversaNaLista[];
@@ -161,15 +157,12 @@ export type PaginaDaTriagem = {
 };
 
 /** Quantas conversas há na Triagem, em cada estado. */
-export async function contarTriagem(db: Db, ctx: CtxUsuario): Promise<Record<EstadoTriagem, number>> {
-  const grupos = await db.cliente(ctx).conversas.groupBy({
-    by: ['etapaPortao', 'tentativasPortao'],
-    where: { ...(await filtroDeConversa(db, ctx)), ...NA_ABA.triagem },
-    _count: { _all: true },
-  });
-  const contagem = { chegou: 0, aguardando_resposta: 0, aguardando_nome: 0, parou: 0, sem_conversa: 0 };
-  for (const g of grupos) contagem[estadoNaTriagem(g.etapaPortao, g.tentativasPortao)] += g._count._all;
-  return contagem;
+export async function contarTriagem(db: Db, ctx: CtxUsuario, relogio: Relogio): Promise<Record<EstadoTriagem, number>> {
+  const naAba = { ...(await filtroDeConversa(db, ctx)), ...NA_ABA.triagem };
+  const estados = noEstado(relogio.agora());
+  const contar = (e: EstadoTriagem) => db.cliente(ctx).conversas.count({ where: { AND: [naAba, estados[e]] } });
+  const [em_andamento, parada] = await Promise.all([contar('em_andamento'), contar('parada')]);
+  return { em_andamento, parada };
 }
 
 /**
@@ -185,7 +178,8 @@ export async function listarTriagem(
   estados: readonly EstadoTriagem[] = ESTADOS_TRIAGEM,
 ): Promise<PaginaDaTriagem> {
   const naAba = { ...(await filtroDeConversa(db, ctx)), ...NA_ABA.triagem };
-  const contagem = await contarTriagem(db, ctx);
+  const contagem = await contarTriagem(db, ctx, relogio);
+  const NO_ESTADO = noEstado(relogio.agora());
   const total = estados.reduce((soma, e) => soma + contagem[e], 0);
   const where = { AND: [naAba, { OR: estados.map((e) => NO_ESTADO[e]) }] };
   const paginas = Math.max(1, Math.ceil(total / CONVERSAS_POR_PAGINA));
@@ -213,10 +207,9 @@ export async function lerConversas(
       id: true,
       status: true,
       conversaReal: true,
-      etapaPortao: true,
-      tentativasPortao: true,
       dataUltimaEntrada: true,
       createdAt: true,
+      _count: { select: { respostas: true } },
       lead: LEAD,
       produtoAtivo: { select: { nome: true } },
       mensagens: {
@@ -233,7 +226,8 @@ export async function lerConversas(
     const dataUltima = ultima ? (ultima.dataWhatsapp ?? ultima.createdAt) : null;
     return {
       id: c.id,
-      triagem: estadoNaTriagem(c.etapaPortao, c.tentativasPortao),
+      triagem: estadoNaTriagem(c.dataUltimaEntrada, agora),
+      respostas: c._count.respostas,
       status: c.status,
       conversaReal: c.conversaReal,
       lead: { id: c.lead.id, nome: nomeDe(c.lead), telefone: c.lead.telefone },
@@ -262,7 +256,6 @@ export async function obterConversa(
       id: true,
       status: true,
       conversaReal: true,
-      etapaPortao: true,
       dataUltimaEntrada: true,
       lead: LEAD,
       produtoAtivo: { select: { nome: true } },
@@ -287,7 +280,6 @@ export async function obterConversa(
     produto: c.produtoAtivo?.nome ?? null,
     avisosNaoVistos: c.notificacoes.length,
     ...janela(c.dataUltimaEntrada, relogio.agora()),
-    noPortao: noMeioDoPortao(c.etapaPortao),
     digitando: c.turns.length > 0,
     mensagens: c.mensagens.map((m) => ({
       id: m.id,
@@ -297,6 +289,8 @@ export async function obterConversa(
       status: m.status,
       interna: m.interna,
       data: m.dataWhatsapp ?? m.createdAt,
+      opcoes: lerOpcoesEnviadas(m.opcoes),
+      opcaoId: m.opcaoId,
       midias: m.midias.map((a) => ({
         id: a.id,
         tipo: a.tipo,
@@ -386,7 +380,6 @@ async function comConversa<T>(
       dataOptOut: Date | null;
       dataPedidoOptOut: Date | null;
       dataPrimeiraPassagem: Date | null;
-      etapaPortao: EtapaPortao;
     },
   ) => Promise<T>,
 ): Promise<T | ErroChat> {
@@ -402,16 +395,12 @@ async function comConversa<T>(
         dataOptOut: true,
         dataPedidoOptOut: true,
         dataPrimeiraPassagem: true,
-        etapaPortao: true,
       },
     });
     if (!conversa) return erro('nao_encontrada');
     return fn(tx, conversa);
   });
 }
-
-/** O lead já ouviu uma pergunta do portão e ainda não passou por ele. */
-const noMeioDoPortao = (etapa: EtapaPortao) => etapa === 'pergunta' || etapa === 'nome';
 
 async function mudarEstado(
   db: Db,
@@ -432,12 +421,6 @@ async function mudarEstado(
         ...(p.para === 'com_humano' && !conversa.dataPrimeiraPassagem ? { dataPrimeiraPassagem: agora } : {}),
         // Quem a equipe assume sai da Triagem, mesmo que ela a tenha mandado para lá (A49).
         ...(p.para === 'com_humano' ? { dataEnvioTriagem: null } : {}),
-        // Quem a equipe atendeu não volta às perguntas do portão (A46).
-        ...(p.para === 'com_humano' && conversa.etapaPortao !== 'aberto'
-          ? noMeioDoPortao(conversa.etapaPortao)
-            ? aberturaDoPortao('equipe', agora)
-            : { etapaPortao: 'aberto' as const }
-          : {}),
         updatedAt: agora,
       },
     });
@@ -461,67 +444,6 @@ export function assumirConversa(db: Db, ctx: CtxUsuario, conversaId: string, rel
 /** A conversa volta para o agente, que responde a partir da próxima mensagem do lead. */
 export function devolverAoAgente(db: Db, ctx: CtxUsuario, conversaId: string, relogio: Relogio) {
   return mudarEstado(db, ctx, conversaId, { de: 'com_humano', para: 'ativa', evento: 'conversa_devolvida' }, relogio);
-}
-
-/**
- * Abre o portão de uma conversa da Triagem (A46), para quando o verificador errou. A conversa não é
- * marcada como real: o agente julga. Se o lead está esperando e a janela está aberta, o agente
- * responde na hora; senão, entra na próxima mensagem dele.
- */
-export async function liberarParaAgente(
-  db: Db,
-  ctx: CtxUsuario,
-  conversaId: string,
-  relogio: Relogio,
-): Promise<{ ok: true; agente: 'responde_agora' | 'proxima_mensagem' | 'janela_fechada' } | ErroChat> {
-  exigirPermissao(ctx, 'conversas.assumir');
-  return comConversa(db, ctx, conversaId, async (tx, conversa) => {
-    if (conversa.status !== 'ativa' || !noMeioDoPortao(conversa.etapaPortao)) return erro('estado_invalido');
-    const agora = relogio.agora();
-    await tx.conversas.update({
-      where: { id: conversa.id },
-      data: { ...aberturaDoPortao('equipe', agora), updatedAt: agora },
-    });
-    await registrarEvento(
-      tx,
-      {
-        tipo: 'portao_aberto',
-        entidade: 'Conversas',
-        entidadeId: conversa.id,
-        ator: 'usuario',
-        userId: ctx.userId,
-        dados: { etapa: conversa.etapaPortao, motivo: 'equipe' },
-      },
-      relogio,
-    );
-    const ultima = await tx.mensagens.findFirst({
-      // A reação não tem turno e não espera resposta.
-      where: { conversaId: conversa.id, interna: false, OR: [{ direcao: 'saida' }, { turnId: { not: null } }] },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      select: { direcao: true },
-    });
-    if (!janela(conversa.dataUltimaEntrada, agora).janelaAberta) return { ok: true, agente: 'janela_fechada' };
-    if (ultima?.direcao !== 'entrada') return { ok: true, agente: 'proxima_mensagem' };
-    const emCurso = await tx.turns.findFirst({
-      where: { conversaId: conversa.id, status: { in: ['pendente', 'rodando'] } },
-      select: { id: true },
-    });
-    if (!emCurso) {
-      await tx.turns.create({
-        data: {
-          conversaId: conversa.id,
-          trigger: 'mensagem_lead',
-          status: 'pendente',
-          runAt: agora,
-          primeiraMensagemEm: agora,
-          createdAt: agora,
-          updatedAt: agora,
-        },
-      });
-      await enfileirarTurno(tx, conversa.id, agora);
-    }
-    return { ok: true, agente: 'responde_agora' };
-  });
 }
 
 /**

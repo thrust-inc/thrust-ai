@@ -18,9 +18,13 @@ export type Passo = {
 export type EstadoFinal = {
   /** conversaReal (A45): o que o agente disse por último sobre o lead ter conversado de fato. */
   conversa: { status: string; pedidoOptOut: boolean; optOut: boolean; conversaReal: boolean };
-  qualificacoes: { produto: string; status: string; marcado: boolean }[];
+  qualificacoes: { produto: string; status: string }[];
   visitas: { status: string; inicio: string }[];
   notificacoes: string[];
+  /** Conversa conduzida por modelo de atendimento: o que ficou respondido, por objetivo. */
+  respostas: Record<string, string>;
+  /** Motivos das passagens para a equipe, na ordem. */
+  passagens: string[];
 };
 
 export type ConversaExecutada = {
@@ -75,10 +79,6 @@ export type Caso = {
    * qualificação com ou sem marcação, sinais guardados, visita, histórico longo).
    */
   antes?: TurnoRoteiro[];
-  /** O lead passa antes pelo portão de triagem (A46), com o verificador de verdade. Sem o campo, desligado. */
-  portao?: boolean;
-  /** Código da persona que o anúncio de origem mirava. Sem ele, o anúncio não tem persona. */
-  persona?: string;
   /**
    * Altera o produto antes do import, para montar o cenário do caso: por exemplo, uma persona cuja
    * instrução contradiz a política do produto. Vale também para os produtos de `tambem`.

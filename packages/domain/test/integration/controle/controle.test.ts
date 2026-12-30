@@ -1,7 +1,17 @@
 import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
-import { criarCanal, receberTexto, jobsDa, apagarJobs, conversaDoLead, turnsDa, mensagensDa } from '../conversa.ts';
+import {
+  criarCanal,
+  conduzirConversa,
+  receberTexto,
+  jobsDa,
+  apagarJobs,
+  conversaDoLead,
+  turnsDa,
+  mensagensDa,
+  MODELOS_DE_TESTE,
+} from '../conversa.ts';
 import {
   criarDb,
   relogioFixo,
@@ -28,14 +38,22 @@ after(async () => {
 });
 
 /** Recebe a mensagem, espera o debounce, pega o Turn e roda o Controle. */
-async function turnoCom(texto: string, opcoes: { agentePausado?: boolean } = {}) {
+async function turnoCom(texto: string, opcoes: { agentePausado?: boolean; semModelo?: boolean } = {}) {
   await receberTexto(db, relogio, texto);
+  if (!opcoes.semModelo) await conduzirConversa(pool);
   const conversa = await conversaDoLead(pool);
   relogio.avancar(5000);
   const pego = await pegarTurnPendente(db, { conversaId: conversa.id, workerId: 'A', relogio });
   assert.ok(pego);
   const turno: TurnoEmCurso = { turnId: pego.id, workerId: 'A' };
-  return { turno, conversaId: conversa.id as string, decisao: await controlarTurno(db, turno, relogio, opcoes) };
+  return {
+    turno,
+    conversaId: conversa.id as string,
+    decisao: await controlarTurno(db, turno, relogio, {
+      modelos: MODELOS_DE_TESTE,
+      ...(opcoes.agentePausado ? { agentePausado: true } : {}),
+    }),
+  };
 }
 
 async function avisosSistema(conversaId: string) {
@@ -209,7 +227,6 @@ test('com o agente pausado, a conversa ativa passa para a equipe e a mensagem fi
   assert.equal(c.status, 'com_humano', 'a conversa vai para o topo da aba Conversas, aguardando resposta');
   assert.equal(c.dataPrimeiraPassagem.getTime(), relogio.agora().getTime());
   assert.equal(c.dataEnvioTriagem, null);
-  assert.equal(c.etapaPortao, 'aberto', 'quem a equipe atendeu não volta às perguntas do portão (A46)');
   const turn = (await turnsDa(pool, conversaId)).find((t) => t.id === turno.turnId);
   assert.equal(turn.status, 'ok');
   assert.equal((await mensagensDa(pool, conversaId, 'saida')).length, 0, 'nada sai para o lead');
@@ -245,4 +262,26 @@ test('sem a chave, o agente volta a ser chamado nas conversas que continuam ativ
   const { decisao } = await turnoCom('oi', { agentePausado: false });
   assert.equal(decisao.acao, 'agente');
   assert.equal((await conversaDoLead(pool)).status, 'ativa');
+});
+
+// ---------- Conversa sem modelo de atendimento ----------
+test('conversa sem produto, ou de produto sem modelo, passa para a equipe quando o lead escreve', async () => {
+  const { conversaId, decisao } = await turnoCom('oi, vi o site de vocês', { semModelo: true });
+  assert.deepEqual(decisao, { acao: 'pular', motivo: 'sem_modelo' });
+  const conversa = await conversaDoLead(pool);
+  assert.equal(conversa.status, 'com_humano');
+  assert.deepEqual(conversa.dataPrimeiraPassagem, relogio.agora());
+  const evento = await pool.query(
+    `SELECT dados FROM "Eventos" WHERE tipo = 'conversa_assumida' AND "entidadeId" = $1`,
+    [conversaId],
+  );
+  assert.deepEqual(evento.rows[0].dados, { motivo: 'sem_modelo_de_atendimento' });
+  // O sistema não deduz o produto: a conversa continua sem ele.
+  assert.equal(conversa.produtoAtivoId, null);
+  assert.deepEqual(await avisosSistema(conversaId), []);
+});
+
+test('no produto com modelo de atendimento, o turno segue para o agente', async () => {
+  const { decisao } = await turnoCom('oi');
+  assert.equal(decisao.acao, 'agente');
 });

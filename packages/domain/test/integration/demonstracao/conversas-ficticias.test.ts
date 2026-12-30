@@ -15,7 +15,6 @@ import {
   lerArquivoProduto,
   listarConversas,
   listarIndicacoesPendentes,
-  listarLeadsQualificados,
   listarTriagem,
   listarVisitas,
   obterConversa,
@@ -30,7 +29,7 @@ const pool = novoPool();
 const T0 = new Date('2026-12-16T15:00:00Z');
 const relogio = relogioFixo(T0);
 const DIA = 24 * 3600_000;
-const ESTADOS_TRIAGEM = ['chegou', 'aguardando_resposta', 'aguardando_nome', 'parou', 'sem_conversa'] as const;
+const ESTADOS_TRIAGEM = ['em_andamento', 'parada'] as const;
 const cargas = ['ficticio-jardim-aurora.json', 'ficticio-mirante-do-rio.json', 'ficticio-bosque-aurora.json'].map(
   (nome) => lerArquivoProduto(JSON.parse(readFileSync(urlDoProduto(nome), 'utf8'))),
 );
@@ -70,17 +69,21 @@ test('Conversas tem a da equipe esperando resposta, com aviso, a real, a encerra
 
 test('as conversas abertas trazem as mensagens, e o painel do lead traz os dados e a qualificação', async () => {
   await semearConversasFicticias(db, cargas, relogio);
-  const [qualificado] = await listarLeadsQualificados(db, ctx);
+  const qualificado = (
+    await pool.query(
+      `SELECT c.id AS "conversaId" FROM "Qualificacoes" q JOIN "Conversas" c ON c."leadId" = q."leadId"
+        WHERE q.status = 'qualificado' ORDER BY q.id LIMIT 1`,
+    )
+  ).rows[0] as { conversaId: string };
   assert.ok(qualificado?.conversaId);
   const conversa = await obterConversa(db, ctx, qualificado.conversaId, relogio);
   assert.ok(conversa);
   assert.ok(conversa.mensagens.length >= 4);
   assert.ok(conversa.mensagens.some((m) => m.direcao === 'entrada'));
   assert.ok(conversa.mensagens.some((m) => m.direcao === 'saida'));
-  const lead = await obterLeadDaConversa(db, ctx, qualificado.conversaId);
+  const lead = await obterLeadDaConversa(db, ctx, qualificado.conversaId, new Map());
   assert.ok(lead);
-  assert.ok(lead.dados);
-  assert.ok(lead.qualificacoes.some((q) => q.status === 'qualificado'));
+  assert.equal(lead.situacao.qualificado, true);
 });
 
 test('as listas de visitas, qualificados e indicações vêm cheias', async () => {
@@ -94,10 +97,6 @@ test('as listas de visitas, qualificados e indicações vêm cheias', async () =
   }
   assert.ok(visitas.some((v) => v.nova));
   assert.ok(visitas.some((v) => v.outrasNoMesmoHorario > 0));
-
-  const qualificados = await listarLeadsQualificados(db, ctx);
-  assert.ok(qualificados.length >= 3);
-  assert.ok(qualificados.some((q) => q.persona && q.nivelIntencao && q.resumo && q.visitaEm));
 
   const indicacoes = await listarIndicacoesPendentes(db, ctx);
   assert.ok(indicacoes.some((i) => i.nova));

@@ -36,10 +36,6 @@ export async function atribuirAnuncio(
       updatedAt: agora,
     },
   });
-  const antes = await tx.conversas.findUniqueOrThrow({
-    where: { id: conversaId },
-    select: { produtoAtivoId: true, etapaPortao: true },
-  });
   const conversa = await tx.conversas.update({
     where: { id: conversaId },
     data: {
@@ -51,20 +47,6 @@ export async function atribuirAnuncio(
     },
     select: { dataConversaReal: true, dataEnvioTriagem: true, produtoAtivoId: true },
   });
-  // No meio do portão (A46), ele decide de novo com o produto atual. A resposta dada só vale para o
-  // mesmo produto; o nome, que é do lead, continua valendo.
-  if (antes.etapaPortao === 'pergunta' || antes.etapaPortao === 'nome') {
-    await tx.conversas.update({
-      where: { id: conversaId },
-      data: {
-        etapaPortao: 'pendente',
-        tentativasPortao: 0,
-        nomeOferecidoPortao: null,
-        ...(conversa.produtoAtivoId === antes.produtoAtivoId ? {} : { perguntaPortao: null, respostaPortao: null }),
-        updatedAt: agora,
-      },
-    });
-  }
   // A conversa que a equipe mandou de volta para a Triagem não conta como real para o anúncio novo (A49).
   if (conversa.dataConversaReal && !conversa.dataEnvioTriagem) {
     await registrarEventoMeta(tx, conversaId, 'conversa_real', { agora: () => agora });

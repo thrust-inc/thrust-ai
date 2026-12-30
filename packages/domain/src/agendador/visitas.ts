@@ -23,7 +23,6 @@ const HORA = 3600_000;
 export const HORA_VERIFICACAO_2 = 10;
 /** Sem relato esse tempo depois da segunda verificação, a visita fica sem_resultado. */
 export const PRAZO_SEM_RESULTADO_MS = 24 * HORA;
-const ROTULO_ATENDENTE_PADRAO = 'especialista do empreendimento';
 
 const MARCA = {
   confirmacao: 'dataEnvioConfirmacao',
@@ -161,7 +160,7 @@ async function agendarEnviosDaVisita(
     where: { id: visitaId },
     include: {
       conversa: true,
-      lead: { select: { nomeCompleto: true } },
+      lead: { select: { nomeCompleto: true, nomePreferido: true, nomePerfil: true } },
       produto: true,
       resultados: { where: { origem: 'lead' }, select: { id: true }, take: 1 },
     },
@@ -259,43 +258,42 @@ async function agendarEnviosDaVisita(
   }
 }
 
+const primeiroNome = (nome: string | null) => nome?.trim().split(/\s+/)[0] || null;
+
 async function parametrosDoTemplate(
   tx: Transacao,
   visita: {
     leadId: string;
     produtoId: string;
     dataHora: Date;
-    lead: { nomeCompleto: string | null };
+    lead: { nomeCompleto: string | null; nomePreferido: string | null; nomePerfil: string | null };
     produto: {
       nome: string;
       endereco: string | null;
       bairro: string | null;
       enderecoVisita: string | null;
       fusoHorario: string;
-      rotuloAtendente: string | null;
     };
   },
   variaveis: readonly string[],
 ): Promise<Record<string, string>> {
   const { produto } = visita;
   const { data, hora } = dataEHoraPorExtenso(visita.dataHora, produto.fusoHorario);
-  // A persona definida para o lead no produto pode ter um rótulo próprio para quem atende.
-  const qualificacao = await tx.qualificacoes.findUnique({
-    where: { leadId_produtoId: { leadId: visita.leadId, produtoId: visita.produtoId } },
-    select: { perfilComprador: { select: { rotuloAtendente: true } } },
-  });
   // O local da visita (stand, central de vendas) vale sobre o endereço do produto.
   const endereco =
     produto.enderecoVisita ??
     [produto.endereco, produto.bairro].filter((p, i, todos) => p && !(i === 1 && todos[0]?.includes(p))).join(', ');
   const todos: Record<string, string> = {
-    // agendarVisita exige o nome completo, então toda visita tem nome.
-    nome: visita.lead.nomeCompleto?.trim().split(/\s+/)[0] ?? '',
+    // O primeiro nome: o completo, se houver; senão o que o lead deu na conversa; senão o do perfil do WhatsApp.
+    nome:
+      primeiroNome(visita.lead.nomeCompleto) ??
+      primeiroNome(visita.lead.nomePreferido) ??
+      primeiroNome(visita.lead.nomePerfil) ??
+      '',
     produto: produto.nome,
     data,
     hora,
     endereco,
-    atendente: qualificacao?.perfilComprador?.rotuloAtendente ?? produto.rotuloAtendente ?? ROTULO_ATENDENTE_PADRAO,
   };
   return Object.fromEntries(variaveis.map((v) => [v, todos[v] ?? '']));
 }

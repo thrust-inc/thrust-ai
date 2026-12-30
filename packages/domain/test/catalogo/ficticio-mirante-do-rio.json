@@ -17,7 +17,6 @@
       "uf": "AM"
     },
     "situacaoObra": "pronto",
-    "rotuloAtendente": "especialista de vendas",
     "prazoMaximoMeses": 12,
     "precoAPartirDe": {
       "valor": 450000
@@ -78,16 +77,6 @@
         "recusa": true
       }
     ],
-    "criteriosQualificacao": {
-      "obrigatorios": ["objetivo", "formaPagamento", "prazo"],
-      "condicionais": [
-        {
-          "campo": "faixaRenda",
-          "quando": "formaPagamento = financiado"
-        }
-      ],
-      "impeditivos": ["prazo"]
-    },
     "politicas": {
       "locacaoTemporada": {
         "permitida": true,
@@ -168,7 +157,6 @@
         "maximoPorMensagem": 0
       },
       "anguloConexao": "localização perto da marina e locação por temporada permitida",
-      "ganchoPadrao": "studio pronto com locação por temporada liberada",
       "descobrirAntesDoConvite": ["objetivo", "formaPagamento", "prazo"],
       "regraRenda": "se_financiado",
       "perguntasComplementares": ["experienciaComTemporada", "recursosEntrada"],
@@ -181,8 +169,7 @@
       "instrucoesPorPolitica": [
         "locacaoTemporada: use como argumento principal, sem prometer diária, ocupação ou retorno.",
         "composicaoRenda: se o lead quiser somar rendas, diga com clareza que o financiamento considera uma pessoa só e consulte outros produtos."
-      ],
-      "rotuloAtendente": "especialista de investimentos"
+      ]
     },
     {
       "id": "executivo_transferido",
@@ -194,7 +181,6 @@
         "maximoPorMensagem": 1
       },
       "anguloConexao": "mudança rápida para um prédio pronto",
-      "ganchoPadrao": "pronto para morar, com vista para o rio",
       "descobrirAntesDoConvite": ["objetivo", "prazo", "paraQuem"],
       "regraRenda": "se_financiado",
       "perguntasComplementares": ["dataMudanca", "decisor"],
@@ -216,20 +202,5 @@
     "regraRenda": "se_financiado",
     "perguntasComplementares": ["moradiaAtual", "decisor"],
     "formatosAtendimento": ["visita_presencial", "reuniao_online"]
-  },
-  "anuncios": {
-    "lista": [
-      {
-        "sourceId": "ficticio-mirante-01",
-        "nome": "investidor_c01",
-        "persona": "investidor_temporada"
-      },
-      {
-        "sourceId": "ficticio-mirante-02",
-        "nome": "executivo_c01",
-        "persona": "executivo_transferido",
-        "gancho": "chegou a Manaus? more pronto, de frente para o rio"
-      }
-    ]
   }
 }

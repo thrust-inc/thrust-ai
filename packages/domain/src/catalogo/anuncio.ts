@@ -1,16 +1,15 @@
-// Resolução do anúncio (A20): de onde o lead veio dá o produto e o gancho do turno. A persona do
-// anúncio é só um dado sobre a origem: diz quem a campanha mirava, e não quem o lead é (A31). Quem
-// define a persona do lead é o agente, e por isso todas as personas ativas do produto vão ao contexto.
+// Resolução do anúncio (A20): de onde o lead veio dá o produto do turno. A persona do
+// anúncio é só um dado sobre a origem: diz quem a campanha mirava, e não quem o lead é (A31).
 // Anúncio sem persona, ou com persona que não está ativa, não tem persona do anúncio.
 // Anúncio de produto que não está ativo conta como desconhecido (A24). Se o lead trocou de
-// produto, nem a persona nem o gancho do anúncio antigo se aplicam.
+// produto, a persona do anúncio antigo não se aplica.
 // As personas saem sem códigos internos de categoria e de tipologia (A22).
 import type { Cliente, Transacao } from '../base/index.ts';
 import type { FormatoAtendimento, RegraRenda } from '../generated/prisma/enums.ts';
 import type { InstrucoesPorPolitica } from './arquivo.ts';
 
 export interface PersonaContexto {
-  /** Identificador interno: só para definirPerfilComprador, nunca para o lead. */
+  /** Identificador interno, nunca para o lead. */
   codigo: string;
   nome: string;
   padrao: boolean;
@@ -18,7 +17,6 @@ export interface PersonaContexto {
   tom: string | null;
   emojisMaximo: number | null;
   anguloConexao: string | null;
-  ganchoPadrao: string | null;
   descobrirAntesDoConvite: string[];
   regraRenda: RegraRenda | null;
   perguntasComplementares: string[];
@@ -30,17 +28,15 @@ export interface PersonaContexto {
   categoriasElegiveis: string[];
   formatosAtendimento: FormatoAtendimento[];
   instrucoesPorPolitica: InstrucoesPorPolitica;
-  rotuloAtendente: string;
 }
 
 export interface AnuncioResolvido {
   produto: { id: string; nome: string } | null;
-  /** As personas ativas do produto, com a padrão. A padrão vale enquanto o agente não define a do lead. */
+  /** As personas ativas do produto, com a padrão primeiro. */
   personas: PersonaContexto[];
   /** Código da persona que a campanha mirava. Um dado sobre a origem, não sobre o lead. */
   personaDoAnuncio: string | null;
-  gancho: string | null;
-  anuncio: { nome: string | null; gancho: string | null; textoAnuncio: string | null; cta: string | null } | null;
+  anuncio: { nome: string | null; textoAnuncio: string | null; cta: string | null } | null;
 }
 
 export async function resolverAnuncio(db: Cliente | Transacao, conversaId: string): Promise<AnuncioResolvido> {
@@ -56,14 +52,12 @@ export async function resolverAnuncio(db: Cliente | Transacao, conversaId: strin
         include: { tipologias: true, categorias: true, perfisComprador: { orderBy: { codigo: 'asc' } } },
       })
     : null;
-  const resumoAnuncio = anuncio
-    ? { nome: anuncio.nome, gancho: anuncio.gancho, textoAnuncio: anuncio.textoAnuncio, cta: anuncio.cta }
-    : null;
+  const resumoAnuncio = anuncio ? { nome: anuncio.nome, textoAnuncio: anuncio.textoAnuncio, cta: anuncio.cta } : null;
   if (!produto || produto.status !== 'ativo') {
-    return { produto: null, personas: [], personaDoAnuncio: null, gancho: null, anuncio: resumoAnuncio };
+    return { produto: null, personas: [], personaDoAnuncio: null, anuncio: resumoAnuncio };
   }
 
-  // A padrão primeiro: é a que vale enquanto a persona do lead não está definida.
+  // A padrão primeiro.
   const ativas = produto.perfisComprador
     .filter((p) => p.status === 'ativa')
     .sort((a, b) => Number(b.padrao) - Number(a.padrao));
@@ -80,7 +74,6 @@ export async function resolverAnuncio(db: Cliente | Transacao, conversaId: strin
     tom: persona.tom,
     emojisMaximo: persona.emojisMaximo,
     anguloConexao: persona.anguloConexao,
-    ganchoPadrao: persona.ganchoPadrao,
     descobrirAntesDoConvite: persona.descobrirAntesDoConvite,
     regraRenda: persona.regraRenda,
     perguntasComplementares: persona.perguntasComplementares,
@@ -92,14 +85,12 @@ export async function resolverAnuncio(db: Cliente | Transacao, conversaId: strin
     categoriasElegiveis: persona.categoriasElegiveis.flatMap((c) => rotuloCategoria.get(c) ?? []),
     formatosAtendimento: persona.formatosAtendimento,
     instrucoesPorPolitica: (persona.instrucoesPorPolitica ?? {}) as InstrucoesPorPolitica,
-    rotuloAtendente: persona.rotuloAtendente ?? produto.rotuloAtendente ?? 'especialista',
   }));
 
   return {
     produto: { id: produto.id, nome: produto.nome },
     personas,
     personaDoAnuncio: daCampanha && !daCampanha.padrao ? daCampanha.codigo : null,
-    gancho: doMesmoProduto ? (anuncio.gancho ?? daCampanha?.ganchoPadrao ?? null) : null,
     anuncio: resumoAnuncio,
   };
 }

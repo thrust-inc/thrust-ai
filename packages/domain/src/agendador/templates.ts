@@ -22,7 +22,7 @@ export const FINALIDADE_OUTRA = 'outra';
 export const STATUS_REMOVIDO = 'removido';
 
 /** As variáveis que o Agendador sabe preencher. Template com outra não é enviado. */
-export const VARIAVEIS_CONHECIDAS = ['nome', 'produto', 'data', 'hora', 'endereco', 'atendente'] as const;
+export const VARIAVEIS_CONHECIDAS = ['nome', 'produto', 'data', 'hora', 'endereco'] as const;
 
 // visita_<finalidade>, com _v<número> opcional para a versão nova de um texto (a Meta bloqueia o
 // nome de um template apagado por 30 dias).

@@ -8,7 +8,7 @@ import type { ItemEntrada } from './modelo.ts';
  * as outras fizeram já está nas mensagens (responder) ou no contexto do turno (qualificação,
  * visitas), e a janela de visitas muda com o tempo.
  */
-export const TOOLS_NO_HISTORICO = ['consultarProduto', 'buscarProdutos'] as const;
+export const TOOLS_NO_HISTORICO = ['consultarProduto'] as const;
 
 /**
  * Cada consulta entra antes da primeira mensagem posterior a ela. No mesmo instante, ela fica

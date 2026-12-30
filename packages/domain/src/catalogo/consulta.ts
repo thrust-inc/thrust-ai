@@ -20,6 +20,8 @@ export interface ItemProduto {
   /** O tema existe, mas não tem resposta aprovada: o agente não improvisa, o especialista confirma. */
   semResposta?: true;
   perguntaAntes?: string;
+  /** Dúvida frequente: o que a resposta não pode dizer. */
+  naoDizer?: string;
   tipologia?: string;
   detalhes?: Record<string, unknown>;
 }
@@ -36,7 +38,6 @@ export interface ResumoProduto {
     /** Onde a visita acontece, quando não é no endereço do produto; null, no endereço do produto. */
     enderecoVisita: string | null;
     estagioObra: string | null;
-    rotuloAtendente: string;
     formatosAtendimento: string[];
     /**
      * As plantas do produto (A29, A30): as tipologias agrupadas pelo nome, com as áreas em que a
@@ -63,7 +64,6 @@ export interface TemaProduto {
   itens: ItemProduto[];
   /** Há item do tema que só sai depois que o lead informar a renda (exposição com_renda). */
   falta?: string[];
-  rendaRecusada?: true;
   orientacao?: string;
 }
 
@@ -71,8 +71,6 @@ export type ResultadoConsulta = ResumoProduto | TemaProduto | ErroTool;
 
 const ORIENTACAO_FALTA_RENDA =
   'Há mais informação sobre este tema, que só pode ser dada depois que o lead informar a renda. Não afirme nem negue o que não está nos itens. Diga que precisa de mais alguns detalhes para informar certo e conduza a conversa até a renda, do menos invasivo para o mais. Não diga que a resposta depende da renda. Quando a renda estiver registrada, consulte o tema de novo.';
-const ORIENTACAO_RENDA_RECUSADA =
-  'Há mais informação sobre este tema, que não pode ser dada sem a renda do lead, e ele preferiu não informar. Não insista: não afirme nem negue o que não está nos itens, diga que o atendente do produto esclarece esse ponto e siga o atendimento.';
 
 const normalizar = (s: string) =>
   s
@@ -86,7 +84,8 @@ const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export async function consultarProduto(
   db: Leitor,
-  p: { produtoId: string; tema?: string; leadId?: string },
+  /** rendaInformada: o lead já respondeu a renda na conversa, e o item com_renda pode sair. */
+  p: { produtoId: string; tema?: string; rendaInformada?: boolean },
 ): Promise<ResultadoConsulta> {
   const produto = await db.produtos.findUnique({
     where: { id: p.produtoId },
@@ -150,6 +149,7 @@ export async function consultarProduto(
         resposta: n.texto ? trocarCodigos(n.texto) : null,
         ...(n.texto ? {} : { semResposta: true as const }),
         ...(n.perguntaAntes ? { perguntaAntes: trocarCodigos(n.perguntaAntes) } : {}),
+        ...(n.naoDizer ? { naoDizer: n.naoDizer } : {}),
         ...(n.tipologia ? { tipologia: n.tipologia.nome } : {}),
         proativo: n.exposicao === 'proativo',
         comRenda: n.exposicao === 'com_renda',
@@ -187,14 +187,9 @@ export async function consultarProduto(
     const base = { ok: true as const, tipo: 'tema' as const, tema: doTema[0]!.tema };
     if (!doTema.some((i) => i.comRenda)) return { ...base, itens: doTema.map(semMarca) };
     // O item com_renda fala das categorias de unidade: só sai para quem já informou a renda.
-    const dados = p.leadId ? await db.dadosLead.findUnique({ where: { leadId: p.leadId } }) : null;
-    if (dados && !dados.rendaRecusada && (dados.renda !== null || dados.rendaMinSm !== null)) {
-      return { ...base, itens: doTema.map(semMarca) };
-    }
+    if (p.rendaInformada) return { ...base, itens: doTema.map(semMarca) };
     const itensLivres = doTema.filter((i) => !i.comRenda).map(semMarca);
-    return dados?.rendaRecusada
-      ? { ...base, itens: itensLivres, falta: [], rendaRecusada: true, orientacao: ORIENTACAO_RENDA_RECUSADA }
-      : { ...base, itens: itensLivres, falta: ['renda'], orientacao: ORIENTACAO_FALTA_RENDA };
+    return { ...base, itens: itensLivres, falta: ['renda'], orientacao: ORIENTACAO_FALTA_RENDA };
   }
 
   return {
@@ -208,7 +203,6 @@ export async function consultarProduto(
       uf: produto.uf,
       enderecoVisita: produto.enderecoVisita,
       estagioObra: produto.estagioObra,
-      rotuloAtendente: produto.rotuloAtendente ?? 'especialista',
       formatosAtendimento: produto.formatosAtendimento,
       tipologias: [...new Set(produto.tipologias.map((t) => t.nome))].map((nome) => {
         const daPlanta = produto.tipologias.filter((t) => t.nome === nome);

@@ -4,7 +4,7 @@ import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
 import { criarCanal, receberTexto, conversaDoLead } from '../conversa.ts';
-import { criarDb, relogioFixo, CTX_AGENTE, definirProdutoAtivo } from '../../../src/index.ts';
+import { criarDb, relogioFixo } from '../../../src/index.ts';
 
 const db = criarDb(novoPool());
 const pool = novoPool();
@@ -38,10 +38,6 @@ const cadastrarAnuncio = (sourceId: string, produtoId: string) =>
 const chegarPor = async (sourceId: string) => {
   await receberTexto(db, relogio, 'oi', { referral: { sourceId } });
   relogio.avancar(60_000);
-};
-const entrarNoProduto = async (produtoId: string) => {
-  const { id } = await conversaDoLead(pool);
-  return db.cliente(CTX_AGENTE).$transaction((tx) => definirProdutoAtivo(tx, { conversaId: id, produtoId }, relogio));
 };
 
 test('o anúncio com produto grava a origem da conversa', async () => {
@@ -80,22 +76,4 @@ test('o anúncio de produto que não está ativo não grava a origem (A24)', asy
   await chegarPor('ad-1');
   await chegarPor('ad-2');
   assert.equal((await conversaDoLead(pool)).produtoOrigemId, canal.produtoId);
-});
-
-test('lead sem origem: o primeiro produto em que ele entra vira a origem', async () => {
-  await receberTexto(db, relogio, 'oi');
-  assert.equal((await conversaDoLead(pool)).produtoOrigemId, null);
-  assert.equal(await entrarNoProduto(outroProduto), true);
-  const c = await conversaDoLead(pool);
-  assert.equal(c.produtoAtivoId, outroProduto);
-  assert.equal(c.produtoOrigemId, outroProduto);
-});
-
-test('a indicação aceita troca o produto ativo e não troca a origem', async () => {
-  await cadastrarAnuncio('ad-1', canal.produtoId);
-  await chegarPor('ad-1');
-  assert.equal(await entrarNoProduto(outroProduto), true);
-  const c = await conversaDoLead(pool);
-  assert.equal(c.produtoAtivoId, outroProduto);
-  assert.equal(c.produtoOrigemId, canal.produtoId);
 });

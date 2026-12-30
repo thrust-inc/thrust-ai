@@ -7,7 +7,9 @@ import { ctxAdmin, inserirLeadComConversa, inserirVisita } from './apoio.ts';
 import {
   assumirConversa,
   criarDb,
+  contarTriagem,
   CONVERSAS_POR_PAGINA,
+  ESTADOS_TRIAGEM,
   devolverAoAgente,
   listarConversas,
   listarTriagem,
@@ -105,40 +107,52 @@ test('a Triagem é paginada, com o total, e página fora do intervalo vira a mai
   }
 });
 
-test('cada conversa da Triagem tem um estado, e o filtro e a contagem saem do banco (A46)', async () => {
-  const casos = [
-    ['pendente', 0, 'chegou'],
-    ['pergunta', 0, 'aguardando_resposta'],
-    ['pergunta', 1, 'aguardando_resposta'],
-    ['nome', 1, 'aguardando_nome'],
-    ['pergunta', 2, 'parou'],
-    ['nome', 2, 'parou'],
-    ['aberto', 0, 'sem_conversa'],
-  ] as const;
-  for (const [i, [etapa, tentativas]] of casos.entries()) {
-    const c = await conversa(`Lead ${i}`, i);
-    await pool.query(`UPDATE "Conversas" SET "etapaPortao" = $2, "tentativasPortao" = $3 WHERE id = $1`, [
-      c.conversaId,
-      etapa,
-      tentativas,
-    ]);
-  }
+test('a Triagem está em andamento enquanto a janela do lead está aberta, e o filtro e a contagem saem do banco', async () => {
+  const HORA = 60;
+  await conversa('Agora', 0);
+  await conversa('Há 23 horas', -23 * HORA);
+  await conversa('Há 24 horas', -24 * HORA);
+  await conversa('Há 3 dias', -72 * HORA);
+  await conversa('Só reagiu', null);
+
   const todas = await listarTriagem(db, ctx, relogio);
   assert.deepEqual(
-    todas.conversas.map((c) => c.triagem).reverse(),
-    casos.map((c) => c[2]),
+    todas.conversas.map((c) => [c.lead.nome, c.triagem]),
+    [
+      ['Agora', 'em_andamento'],
+      ['Há 23 horas', 'em_andamento'],
+      ['Há 24 horas', 'parada'],
+      ['Há 3 dias', 'parada'],
+      ['Só reagiu', 'parada'],
+    ],
   );
-  const contagem = { chegou: 1, aguardando_resposta: 2, aguardando_nome: 1, parou: 2, sem_conversa: 1 };
+  const contagem = { em_andamento: 2, parada: 3 };
   assert.deepEqual(todas.contagem, contagem);
-  for (const [estado, quantas] of Object.entries(contagem)) {
-    const r = await listarTriagem(db, ctx, relogio, 1, [estado as keyof typeof contagem]);
-    assert.deepEqual([r.total, r.conversas.length], [quantas, quantas], estado);
+  assert.deepEqual(await contarTriagem(db, ctx, relogio), contagem);
+  for (const estado of ESTADOS_TRIAGEM) {
+    const r = await listarTriagem(db, ctx, relogio, 1, [estado]);
+    assert.deepEqual([r.total, r.conversas.length], [contagem[estado], contagem[estado]], estado);
     assert.ok(r.conversas.every((c) => c.triagem === estado));
     assert.deepEqual(r.contagem, contagem, 'a contagem é de todos os estados, com qualquer filtro');
   }
-  const parados = await listarTriagem(db, ctx, relogio, 1, ['parou', 'sem_conversa']);
-  assert.equal(parados.total, 3);
-  assert.deepEqual([...new Set(parados.conversas.map((c) => c.triagem))].sort(), ['parou', 'sem_conversa']);
+});
+
+test('cada conversa da Triagem diz quantos objetivos o lead já respondeu', async () => {
+  const c = await conversa('Respondeu duas');
+  await conversa('Não respondeu', -5);
+  for (const chave of ['nome', 'moradia']) {
+    await pool.query(
+      `INSERT INTO "RespostasObjetivo" (id, "conversaId", chave, valor, "updatedAt") VALUES (gen_random_uuid(), $1, $2, 'x', now())`,
+      [c.conversaId, chave],
+    );
+  }
+  assert.deepEqual(
+    (await listarTriagem(db, ctx, relogio)).conversas.map((x) => [x.lead.nome, x.respostas]),
+    [
+      ['Respondeu duas', 2],
+      ['Não respondeu', 0],
+    ],
+  );
 });
 
 test('o nome na lista é o completo, depois o preferido e depois o do perfil (A46)', async () => {
@@ -157,7 +171,7 @@ test('sem nenhuma conversa, a Triagem tem uma página vazia', async () => {
     pagina: 1,
     paginas: 1,
     total: 0,
-    contagem: { chegou: 0, aguardando_resposta: 0, aguardando_nome: 0, parou: 0, sem_conversa: 0 },
+    contagem: { em_andamento: 0, parada: 0 },
   });
 });
 

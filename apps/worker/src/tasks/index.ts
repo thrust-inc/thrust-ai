@@ -24,11 +24,12 @@ import {
   type EnvioEventosMeta,
   type Db,
   type EmailSaida,
+  type ModelosDeAtendimento,
   type Relogio,
   type TemplateDaMeta,
   type TurnoEmCurso,
 } from '@thrust/domain';
-import { rodarAgente, type Modelo, type ServicosDeEntrada, type Verificador } from '@thrust/agent';
+import { rodarAgente, type Modelo, type ServicosDeEntrada } from '@thrust/agent';
 import type { Canal } from '@thrust/channel';
 import { buscarMidia } from '../buscar-midia.ts';
 
@@ -37,12 +38,12 @@ export type Dependencias = {
   relogio: Relogio;
   canal: Canal;
   modelo: Modelo;
+  /** Modelos de atendimento lidos na subida. O agente só atende a conversa cujo produto aponta para um deles. */
+  modelos: ModelosDeAtendimento;
   /** URL assinada do arquivo no storage, para a Meta baixar a mídia do produto. */
   urlDaMidia?: (storageKey: string) => Promise<string>;
   /** Leitura de mídia e Moderation, antes do agente. */
   entrada?: ServicosDeEntrada;
-  /** Lê as respostas do lead no portão de triagem (A46). */
-  verificador?: Verificador;
   /** Envio dos convites do painel. */
   email?: EmailSaida;
   /** Endereço do painel, para o link do convite. */
@@ -195,11 +196,11 @@ function avisarSemVinculo(helpers: JobHelpers, a: AnuncioSemVinculo): void {
 }
 
 async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobHelpers): Promise<void> {
-  const { db, relogio, canal, modelo, entrada, verificador } = deps;
+  const { db, relogio, canal, modelo, modelos, entrada } = deps;
   const desligando = helpers.abortSignal;
   if (desligando?.aborted) return devolverTurno(db, turno, relogio);
 
-  const decisao = await controlarTurno(db, turno, relogio, { agentePausado: deps.agentePausado });
+  const decisao = await controlarTurno(db, turno, relogio, { agentePausado: deps.agentePausado, modelos });
   if (decisao.acao === 'pular') return; // o Controle encerrou o turno, e o "digitando" não sai (A3)
 
   const cancelar = new AbortController();
@@ -219,12 +220,11 @@ async function rodarTurno(deps: Dependencias, turno: TurnoEmCurso, helpers: JobH
     digitar();
     digitando = setInterval(digitar, RENOVAR_DIGITANDO_MS);
   };
-  // No portão de triagem, o turno pode terminar em silêncio: o indicador espera a decisão (A46).
-  if (!decisao.noPortao) aoAtender();
+  aoAtender();
 
   try {
     const avisar = (aviso: string) => helpers.logger.warn(aviso);
-    const fim = await rodarAgente({ db, modelo, relogio, entrada, verificador, avisar }, turno, {
+    const fim = await rodarAgente({ db, modelo, modelos, relogio, entrada, avisar }, turno, {
       signal: cancelar.signal,
       aoAtender,
     });

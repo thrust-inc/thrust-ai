@@ -200,18 +200,6 @@ enum RegraRenda {
   se_financiado
 }
 
-enum FormaPagamento {
-  a_vista
-  financiado
-  a_definir
-}
-
-enum NivelIntencao {
-  alto
-  medio
-  baixo
-}
-
 enum StatusVisita {
   agendada
   realizada
@@ -238,13 +226,6 @@ enum Impressao {
   negativa
 }
 
-enum Finalidade {
-  morar
-  investir
-  base_na_cidade
-  uso_misto
-}
-
 enum StatusQualificacao {
   em_andamento
   qualificado
@@ -252,20 +233,6 @@ enum StatusQualificacao {
 }
 
 // B9: sinais de interesse real que o modelo cita ao marcar o lead como qualificado.
-enum SinalInteresse {
-  prazo
-  recursos
-  motivacao
-  decisao
-  perguntas_comprador
-  visita
-}
-
-enum SaidaMarcacao {
-  curiosidade
-  compatibilidade
-}
-
 enum OrigemQualificacao {
   agente
   equipe
@@ -478,8 +445,6 @@ model WaAccounts {
   wabaId         String
   phoneNumberId  String   @unique
   datasetId      String?
-  portao         Boolean  @default(false) // A46: chave do portão para a conversa sem produto ativo
-  perguntaPortao String?
   createdAt      DateTime @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime @updatedAt @db.Timestamptz(3)
 
@@ -500,7 +465,6 @@ model Leads {
   conversas     Conversas[]
   acessos       AcessosLead[]
   visitas       Visitas[]
-  dadosLead     DadosLead?
   qualificacoes Qualificacoes[]
 }
 
@@ -523,21 +487,6 @@ model AcessosLead {
 }
 
 /// Etapas do portão de triagem (A46).
-enum EtapaPortao {
-  pendente
-  pergunta
-  nome
-  aberto
-}
-
-enum MotivoAberturaPortao {
-  respondeu
-  pergunta_concreta
-  outro_pedido
-  verificador_falhou
-  equipe
-}
-
 model Conversas {
   id                   String                @id @default(uuid(7)) @db.Uuid
   leadId               String                @db.Uuid
@@ -558,13 +507,6 @@ model Conversas {
   turnoConversaReal    String?               @db.Uuid // turno que marcou por último: nele, o false do agente não apaga a marca
   dataPrimeiraPassagem DateTime?             @db.Timestamptz(3) // A48: a primeira vez em que a conversa foi para a equipe
   dataEnvioTriagem     DateTime?             @db.Timestamptz(3) // A49: a equipe mandou de volta para a Triagem; sai quando vira real de novo ou vai para a equipe
-  etapaPortao          EtapaPortao           @default(pendente) // A46: pendente = o primeiro turno do lead decide se passa pelo portão
-  tentativasPortao     Int                   @default(0) // vezes em que o lead não respondeu na etapa atual, até 2
-  perguntaPortao       String? // a pergunta do produto, como foi enviada
-  respostaPortao       String? // o que o lead respondeu a ela, em texto
-  nomeOferecidoPortao  String? // o nome do "posso te chamar de...?", que um "sim" confirma
-  motivoAberturaPortao MotivoAberturaPortao? // vazio = a conversa não passou pelo portão
-  dataAberturaPortao   DateTime?             @db.Timestamptz(3)
   createdAt            DateTime              @default(now()) @db.Timestamptz(3)
   updatedAt            DateTime              @updatedAt @db.Timestamptz(3)
 
@@ -580,8 +522,40 @@ model Conversas {
   eventosMeta  EventosMeta[]
   notificacoes Notificacoes[]
   visitas      Visitas[]
+  respostas    RespostasObjetivo[]
 
   @@unique([leadId, waAccountId])
+}
+
+/// O que a conversa já respondeu, por objetivo do modelo de atendimento. A chave é a do objetivo na
+/// definição; a que saiu da definição fica gravada e o motor a ignora.
+model RespostasObjetivo {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  conversaId String   @db.Uuid
+  chave      String
+  valor      String // o valor da opção escolhida ou, no objetivo de resposta livre, o texto
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+
+  conversa Conversas @relation(fields: [conversaId], references: [id])
+
+  @@unique([conversaId, chave])
+}
+
+/// As retomadas de um modelo de atendimento: quando o agente volta a falar com quem parou de
+/// responder. O modelo é o código da definição; o template é o nome dele na conta do WhatsApp.
+model Retomadas {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  modelo       String
+  ordem        Int
+  prazoMinutos Int // contado da última mensagem do lead
+  template     String? // obrigatório acima de 24 h: fora da janela só sai template
+  orientacao   String? // o que o agente pretende com a mensagem, quando é ele que escreve
+  updatedBy    String?  @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([modelo, ordem])
 }
 
 model AtribuicoesAnuncio {
@@ -623,6 +597,9 @@ model Mensagens {
   statusEntrega      StatusEntrega?
   codigoErro         String?
   interna            Boolean         @default(false)
+  opcoes             Json? // saída: os botões ou a lista enviados com a mensagem (objetivo, formato, itens)
+  opcaoId            String? // entrada: o id da opção em que o lead tocou
+  formulario         String? // entrada: a mensagem pronta de formulário lida nela, como "codigo:resultado"
   createdAt          DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime        @updatedAt @db.Timestamptz(3)
 
@@ -693,9 +670,6 @@ model Turns {
   tokensCacheGravado  Int?
   promptVersion       String?
   modelo              String?
-  tokensPortaoEntrada Int? // A46: verificador do portão, outro modelo e outro preço
-  tokensPortaoSaida   Int?
-  modeloPortao        String?
   createdAt           DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt           DateTime    @updatedAt @db.Timestamptz(3)
 
@@ -812,13 +786,12 @@ model Produtos {
   siteUrl               String?
   precoPlantaExige      String[] // A29: o que o lead informa antes do preço de uma planta; vazio = regra geral
   assuntosReservados    Json                 @default("[]") // o que o agente sabe e não diz ao lead: assunto, saber, dizer, termos
-  rotuloAtendente       String? // A19, ex.: "especialista do empreendimento"
   formatosAtendimento   FormatoAtendimento[]
   criteriosQualificacao Json? // A19: campos obrigatórios e condicionais da qualificação
   faixasRenda           Json? // A19: [{ codigo, rotuloCliente, deSm, ateSm }]
-  portao                Boolean              @default(false) // A46: chave do portão de triagem; só liga com a pergunta. Não vem do arquivo do catálogo
-  perguntaPortao        String?
+  formularios           Json? // os formulários cuja mensagem pronta é reconhecida: [{ codigo, mensagens, respostas }]
   mensagensProntas      String[] // A46: reserva, para o anúncio que a Meta devolve sem a mensagem pronta
+  modeloAtendimento     String? // código da definição do modelo de atendimento; vazio = atendimento sem modelo
   createdBy             String?              @db.Uuid
   updatedBy             String?              @db.Uuid
   createdAt             DateTime             @default(now()) @db.Timestamptz(3)
@@ -926,7 +899,6 @@ model PerfisComprador {
   tom                     String?
   emojisMaximo            Int?
   anguloConexao           String?
-  ganchoPadrao            String?
   descobrirAntesDoConvite String[]
   regraRenda              RegraRenda?
   perguntasComplementares String[]
@@ -938,14 +910,12 @@ model PerfisComprador {
   categoriasElegiveis     String[] // códigos de CategoriasUnidade do mesmo produto
   formatosAtendimento     FormatoAtendimento[]
   instrucoesPorPolitica   Json? // { [TipoPolitica]: instrução }
-  rotuloAtendente         String? // sobrepõe o do produto
   createdBy               String?               @db.Uuid
   updatedBy               String?               @db.Uuid
   createdAt               DateTime              @default(now()) @db.Timestamptz(3)
   updatedAt               DateTime              @updatedAt @db.Timestamptz(3)
 
   produto       Produtos        @relation(fields: [produtoId], references: [id])
-  qualificacoes Qualificacoes[]
   anuncios      AnunciosMeta[]
 
   @@unique([produtoId, codigo])
@@ -955,20 +925,24 @@ model PerfisComprador {
 }
 
 model NotasProduto {
-  id            String    @id @default(uuid(7)) @db.Uuid
-  produtoId     String    @db.Uuid
-  tipologiaId   String?   @db.Uuid
-  tipo          TipoNota
-  tema          String? // ex.: seguranca, localizacao, vaga
-  titulo        String
-  texto         String // nas objeções, a resposta aprovada
-  perguntaAntes String? // A19, objeções: o que perguntar antes de responder
-  exposicao     Exposicao
-  fonte         String?
-  createdBy     String?   @db.Uuid
-  updatedBy     String?   @db.Uuid
-  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+  id                String    @id @default(uuid(7)) @db.Uuid
+  produtoId         String    @db.Uuid
+  tipologiaId       String?   @db.Uuid
+  tipo              TipoNota
+  tema              String? // ex.: seguranca, localizacao, vaga
+  titulo            String
+  texto             String // nas objeções, a resposta aprovada
+  perguntaAntes     String? // A19, objeções: o que perguntar antes de responder
+  rotuloBotao       String? // dúvida frequente: o rótulo no botão, até 20 caracteres
+  oferecerNoConvite Boolean   @default(false) // dúvida frequente: o agente a oferece no convite
+  naoDizer          String? // dúvida frequente: o limite da resposta
+  quandoOferecer    String? // dúvida frequente: para quem ela faz mais sentido
+  exposicao         Exposicao
+  fonte             String?
+  createdBy         String?   @db.Uuid
+  updatedBy         String?   @db.Uuid
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
 
   produto   Produtos    @relation(fields: [produtoId], references: [id])
   tipologia Tipologias? @relation(fields: [produtoId, tipologiaId], references: [produtoId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -986,7 +960,6 @@ model AnunciosMeta {
   sincronizadoEm    DateTime? @db.Timestamptz(3) // primeira leitura na Meta; vazio = nunca lido
   produtoId         String?   @db.Uuid
   perfilCompradorId String?   @db.Uuid // persona que o anúncio mirava (A31); vazio = sem persona
-  gancho            String?
   textoAnuncio      String?
   cta               String?
   mensagemPronta    String? // A46: o texto que o anúncio deixa pronto para o lead enviar; acompanha a Meta
@@ -1078,53 +1051,12 @@ model ResultadosVisita {
   @@index([visitaId])
 }
 
-model DadosLead {
-  id              String          @id @default(uuid(7)) @db.Uuid
-  leadId          String          @unique @db.Uuid
-  finalidade      Finalidade?
-  usoPretendido   UsoImovel? // A21, entra no enquadramento
-  paraQuem        String? // A23
-  motivacao       String? // A23
-  situacaoMoradia String? // A23
-  regioes         String[]
-  renda           Decimal?        @db.Decimal(12, 2)
-  rendaMinSm      Decimal?        @db.Decimal(6, 2) // A23, faixa informada em salários mínimos
-  rendaMaxSm      Decimal?        @db.Decimal(6, 2)
-  rendaRecusada   Boolean         @default(false) // "prefiro não informar"
-  parcela         Decimal?        @db.Decimal(12, 2)
-  prazoMeses      Int?
-  formaPagamento  FormaPagamento? // A23
-  fgtsOuEntrada   String? // A23
-  quemDecideJunto String?
-  financiamento   String?
-  possuiImovel    Boolean? // tem imóvel próprio; só reprova no produto com criteriosQualificacao.semImovelProprio
-  createdAt       DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime        @updatedAt @db.Timestamptz(3)
-
-  lead Leads @relation(fields: [leadId], references: [id])
-}
-
 model Qualificacoes {
   id                      String             @id @default(uuid(7)) @db.Uuid
   leadId                  String             @db.Uuid
   produtoId               String             @db.Uuid
   status                  StatusQualificacao @default(em_andamento)
   motivoDesqualificacao   String?
-  requisitosSemContorno   String[]           @default([]) // A36, requisitos contornáveis que o lead disse não ter como contornar
-  perfilCompradorId       String?            @db.Uuid // persona do lead, definida pelo agente (A23, A31)
-  categoriasElegiveis     String[] // A21, calculadas pelo DOMAIN
-  enquadramentoAConfirmar Boolean            @default(false) // A21, faixa de renda recusada
-  sinaisInteresse         SinalInteresse[] // B9, últimos sinais marcados pelo modelo; ficam quando a marcação sai
-  dataMarcacaoInteresse   DateTime?          @db.Timestamptz(3) // B9, preenchida enquanto o lead está marcado
-  saidaMarcacao           SaidaMarcacao? // B9, por que a última marcação saiu
-  tipologiaInteresse      String? // A23, código da tipologia
-  nivelIntencao           NivelIntencao? // A23
-  objecoes                Json?
-  valoriza                String? // A23
-  pontosVerificar         String[] // A23
-  abordagemSugerida       String? // A23
-  resumo                  String? // A23
-  extras                  Json? // A23, camposHandoffExtras da persona
   origem                  OrigemQualificacao @default(agente)
   qualificadoPor          String?            @db.Uuid
   motivoManual            String?
@@ -1133,7 +1065,6 @@ model Qualificacoes {
 
   lead            Leads            @relation(fields: [leadId], references: [id])
   produto         Produtos         @relation(fields: [produtoId], references: [id])
-  perfilComprador PerfisComprador? @relation(fields: [produtoId, perfilCompradorId], references: [produtoId, id], onDelete: Restrict, onUpdate: Restrict)
   qualificador    Users?           @relation(fields: [qualificadoPor], references: [id])
 
   @@unique([leadId, produtoId])

@@ -1,6 +1,7 @@
 import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { recriarBanco, limparTabelas, novoPool } from '../banco.ts';
+import { MODELOS_DE_TESTE as modelos } from '../conversa.ts';
 import { criarBase } from '../fixtures.ts';
 import { ctxAdmin, inserirAviso, inserirLeadComConversa, inserirQualificacao, inserirVisita } from './apoio.ts';
 import {
@@ -68,7 +69,7 @@ async function lead(nome: string, c: Conversa = {}) {
   }
   return { ...l, produtoId: base.produtoId };
 }
-const resumo = async () => (await listarPendencias(db, ctx, relogio)).map((p) => [p.tipo, p.lead.nome]);
+const resumo = async () => (await listarPendencias(db, ctx, relogio, modelos)).map((p) => [p.tipo, p.lead.nome]);
 
 /** O Agendador grava a marca e a mensagem, ou o Turn, com a mesma hora. */
 async function confirmacaoEnviada(l: { conversaId: string }, visitaId: string, horas: number) {
@@ -114,20 +115,80 @@ test('a fila vai do mais urgente para o menos: resposta, janela, confirmação, 
   ]);
 });
 
-test('a espera traz a última mensagem, desde quando e por que a conversa foi para a equipe', async () => {
+const passagem = (conversaId: string, motivo: string, horas: number) =>
+  pool.query(
+    `INSERT INTO "Eventos" (id, tipo, entidade, "entidadeId", ator, dados, "createdAt", "updatedAt")
+     VALUES (gen_random_uuid(), 'handoff', 'Conversas', $1, 'agente', $2, $3, $3)`,
+    [conversaId, JSON.stringify({ motivo }), em(horas)],
+  );
+/** O produto da base passa a ter o modelo de teste, e a conversa é dele. */
+const conduzir = (conversaId: string) =>
+  pool.query(
+    `WITH p AS (UPDATE "Produtos" SET "modeloAtendimento" = 'teste' WHERE id = $2 RETURNING id)
+     UPDATE "Conversas" SET "produtoAtivoId" = $2 WHERE id = $1`,
+    [conversaId, base.produtoId],
+  );
+
+test('a espera traz a última mensagem, desde quando e por que a conversa foi para a equipe, nas palavras da definição', async () => {
   const l = await lead('Marina', { status: 'com_humano', ultimaDoLead: -1 });
-  await inserirAviso(pool, {
-    tenantId: ctx.tenantId,
-    conversaId: l.conversaId,
-    tipo: 'handoff',
-    payload: { motivo: 'reclamacao' },
-  });
-  const [p] = await listarPendencias(db, ctx, relogio);
+  await conduzir(l.conversaId);
+  await passagem(l.conversaId, 'pediu_pessoa', -5);
+  await passagem(l.conversaId, 'imovel_proprio', -1);
+  const [p] = await listarPendencias(db, ctx, relogio, modelos);
   assert.ok(p?.tipo === 'responder');
   assert.equal(p.conversaId, l.conversaId);
   assert.deepEqual(p.quando, em(-1));
-  assert.equal(p.motivo, 'reclamacao');
+  assert.deepEqual(p.passagem, {
+    motivos: [{ motivo: 'imovel_proprio', descricao: 'Já tem imóvel próprio' }],
+    em: em(-1),
+  });
   assert.equal(p.mensagem, 'entrada de Marina');
+});
+
+test('a conversa que a equipe assumiu não tem motivo, e o motivo de antes dos modelos tem a descrição antiga', async () => {
+  await lead('Assumida', { status: 'com_humano', ultimaDoLead: -2 });
+  const antiga = await lead('Antiga', { status: 'com_humano', ultimaDoLead: -1 });
+  await passagem(antiga.conversaId, 'reclamacao', -1);
+  const fila = await listarPendencias(db, ctx, relogio, modelos);
+  assert.deepEqual(
+    fila.map((p) => [p.lead.nome, p.tipo === 'responder' && (p.passagem?.motivos[0]?.descricao ?? null)]),
+    [
+      ['Assumida', null],
+      ['Antiga', 'Reclamou do atendimento'],
+    ],
+  );
+});
+
+test('quem espera o horário tem uma linha só, a de marcar a visita, até a visita ser marcada', async () => {
+  // A última mensagem é nossa e a janela está longe de fechar: sem a linha de marcar, sairia da fila.
+  const l = await lead('Ana', { status: 'com_humano', ultimaDoLead: -2, ultimaNossa: -1 });
+  await conduzir(l.conversaId);
+  await passagem(l.conversaId, 'confirmar_horario', -2);
+  await pool.query(
+    `INSERT INTO "RespostasObjetivo" (id, "conversaId", chave, valor, "updatedAt") VALUES (gen_random_uuid(), $1, 'convite', 'sábado de manhã', now())`,
+    [l.conversaId],
+  );
+  const [p, ...resto] = await listarPendencias(db, ctx, relogio, modelos);
+  assert.deepEqual(resto, []);
+  assert.ok(p?.tipo === 'marcar');
+  assert.deepEqual([p.lead.nome, p.quando, p.preferencia, p.mensagem], ['Ana', em(-2), ['sábado de manhã'], null]);
+
+  // O lead escreve: continua uma linha só, agora com o que ele disse.
+  await pool.query(
+    `INSERT INTO "Mensagens" (id, "conversaId", direcao, origem, texto, "createdAt", "updatedAt")
+     VALUES (gen_random_uuid(), $1, 'entrada', 'lead', 'e aí, deu certo?', $2, now())`,
+    [l.conversaId, em(-0.5)],
+  );
+  const depois = await listarPendencias(db, ctx, relogio, modelos);
+  assert.equal(depois.length, 1);
+  assert.ok(depois[0]?.tipo === 'marcar');
+  assert.equal(depois[0].mensagem, 'e aí, deu certo?');
+
+  await inserirVisita(pool, { ...l, dataHora: em(48) });
+  assert.deepEqual(
+    (await listarPendencias(db, ctx, relogio, modelos)).map((x) => x.tipo),
+    ['responder'],
+  );
 });
 
 test('a conversa que chegou à equipe e ninguém abriu pede resposta, mesmo com a última mensagem nossa', async () => {
@@ -235,12 +296,12 @@ test('registrar o resultado pede permissão, visita que já passou e produto do 
     ok: false,
     codigo: 'nao_encontrada',
   });
-  assert.deepEqual(await listarPendencias(db, { ...ctx, tenantId: outro }, relogio), []);
-  assert.deepEqual(await listarLeads(db, { ...ctx, tenantId: outro }, relogio), []);
+  assert.deepEqual(await listarPendencias(db, { ...ctx, tenantId: outro }, relogio, modelos), []);
+  assert.deepEqual(await listarLeads(db, { ...ctx, tenantId: outro }, relogio, modelos), []);
 });
 
 test('a lista de leads tem uma linha por lead, com a etapa em que ele está', async () => {
-  const indicar = await lead('Para indicar', { ultimaDoLead: -6 });
+  const indicar = await lead('Para indicar', { ultimaDoLead: -8 });
   for (const motivo of ['pediu_outro_produto', 'produto_nao_serve']) {
     await inserirAviso(pool, {
       tenantId: ctx.tenantId,
@@ -250,33 +311,51 @@ test('a lista de leads tem uma linha por lead, com a etapa em que ele está', as
       createdAt: em(motivo === 'produto_nao_serve' ? -1 : -2),
     });
   }
-  await lead('Conversando', { ultimaDoLead: -5 });
-  const semVisita = await lead('Sem visita', { ultimaDoLead: -4 });
-  await inserirQualificacao(pool, { ...semVisita, resumo: 'Quer mudar até março.' });
-  const comVisita = await lead('Com visita', { ultimaDoLead: -3 });
+  await lead('Conversando', { ultimaDoLead: -7 });
+  const qualificado = await lead('Qualificado', { ultimaDoLead: -6 });
+  await inserirQualificacao(pool, qualificado);
+  // Qualificado e com a equipe para marcar o horário: a etapa continua sendo a de qualificado.
+  const esperando = await lead('Qualificado com a equipe', { ultimaDoLead: -5, status: 'com_humano' });
+  await inserirQualificacao(pool, esperando);
+  await conduzir(esperando.conversaId);
+  await passagem(esperando.conversaId, 'confirmar_horario', -5);
+  const comVisita = await lead('Com visita', { ultimaDoLead: -4 });
   await inserirQualificacao(pool, comVisita);
   await inserirVisita(pool, { ...comVisita, dataHora: em(48) });
-  const visitou = await lead('Visitou', { ultimaDoLead: -2 });
+  const visitou = await lead('Visitou', { ultimaDoLead: -3 });
   await inserirVisita(pool, { ...visitou, dataHora: em(-48), status: 'realizada' });
-  const fora = await lead('Não serve', { ultimaDoLead: -1 });
-  await inserirQualificacao(pool, { ...fora, status: 'desqualificado' });
+  // Quem antes era desqualificado: está com o especialista, com o motivo, ou segue em conversa.
+  const passado = await lead('Passado', { ultimaDoLead: -2, status: 'com_humano' });
+  await inserirQualificacao(pool, { ...passado, status: 'em_andamento' });
+  await conduzir(passado.conversaId);
+  await passagem(passado.conversaId, 'imovel_proprio', -2);
+  const antigo = await lead('Desqualificado antigo', { ultimaDoLead: -1.5 });
+  await inserirQualificacao(pool, { ...antigo, status: 'desqualificado' });
+  // Passado e devolvido ao agente: volta a em conversa, e o motivo fica.
+  const devolvido = await lead('Devolvido', { ultimaDoLead: -1 });
+  await passagem(devolvido.conversaId, 'pediu_pessoa', -3);
+  await lead('Assumido sem motivo', { ultimaDoLead: -0.5, status: 'com_humano' });
   await lead('Na triagem', { ultimaDoLead: -1, real: false });
 
-  const lista = await listarLeads(db, ctx, relogio);
+  const lista = await listarLeads(db, ctx, relogio, modelos);
   assert.deepEqual(
-    lista.map((l) => [l.lead.nome, l.etapa]),
+    lista.map((l) => [l.lead.nome, l.etapa, l.qualificado, l.passagem?.motivos[0]?.descricao ?? null]),
     [
-      ['Não serve', 'desqualificado'],
-      ['Visitou', 'visitou'],
-      ['Com visita', 'com_visita'],
-      ['Sem visita', 'sem_visita'],
-      ['Conversando', 'em_conversa'],
-      ['Para indicar', 'para_indicar'],
+      ['Assumido sem motivo', 'com_especialista', false, null],
+      ['Devolvido', 'em_conversa', false, 'pediu_pessoa'],
+      ['Desqualificado antigo', 'em_conversa', false, null],
+      ['Passado', 'com_especialista', false, 'Já tem imóvel próprio'],
+      ['Visitou', 'visitou', false, null],
+      ['Com visita', 'com_visita', true, null],
+      ['Qualificado com a equipe', 'qualificado', true, 'Confirmar o horário da visita'],
+      ['Qualificado', 'qualificado', true, null],
+      ['Conversando', 'em_conversa', false, null],
+      ['Para indicar', 'para_indicar', false, null],
     ],
   );
-  assert.equal(lista[3]?.resumo, 'Quer mudar até março.');
-  assert.deepEqual(lista[2]?.visita?.dataHora, em(48));
-  assert.equal(lista[5]?.motivoIndicacao, 'produto_nao_serve');
+  assert.deepEqual(lista[5]?.visita?.dataHora, em(48));
+  assert.equal(lista[9]?.motivoIndicacao, 'produto_nao_serve');
+  assert.equal(lista[6]?.status, 'com_humano');
 });
 
 test('o lead da Triagem marcado para indicação entra na lista, menos o que a equipe mandou para lá', async () => {
@@ -289,7 +368,7 @@ test('o lead da Triagem marcado para indicação entra na lista, menos o que a e
   const devolvido = await marcar('Devolvido');
   await pool.query(`UPDATE "Conversas" SET "dataEnvioTriagem" = now() WHERE id = $1`, [devolvido.conversaId]);
   assert.deepEqual(
-    (await listarLeads(db, ctx, relogio)).map((l) => [l.lead.nome, l.etapa]),
+    (await listarLeads(db, ctx, relogio, modelos)).map((l) => [l.lead.nome, l.etapa]),
     [['Paulo', 'para_indicar']],
   );
 });
@@ -297,7 +376,7 @@ test('o lead da Triagem marcado para indicação entra na lista, menos o que a e
 test('a visita que passou sem resultado segue em com visita, à espera do registro', async () => {
   const l = await lead('Helena', { ultimaDoLead: -30 });
   await inserirVisita(pool, { ...l, dataHora: em(-20) });
-  const [h] = await listarLeads(db, ctx, relogio);
+  const [h] = await listarLeads(db, ctx, relogio, modelos);
   assert.equal(h?.etapa, 'com_visita');
   assert.equal(h?.visita?.precisaDeResultado, true);
 });

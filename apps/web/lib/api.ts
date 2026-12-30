@@ -4,6 +4,8 @@ import {
   ErroSemPermissao,
   type CodigoErroUsuarios,
   type ErroChat,
+  type ErroMarcarVisita,
+  type ErroRetomadas,
   type ErroUsuarios,
   type SessaoPainel,
 } from '@thrust/domain';
@@ -43,6 +45,27 @@ const STATUS_DO_ERRO: Record<ErroChat['codigo'], number> = {
 /** Resultado de uma ação do CHAT como resposta HTTP, com o código do erro no corpo. */
 export function respostaDoChat(r: { ok: true } | ErroChat): Response {
   return r.ok ? Response.json(r) : Response.json({ erro: r.codigo }, { status: STATUS_DO_ERRO[r.codigo] });
+}
+
+const STATUS_DA_VISITA: Record<ErroMarcarVisita['codigo'], number> = {
+  nao_encontrada: 404,
+  parametro_invalido: 400,
+  // A conversa não tem produto, o lead já tem visita ou o horário foi ocupado: o pedido não cabe mais.
+  sem_produto: 409,
+  ja_tem_visita: 409,
+  horario_indisponivel: 409,
+};
+
+/** Resultado de marcar, remarcar ou cancelar visita como resposta HTTP, com o código do erro no corpo. */
+export function respostaDaVisita(r: { ok: true } | ErroMarcarVisita): Response {
+  return r.ok ? Response.json(r) : Response.json({ erro: r.codigo }, { status: STATUS_DA_VISITA[r.codigo] });
+}
+
+/** Resultado de salvar as retomadas de um modelo: a lista recusada volta com o problema de cada retomada. */
+export function respostaDasRetomadas(r: { ok: true } | ErroRetomadas): Response {
+  if (r.ok) return Response.json(r);
+  if (r.codigo === 'nao_encontrado') return NAO_ENCONTRADO();
+  return Response.json({ erro: r.codigo, problemas: r.problemas }, { status: 400 });
 }
 
 /**

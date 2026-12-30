@@ -119,18 +119,6 @@ test('recusa anúncio ligado a persona de outro produto (A20)', async () => {
   await anuncio(await inserirPersona(base.produtoId, 'casal'));
 });
 
-test('recusa qualificação com persona observada de outro produto (A23)', async () => {
-  const personaDeOutro = await inserirPersona(await outroProduto(), 'casal');
-  await assert.rejects(
-    pool.query(
-      `INSERT INTO "Qualificacoes" (id, "leadId", "produtoId", "perfilCompradorId", "updatedAt")
-       VALUES (gen_random_uuid(), $1, $2, $3, now())`,
-      [base.leadId, base.produtoId, personaDeOutro],
-    ),
-    violaFk,
-  );
-});
-
 test('recusa política repetida e categoria repetida no mesmo produto (A19)', async () => {
   const politica = () =>
     pool.query(

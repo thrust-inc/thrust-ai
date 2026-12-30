@@ -1,4 +1,5 @@
 import { CTX_SISTEMA, type Db } from '../base/index.ts';
+import { lerOpcoesEnviadas, type OpcoesEnviadas } from '../atendimento/index.ts';
 
 export type ConversaDoLead = {
   conversaId: string;
@@ -12,6 +13,10 @@ export type ConversaDoLead = {
     texto: string | null;
     status: string | null;
     data: Date;
+    /** Os botões ou a lista que saíram com a mensagem. */
+    opcoes: OpcoesEnviadas | null;
+    /** A opção em que o lead tocou, quando a mensagem dele veio de um toque. */
+    opcaoId: string | null;
   }[];
 };
 
@@ -43,6 +48,8 @@ export async function obterConversaDoLead(
       texto: m.texto,
       status: m.status,
       data: m.dataWhatsapp ?? m.createdAt,
+      opcoes: lerOpcoesEnviadas(m.opcoes),
+      opcaoId: m.opcaoId,
     })),
   };
 }

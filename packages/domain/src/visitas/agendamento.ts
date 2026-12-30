@@ -1,5 +1,7 @@
 // SERVIÇO DE VISITAS: agendar, remarcar e cancelar, pelas tools e pelo CHAT, com as mesmas regras.
-// Lead qualificado no produto, horário livre dentro da janela, uma visita ativa por lead e produto.
+// Horário livre dentro da janela e uma visita ativa por lead e produto. A visita não depende da
+// qualificação do lead: quem decide marcar é o especialista, ou o modelo de atendimento que dá a
+// ferramenta ao agente.
 // Os envios cujo horário já passou nascem marcados como feitos, sem envio (24 h e 2 h antes).
 import type { Relogio, Transacao } from '../base/index.ts';
 import { registrarEvento } from '../auditoria/index.ts';
@@ -54,16 +56,6 @@ export async function agendarVisita(
 ): Promise<VisitaAgendada | ErroTool> {
   const agora = relogio.agora();
   if (Number.isNaN(p.horario.getTime())) return erro('parametro_invalido', 'O horário precisa estar em ISO 8601.');
-  const qualificacao = await tx.qualificacoes.findUnique({
-    where: { leadId_produtoId: { leadId: p.leadId, produtoId: p.produtoId } },
-    select: { status: true },
-  });
-  if (qualificacao?.status !== 'qualificado') {
-    return erro(
-      'nao_qualificado',
-      'O lead ainda não está qualificado neste produto: siga com as perguntas que faltam.',
-    );
-  }
   const ativa = await tx.visitas.findFirst({
     where: { leadId: p.leadId, produtoId: p.produtoId, status: 'agendada' },
     select: { id: true },
@@ -99,6 +91,7 @@ export async function agendarVisita(
         entidade: 'Conversas',
         entidadeId: p.conversaId,
         ator: ator(p),
+        userId: p.agendadaPor,
         dados: { visitaId: visita.id },
       },
       relogio,
@@ -123,7 +116,14 @@ export async function agendarVisita(
   await concederAcesso(tx, { leadId: p.leadId, produtoId: p.produtoId, motivo: 'agendou' }, relogio);
   await registrarEvento(
     tx,
-    { tipo: 'visita_agendada', entidade: 'Visitas', entidadeId: visita.id, ator: ator(p), dados: { dataHora: f.iso } },
+    {
+      tipo: 'visita_agendada',
+      entidade: 'Visitas',
+      entidadeId: visita.id,
+      ator: ator(p),
+      userId: p.agendadaPor,
+      dados: { dataHora: f.iso },
+    },
     relogio,
   );
   return {

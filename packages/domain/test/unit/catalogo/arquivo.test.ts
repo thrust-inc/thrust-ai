@@ -53,13 +53,6 @@ test('o arquivo do Torre Bela Vista vira a carga do produto', () => {
   });
 });
 
-test('critérios de qualificação ficam estruturados, com o condicional lido do texto', () => {
-  assert.deepEqual(lerArquivoProduto(TBV).produto.criteriosQualificacao, {
-    obrigatorios: ['objetivo', 'formaPagamento'],
-    condicionais: [{ campo: 'faixaRenda', quando: { campo: 'formaPagamento', valor: 'financiado' } }],
-  });
-});
-
 test('políticas viram linhas por tipo, com o valor sem os campos de controle', () => {
   const politicas = lerArquivoProduto(TBV).politicas;
   assert.deepEqual(politicas.map((p) => p.tipo).sort(), [
@@ -213,18 +206,6 @@ test('a tipologia tem uma área só e uma categoria do produto (A29, A30)', () =
   );
 });
 
-test('o produto pode declarar o que exige do lead antes do preço da planta (A29)', () => {
-  assert.deepEqual(lerArquivoProduto(TBV).produto.precoPlantaExige, [], 'sem declarar, vale a regra geral');
-  const a = copia();
-  a.produto.precoPlantaExige = ['formaPagamento', 'faixaRenda'];
-  assert.deepEqual(lerArquivoProduto(a).produto.precoPlantaExige, ['formaPagamento', 'faixaRenda']);
-  a.produto.precoPlantaExige = ['signo'];
-  assert.throws(
-    () => lerArquivoProduto(a),
-    (e: unknown) => e instanceof ErroArquivoProduto && e.problemas.some((p) => p.includes('precoPlantaExige')),
-  );
-});
-
 test('o produto pode declarar assuntos reservados: o agente sabe, o lead não ouve', () => {
   const a = copia();
   delete a.produto.assuntosReservados;
@@ -285,23 +266,19 @@ test('o formato não tem mais status, pendências nem fatosUsados', () => {
   );
 });
 
-test('anúncios da lista apontam para a persona pelo código; sem persona, usam a padrão', () => {
+test('a lista de anúncios saiu do arquivo: os anúncios vêm da sincronização com a Meta', () => {
   const a = copia();
-  a.anuncios.lista = [
-    { sourceId: '1201', nome: 'servidor_c03', persona: 'servidor', gancho: 'a 5 minutos do Fórum' },
-    { sourceId: '1202', nome: 'generico' },
-  ];
-  assert.deepEqual(lerArquivoProduto(a).anuncios, [
-    {
-      sourceId: '1201',
-      nome: 'servidor_c03',
-      persona: 'servidor',
-      gancho: 'a 5 minutos do Fórum',
-      textoAnuncio: null,
-      cta: null,
-    },
-    { sourceId: '1202', nome: 'generico', persona: null, gancho: null, textoAnuncio: null, cta: null },
-  ]);
+  a.anuncios = { lista: [{ sourceId: '1201', nome: 'servidor_c03', persona: 'servidor' }] };
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) =>
+      e instanceof ErroArquivoProduto &&
+      e.problemas.includes('anuncios.lista: saiu do formato (os anúncios vêm da sincronização com a Meta)'),
+  );
+  // O arquivo antigo com a seção vazia continua valendo.
+  a.anuncios = { lista: [] };
+  assert.ok(lerArquivoProduto(a));
+  assert.equal('anuncios' in lerArquivoProduto(copia()), false);
 });
 
 test('arquivo inconsistente é recusado com todos os problemas de uma vez', () => {
@@ -310,14 +287,12 @@ test('arquivo inconsistente é recusado com todos os problemas de uma vez', () =
   a.personas[0].tipologiasFoco.push('cobertura');
   a.personas[1].categoriasElegiveis.push('HIS-9');
   a.produto.faixasRenda[0].deSm = undefined;
-  a.produto.criteriosQualificacao.obrigatorios.push('signo');
-  a.anuncios.lista = [{ sourceId: '1', persona: 'astronauta' }];
   assert.throws(
     () => lerArquivoProduto(a),
     (e: unknown) => {
       assert.ok(e instanceof ErroArquivoProduto);
       const texto = e.problemas.join('\n');
-      for (const trecho of ['produto.codigo', 'cobertura', 'HIS-9', 'faixasRenda[0]', 'signo', 'astronauta']) {
+      for (const trecho of ['produto.codigo', 'cobertura', 'HIS-9', 'faixasRenda[0]']) {
         assert.ok(texto.includes(trecho), trecho);
       }
       return true;
@@ -369,22 +344,6 @@ test('o endereço da visita vem de janelaVisitas.endereco; sem ele, a carga não
   assert.equal(lerArquivoProduto(a).produto.enderecoVisita, 'Av. Ermano Marchetti, 381, Lapa, São Paulo');
 });
 
-test('criteriosQualificacao.semImovelProprio liga a exigência de não ter imóvel próprio', () => {
-  assert.equal(lerArquivoProduto(TBV).produto.criteriosQualificacao.semImovelProprio, undefined);
-  const a = copia();
-  a.produto.criteriosQualificacao.semImovelProprio = true;
-  assert.equal(lerArquivoProduto(a).produto.criteriosQualificacao.semImovelProprio, true);
-});
-
-test('criteriosQualificacao.impeditivos: o produto diz o que não tem contorno; requisito desconhecido é recusado', () => {
-  assert.deepEqual(lerArquivoProduto(TBV).produto.criteriosQualificacao.impeditivos ?? [], []);
-  const a = copia();
-  a.produto.criteriosQualificacao.impeditivos = ['uso', 'rendaAcimaDoTeto'];
-  assert.deepEqual(lerArquivoProduto(a).produto.criteriosQualificacao.impeditivos, ['uso', 'rendaAcimaDoTeto']);
-  a.produto.criteriosQualificacao.impeditivos = ['renda'];
-  assert.throws(() => lerArquivoProduto(a), /impeditivos\[0\]: requisito desconhecido/);
-});
-
 test('indicação entre produtos (A37): sem o campo, o produto entra como nenhum; valor fora dos três é recusado', () => {
   const a = copia();
   delete a.produto.indicacao;
@@ -420,10 +379,6 @@ test('indicação entre produtos (A37): os produtos reais não indicam nem são 
   assert.equal(bosque.produto.status, 'ativo');
   assert.equal(bosque.tenant.nome, aurora.tenant.nome);
   assert.notEqual(bosque.tenant.nome, mirante.tenant.nome);
-  // Códigos de anúncio próprios: o import não pode tomar os anúncios do Jardim Aurora.
-  const doAurora = new Set(aurora.anuncios.map((x) => x.sourceId));
-  assert.ok(bosque.anuncios.length > 0);
-  assert.ok(bosque.anuncios.every((x) => !doAurora.has(x.sourceId)));
 });
 
 test('código de anúncio (A41): opcional no produto e na persona, e repetido entre as personas é recusado', () => {
@@ -463,5 +418,128 @@ test('o Joy Lapa declara o código de anúncio do produto e das três personas q
       ['P2', 'jovem_independencia'],
       ['P3', 'tempo_trajeto'],
     ],
+  );
+});
+
+test('modelo de atendimento: o campo é opcional e traz o código de uma definição', () => {
+  const a = copia();
+  assert.equal(lerArquivoProduto(a).produto.modeloAtendimento, null);
+  a.produto.modeloAtendimento = 'mcmv';
+  assert.equal(lerArquivoProduto(a).produto.modeloAtendimento, 'mcmv');
+  a.produto.modeloAtendimento = 'Modelo MCMV';
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) => e instanceof ErroArquivoProduto && e.problemas.join('\n').includes('produto.modeloAtendimento'),
+  );
+});
+
+test('faixa de renda em reais, com a marca da que leva ao especialista', () => {
+  const a = copia();
+  a.produto.faixasRenda = [
+    { codigo: 'ate_2500', rotuloCliente: 'Até R$ 2.500', deReais: 0, ateReais: 2500 },
+    { codigo: 'acima_9000', rotuloCliente: 'Acima de R$ 9.000', deReais: 9000, levaAoEspecialista: true },
+    { codigo: 'nao_informada', rotuloCliente: 'Prefiro não informar', recusa: true },
+  ];
+  const faixas = lerArquivoProduto(a).produto.faixasRenda;
+  assert.deepEqual(faixas[0], {
+    codigo: 'ate_2500',
+    rotuloCliente: 'Até R$ 2.500',
+    deSm: null,
+    ateSm: null,
+    deReais: 0,
+    ateReais: 2500,
+  });
+  assert.deepEqual(faixas[1], {
+    codigo: 'acima_9000',
+    rotuloCliente: 'Acima de R$ 9.000',
+    deSm: null,
+    ateSm: null,
+    deReais: 9000,
+    ateReais: null,
+    levaAoEspecialista: true,
+  });
+  a.produto.faixasRenda[0] = { codigo: 'x', rotuloCliente: 'X', deReais: 0, ateReais: 2500, deSm: 0 };
+  a.produto.faixasRenda[1] = { codigo: 'y', rotuloCliente: 'Y', deReais: 3000, ateReais: 2500 };
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) =>
+      e instanceof ErroArquivoProduto &&
+      e.problemas.includes('produto.faixasRenda[0]: use salários mínimos ou reais, não os dois') &&
+      e.problemas.includes('produto.faixasRenda[1]: ateReais deve ser maior que deReais'),
+  );
+});
+
+test('dúvida frequente: a objeção pode trazer o rótulo do botão, a marca do convite e os limites da resposta', () => {
+  const a = copia();
+  a.produto.objecoes.push({
+    tema: 'fgts',
+    respostaAprovada: 'O FGTS pode entrar na entrada.',
+    rotuloBotao: 'Usar o FGTS',
+    oferecerNoConvite: true,
+    naoDizer: 'Quanto o FGTS cobre',
+    quandoOferecer: 'Quem trabalha com carteira assinada',
+  });
+  const notas = lerArquivoProduto(a).notas;
+  const fgts = notas.find((n) => n.tipo === 'objecao' && n.tema === 'fgts')!;
+  assert.equal(fgts.rotuloBotao, 'Usar o FGTS');
+  assert.equal(fgts.oferecerNoConvite, true);
+  assert.equal(fgts.naoDizer, 'Quanto o FGTS cobre');
+  assert.equal(fgts.quandoOferecer, 'Quem trabalha com carteira assinada');
+  const outra = notas.find((n) => n.tipo === 'objecao' && n.tema !== 'fgts')!;
+  assert.deepEqual(
+    [outra.rotuloBotao, outra.oferecerNoConvite, outra.naoDizer, outra.quandoOferecer],
+    [null, false, null, null],
+  );
+});
+
+test('dúvida frequente: o rótulo tem até 20 caracteres, e a que vai ao convite precisa de rótulo e de resposta', () => {
+  const a = copia();
+  a.produto.objecoes.push(
+    { tema: 'longo', respostaAprovada: 'x', rotuloBotao: 'Um rótulo comprido demais', oferecerNoConvite: true },
+    { tema: 'sem_rotulo', respostaAprovada: 'x', oferecerNoConvite: true },
+    { tema: 'sem_resposta', rotuloBotao: 'Sem resposta', oferecerNoConvite: true },
+  );
+  const n = a.produto.objecoes.length;
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) =>
+      e instanceof ErroArquivoProduto &&
+      e.problemas.includes(
+        `produto.objecoes[${n - 3}].rotuloBotao: até 20 caracteres, o limite do botão do WhatsApp`,
+      ) &&
+      e.problemas.includes(`produto.objecoes[${n - 2}]: a dúvida oferecida no convite precisa de rotuloBotao`) &&
+      e.problemas.includes(`produto.objecoes[${n - 1}]: a dúvida oferecida no convite precisa de respostaAprovada`),
+  );
+});
+
+test('ponto de referência com endereço e minutos a pé, sem distância', () => {
+  const a = copia();
+  a.produto.pontosReferencia = [
+    { nome: 'Mercado Municipal', endereco: 'R. Herbart, 47, Lapa' },
+    { nome: 'Estação Água Branca', endereco: 'Av. Santa Marina, 372', minutos: 15, modo: 'a_pe' },
+  ];
+  const textos = lerArquivoProduto(a)
+    .notas.filter((n) => n.tema === 'localizacao' && n.tipo === 'fato')
+    .map((n) => n.texto);
+  assert.ok(textos.includes('Mercado Municipal, R. Herbart, 47, Lapa.'), textos.join('\n'));
+  assert.ok(
+    textos.includes('Estação Água Branca, Av. Santa Marina, 372, cerca de 15 minutos a pé.'),
+    textos.join('\n'),
+  );
+});
+
+test('o que saiu do produto com os modelos de atendimento é recusado no arquivo', () => {
+  const a = copia();
+  a.produto.criteriosQualificacao = { obrigatorios: ['objetivo'] };
+  a.produto.rendaMinima = 3800;
+  a.produto.perguntaPortao = 'Para quem é o imóvel?';
+  a.produto.rotuloAtendente = 'corretor';
+  assert.throws(
+    () => lerArquivoProduto(a),
+    (e: unknown) =>
+      e instanceof ErroArquivoProduto &&
+      ['criteriosQualificacao', 'rendaMinima', 'perguntaPortao', 'rotuloAtendente'].every((campo) =>
+        e.problemas.includes(`produto.${campo}: saiu do formato (a conduta vem do modelo de atendimento)`),
+      ),
   );
 });

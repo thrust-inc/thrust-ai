@@ -27,6 +27,8 @@ export type EventoMensagem = {
   midia?: MidiaRecebida;
   /** Mensagem sem conteúdo que o agente consiga ler: cartão de contato ou tipo que o canal não conhece (A9). */
   semLeitura?: 'contato' | 'desconhecido';
+  /** O id da opção em que o lead tocou, num botão ou numa lista. O rótulo vem em `texto`. */
+  opcaoId?: string;
   referral?: Referral;
 };
 
@@ -82,6 +84,17 @@ export type EnvioMidia = {
   nomeArquivo?: string;
 };
 
+/** Mensagem com opções: até 3 botões de resposta ou uma lista de até 10 itens. */
+export type EnvioInterativa = {
+  mensagemId: string;
+  phoneNumberId: string;
+  destino: Destino;
+  /** O corpo da mensagem. */
+  texto: string;
+  formato: 'botoes' | 'lista';
+  itens: { id: string; rotulo: string }[];
+};
+
 /** Um template como a Meta o lista na conta (WABA). `status` e `categoria` vêm como a Meta manda. */
 export type TemplateDaMeta = {
   nome: string;
@@ -117,6 +130,7 @@ export interface CanalSaida {
   enviarTexto(envio: EnvioTexto): Promise<ResultadoEnvio>;
   enviarMidia(envio: EnvioMidia): Promise<ResultadoEnvio>;
   enviarTemplate(envio: EnvioTemplate): Promise<ResultadoEnvio>;
+  enviarInterativa(envio: EnvioInterativa): Promise<ResultadoEnvio>;
 }
 
 /** Mídia recebida a baixar do canal, pelo número que a recebeu. */

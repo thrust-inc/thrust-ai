@@ -63,7 +63,7 @@ const FORA_DO_FORMATO: AnuncioDaMeta = {
 const anuncios = async () =>
   (
     await pool.query(
-      `SELECT a."sourceId", a.nome, a.campanha, a.conjunto, a."textoAnuncio", a.cta, a.gancho, a."produtoId",
+      `SELECT a."sourceId", a.nome, a.campanha, a.conjunto, a."textoAnuncio", a.cta, a."produtoId",
               p.codigo AS persona, a."sincronizadoEm", a."updatedAt"
          FROM "AnunciosMeta" a LEFT JOIN "PerfisComprador" p ON p.id = a."perfilCompradorId"
         ORDER BY a."sourceId"`,
@@ -81,7 +81,6 @@ test('anúncio novo é criado com o produto, a persona e o que a Meta diz dele',
       conjunto: PIX.conjunto,
       textoAnuncio: PIX.texto,
       cta: 'WHATSAPP_MESSAGE',
-      gancho: null,
       produtoId: joyId,
       persona: 'casal_aluguel',
       sincronizadoEm: T0,
@@ -94,7 +93,6 @@ test('anúncio novo é criado com o produto, a persona e o que a Meta diz dele',
       conjunto: TREM.conjunto,
       textoAnuncio: null,
       cta: null,
-      gancho: null,
       produtoId: joyId,
       persona: 'tempo_trajeto',
       sincronizadoEm: T0,
@@ -123,8 +121,8 @@ test('nome fora do formato deixa o anúncio sem vínculo, e ele sai na lista par
 test('o vínculo corrigido à mão não é desfeito, e só o que estava em branco é preenchido', async () => {
   const canal = await criarCanal(pool);
   await pool.query(
-    `INSERT INTO "AnunciosMeta" (id, "sourceId", nome, "produtoId", gancho, "updatedAt")
-     VALUES (gen_random_uuid(), 'ad-pix', 'pix_c02', $1, 'o PIX de 500', now())`,
+    `INSERT INTO "AnunciosMeta" (id, "sourceId", nome, "produtoId", "updatedAt")
+     VALUES (gen_random_uuid(), 'ad-pix', 'pix_c02', $1, now())`,
     [canal.produtoId],
   );
   await sincronizarAnuncios(db, [PIX], relogio);
@@ -132,7 +130,6 @@ test('o vínculo corrigido à mão não é desfeito, e só o que estava em branc
   assert.equal(a.produtoId, canal.produtoId);
   assert.equal(a.persona, null);
   assert.equal(a.nome, 'pix_c02');
-  assert.equal(a.gancho, 'o PIX de 500');
   assert.equal(a.campanha, PIX.campanha);
   assert.equal(a.textoAnuncio, PIX.texto);
 });

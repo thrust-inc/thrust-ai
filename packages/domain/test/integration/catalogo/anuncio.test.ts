@@ -10,7 +10,7 @@ import {
   importarProduto,
   resolverAnuncio,
 } from '../../../src/index.ts';
-import { urlDoProduto } from '../../catalogo.ts';
+import { ANUNCIOS_AURORA, ANUNCIOS_MIRANTE, inserirAnuncios, urlDoProduto } from '../../catalogo.ts';
 
 const db = criarDb(novoPool());
 const pool = novoPool();
@@ -25,6 +25,8 @@ beforeEach(async () => {
   await limparTabelas(pool);
   aurora = (await importarProduto(db, arquivo('ficticio-jardim-aurora.json'), relogio)).produtoId;
   mirante = (await importarProduto(db, arquivo('ficticio-mirante-do-rio.json'), relogio)).produtoId;
+  await inserirAnuncios(pool, aurora, ANUNCIOS_AURORA);
+  await inserirAnuncios(pool, mirante, ANUNCIOS_MIRANTE);
   const um = async (sql: string, p: unknown[] = []) => (await pool.query(sql, p)).rows[0];
   const wa = await um(
     `INSERT INTO "WaAccounts" (id, "wabaId", "phoneNumberId", "updatedAt") VALUES (gen_random_uuid(), 'w', 'p', now()) RETURNING id`,
@@ -64,12 +66,11 @@ const resolver = () => resolverAnuncio(db.cliente(CTX_AGENTE), conversaId);
 
 const codigos = (r: Awaited<ReturnType<typeof resolver>>) => r.personas.map((p) => p.codigo);
 
-test('anúncio cadastrado dá produto, gancho e a persona que a campanha mirava, como dado (A31)', async () => {
+test('anúncio cadastrado dá produto e a persona que a campanha mirava, como dado (A31)', async () => {
   await atribuir('ficticio-aurora-01', aurora);
   const r = await resolver();
   assert.equal(r.produto?.id, aurora);
   assert.equal(r.personaDoAnuncio, 'primeiro_imovel');
-  assert.equal(r.gancho, 'troque o aluguel por um apartamento seu');
   assert.equal(r.anuncio?.nome, 'primeiro_imovel_c01');
 });
 
@@ -85,11 +86,9 @@ test('todas as personas ativas do produto vão ao contexto, com a padrão primei
   assert.deepEqual(codigos(await resolver()), ['padrao', 'primeiro_imovel'], 'a pausada não vai');
 });
 
-test('sem gancho no anúncio, vale o gancho padrão da persona do anúncio', async () => {
+test('o anúncio de outra persona dá a persona dele', async () => {
   await atribuir('ficticio-aurora-02', aurora);
-  const r = await resolver();
-  assert.equal(r.personaDoAnuncio, 'familia_crescendo');
-  assert.equal(r.gancho, 'dois dormitórios com varanda e lazer para as crianças');
+  assert.equal((await resolver()).personaDoAnuncio, 'familia_crescendo');
 });
 
 test('anúncio sem persona não tem persona do anúncio', async () => {
@@ -104,7 +103,7 @@ test('persona pausada não conta como persona do anúncio', async () => {
   await atribuir('ficticio-aurora-01', aurora);
   const r = await resolver();
   assert.equal(r.personaDoAnuncio, null);
-  assert.equal(r.gancho, 'troque o aluguel por um apartamento seu', 'o gancho do criativo continua valendo');
+  assert.equal(r.anuncio?.nome, 'primeiro_imovel_c01', 'o anúncio continua no contexto');
 });
 
 test('anúncio desconhecido: sem produto nem personas', async () => {
@@ -113,23 +112,22 @@ test('anúncio desconhecido: sem produto nem personas', async () => {
   );
   await atribuir('ad-novo', null);
   const r = await resolver();
-  assert.deepEqual([r.produto, r.personas, r.personaDoAnuncio, r.gancho], [null, [], null, null]);
+  assert.deepEqual([r.produto, r.personas, r.personaDoAnuncio], [null, [], null]);
 });
 
 test('anúncio de produto que não está ativo é tratado como desconhecido (A24)', async () => {
   await pool.query(`UPDATE "Produtos" SET status = 'pausado' WHERE id = $1`, [aurora]);
   await atribuir('ficticio-aurora-01', aurora);
   const r = await resolver();
-  assert.deepEqual([r.produto, r.personas, r.personaDoAnuncio, r.gancho], [null, [], null, null]);
+  assert.deepEqual([r.produto, r.personas, r.personaDoAnuncio], [null, [], null]);
 });
 
-test('quando o lead troca de produto, valem as personas do novo, sem a persona nem o gancho do anúncio antigo', async () => {
+test('quando o lead troca de produto, valem as personas do novo, sem a persona do anúncio antigo', async () => {
   await atribuir('ficticio-aurora-01', mirante);
   const r = await resolver();
   assert.equal(r.produto?.id, mirante);
   assert.deepEqual(codigos(r), ['padrao', 'executivo_transferido', 'investidor_temporada']);
   assert.equal(r.personaDoAnuncio, null);
-  assert.equal(r.gancho, null);
   assert.equal(r.anuncio?.nome, 'primeiro_imovel_c01', 'o anúncio que o lead viu continua no contexto');
 });
 
@@ -146,6 +144,5 @@ test('as personas vão ao contexto sem código de categoria nem de tipologia', a
   const persona = (await resolver()).personas.find((p) => p.codigo === 'investidor_temporada')!;
   assert.deepEqual(persona.categoriasElegiveis, ['todas as unidades']);
   assert.deepEqual(persona.tipologiasFoco, ['Studio']);
-  assert.equal(persona.rotuloAtendente, 'especialista de investimentos', 'a persona sobrepõe o rótulo do produto');
   assert.match(persona.instrucoesPorPolitica.composicao_renda ?? '', /uma pessoa só/);
 });

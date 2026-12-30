@@ -17,45 +17,33 @@ import {
   type TipoNota,
 } from '../generated/prisma/enums.ts';
 
-/** Campos que os critérios de qualificação de um produto podem exigir. */
-export const CAMPOS_QUALIFICACAO = [
-  'objetivo',
-  'formaPagamento',
-  'faixaRenda',
-  'regiao',
-  'prazo',
-  'financiamento',
-  'imovelProprio',
-] as const;
-export type CampoQualificacao = (typeof CAMPOS_QUALIFICACAO)[number];
-
-/** Requisitos que a compatibilidade confere. Por padrão, todos aceitam contorno (A36). */
-export const REQUISITOS_QUALIFICACAO = [
-  'rendaAbaixoDoMinimo',
-  'rendaAcimaDoTeto',
-  'uso',
-  'regiao',
-  'prazo',
-  'financiamento',
-  'imovelProprio',
-] as const;
-export type RequisitoQualificacao = (typeof REQUISITOS_QUALIFICACAO)[number];
-
-export interface CriteriosQualificacao {
-  obrigatorios: CampoQualificacao[];
-  condicionais: { campo: CampoQualificacao; quando: { campo: CampoQualificacao; valor: string } }[];
-  /** O lead não pode ter imóvel próprio (regra do programa, como no Joy Lapa): torna a pergunta obrigatória. */
-  semImovelProprio?: true;
-  /** Requisitos sem contorno: o que não bate desqualifica na hora. Os outros esperam o lead dizer que não tem contorno. */
-  impeditivos?: RequisitoQualificacao[];
-}
-
 export interface FaixaRenda {
   codigo: string;
   rotuloCliente: string;
   deSm: number | null;
   ateSm: number | null;
+  /** A faixa em reais, no lugar dos salários mínimos: é a do produto conduzido por modelo de atendimento. */
+  deReais?: number | null;
+  ateReais?: number | null;
   recusa?: true;
+  /** No modelo de atendimento, quem responde esta faixa vai para o especialista. */
+  levaAoEspecialista?: true;
+}
+
+/**
+ * Formulário do produto, como o quiz: a mensagem pronta que o lead envia ao WhatsApp é reconhecida
+ * por regra. Ela começa e termina com um texto fixo e traz no meio as respostas, separadas por
+ * vírgula, na ordem em que o formulário as monta.
+ */
+export interface FormularioProduto {
+  codigo: string;
+  /** Uma mensagem por resultado do formulário. */
+  mensagens: { resultado: string; inicio: string; fim: string; levaAoEspecialista?: true }[];
+  /**
+   * O que cada posição responde: um objetivo do modelo de atendimento, com o valor de cada trecho,
+   * ou uma anotação, que fica gravada como veio e não é pergunta do agente.
+   */
+  respostas: { chave: string; anotacao: boolean; trechos: { texto: string; valor: string }[] }[];
 }
 
 export type InstrucoesPorPolitica = Partial<Record<TipoPolitica | 'geral', string>>;
@@ -70,10 +58,8 @@ export interface CargaProduto {
     indicacao: Indicacao;
     /** A41: como o growth escreve o produto no nome da campanha. Vazio = anúncios sem vínculo automático. */
     codigoAnuncio: string | null;
-    /** A46: a pergunta do produto no portão de triagem. Vazia = o portão dele não pode ser ligado. */
-    perguntaPortao: string | null;
-    /** A46: mensagens prontas dos anúncios, para quando a Meta não devolve a do anúncio. */
-    mensagensProntas: string[];
+    /** Código da definição que conduz o atendimento do produto. Vazio = atendimento sem modelo. */
+    modeloAtendimento: string | null;
     descricao: string | null;
     endereco: string | null;
     bairro: string | null;
@@ -83,17 +69,14 @@ export interface CargaProduto {
     enderecoVisita: string | null;
     fusoHorario: string;
     estagioObra: EstagioObra | null;
-    rotuloAtendente: string | null;
     formatosAtendimento: FormatoAtendimento[];
-    criteriosQualificacao: CriteriosQualificacao;
     faixasRenda: FaixaRenda[];
-    rendaMinima: number | null;
+    /** Os formulários cuja mensagem pronta o sistema reconhece. O lead que chega por um deles é deste produto. */
+    formularios: FormularioProduto[];
     financiamentosAceitos: string[];
     regioesAtendidas: string[];
     prazoMaximoMeses: number | null;
     siteUrl: string | null;
-    /** O que o lead precisa informar antes do preço de uma planta (A29). Vazio = regra geral. */
-    precoPlantaExige: CampoQualificacao[];
     /** O que o agente sabe e não diz ao lead. */
     assuntosReservados: AssuntoReservado[];
   };
@@ -134,6 +117,14 @@ export interface CargaProduto {
     /** Vazio = o tema existe, mas não tem resposta: o agente diz que o especialista confirma. */
     texto: string;
     perguntaAntes: string | null;
+    /** Dúvida frequente: o rótulo no botão, até 20 caracteres. */
+    rotuloBotao: string | null;
+    /** Dúvida frequente: o agente a oferece no convite. */
+    oferecerNoConvite: boolean;
+    /** Dúvida frequente: o limite da resposta. */
+    naoDizer: string | null;
+    /** Dúvida frequente: para quem ela faz mais sentido. */
+    quandoOferecer: string | null;
     exposicao: Exposicao;
     tipologia: string | null;
     fonte: string | null;
@@ -150,7 +141,6 @@ export interface CargaProduto {
     tom: string | null;
     emojisMaximo: number | null;
     anguloConexao: string | null;
-    ganchoPadrao: string | null;
     descobrirAntesDoConvite: string[];
     regraRenda: RegraRenda | null;
     perguntasComplementares: string[];
@@ -162,15 +152,6 @@ export interface CargaProduto {
     categoriasElegiveis: string[];
     formatosAtendimento: FormatoAtendimento[];
     instrucoesPorPolitica: InstrucoesPorPolitica;
-    rotuloAtendente: string | null;
-  }[];
-  anuncios: {
-    sourceId: string;
-    nome: string | null;
-    persona: string | null;
-    gancho: string | null;
-    textoAnuncio: string | null;
-    cta: string | null;
   }[];
 }
 
@@ -195,6 +176,9 @@ const DIAS: Record<string, number> = { dom: 0, seg: 1, ter: 2, qua: 3, qui: 4, s
 const MODOS: Record<string, string> = { a_pe: 'a pé', de_carro: 'de carro', de_metro: 'de metrô' };
 const PERSONA_PADRAO = 'padrao';
 
+/** Limite do rótulo de um botão de resposta do WhatsApp. */
+export const LIMITE_ROTULO_BOTAO = 20;
+
 type Obj = Record<string, unknown>;
 const ehObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -215,6 +199,15 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
   const codigoAnuncio = (o: Obj, onde: string): string | null => {
     const v = texto(o, 'codigoAnuncio', onde);
     return v ? normalizarCodigoAnuncio(v) : null;
+  };
+  /** Só o formato do código: se a definição existe, quem confere é quem lê os modelos, na subida. */
+  const modeloAtendimento = (o: Obj): string | null => {
+    const v = texto(o, 'modeloAtendimento', 'produto');
+    if (v !== null && !/^[a-z][a-z0-9_]*$/.test(v)) {
+      problemas.push(`produto.modeloAtendimento: ${JSON.stringify(v)} deve ter só minúsculas, números e sublinhado`);
+      return null;
+    }
+    return v;
   };
   const numero = (o: Obj, campo: string, onde: string): number | null => {
     const v = o[campo];
@@ -258,8 +251,7 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     status: valorDe(StatusProduto, p.status, 'produto.status') ?? 'rascunho',
     indicacao: valorDe(Indicacao, p.indicacao, 'produto.indicacao') ?? 'nenhum',
     codigoAnuncio: codigoAnuncio(p, 'produto'),
-    perguntaPortao: texto(p, 'perguntaPortao', 'produto'),
-    mensagensProntas: textos(p.mensagensProntas, 'produto.mensagensProntas'),
+    modeloAtendimento: modeloAtendimento(p),
     descricao: texto(p, 'descricao', 'produto'),
     endereco: texto(endereco, 'logradouro', 'produto.endereco'),
     bairro: texto(endereco, 'bairro', 'produto.endereco'),
@@ -268,11 +260,11 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     enderecoVisita: ehObj(p.janelaVisitas) ? texto(p.janelaVisitas, 'endereco', 'produto.janelaVisitas') : null,
     fusoHorario: texto(p, 'fusoHorario', 'produto') ?? 'America/Sao_Paulo',
     estagioObra: valorDe(EstagioObra, p.situacaoObra, 'produto.situacaoObra'),
-    rotuloAtendente: texto(p, 'rotuloAtendente', 'produto'),
     formatosAtendimento: enums(FormatoAtendimento, p.formatosAtendimento, 'produto.formatosAtendimento'),
-    criteriosQualificacao: lerCriterios(p.criteriosQualificacao),
     faixasRenda: lista(p.faixasRenda, 'produto.faixasRenda').map((f, i) => lerFaixa(f, `produto.faixasRenda[${i}]`)),
-    rendaMinima: numero(p, 'rendaMinima', 'produto'),
+    formularios: lista(p.formularios, 'produto.formularios').map((f, i) =>
+      lerFormulario(f, `produto.formularios[${i}]`),
+    ),
     financiamentosAceitos: textos(p.financiamentosAceitos, 'produto.financiamentosAceitos'),
     regioesAtendidas:
       p.regioesAtendidas !== undefined
@@ -282,11 +274,6 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
           : [],
     prazoMaximoMeses: numero(p, 'prazoMaximoMeses', 'produto'),
     siteUrl: texto(p, 'siteUrl', 'produto'),
-    precoPlantaExige: textos(p.precoPlantaExige, 'produto.precoPlantaExige').flatMap((x, i) => {
-      if ((CAMPOS_QUALIFICACAO as readonly string[]).includes(x)) return [x as CampoQualificacao];
-      problemas.push(`produto.precoPlantaExige[${i}]: campo desconhecido ${JSON.stringify(x)}`);
-      return [];
-    }),
     assuntosReservados: lista(p.assuntosReservados, 'produto.assuntosReservados').map((r, i) => {
       const onde = `produto.assuntosReservados[${i}]`;
       return {
@@ -298,46 +285,52 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     }),
   };
   if (!produto.faixasRenda.length) problemas.push('produto.faixasRenda: obrigatório');
+  // Saíram do produto com os modelos de atendimento: recusar evita carregar um arquivo antigo como se valesse.
+  for (const campo of [
+    'criteriosQualificacao',
+    'precoPlantaExige',
+    'rendaMinima',
+    'perguntaPortao',
+    'mensagensProntas',
+    'rotuloAtendente',
+  ]) {
+    if (campo in p) problemas.push(`produto.${campo}: saiu do formato (a conduta vem do modelo de atendimento)`);
+  }
 
-  function lerCriterios(v: unknown): CriteriosQualificacao {
-    const onde = 'produto.criteriosQualificacao';
-    if (!ehObj(v)) {
-      problemas.push(`${onde}: obrigatório`);
-      return { obrigatorios: [], condicionais: [] };
-    }
-    const campo = (x: unknown, o: string): CampoQualificacao | null => {
-      if (typeof x === 'string' && (CAMPOS_QUALIFICACAO as readonly string[]).includes(x)) {
-        return x as CampoQualificacao;
+  function lerFormulario(f: Obj, onde: string): FormularioProduto {
+    const mensagens = lista(f.mensagens, `${onde}.mensagens`).map((m, i) => {
+      const aqui = `${onde}.mensagens[${i}]`;
+      if (m.levaAoEspecialista !== undefined && m.levaAoEspecialista !== true) {
+        problemas.push(`${aqui}.levaAoEspecialista: use true ou tire o campo`);
       }
-      problemas.push(`${o}: campo desconhecido ${JSON.stringify(x)}`);
-      return null;
-    };
-    const obrigatorios = textos(v.obrigatorios, `${onde}.obrigatorios`).flatMap(
-      (x, i) => campo(x, `${onde}.obrigatorios[${i}]`) ?? [],
-    );
-    const condicionais = lista(v.condicionais, `${onde}.condicionais`).flatMap((c, i) => {
-      const o = `${onde}.condicionais[${i}]`;
-      const alvo = campo(c.campo, `${o}.campo`);
-      // "formaPagamento = financiado"
-      const m = typeof c.quando === 'string' ? /^\s*(\w+)\s*=\s*(\w+)\s*$/.exec(c.quando) : null;
-      if (!m) problemas.push(`${o}.quando: use "campo = valor"`);
-      const de = m ? campo(m[1], `${o}.quando`) : null;
-      return alvo && de && m ? [{ campo: alvo, quando: { campo: de, valor: m[2]! } }] : [];
+      return {
+        resultado: texto(m, 'resultado', aqui, true) ?? '',
+        inicio: texto(m, 'inicio', aqui, true) ?? '',
+        fim: texto(m, 'fim', aqui, true) ?? '',
+        ...(m.levaAoEspecialista === true ? { levaAoEspecialista: true as const } : {}),
+      };
     });
-    if (v.semImovelProprio !== undefined && typeof v.semImovelProprio !== 'boolean') {
-      problemas.push(`${onde}.semImovelProprio: use true ou false`);
-    }
-    const impeditivos = textos(v.impeditivos, `${onde}.impeditivos`).flatMap((x, i) => {
-      if ((REQUISITOS_QUALIFICACAO as readonly string[]).includes(x)) return [x as RequisitoQualificacao];
-      problemas.push(`${onde}.impeditivos[${i}]: requisito desconhecido ${JSON.stringify(x)}`);
-      return [];
+    if (!mensagens.length) problemas.push(`${onde}.mensagens: obrigatório`);
+    const respostas = lista(f.respostas, `${onde}.respostas`).map((r, i) => {
+      const aqui = `${onde}.respostas[${i}]`;
+      const objetivo = texto(r, 'objetivo', aqui);
+      const anotacao = texto(r, 'anotacao', aqui);
+      if ((objetivo === null) === (anotacao === null)) problemas.push(`${aqui}: informe objetivo ou anotacao`);
+      const vistos = new Set<string>();
+      const trechos = lista(r.trechos, `${aqui}.trechos`).map((t, j) => {
+        const noTrecho = `${aqui}.trechos[${j}]`;
+        const escrito = texto(t, 'texto', noTrecho, true) ?? '';
+        if (vistos.has(escrito)) problemas.push(`${noTrecho}.texto: ${JSON.stringify(escrito)} repetido`);
+        vistos.add(escrito);
+        // Na anotação, o que fica gravado é o próprio trecho.
+        const valor = anotacao !== null ? (texto(t, 'valor', noTrecho) ?? escrito) : texto(t, 'valor', noTrecho, true);
+        return { texto: escrito, valor: valor ?? '' };
+      });
+      if (!trechos.length) problemas.push(`${aqui}.trechos: obrigatório`);
+      return { chave: objetivo ?? anotacao ?? '', anotacao: anotacao !== null, trechos };
     });
-    return {
-      obrigatorios,
-      condicionais,
-      ...(v.semImovelProprio === true ? { semImovelProprio: true as const } : {}),
-      ...(impeditivos.length ? { impeditivos } : {}),
-    };
+    if (!respostas.length) problemas.push(`${onde}.respostas: obrigatório`);
+    return { codigo: texto(f, 'codigo', onde, true) ?? '', mensagens, respostas };
   }
 
   function lerFaixa(f: Obj, onde: string): FaixaRenda {
@@ -345,12 +338,26 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       codigo: texto(f, 'codigo', onde, true) ?? '',
       rotuloCliente: texto(f, 'rotuloCliente', onde, true) ?? '',
     };
-    if (f.recusa === true) return { ...base, deSm: null, ateSm: null, recusa: true };
+    if (f.levaAoEspecialista !== undefined && f.levaAoEspecialista !== true) {
+      problemas.push(`${onde}.levaAoEspecialista: use true ou tire o campo`);
+    }
+    const marca = f.levaAoEspecialista === true ? { levaAoEspecialista: true as const } : {};
+    if (f.recusa === true) return { ...base, deSm: null, ateSm: null, recusa: true, ...marca };
     const deSm = numero(f, 'deSm', onde);
     const ateSm = numero(f, 'ateSm', onde);
+    if ('deReais' in f || 'ateReais' in f) {
+      const deReais = numero(f, 'deReais', onde);
+      const ateReais = numero(f, 'ateReais', onde);
+      if (deSm !== null || ateSm !== null) problemas.push(`${onde}: use salários mínimos ou reais, não os dois`);
+      if (deReais === null) problemas.push(`${onde}.deReais: obrigatório`);
+      if (deReais !== null && ateReais !== null && ateReais <= deReais) {
+        problemas.push(`${onde}: ateReais deve ser maior que deReais`);
+      }
+      return { ...base, deSm: null, ateSm: null, deReais, ateReais, ...marca };
+    }
     if (deSm === null) problemas.push(`${onde}.deSm: obrigatório (ou recusa: true)`);
     if (deSm !== null && ateSm !== null && ateSm <= deSm) problemas.push(`${onde}: ateSm deve ser maior que deSm`);
-    return { ...base, deSm, ateSm };
+    return { ...base, deSm, ateSm, ...marca };
   }
 
   // Tipologias e categorias
@@ -440,6 +447,10 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     notas.push({
       tema: null,
       perguntaAntes: null,
+      rotuloBotao: null,
+      oferecerNoConvite: false,
+      naoDizer: null,
+      quandoOferecer: null,
       exposicao: 'reativo',
       tipologia: null,
       fonte: null,
@@ -467,6 +478,20 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     const tema = texto(o, 'tema', onde, true) ?? '';
     semCampo(o, onde);
     semCampo(o, onde, 'fatosUsados');
+    // Dúvida frequente: a objeção que o agente oferece no convite, pelo rótulo do botão.
+    const rotuloBotao = texto(o, 'rotuloBotao', onde);
+    const oferecerNoConvite = o.oferecerNoConvite === true;
+    if (o.oferecerNoConvite !== undefined && typeof o.oferecerNoConvite !== 'boolean') {
+      problemas.push(`${onde}.oferecerNoConvite: deve ser true ou false`);
+    }
+    if (rotuloBotao && [...rotuloBotao].length > LIMITE_ROTULO_BOTAO) {
+      problemas.push(`${onde}.rotuloBotao: até ${LIMITE_ROTULO_BOTAO} caracteres, o limite do botão do WhatsApp`);
+    }
+    if (oferecerNoConvite && !rotuloBotao)
+      problemas.push(`${onde}: a dúvida oferecida no convite precisa de rotuloBotao`);
+    if (oferecerNoConvite && !texto(o, 'respostaAprovada', onde)) {
+      problemas.push(`${onde}: a dúvida oferecida no convite precisa de respostaAprovada`);
+    }
     // Objeção sem resposta é gravada vazia: o agente não improvisa, e a lacuna fica visível.
     nota({
       tipo: 'objecao',
@@ -474,6 +499,10 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       titulo: tema,
       texto: texto(o, 'respostaAprovada', onde) ?? '',
       perguntaAntes: texto(o, 'perguntaAntes', onde),
+      rotuloBotao,
+      oferecerNoConvite,
+      naoDizer: texto(o, 'naoDizer', onde),
+      quandoOferecer: texto(o, 'quandoOferecer', onde),
       exposicao: exposicao(o.exposicao, onde, 'reativo'),
     });
   });
@@ -482,6 +511,7 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     const nome = texto(r, 'nome', onde, true) ?? '';
     const distancia = numero(r, 'distanciaM', onde);
     const minutos = numero(r, 'minutos', onde);
+    const endereco = texto(r, 'endereco', onde);
     const modo = typeof r.modo === 'string' ? (MODOS[r.modo] ?? r.modo.replaceAll('_', ' ')) : null;
     semCampo(r, onde);
     nota({
@@ -491,8 +521,10 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       texto:
         [
           nome,
+          endereco,
           distancia !== null ? `a ${distancia} m${modo ? ` ${modo}` : ''}` : null,
-          minutos !== null ? `cerca de ${minutos} minutos` : null,
+          // Sem a distância, o modo acompanha os minutos.
+          minutos !== null ? `cerca de ${minutos} minutos${distancia === null && modo ? ` ${modo}` : ''}` : null,
         ]
           .filter(Boolean)
           .join(', ') + '.',
@@ -596,7 +628,6 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       tom: texto(x, 'tom', onde),
       emojisMaximo: emojis,
       anguloConexao: texto(x, 'anguloConexao', onde),
-      ganchoPadrao: texto(x, 'ganchoPadrao', onde),
       descobrirAntesDoConvite: textos(x.descobrirAntesDoConvite, `${onde}.descobrirAntesDoConvite`),
       regraRenda: valorDe(RegraRenda, x.regraRenda, `${onde}.regraRenda`),
       perguntasComplementares: textos(x.perguntasComplementares, `${onde}.perguntasComplementares`),
@@ -608,7 +639,6 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
       categoriasElegiveis,
       formatosAtendimento: enums(FormatoAtendimento, x.formatosAtendimento, `${onde}.formatosAtendimento`),
       instrucoesPorPolitica,
-      rotuloAtendente: texto(x, 'rotuloAtendente', onde),
     };
   };
   const personas = lista(raiz.personas, 'personas').map((x, i) => lerPersona(x, `personas[${i}]`, false));
@@ -622,27 +652,12 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     personas.flatMap((x) => x.codigoAnuncio ?? []),
     'personas.codigoAnuncio',
   );
-  const codigosPersona = new Set(personas.map((x) => x.codigo));
 
-  // Anúncios: sem persona, o anúncio usa a persona padrão do produto (A20).
-  const anunciosArq = ehObj(raiz.anuncios) ? raiz.anuncios : {};
-  const anuncios = lista(anunciosArq.lista, 'anuncios.lista').map((a, i) => {
-    const onde = `anuncios.lista[${i}]`;
-    const persona = texto(a, 'persona', onde);
-    if (persona && !codigosPersona.has(persona)) problemas.push(`${onde}.persona: persona ${persona} não existe`);
-    return {
-      sourceId: texto(a, 'sourceId', onde, true) ?? '',
-      nome: texto(a, 'nome', onde),
-      persona: persona === PERSONA_PADRAO ? null : persona,
-      gancho: texto(a, 'gancho', onde),
-      textoAnuncio: texto(a, 'textoAnuncio', onde),
-      cta: texto(a, 'cta', onde),
-    };
-  });
-  repetidos(
-    anuncios.map((a) => a.sourceId),
-    'anuncios.lista',
-  );
+  // Os anúncios vêm da sincronização com a Meta, ligados ao produto e à persona pelo nome da
+  // campanha. O arquivo que ainda traz a lista é de antes disso.
+  if (ehObj(raiz.anuncios) && lista(raiz.anuncios.lista, 'anuncios.lista').length) {
+    problemas.push('anuncios.lista: saiu do formato (os anúncios vêm da sincronização com a Meta)');
+  }
 
   function repetidos(codigos: string[], onde: string) {
     const vistos = new Set<string>();
@@ -670,5 +685,5 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
 
   const tenant = { nome: texto(p, 'incorporadora', 'produto', true) ?? '' };
   if (problemas.length) throw new ErroArquivoProduto(problemas);
-  return { tenant, produto, tipologias, categorias, politicas, notas, janelas, personas, anuncios };
+  return { tenant, produto, tipologias, categorias, politicas, notas, janelas, personas };
 }

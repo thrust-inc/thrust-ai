@@ -1,8 +1,9 @@
 # Schema do banco — módulo de atendimento (Fase 1)
 
-As 30 tabelas da [especificação](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH) (rev. 935), mais CategoriasUnidade e PoliticasProduto (A19), as quatro do login (Sessoes, Contas, Verificacoes e LimitesTaxa, B2), Convites (B10) e as duas tabelas das evals, 39 no total, com os campos das lacunas resolvidas no [plano](plano-desenvolvimento-fase-1.md). Os campos vindos de lacunas trazem o número delas no comentário (por exemplo, `A5`). O comentário "plano" marca um campo que o plano precisou e que a spec não lista.
+As 30 tabelas da [especificação](https://claude.ai/artifact/BFdYNkCD1mJQCVfsdjvdZH) (rev. 935), mais CategoriasUnidade e PoliticasProduto (A19), as quatro do login (Sessoes, Contas, Verificacoes e LimitesTaxa, B2), Convites (B10) as duas tabelas das evals, e RespostasObjetivo e Retomadas (do [plano dos modelos de atendimento](modelos-de-atendimento.md)), menos DadosLead, removida com os modelos de atendimento: 40 no total, com os campos das lacunas resolvidas no [plano](plano-desenvolvimento-fase-1.md). Os campos vindos de lacunas trazem o número delas no comentário (por exemplo, `A5`). O comentário "plano" marca um campo que o plano precisou e que a spec não lista.
 
 Convenções da spec:
+
 - Tabelas em PascalCase. Campos em camelCase, também no banco, sem `@map`. Valores de enum em snake_case.
 - Todas as tabelas têm `createdAt` e `updatedAt`, omitidos nos diagramas.
 - Produtos, Tipologias, CategoriasUnidade, PoliticasProduto, PerfisComprador, NotasProduto e JanelasVisita também têm `createdBy` e `updatedBy`, opcionais.
@@ -32,6 +33,7 @@ erDiagram
   AnunciosMeta ||--o{ AtribuicoesAnuncio : ""
   Conversas }o--o| AtribuicoesAnuncio : "atribuição ativa"
   Conversas }o--o| Produtos : "produto ativo"
+  Conversas ||--o{ RespostasObjetivo : ""
   Conversas ||--o{ Mensagens : ""
   Templates |o--o{ Mensagens : ""
   Mensagens |o--o{ Midias : ""
@@ -62,10 +64,8 @@ erDiagram
   Produtos ||--o{ Visitas : ""
   Conversas ||--o{ Visitas : ""
   Visitas ||--o{ ResultadosVisita : ""
-  Leads ||--o| DadosLead : ""
   Leads ||--o{ Qualificacoes : ""
   Produtos ||--o{ Qualificacoes : ""
-  PerfisComprador |o--o{ Qualificacoes : ""
 
   EventosEntrada {
     string id PK
@@ -187,12 +187,12 @@ Os papéis são de cada cliente (plano, B11). O papel com `administrador` não t
 
 Eventos do módulo de usuários, sempre com o `tenantId` em `dados` e sem token nem senha:
 
-| Entidade | Tipos |
-| --- | --- |
-| Tenants | `tenant_criado` |
-| Roles | `papel_criado`, `papel_alterado` (permissões adicionadas e removidas), `papel_removido` |
+| Entidade | Tipos                                                                                                                                                                             |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tenants  | `tenant_criado`                                                                                                                                                                   |
+| Roles    | `papel_criado`, `papel_alterado` (permissões adicionadas e removidas), `papel_removido`                                                                                           |
 | Convites | `convite_criado`, `convite_reenviado`, `convite_enviado`, `convite_envio_falhou`, `convite_nao_enviado` (o e-mail já pertence a um cliente), `convite_revogado`, `convite_aceito` |
-| Users | `usuario_criado`, `usuario_vinculado` (conta que já existia), `usuario_papel_alterado`, `usuario_removido` |
+| Users    | `usuario_criado`, `usuario_vinculado` (conta que já existia), `usuario_papel_alterado`, `usuario_removido`                                                                        |
 
 ## Canal e conversa
 
@@ -203,6 +203,7 @@ erDiagram
   Leads ||--o{ AcessosLead : ""
   Conversas ||--o{ AtribuicoesAnuncio : ""
   AnunciosMeta ||--o{ AtribuicoesAnuncio : ""
+  Conversas ||--o{ RespostasObjetivo : ""
   Conversas ||--o{ Mensagens : ""
   Mensagens |o--o{ Midias : ""
 
@@ -211,8 +212,6 @@ erDiagram
     string wabaId "plano"
     string phoneNumberId UK "plano, o número do agente no ambiente"
     string datasetId "dataset da Conversions API"
-    boolean portao "A46, chave do portão para a conversa sem produto"
-    string perguntaPortao "A46, a pergunta geral"
   }
   Leads {
     string id PK
@@ -250,13 +249,6 @@ erDiagram
     datetime dataConversaReal "A47, a primeira vez em que a marca ficou verdadeira"
     string turnoConversaReal "A47, turno que marcou por último; nele, o false do agente não apaga a marca"
     datetime dataPrimeiraPassagem "A48, a primeira vez em que a conversa foi para a equipe"
-    enum etapaPortao "A46: pendente, pergunta, nome, aberto"
-    int tentativasPortao "A46, vezes sem resposta na etapa atual, até 2"
-    string perguntaPortao "A46, a pergunta do produto como foi enviada"
-    string respostaPortao "A46, o que o lead respondeu a ela"
-    string nomeOferecidoPortao "A46, o nome que um sim confirma"
-    enum motivoAberturaPortao "A46: respondeu, pergunta_concreta, outro_pedido, verificador_falhou, equipe; vazio = não passou pelo portão"
-    datetime dataAberturaPortao "A46"
   }
   AtribuicoesAnuncio {
     string id PK
@@ -267,6 +259,21 @@ erDiagram
     string titulo "A41, headline do referral"
     string corpo "A41, body do referral"
     datetime dataReferral
+  }
+  RespostasObjetivo {
+    string id PK
+    string conversaId FK "UK com chave"
+    string chave "objetivo na definição do modelo de atendimento"
+    string valor "valor da opção ou o texto da resposta livre"
+  }
+  Retomadas {
+    string id PK
+    string modelo "código do modelo de atendimento; UK com ordem"
+    int ordem
+    int prazoMinutos "contado da última mensagem do lead"
+    string template "nome do template; obrigatório acima de 24 h"
+    string orientacao "o que o agente pretende, quando é ele que escreve"
+    string updatedBy
   }
   Mensagens {
     string id PK
@@ -287,6 +294,9 @@ erDiagram
     enum statusEntrega "enviada, entregue, lida, falhou"
     string codigoErro "plano, código da Meta"
     boolean interna "marcador interno no CHAT"
+    json opcoes "saída: botões ou lista enviados (objetivo, formato, itens)"
+    string opcaoId "entrada: id da opção em que o lead tocou"
+    string formulario "entrada: mensagem pronta de formulário lida nela, como codigo:resultado"
   }
   EventosEntrada {
     string id PK
@@ -343,9 +353,6 @@ erDiagram
     int tokensCacheGravado "parte da entrada gravada no cache"
     string promptVersion "A14"
     string modelo "A15"
-    int tokensPortaoEntrada "A46, do verificador"
-    int tokensPortaoSaida "A46"
-    string modeloPortao "A46"
   }
   ToolCalls {
     string id PK
@@ -436,13 +443,12 @@ erDiagram
     string siteUrl
     string[] precoPlantaExige "A29, o que o lead informa antes do preço de uma planta; vazio = regra geral"
     json assuntosReservados "o que o agente sabe e não diz ao lead: assunto, saber, dizer e termos vetados"
-    string rotuloAtendente "A19"
     enum[] formatosAtendimento "A19, visita_presencial, reuniao_online"
     json criteriosQualificacao "A19, obrigatórios e condicionais; semImovelProprio exige não ter imóvel próprio; impeditivos (A36)"
     json faixasRenda "A19, codigo, rotuloCliente, deSm, ateSm"
-    boolean portao "A46, chave do portão; só liga com a pergunta"
-    string perguntaPortao "A46"
     string mensagensProntas "A46, lista; reserva para o anúncio que vem sem a mensagem pronta"
+    string modeloAtendimento "código da definição do modelo de atendimento; vazio = sem modelo"
+    json formularios "formulários cuja mensagem pronta é reconhecida: codigo, mensagens e respostas"
   }
   Tipologias {
     string id PK "UK com produtoId"
@@ -493,7 +499,6 @@ erDiagram
     string tom "A19"
     int emojisMaximo "A19"
     string anguloConexao "A19"
-    string ganchoPadrao "A19"
     string[] descobrirAntesDoConvite "A19"
     enum regraRenda "A19, sempre, se_financiado"
     string[] perguntasComplementares "A19"
@@ -505,7 +510,6 @@ erDiagram
     string[] categoriasElegiveis "A19, códigos de CategoriasUnidade"
     enum[] formatosAtendimento "A19"
     json instrucoesPorPolitica "A19, por tipo de política"
-    string rotuloAtendente "A19, sobrepõe o do produto"
   }
   NotasProduto {
     string id PK
@@ -516,6 +520,10 @@ erDiagram
     string titulo
     string texto "nas objeções, a resposta aprovada"
     string perguntaAntes "A19, objeções"
+    string rotuloBotao "dúvida frequente: rótulo do botão, até 20 caracteres"
+    boolean oferecerNoConvite "dúvida frequente: o agente oferece no convite"
+    string naoDizer "dúvida frequente: limite da resposta"
+    string quandoOferecer "dúvida frequente: para quem faz mais sentido"
     enum exposicao "A19, proativo, reativo, interno, com_renda"
     string fonte
   }
@@ -528,7 +536,6 @@ erDiagram
     datetime sincronizadoEm "A41, primeira leitura na Meta; vazio = nunca lido"
     string produtoId FK "A20, vazio = anúncio desconhecido"
     string perfilCompradorId FK "A20, persona que o anúncio mirava; vazio = sem persona"
-    string gancho "A20"
     string textoAnuncio "A20"
     string cta "A20"
     string mensagemPronta "A46, o texto que o anúncio deixa pronto para o lead enviar; acompanha a Meta"
@@ -537,7 +544,7 @@ erDiagram
 
 PerfisComprador é a persona do produto. Não há cadastro global: o mesmo código (por exemplo, `casal`) pode existir em vários produtos, cada um com as próprias regras. A persona não aponta para uma tipologia; `tipologiasFoco` e `categoriasElegiveis` são preferências, validadas na carga.
 
-A persona do anúncio (`AnunciosMeta.perfilCompradorId`) é só um dado sobre a origem do lead. A persona do lead fica em `Qualificacoes.perfilCompradorId` e é definida pelo agente, com `definirPerfilComprador`, a partir do que o lead conta. Enquanto está vazia, vale a persona padrão do produto; se nenhuma persona serve ao lead, fica vazia. Uma persona que sai do ar deixa de valer como persona do lead.
+A persona do anúncio (`AnunciosMeta.perfilCompradorId`) é só um dado sobre a origem do lead. A persona do lead, que a agente definia em `Qualificacoes.perfilCompradorId`, saiu com os modelos de atendimento.
 
 O que é verdade do produto fica em PoliticasProduto, CategoriasUnidade e NotasProduto. Não há status de validação: item preenchido vale, e item em branco (política sem valor, nota sem texto) não tem resposta, e o agente diz que o especialista confirma. A persona só diz como agir diante de cada política (`instrucoesPorPolitica`). A tool de produto não devolve nada `interno` e troca códigos de categoria pelo `rotuloCliente` (A22). `exposicao` não tem padrão: quem carrega a ficha decide. O item `com_renda` fala das categorias de unidade: fica fora do resumo e só sai pela consulta do tema depois que o lead informou a renda; antes disso, a consulta diz que falta a renda. O resumo do produto não lista as categorias.
 
@@ -552,10 +559,8 @@ erDiagram
   Leads ||--o{ Visitas : ""
   Produtos ||--o{ Visitas : ""
   Visitas ||--o{ ResultadosVisita : ""
-  Leads ||--o| DadosLead : ""
   Leads ||--o{ Qualificacoes : ""
   Produtos ||--o{ Qualificacoes : ""
-  PerfisComprador |o--o{ Qualificacoes : "persona do lead, definida pelo agente, FK composta com produtoId"
   Users |o--o{ Visitas : "agendadaPor"
   Users |o--o{ ResultadosVisita : "relatadoPor"
   Users |o--o{ Qualificacoes : "qualificadoPor"
@@ -599,55 +604,19 @@ erDiagram
     string relatadoPor FK "Users, quando equipe"
     datetime dataRelato
   }
-  DadosLead {
-    string id PK
-    string leadId FK "UK"
-    enum finalidade "morar, investir, base_na_cidade, uso_misto"
-    enum usoPretendido "A21, moradia, locacao_tradicional, locacao_temporada"
-    string paraQuem "A23"
-    string motivacao "A23"
-    string situacaoMoradia "A23"
-    string[] regioes
-    decimal renda
-    decimal rendaMinSm "A23, faixa em salários mínimos"
-    decimal rendaMaxSm "A23"
-    boolean rendaRecusada "A23, prefiro não informar"
-    decimal parcela
-    int prazoMeses
-    enum formaPagamento "A23, a_vista, financiado, a_definir"
-    string fgtsOuEntrada "A23"
-    string quemDecideJunto
-    string financiamento
-    boolean possuiImovel "tem imóvel próprio; só reprova no produto que exige não ter"
-  }
   Qualificacoes {
     string id PK
     string leadId FK "UK com produtoId"
     string produtoId FK
     enum status "em_andamento, qualificado, desqualificado"
     string motivoDesqualificacao
-    string[] requisitosSemContorno "A36, contornáveis que o lead disse não ter como contornar"
-    string perfilCompradorId FK "persona do lead, definida pelo agente (A23, A31)"
-    string[] categoriasElegiveis "A21, calculadas pelo DOMAIN"
-    boolean enquadramentoAConfirmar "A21"
-    enum[] sinaisInteresse "B9, prazo, recursos, motivacao, decisao, perguntas_comprador, visita"
-    datetime dataMarcacaoInteresse "B9, preenchida enquanto o lead está marcado"
-    enum saidaMarcacao "B9, curiosidade, compatibilidade"
-    string tipologiaInteresse "A23, nome da planta (A29)"
-    enum nivelIntencao "A23, alto, medio, baixo"
-    json objecoes
-    string valoriza "A23"
-    string[] pontosVerificar "A23"
-    string abordagemSugerida "A23"
-    string resumo "A23"
-    json extras "A23, camposHandoffExtras da persona"
     enum origem "agente, equipe, manual"
     string qualificadoPor FK "Users, quando equipe"
     string motivoManual
   }
 ```
 
-A qualificação junta a compatibilidade, calculada pelo DOMAIN, com o interesse real, marcado pelo modelo com `marcarQualificado` (B9). `sinaisInteresse` guarda os últimos sinais da marcação e `dataMarcacaoInteresse` fica preenchida enquanto ela vale. Quando a marcação sai, por um dado novo que quebra a compatibilidade ou por sinal de curiosidade, a data é apagada, os sinais ficam e `saidaMarcacao` diz o motivo. Uma nova marcação pode usar os sinais guardados.
+A qualificação guarda só o status, que o motor grava pela regra da definição do [modelo de atendimento](modelos-de-atendimento.md): qualificado quando o lead respondeu os objetivos que ela pede, em andamento no resto. O motor não desqualifica ninguém; o valor `desqualificado` fica para as linhas antigas. O resumo, a persona do lead, a intenção, os sinais de interesse e os demais campos que a agente de antes preenchia foram removidos em 23/12/2026.
 
 `usoPretendido` (A21) entra no enquadramento com a faixa de renda e as categorias do produto. Um requisito contornável que não bate deixa a qualificação em andamento; quando o lead diz que não tem como contornar, o agente o lista em `requisitosSemContorno` e o lead fica desqualificado no produto (A36). Os requisitos em `criteriosQualificacao.impeditivos` desqualificam na hora.
 
@@ -701,41 +670,40 @@ erDiagram
 
 Os índices únicos parciais ficam no `schema.prisma`, com `@@unique(..., where: { ... })` e a preview feature `partialIndexes` (Prisma 7.4 ou mais novo). Assim o Prisma os conhece e não gera `DROP INDEX` nas migrations seguintes. Só o trigger que torna Eventos somente de inserção fica em SQL escrito à mão.
 
-| Tabela | Restrição | Para quê |
-| --- | --- | --- |
-| Turns | Único parcial em `conversaId` onde status = `pendente` | No máximo um Turn pendente por conversa |
-| Turns | Único parcial em `conversaId` onde status = `rodando` | No máximo um Turn rodando por conversa |
-| Mensagens | Único parcial em `conversaId` onde status = `enviando` | Uma mensagem saindo por vez por conversa |
-| Mensagens | Único em `waMessageId` | Dedupe de evento repetido da Meta |
-| Leads | Únicos em `telefone` e em `bsuid` | Um lead por telefone e por identificador da Meta |
-| Users | Único em `email` | Uma pessoa por e-mail no login |
-| Visitas | Único parcial em (`leadId`, `produtoId`) onde status = `agendada` (A5) | Uma visita ativa por lead e produto |
-| Qualificacoes | Único em (`leadId`, `produtoId`) | Upsert da qualificação |
-| EventosMeta | Único em `eventId` | Um evento por atribuição, destino e nome |
-| Conversas | Único em (`leadId`, `waAccountId`) | Uma conversa por lead e número |
-| Conversas | Único em `atribuicaoAtivaId` | Uma atribuição ativa não é de duas conversas |
-| WaAccounts | Único em `phoneNumberId` | Um registro por número |
-| Templates | Único em (`waAccountId`, `nome`, `idioma`) | Chave da sincronização com a Meta |
-| Permissions | Único em (`roleId`, `chave`) | Uma permissão não se repete no papel |
-| TenantUsers | Único em (`userId`, `tenantId`) | Um papel por usuário em cada tenant |
-| Roles | Único em (`tenantId`, `nome`) | Nome de papel sem repetição no cliente |
-| Roles | Único parcial em `tenantId` onde `administrador` (B11) | Um papel administrador por cliente |
-| Convites | Único parcial em (`tenantId`, `email`) onde status = `pendente` (B10) | Um convite em aberto por e-mail em cada cliente, sem um cliente bloquear o outro |
-| Convites | Único em `tokenHash`, índices em (`tenantId`, `status`) e em `email` | Achar o convite pelo token e listar os de um cliente |
-| Sessoes | Único em `token`, índice em `userId` | Achar a sessão pelo cookie e encerrar as de um usuário |
-| Contas | Único em (`provedorId`, `contaId`), índice em `userId` | Uma conta de e-mail e senha por usuário |
-| LimitesTaxa | Único em `chave` | Um contador por IP e rota |
-| Produtos | Únicos em `codigo` e em `codigoAnuncio` | Chave do import (C7) e o produto no nome da campanha (A41) |
-| AnunciosMeta | Único em `sourceId` | Um anúncio por id do referral |
-| PerfisComprador | Único em (`produtoId`, `codigoAnuncio`) | A persona no nome do anúncio aponta para uma só persona do produto (A41) |
-| PerfisComprador | Único em (`produtoId`, `codigo`) | O código é o valor do enum de `definirPerfilComprador`, e se repete entre produtos (A19) |
-| PerfisComprador | Único em (`produtoId`, `id`) | FK composta de AnunciosMeta e Qualificacoes: a persona é sempre do mesmo produto (A20, A23) |
-| PerfisComprador | Único parcial em `produtoId` onde `padrao` = true (A19) | Uma persona padrão por produto |
-| Tipologias | Único em (`produtoId`, `id`) | FK composta de NotasProduto |
-| Tipologias | Único em (`produtoId`, `codigo`) | Chave do import: uma tipologia por planta, área e categoria (A29) |
-| CategoriasUnidade | Único em (`produtoId`, `codigo`) | Referência de `categoriasElegiveis` (A19) |
-| CategoriasUnidade | Único em (`produtoId`, `id`) | FK composta de Tipologias: a categoria é sempre do mesmo produto (A29) |
-| PoliticasProduto | Único em (`produtoId`, `tipo`) | Uma política de cada tipo por produto (A19) |
-| AcessosLead | Índice em (`tenantId`, `leadId`) | Escopo de dados por tenant |
-| DadosLead | Único em `leadId` | Uma linha por lead |
-| ResultadosEval | Único em (`execucaoId`, `suite`, `caso`, `produto`, `repeticao`) | Um resultado por caso, produto e repetição em cada execução |
+| Tabela            | Restrição                                                              | Para quê                                                                                    |
+| ----------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Turns             | Único parcial em `conversaId` onde status = `pendente`                 | No máximo um Turn pendente por conversa                                                     |
+| Turns             | Único parcial em `conversaId` onde status = `rodando`                  | No máximo um Turn rodando por conversa                                                      |
+| Mensagens         | Único parcial em `conversaId` onde status = `enviando`                 | Uma mensagem saindo por vez por conversa                                                    |
+| Mensagens         | Único em `waMessageId`                                                 | Dedupe de evento repetido da Meta                                                           |
+| Leads             | Únicos em `telefone` e em `bsuid`                                      | Um lead por telefone e por identificador da Meta                                            |
+| Users             | Único em `email`                                                       | Uma pessoa por e-mail no login                                                              |
+| Visitas           | Único parcial em (`leadId`, `produtoId`) onde status = `agendada` (A5) | Uma visita ativa por lead e produto                                                         |
+| Qualificacoes     | Único em (`leadId`, `produtoId`)                                       | Upsert da qualificação                                                                      |
+| EventosMeta       | Único em `eventId`                                                     | Um evento por atribuição, destino e nome                                                    |
+| Conversas         | Único em (`leadId`, `waAccountId`)                                     | Uma conversa por lead e número                                                              |
+| Conversas         | Único em `atribuicaoAtivaId`                                           | Uma atribuição ativa não é de duas conversas                                                |
+| WaAccounts        | Único em `phoneNumberId`                                               | Um registro por número                                                                      |
+| Templates         | Único em (`waAccountId`, `nome`, `idioma`)                             | Chave da sincronização com a Meta                                                           |
+| Permissions       | Único em (`roleId`, `chave`)                                           | Uma permissão não se repete no papel                                                        |
+| TenantUsers       | Único em (`userId`, `tenantId`)                                        | Um papel por usuário em cada tenant                                                         |
+| Roles             | Único em (`tenantId`, `nome`)                                          | Nome de papel sem repetição no cliente                                                      |
+| Roles             | Único parcial em `tenantId` onde `administrador` (B11)                 | Um papel administrador por cliente                                                          |
+| Convites          | Único parcial em (`tenantId`, `email`) onde status = `pendente` (B10)  | Um convite em aberto por e-mail em cada cliente, sem um cliente bloquear o outro            |
+| Convites          | Único em `tokenHash`, índices em (`tenantId`, `status`) e em `email`   | Achar o convite pelo token e listar os de um cliente                                        |
+| Sessoes           | Único em `token`, índice em `userId`                                   | Achar a sessão pelo cookie e encerrar as de um usuário                                      |
+| Contas            | Único em (`provedorId`, `contaId`), índice em `userId`                 | Uma conta de e-mail e senha por usuário                                                     |
+| LimitesTaxa       | Único em `chave`                                                       | Um contador por IP e rota                                                                   |
+| Produtos          | Únicos em `codigo` e em `codigoAnuncio`                                | Chave do import (C7) e o produto no nome da campanha (A41)                                  |
+| AnunciosMeta      | Único em `sourceId`                                                    | Um anúncio por id do referral                                                               |
+| PerfisComprador   | Único em (`produtoId`, `codigoAnuncio`)                                | A persona no nome do anúncio aponta para uma só persona do produto (A41)                    |
+| PerfisComprador   | Único em (`produtoId`, `codigo`)                                       | O código é o valor do enum de `definirPerfilComprador`, e se repete entre produtos (A19)    |
+| PerfisComprador   | Único em (`produtoId`, `id`)                                           | FK composta de AnunciosMeta: a persona é sempre do mesmo produto (A20)                       |
+| PerfisComprador   | Único parcial em `produtoId` onde `padrao` = true (A19)                | Uma persona padrão por produto                                                              |
+| Tipologias        | Único em (`produtoId`, `id`)                                           | FK composta de NotasProduto                                                                 |
+| Tipologias        | Único em (`produtoId`, `codigo`)                                       | Chave do import: uma tipologia por planta, área e categoria (A29)                           |
+| CategoriasUnidade | Único em (`produtoId`, `codigo`)                                       | Referência de `categoriasElegiveis` (A19)                                                   |
+| CategoriasUnidade | Único em (`produtoId`, `id`)                                           | FK composta de Tipologias: a categoria é sempre do mesmo produto (A29)                      |
+| PoliticasProduto  | Único em (`produtoId`, `tipo`)                                         | Uma política de cada tipo por produto (A19)                                                 |
+| AcessosLead       | Índice em (`tenantId`, `leadId`)                                       | Escopo de dados por tenant                                                                  |
+| ResultadosEval    | Único em (`execucaoId`, `suite`, `caso`, `produto`, `repeticao`)       | Um resultado por caso, produto e repetição em cada execução                                 |

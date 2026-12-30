@@ -20,6 +20,7 @@ import { useParams, usePathname, useSearchParams } from 'next/navigation';
 import { ArrowLeft, ArrowUp, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Bolha, Digitando } from '@/components/painel/bolha';
+import { Opcoes } from '@/components/painel/opcoes';
 import { CabecalhoPainel } from '@/components/painel/cabecalho-painel';
 import { EVENTO_AVISOS } from '@/components/painel/avisos';
 import { Button } from '@/components/ui/button';
@@ -32,9 +33,11 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { formatarDataHora, formatarHora, formatarTelefone } from '@/lib/formato';
 import { avisoDaModeracao } from '@/lib/moderacao';
+import { comoRespondeu, resumoDasOpcoes } from '@/lib/opcoes';
 import { cn } from '@/lib/utils';
 import { agrupar } from './grupos.ts';
-import { estadosDo, FILTROS_TRIAGEM, naTriagem, ROTULO_TRIAGEM } from './paginas.ts';
+import { estadosDo, FILTROS_TRIAGEM, naTriagem, situacaoNaTriagem } from './paginas.ts';
+import { MarcarVisita } from '../visitas/marcar-visita.tsx';
 import { PainelDoLead } from './painel-do-lead.tsx';
 import { alternarGrupo, usePreferencias } from './preferencias.ts';
 import { ROTULO_STATUS, situacaoDaConversa, type Situacao } from './situacao.ts';
@@ -77,12 +80,6 @@ const MENSAGEM_DO_ERRO: Record<string, string> = {
   nao_encontrada: 'Conversa não encontrada.',
   parametro_invalido: 'A mensagem está vazia ou passa do limite do WhatsApp.',
   'sem permissão': 'Seu usuário não tem permissão para isso.',
-};
-
-const AVISO_DA_LIBERACAO: Record<string, string> = {
-  responde_agora: 'O agente vai responder agora.',
-  proxima_mensagem: 'O agente entra na próxima mensagem do lead.',
-  janela_fechada: 'A janela de 24 horas fechou. O agente só responde quando o lead escrever.',
 };
 
 /** O texto para a equipe do erro que a rota devolveu, se for um conhecido. */
@@ -309,7 +306,7 @@ export function ListaDoChat({
                   <ItemDaLista
                     key={c.id}
                     {...daConversa(c)}
-                    situacao={{ texto: ROTULO_TRIAGEM[c.triagem], atencao: false }}
+                    situacao={{ texto: situacaoNaTriagem(c), atencao: false }}
                   />
                 ))}
               </ul>
@@ -459,7 +456,21 @@ export function ConversaDoChat({
         aoMudar={atualizar}
         abrirLead={() => mostrarLead(!comLead)}
       />
-      {comLead && <PainelDoLead lead={lead} conversaReal={conversa.conversaReal} fechar={() => mostrarLead(false)} />}
+      {comLead && (
+        <PainelDoLead
+          lead={lead}
+          fechar={() => mostrarLead(false)}
+          rodape={
+            // Quem marca a visita é quem responde ao lead, com a conversa com a equipe: marcar
+            // suspende o roteiro do agente. Com visita marcada, a mudança é na aba Visitas.
+            permissoes.includes('conversas.responder') &&
+            conversa.status === 'com_humano' &&
+            lead?.visitas.length === 0 && (
+              <MarcarVisita conversaId={conversa.id} nome={conversa.lead.nome ?? 'lead'} aoMudar={atualizar} />
+            )
+          }
+        />
+      )}
     </div>
   );
 }
@@ -593,12 +604,6 @@ function Conversa({
     return feito;
   }
 
-  async function liberar() {
-    const r = await acao('liberar');
-    const aviso = r && AVISO_DA_LIBERACAO[String(r.agente)];
-    if (aviso) toast.success(aviso);
-  }
-
   async function enviar(e?: FormEvent) {
     e?.preventDefault();
     if (!texto.trim() || ocupado) return;
@@ -614,9 +619,7 @@ function Conversa({
 
   const bloqueio = !comEquipe
     ? conversa.status === 'ativa'
-      ? conversa.noPortao
-        ? 'O lead ainda responde às perguntas da triagem. Libere para o agente ou assuma para responder.'
-        : 'O agente está respondendo esta conversa. Assuma para responder.'
+      ? 'O agente está respondendo esta conversa. Assuma para responder.'
       : 'Conversa encerrada. Ela reabre quando o lead escrever.'
     : !conversa.janelaAberta
       ? 'A janela de 24 horas fechou. A equipe volta a poder responder quando o lead escrever.'
@@ -625,7 +628,7 @@ function Conversa({
         : null;
 
   const estado = [
-    conversa.status === 'ativa' && conversa.noPortao ? 'Na triagem' : ROTULO_STATUS[conversa.status],
+    ROTULO_STATUS[conversa.status],
     conversa.produto,
     conversa.janelaFechaEm &&
       (conversa.janelaAberta
@@ -660,11 +663,6 @@ function Conversa({
             <ArrowLeft strokeWidth={1.5} />
           </Link>
         </Button>
-        {podeAssumir && conversa.status === 'ativa' && conversa.noPortao && (
-          <Button size="sm" variant="outline" disabled={ocupado} onClick={liberar}>
-            Liberar<span className="max-sm:hidden"> para o agente</span>
-          </Button>
-        )}
         {podeAssumir && conversa.status === 'ativa' && (
           <Button size="sm" disabled={ocupado} onClick={() => acao('assumir')}>
             Assumir
@@ -679,11 +677,12 @@ function Conversa({
 
       <div ref={rolagem} aria-live="polite" className="min-h-0 flex-1 overflow-y-auto p-4 md:px-6">
         <div className="flex min-h-full flex-col justify-end gap-2">
-          {conversa.mensagens.map((m) => (
+          {conversa.mensagens.map((m, i) => (
             <Mensagem
               key={m.id}
               conversaId={conversa.id}
               mensagem={m}
+              resposta={comoRespondeu(conversa.mensagens, i)}
               buscarMidia={(midiaId) => acao(`midias/${midiaId}/buscar`)}
             />
           ))}
@@ -718,10 +717,13 @@ function Conversa({
 function Mensagem({
   conversaId,
   mensagem: m,
+  resposta,
   buscarMidia,
 }: {
   conversaId: string;
   mensagem: MensagemDaTela;
+  /** Como o lead respondeu a uma mensagem com opções: tocou ou escreveu. */
+  resposta: string | null;
   buscarMidia: (midiaId: string) => Promise<unknown>;
 }) {
   if (m.interna) {
@@ -733,14 +735,20 @@ function Mensagem({
   }
   const nossa = m.direcao === 'saida';
   const rodape = nossa
-    ? [ROTULO_ORIGEM[m.origem] ?? m.origem, formatarHora(m.data), m.status && (ROTULO_ENVIO[m.status] ?? m.status)]
+    ? [
+        ROTULO_ORIGEM[m.origem] ?? m.origem,
+        formatarHora(m.data),
+        m.status && (ROTULO_ENVIO[m.status] ?? m.status),
+        m.opcoes && resumoDasOpcoes(m.opcoes),
+      ]
         .filter(Boolean)
         .join(' · ')
-    : formatarHora(m.data);
+    : [formatarHora(m.data), resposta].filter(Boolean).join(' · ');
   return (
     <Bolha
       lado={nossa ? 'nosso' : 'deles'}
       rodape={rodape}
+      opcoes={m.opcoes && <Opcoes opcoes={m.opcoes} lado={nossa ? 'nosso' : 'deles'} />}
       anexo={m.midias.map((midia) => (
         <Midia key={midia.id} conversaId={conversaId} midia={midia} buscar={() => buscarMidia(midia.id)} />
       ))}

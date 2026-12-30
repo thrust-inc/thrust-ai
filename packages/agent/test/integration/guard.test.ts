@@ -2,13 +2,20 @@ import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { recriarBanco, limparTabelas, novoPool } from '../../../domain/test/integration/banco.ts';
-import { criarCanal, receberTexto, conversaDoLead } from '../../../domain/test/integration/conversa.ts';
+import {
+  criarCanal,
+  receberTexto,
+  conversaDoLead,
+  conduzirConversa,
+} from '../../../domain/test/integration/conversa.ts';
 import {
   criarDb,
   relogioFixo,
   pegarTurnPendente,
   lerArquivoProduto,
   importarProduto,
+  lerDefinicaoModelo,
+  TOOLS_DO_AGENTE,
   type TurnoEmCurso,
 } from '@thrust/domain';
 import { rodarAgente, modeloRoteirizado } from '../../src/index.ts';
@@ -17,6 +24,17 @@ const db = criarDb(novoPool());
 const pool = novoPool();
 // Segunda-feira, 30/11/2026, 12h em São Paulo. O Jardim Aurora recebe de segunda a sábado, das 9h às 18h.
 const T0 = new Date('2026-11-30T15:00:00Z');
+// Modelo de teste com todas as tools liberadas e sem travas de ferramenta: aqui se testa a recusa de
+// cada tool pelo DOMAIN, e não o que o motor libera.
+const MODELOS = (() => {
+  const arquivo = JSON.parse(
+    readFileSync(new URL('../../../domain/test/unit/atendimento/modelos/teste.json', import.meta.url), 'utf8'),
+  );
+  arquivo.ferramentas = TOOLS_DO_AGENTE.filter((t) => t !== 'registrarResposta');
+  arquivo.travas = arquivo.travas.filter((t: { ferramenta?: string }) => !t.ferramenta);
+  return new Map([['teste', { definicao: lerDefinicaoModelo(arquivo), versao: 'teste@completo' }]]);
+})();
+
 const USO = { tokensEntrada: 10, tokensSaida: 5, tokensCacheLido: 0, tokensCacheGravado: 0 };
 let relogio: ReturnType<typeof relogioFixo>;
 let conversaId: string;
@@ -35,10 +53,12 @@ beforeEach(async () => {
   );
   aurora = (await importarProduto(db, lerArquivoProduto(arquivo), relogio)).produtoId;
   await receberTexto(db, relogio, 'oi, quero visitar');
+  await conduzirConversa(pool);
   const c = await conversaDoLead(pool);
   conversaId = c.id;
   leadId = c.leadId;
   await pool.query(`UPDATE "Conversas" SET "produtoAtivoId" = $2 WHERE id = $1`, [conversaId, aurora]);
+  await pool.query(`UPDATE "Produtos" SET "modeloAtendimento" = 'teste' WHERE id = $1`, [aurora]);
   relogio.avancar(5000);
   const pego = await pegarTurnPendente(db, { conversaId, workerId: 'A', relogio });
   assert.ok(pego);
@@ -51,7 +71,7 @@ after(async () => {
 /** Roda um turno em que o modelo chama uma tool e devolve o que a tool respondeu. */
 async function chamar(nome: string, argumentos: Record<string, unknown>) {
   const modelo = modeloRoteirizado([[{ nome, argumentos }], []], { nome: 'modelo-falso', uso: USO });
-  await rodarAgente({ db, modelo, relogio }, turno);
+  await rodarAgente({ db, modelos: MODELOS, modelo, relogio }, turno);
   const { rows } = await pool.query(`SELECT result FROM "ToolCalls" WHERE "turnId" = $1 AND tool = $2`, [
     turno.turnId,
     nome,
@@ -128,7 +148,7 @@ test('assunto_reservado: o aviso da passagem com termo vetado é recusado, e a c
     JSON.stringify([{ assunto: 'lotes', saber: 'x', dizer: 'y', termos: ['lote social'] }]),
   ]);
   const { resultado } = await chamar('transferirParaHumano', {
-    motivo: 'reclamacao',
+    motivo: 'pediu_pessoa',
     mensagem: 'Alguém da equipe continua com você e explica o Lote Social.',
   });
   assert.equal(resultado.codigo, 'assunto_reservado');
@@ -136,14 +156,14 @@ test('assunto_reservado: o aviso da passagem com termo vetado é recusado, e a c
 });
 
 test('parametro_invalido: transferirParaHumano sem a mensagem ao lead (A39)', async () => {
-  const { resultado } = await chamar('transferirParaHumano', { motivo: 'reclamacao' });
+  const { resultado } = await chamar('transferirParaHumano', { motivo: 'pediu_pessoa' });
   assert.equal(resultado.codigo, 'parametro_invalido');
   assert.equal((await conversaDoLead(pool)).status, 'ativa');
 });
 
 test('transferirParaHumano passa a conversa e envia a mensagem ao lead (A39)', async () => {
   const { resultado, modelo } = await chamar('transferirParaHumano', {
-    motivo: 'reclamacao',
+    motivo: 'pediu_pessoa',
     mensagem: 'Vou chamar alguém da equipe para continuar com você por aqui.',
   });
   assert.deepEqual([resultado.ok, resultado.mensagemEnviada], [true, true]);
@@ -160,12 +180,9 @@ test('opt_out: mensagem iniciada pela Thrust com opt-out', async () => {
   assert.equal(resultado.codigo, 'opt_out');
 });
 
-test('nao_qualificado: agendar sem o lead qualificado no produto', async () => {
-  const { resultado } = await chamar('agendarVisita', {
-    horario: '2026-12-03T10:00:00-03:00',
-    nomeCompleto: 'Ana Souza',
-  });
-  assert.equal(resultado.codigo, 'nao_qualificado');
+test('agendar não exige lead qualificado nem nome completo', async () => {
+  const { resultado } = await chamar('agendarVisita', { horario: '2026-12-03T10:00:00-03:00' });
+  assert.equal(resultado.ok, true);
 });
 
 test('horario_indisponivel: agendar fora da janela', async () => {
@@ -201,153 +218,6 @@ async function criarOutroProduto() {
   );
 }
 
-test('o caminho feliz: qualificar, marcar o interesse e agendar pelas tools', async () => {
-  const roteiro = modeloRoteirizado(
-    [
-      [
-        {
-          nome: 'registrarQualificacao',
-          argumentos: {
-            finalidade: 'morar',
-            formaPagamento: 'financiado',
-            faixaRenda: 'de_3_a_8_sm',
-            regioes: ['Zona Sul'],
-            nivelIntencao: 'alto',
-          },
-        },
-      ],
-      [{ nome: 'marcarQualificado', argumentos: { interesse: 'real', sinais: ['prazo', 'recursos'] } }],
-      [{ nome: 'agendarVisita', argumentos: { horario: '2026-12-03T10:00:00-03:00', nomeCompleto: 'Ana Souza' } }],
-      [],
-    ],
-    { nome: 'modelo-falso', uso: USO },
-  );
-  const r = await rodarAgente({ db, modelo: roteiro, relogio }, turno);
-  assert.equal(r.status, 'ok');
-  const { rows } = await pool.query(`SELECT tool, result FROM "ToolCalls" WHERE "turnId" = $1 ORDER BY "createdAt"`, [
-    turno.turnId,
-  ]);
-  assert.deepEqual(
-    rows.map((x) => [x.tool, x.result.ok]),
-    [
-      ['registrarQualificacao', true],
-      ['marcarQualificado', true],
-      ['agendarVisita', true],
-    ],
-  );
-  assert.equal(rows[0].result.status, 'em_andamento');
-  assert.ok(!('enquadramento' in rows[0].result), 'o enquadramento não volta ao modelo (A21)');
-  assert.equal(rows[1].result.status, 'qualificado');
-  assert.equal(rows[2].result.dataHora, '2026-12-03T10:00:00-03:00');
-  assert.equal((await um(`SELECT status FROM "Visitas"`)).status, 'agendada');
-});
-
-test('registrarQualificacao num produto de outra busca troca o produto ativo da conversa', async () => {
-  const arquivo = JSON.parse(
-    readFileSync(new URL('../../../domain/test/catalogo/ficticio-mirante-do-rio.json', import.meta.url), 'utf8'),
-  );
-  const mirante = (await importarProduto(db, lerArquivoProduto(arquivo), relogio)).produtoId;
-  const { resultado } = await chamar('registrarQualificacao', { produtoId: mirante, prazoMeses: 6 });
-  assert.ok(resultado.ok);
-  assert.equal((await conversaDoLead(pool)).produtoAtivoId, mirante);
-});
-
-test('registrarQualificacao devolve a marcação removida com o que falta e a visita mantida', async () => {
-  await pool.query(
-    `INSERT INTO "DadosLead" (id, "leadId", finalidade, "formaPagamento", "rendaMinSm", "rendaMaxSm", regioes, "updatedAt")
-     VALUES (gen_random_uuid(), $1, 'morar', 'financiado', 3, 8, '{Zona Sul}', now())`,
-    [leadId],
-  );
-  await pool.query(
-    `INSERT INTO "Qualificacoes" (id, "leadId", "produtoId", status, "sinaisInteresse", "dataMarcacaoInteresse", "updatedAt")
-     VALUES (gen_random_uuid(), $1, $2, 'qualificado', '{prazo,recursos}', now(), now())`,
-    [leadId, aurora],
-  );
-  await visita(72 * 3600_000);
-  const { resultado } = await chamar('registrarQualificacao', { regioes: ['Zona Norte'] });
-  assert.ok(resultado.ok);
-  assert.equal(resultado.status, 'desqualificado');
-  assert.deepEqual(resultado.marcacaoRemovida, [
-    {
-      produtoId: aurora,
-      produto: 'Jardim Aurora',
-      status: 'desqualificado',
-      camposFaltando: [],
-      requisitoNaoAtendido: 'regiao',
-      requisitoContornavel: false,
-      visitaMantida: true,
-    },
-  ]);
-});
-
-test('registrarQualificacao sem marcação removida não traz o campo', async () => {
-  const { resultado } = await chamar('registrarQualificacao', { finalidade: 'morar' });
-  assert.ok(resultado.ok);
-  assert.ok(!('marcacaoRemovida' in resultado));
-});
-
-/** Roda um turno em que o modelo chama as tools em sequência e devolve o que cada uma respondeu. */
-async function chamarEmSequencia(chamadas: { nome: string; argumentos: Record<string, unknown> }[]) {
-  const modelo = modeloRoteirizado([...chamadas.map((c) => [c]), []], { nome: 'modelo-falso', uso: USO });
-  await rodarAgente({ db, modelo, relogio }, turno);
-  const { rows } = await pool.query(`SELECT result FROM "ToolCalls" WHERE "turnId" = $1 ORDER BY "createdAt", id`, [
-    turno.turnId,
-  ]);
-  return rows.map((r) => r.result);
-}
-
-test('consultarProduto com planta consulta o preço dela, no lugar do tema (A29)', async () => {
-  const [comPlanta, semPlanta] = await chamarEmSequencia([
-    { nome: 'consultarProduto', argumentos: { tema: 'preco', planta: '2 dormitórios com varanda' } },
-    { nome: 'consultarProduto', argumentos: { tema: 'preco' } },
-  ]);
-  assert.equal(comPlanta.ok, true);
-  assert.equal(comPlanta.tipo, 'preco_planta');
-  assert.equal(comPlanta.planta, '2 dormitórios com varanda');
-  // Sem saber nada do lead, o preço da planta não sai: vale a regra geral, de uma informação em troca.
-  assert.equal(comPlanta.opcoes, null);
-  assert.equal(comPlanta.falta.length, 1);
-  assert.equal(semPlanta.tipo, 'tema', 'sem planta, o tema de preço traz só o "a partir de" do produto');
-});
-
-const rendaDoLead = () =>
-  um(
-    `SELECT renda::float AS renda, "rendaMinSm"::float AS min, "rendaMaxSm"::float AS max, "rendaRecusada" AS recusada
-     FROM "DadosLead" WHERE "leadId" = $1`,
-    [leadId],
-  );
-
-test('registrarQualificacao aceita a renda em reais (A29)', async () => {
-  const { resultado } = await chamar('registrarQualificacao', { rendaMensal: 8000 });
-  assert.equal(resultado.ok, true);
-  assert.match(
-    resultado.orientacao,
-    /consultarProduto/,
-    'com a renda, o preço que o lead esperava pode ser consultado',
-  );
-  assert.deepEqual(await rendaDoLead(), { renda: 8000, min: null, max: null, recusada: false });
-});
-
-test('registrarQualificacao aceita a renda em salários mínimos, e a resposta nova apaga a antiga (A29)', async () => {
-  const resultados = await chamarEmSequencia([
-    { nome: 'registrarQualificacao', argumentos: { rendaMensal: 8000 } },
-    { nome: 'registrarQualificacao', argumentos: { rendaSalariosMinimos: 7 } },
-  ]);
-  assert.deepEqual(
-    resultados.map((r) => r.ok),
-    [true, true],
-  );
-  assert.deepEqual(await rendaDoLead(), { renda: null, min: 7, max: 7, recusada: false });
-});
-
-test('registrarQualificacao com a faixa de recusa apaga a renda informada antes (A29)', async () => {
-  await chamarEmSequencia([
-    { nome: 'registrarQualificacao', argumentos: { rendaMensal: 8000 } },
-    { nome: 'registrarQualificacao', argumentos: { faixaRenda: 'nao_informada' } },
-  ]);
-  assert.deepEqual(await rendaDoLead(), { renda: null, min: null, max: null, recusada: true });
-});
-
 test('enviarMidia: só mídia da biblioteca do produto ativo, com a mensagem pendente', async () => {
   const midia = await um(
     `INSERT INTO "Midias" (id, direcao, "produtoId", tipo, descricao, "storageKey", "updatedAt")
@@ -368,49 +238,5 @@ test('enviarMidia: mídia de outro produto é parametro_invalido', async () => {
     [outro.id],
   );
   const { resultado } = await chamar('enviarMidia', { midiaId: midia.id });
-  assert.equal(resultado.codigo, 'parametro_invalido');
-});
-
-test('registrarQualificacao grava se o lead tem imóvel próprio', async () => {
-  const { resultado } = await chamar('registrarQualificacao', { possuiImovel: false });
-  assert.ok(resultado.ok);
-  assert.equal((await um(`SELECT "possuiImovel" FROM "DadosLead" WHERE "leadId" = $1`, [leadId])).possuiImovel, false);
-});
-
-test('registrarQualificacao recusa possuiImovel que não é true nem false', async () => {
-  const { resultado } = await chamar('registrarQualificacao', { possuiImovel: 'sim' });
-  assert.equal(resultado.ok, false);
-  assert.equal(resultado.codigo, 'parametro_invalido');
-});
-
-/** O Jardim Aurora declara a região como impeditivo; estes casos a deixam contornável, o padrão. */
-const regiaoContornavel = () =>
-  pool.query(`UPDATE "Produtos" SET "criteriosQualificacao" = "criteriosQualificacao" - 'impeditivos' WHERE id = $1`, [
-    aurora,
-  ]);
-
-test('registrarQualificacao devolve o requisito contornável sem desqualificar', async () => {
-  await regiaoContornavel();
-  const { resultado } = await chamar('registrarQualificacao', { regioes: ['Zona Norte'] });
-  assert.ok(resultado.ok);
-  assert.equal(resultado.status, 'em_andamento');
-  assert.equal(resultado.requisitoNaoAtendido, 'regiao');
-  assert.equal(resultado.requisitoContornavel, true);
-});
-
-test('registrarQualificacao com semContorno desqualifica pelo requisito contornável', async () => {
-  await regiaoContornavel();
-  await pool.query(
-    `INSERT INTO "DadosLead" (id, "leadId", regioes, "updatedAt") VALUES (gen_random_uuid(), $1, '{Zona Norte}', now())`,
-    [leadId],
-  );
-  const { resultado } = await chamar('registrarQualificacao', { semContorno: ['regiao'] });
-  assert.ok(resultado.ok);
-  assert.equal(resultado.status, 'desqualificado');
-  assert.equal(resultado.requisitoContornavel, false);
-});
-
-test('registrarQualificacao recusa semContorno com requisito desconhecido', async () => {
-  const { resultado } = await chamar('registrarQualificacao', { semContorno: ['renda'] });
   assert.equal(resultado.codigo, 'parametro_invalido');
 });

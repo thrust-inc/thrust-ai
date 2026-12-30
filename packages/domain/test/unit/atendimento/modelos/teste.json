@@ -1,0 +1,140 @@
+{
+  "codigo": "teste",
+  "nome": "Modelo de teste",
+  "objetivos": [
+    {
+      "chave": "nome",
+      "titulo": "Nome",
+      "dado": "Como o lead quer ser chamado",
+      "falaExemplo": "Como posso te chamar?",
+      "papel": "nome"
+    },
+    {
+      "chave": "moradia",
+      "titulo": "Moradia",
+      "dado": "Onde o lead mora hoje",
+      "falaExemplo": "Hoje você mora de aluguel ou com a família?",
+      "opcoes": [
+        {
+          "valor": "aluguel",
+          "rotulo": "Moro de aluguel"
+        },
+        {
+          "valor": "familia",
+          "rotulo": "Moro com a família"
+        },
+        {
+          "valor": "propria",
+          "rotulo": "Moro em casa própria",
+          "passagem": "imovel_proprio"
+        }
+      ],
+      "orientacao": "Depois da resposta, conte onde fica o empreendimento."
+    },
+    {
+      "chave": "renda",
+      "titulo": "Renda",
+      "dado": "Faixa de renda de quem compra",
+      "opcoes": [
+        {
+          "valor": "ate_4000",
+          "rotulo": "Até R$ 4.000"
+        },
+        {
+          "valor": "acima_4000",
+          "rotulo": "Acima de R$ 4.000"
+        }
+      ]
+    },
+    {
+      "chave": "convite",
+      "titulo": "Convite",
+      "dado": "Se o lead aceita o convite para a visita",
+      "falaExemplo": "Vamos marcar a sua visita?"
+    }
+  ],
+  "ferramentas": ["responder", "consultarProduto", "transferirParaHumano"],
+  "travas": [
+    {
+      "objetivo": "convite",
+      "depoisDe": ["renda"]
+    },
+    {
+      "ferramenta": "consultarProduto",
+      "depoisDe": ["nome"]
+    }
+  ],
+  "passagens": [
+    {
+      "motivo": "imovel_proprio",
+      "descricao": "Já tem imóvel próprio",
+      "fala": "Isso pode mudar as regras no seu caso."
+    },
+    {
+      "motivo": "pediu_pessoa",
+      "descricao": "Pediu para falar com uma pessoa",
+      "quando": "O lead pede uma pessoa, reclama ou quer negociar."
+    },
+    {
+      "motivo": "remarcar_visita",
+      "descricao": "Quer remarcar ou cancelar a visita",
+      "quando": "O lead tem visita e pede para mudar o dia ou cancelar."
+    },
+    {
+      "motivo": "confirmar_horario",
+      "descricao": "Confirmar o horário da visita"
+    }
+  ],
+  "aoConcluir": {
+    "passagem": "confirmar_horario"
+  },
+  "qualificacao": {
+    "objetivos": ["nome", "moradia", "renda"]
+  },
+  "orientacoes": [
+    {
+      "situacao": "O lead pergunta se vai ser aprovado",
+      "conduta": "Quem aprova é o banco.",
+      "falaExemplo": "Quem aprova é o banco, depois de analisar os documentos."
+    }
+  ],
+  "regrasDeConteudo": ["Não promete aprovação de crédito."],
+  "validadores": {
+    "palavrasProibidas": ["aprovado", "marcado"]
+  },
+  "lembretes": [
+    {
+      "quando": "vespera",
+      "orientacao": "Diga como chegar e recomende levar os documentos.",
+      "falaExemplo": "Amanhã é a visita de vocês!"
+    },
+    {
+      "quando": "duas_horas_antes",
+      "orientacao": "Lembre o horário e o endereço."
+    }
+  ],
+  "resumoDaVisita": {
+    "campos": [
+      {
+        "objetivo": "moradia",
+        "rotulo": "Moradia hoje"
+      },
+      {
+        "objetivo": "renda",
+        "rotulo": "Renda somada"
+      },
+      {
+        "anotacao": "trabalho",
+        "rotulo": "Trabalho"
+      }
+    ],
+    "objetivoDaVisita": "Conhecer o apartamento e fazer a análise de crédito."
+  },
+  "agendamento": {
+    "passagem": "confirmar_horario",
+    "preferencia": ["convite"]
+  },
+  "formulario": {
+    "orientacao": "Resuma numa frase o que o formulário trouxe, para a pessoa corrigir."
+  }
+}

@@ -1,13 +1,17 @@
 // Worker: Graphile Worker com conexão direta (o LISTEN não funciona no pool em modo transaction).
 import { hostname } from 'node:os';
 import { run } from 'graphile-worker';
-import { criarDb, criarPool, garantirNumero, lerSchemaFila, relogioDoSistema } from '@thrust/domain';
 import {
-  criarLeitorDeMidiaOpenAI,
-  criarModeloOpenAI,
-  criarVerificadorOpenAI,
-  type ServicosDeEntrada,
-} from '@thrust/agent';
+  conferirModelosDosProdutos,
+  criarDb,
+  criarPool,
+  garantirNumero,
+  lerModelosDeAtendimento,
+  lerSchemaFila,
+  pastaDosModelos,
+  relogioDoSistema,
+} from '@thrust/domain';
+import { criarLeitorDeMidiaOpenAI, criarModeloOpenAI, type ServicosDeEntrada } from '@thrust/agent';
 import {
   buscarAnuncioMeta,
   criarCanalRoteado,
@@ -27,7 +31,16 @@ const pool = criarPool(config.url, config.poolMax, config.ca);
 const db = criarDb(pool);
 
 const modelo = criarModeloOpenAI(config.openai);
-const verificador = criarVerificadorOpenAI({ apiKey: config.openai.apiKey, modelo: config.openai.modeloPortao });
+
+// Modelos de atendimento: lidos uma vez, na subida. Definição inválida, ou produto ativo que aponta
+// para um modelo que não existe, impede o worker de subir.
+const modelos = lerModelosDeAtendimento(pastaDosModelos());
+await conferirModelosDosProdutos(db.cliente(), modelos);
+console.log(
+  modelos.size
+    ? `modelos de atendimento: ${[...modelos.values()].map((m) => m.versao).join(', ')}`
+    : 'modelos de atendimento: nenhum',
+);
 
 // O simulador sempre atende. O número real entra quando a configuração da Meta está completa.
 if (config.whatsapp) {
@@ -110,7 +123,7 @@ const runner = await run({
     relogio: relogioDoSistema,
     canal,
     modelo,
-    verificador,
+    modelos,
     entrada,
     urlDaMidia,
     email,

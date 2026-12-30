@@ -34,6 +34,7 @@ const rodar = async (templates?: Dependencias['templates']): Promise<void> => {
     relogio,
     canal: criarCanalSimulador(),
     modelo: {} as never,
+    modelos: new Map(),
     workerId: 'A',
     templates,
   });

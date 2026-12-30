@@ -34,7 +34,12 @@ function canalFalso(...resultados: ResultadoEnvio[]) {
   let n = 0;
   const enviar = async (): Promise<ResultadoEnvio> =>
     resultados.shift() ?? { status: 'enviada', waMessageId: `wamid.saida.${++n}` };
-  const canal: CanalSaida = { enviarTexto: enviar, enviarMidia: enviar, enviarTemplate: enviar };
+  const canal: CanalSaida = {
+    enviarTexto: enviar,
+    enviarMidia: enviar,
+    enviarInterativa: enviar,
+    enviarTemplate: enviar,
+  };
   return { canal, enviarTexto: mock.method(canal, 'enviarTexto') };
 }
 
@@ -137,27 +142,19 @@ for (const resultado of [
   });
 }
 
-test('responder grava se a conversa é real no turno do lead, e sem o campo a marca fica como está (A45)', async () => {
+test('responder não mexe na marca de conversa real: ela vem das respostas registradas', async () => {
   const marca = async () => (await conversaDoLead(pool)).conversaReal;
-  assert.equal(await marca(), false);
   assert.ok((await responder(db, turno, { texto: 'Como posso te chamar?' }, relogio)).ok);
   assert.equal(await marca(), false);
-  assert.ok((await responder(db, turno, { texto: 'Legal!', conversaReal: true }, relogio)).ok);
-  assert.equal(await marca(), true);
+  await pool.query(`UPDATE "Conversas" SET "conversaReal" = true WHERE id = $1`, [conversaId]);
   assert.ok((await responder(db, turno, { texto: 'Certo.' }, relogio)).ok);
   assert.equal(await marca(), true);
-  // O false não apaga a marca que o próprio turno gravou (A47); no turno seguinte, apaga.
-  assert.ok((await responder(db, turno, { texto: 'Entendi.', conversaReal: false }, relogio)).ok);
-  assert.equal(await marca(), true);
-  await pool.query(`UPDATE "Conversas" SET "turnoConversaReal" = gen_random_uuid()`);
-  assert.ok((await responder(db, turno, { texto: 'Até mais.', conversaReal: false }, relogio)).ok);
-  assert.equal(await marca(), false);
 });
 
 test('no turno de nudge, responder não muda a marca de conversa real (A45)', async () => {
   await pool.query(`UPDATE "Conversas" SET "conversaReal" = true WHERE id = $1`, [conversaId]);
   await pool.query(`UPDATE "Turns" SET trigger = 'nudge' WHERE id = $1`, [turno.turnId]);
-  assert.ok((await responder(db, turno, { texto: 'Oi! Ainda procura?', conversaReal: false }, relogio)).ok);
+  assert.ok((await responder(db, turno, { texto: 'Oi! Ainda procura?' }, relogio)).ok);
   assert.equal((await conversaDoLead(pool)).conversaReal, true);
 });
 

@@ -156,7 +156,7 @@ test('a barra lateral mostra a marca só com a palavra, sem o ícone', async () 
   assert.equal(await marca.locator('img').count(), 0);
 });
 
-test('a lista diz a situação em texto, sem etiqueta, e a marca de conversa real fica no painel do lead', async () => {
+test('a lista diz a situação em texto, sem etiqueta, e o painel do lead diz com quem a conversa está', async () => {
   // O Lead 02 foi real um dia, mas o agente tirou a marca: continua em Conversas, sem ela.
   await db.pool.query(
     `UPDATE "Conversas" c SET "conversaReal" = false FROM "Leads" l WHERE l.id = c."leadId" AND l.telefone = $1`,
@@ -183,11 +183,13 @@ test('a lista diz a situação em texto, sem etiqueta, e a marca de conversa rea
 
     const painel = pagina.getByRole('complementary', { name: 'Qualificação do lead' });
     await item(1).getByRole('link').click();
-    await painel.getByText('Conversa real').waitFor();
-    assert.match(await painel.innerText(), /Conversa real\s+Sim/);
-    await item(2).getByRole('link').click();
-    await pagina.getByRole('region', { name: 'Conversa' }).getByText('mensagem do lead 2').waitFor();
-    assert.match(await painel.innerText(), /Conversa real\s+Não/);
+    await painel.getByText('Com o agente', { exact: true }).waitFor();
+    // Sem produto com modelo de atendimento, não há respostas a mostrar, e a marca de conversa real saiu.
+    await painel.getByText('A conversa não tem produto com modelo de atendimento.').waitFor();
+    assert.equal(await painel.getByText('Conversa real').count(), 0);
+    await item(4).getByRole('link').click();
+    await pagina.getByRole('region', { name: 'Conversa' }).getByText('mensagem do lead 4').waitFor();
+    await painel.getByText('Com especialista', { exact: true }).waitFor();
   } finally {
     await passar('ativa');
   }
@@ -268,15 +270,10 @@ test('os grupos continuam como a pessoa deixou ao trocar de aba, abrir conversa 
 test('clicar no nome do lead abre a qualificação dele à direita, e o X fecha', async () => {
   const { rows } = await db.pool.query(`SELECT l.id FROM "Leads" l WHERE l.telefone = $1`, [lead(3).telefone]);
   await db.pool.query(
-    `INSERT INTO "Qualificacoes" (id, "leadId", "produtoId", status, "nivelIntencao", resumo, "updatedAt")
-     VALUES (gen_random_uuid(), $1, $2, 'qualificado', 'alto', 'Quer sair do aluguel até março.', now())`,
+    `INSERT INTO "Qualificacoes" (id, "leadId", "produtoId", status, "updatedAt")
+     VALUES (gen_random_uuid(), $1, $2, 'qualificado', now())`,
     [rows[0].id, produtoId],
   );
-  await db.pool.query(
-    `INSERT INTO "DadosLead" (id, "leadId", regioes, renda, "updatedAt") VALUES (gen_random_uuid(), $1, '{Pinheiros}', 9000, now())`,
-    [rows[0].id],
-  );
-
   await pagina.goto(`${BASE}/atendimento/conversas`, { waitUntil: 'networkidle' });
   await lista()
     .locator('li')
@@ -288,9 +285,9 @@ test('clicar no nome do lead abre a qualificação dele à direita, e o X fecha'
 
   await conversa.getByRole('button', { name: lead(3).nome }).click();
   const painel = pagina.getByRole('complementary', { name: 'Qualificação do lead' });
-  await painel.getByText('Quer sair do aluguel até março.').waitFor();
-  assert.match(await painel.innerText(), /Pinheiros/);
-  assert.match(await painel.innerText(), /Qualificado/);
+  await painel.getByText('Com o agente', { exact: true }).waitFor();
+  // A etiqueta de qualificado, na situação: o CSS a escreve em maiúsculas.
+  assert.match(await painel.innerText(), /Com o agente\s+Qualificado/i);
   assert.match(pagina.url(), /[?&]lead=1/);
 
   // Fica aberto quando a conversa é lida de novo.

@@ -8,13 +8,17 @@ export const dynamic = 'force-dynamic';
 // Estrutura do Atendimento: título e abas, num cabeçalho baixo. Cada aba é uma rota, e a
 // página de cada uma confere a sessão por conta própria.
 export default async function LayoutAtendimento({ children }: { children: ReactNode }) {
-  await exigirSessao();
+  const sessao = await exigirSessao();
   const abas: Aba[] = [
     { href: '/atendimento/hoje', rotulo: 'Hoje' },
     { href: '/atendimento/conversas', rotulo: 'Conversas', aviso: 'handoffs' },
     { href: '/atendimento/visitas', rotulo: 'Visitas', aviso: 'visitas' },
     { href: '/atendimento/leads', rotulo: 'Leads', aviso: 'indicacoes' },
   ];
+  // A aba Modelos é de quem gere o atendimento: a conduta do agente e as retomadas.
+  if (sessao.ctx.permissoes.includes('atendimento.gerir')) {
+    abas.push({ href: '/atendimento/modelos', rotulo: 'Modelos' });
+  }
   if (simuladorAtivo()) abas.push({ href: '/atendimento/simulador', rotulo: 'Simulador' });
 
   return (

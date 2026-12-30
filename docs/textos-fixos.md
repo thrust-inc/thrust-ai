@@ -82,6 +82,8 @@ Enviados pelo DOMAIN, sem passar pelo agente, com origem `sistema` (A16) ou `fal
 
 ## Portão de triagem (A46)
 
+> **Removido em 22/12/2026.** O portão saiu com os [modelos de atendimento](plan/modelos-de-atendimento.md), e estes textos não são mais enviados. A seção fica como registro.
+
 Enviados pelo DOMAIN antes de o agente entrar, com origem `sistema`. Ficam em `packages/domain/src/portao/textos.ts`. **As perguntas não estão no código:** a do produto fica em `Produtos.perguntaPortao` e vem do arquivo do catálogo, e a geral, da conversa sem produto, fica em `WaAccounts.perguntaPortao`. Depois de dois-pontos, a pergunta começa com minúscula.
 
 | Mensagem | Quando sai | Texto |

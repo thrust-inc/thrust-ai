@@ -18,6 +18,8 @@ A revisão da spec encontrou 36 lacunas, a ingestão do material do Torre Bela V
 
 ## Núcleo, produto e persona
 
+> **Substituído em 22/12/2026** pelo [plano dos modelos de atendimento](modelos-de-atendimento.md). A conduta descrita aqui (personas no atendimento, sinais de interesse, qualificação por compatibilidade, desqualificação e agendamento pelo agente, busca de outros produtos) foi removida do código. O agente agora é conduzido pela definição do modelo de atendimento do produto. A seção e as lacunas que tratam desses assuntos ficam como registro.
+
 O material da equipe para o Torre Bela Vista veio como um roteiro por produto. Um agente único não escala assim, então o agente fica dividido em três camadas ([mapa de ingestão](../mapa-ingestao-torre-bela-vista.md)):
 
 | Camada | O que é | Onde mora |
@@ -73,6 +75,8 @@ Ferramentas: o test runner nativo do Node (`node:test` e `node:assert`), sem fra
 - **Scripts:** `test:unit` e `test:integration` separados, e `test` roda os dois. Cobertura com `--experimental-test-coverage`.
 
 ## Evals
+
+> **Suspensas em 22/12/2026**, durante a reforma dos modelos de atendimento. Os casos da conduta antiga foram removidos, e as evals novas serão desenhadas depois. O executor continua o mesmo.
 
 As evals usam um runner próprio, sem biblioteca de eval. Uma ferramenta como o promptfoo traria um runner, providers e um servidor que não usaríamos. Dela só interessava a tela de resultados, que é um HTML simples.
 
@@ -573,6 +577,8 @@ As campanhas de site do Joy Lapa serão encerradas, e as novas são click-to-Wha
 - [x] Reconciliação: os 4 desfechos (status chegou, última mensagem reenviada, mensagem seguinte já saiu, caminho de status parado). A incerta reenviada sem confirmação conta nas 5 tentativas, e o status que chega depois de o reenvio ser agendado cancela o reenvio.
 - [x] Status: não regride, falhou sempre grava, e o status que chega antes do `waMessageId` é aplicado. O status de uma mensagem incerta mostra que ela saiu.
 - [x] Agendador, com relógio injetado: confirmação 24 h antes, lembrete 2 h antes, verificação 1 h depois e no dia seguinte às 10h (A13). Com a janela aberta e a conversa ativa vira Turn; senão, template. Nada sai com opt-out ou para visita cancelada. Conflito com Turn pendente segue A2. O envio que perdeu a hora é marcado como feito, sem sair, e a visita sem relato 24 h depois da segunda verificação fica `sem_resultado`.
+> **Substituído em 23/12/2026.** Os nudges fixos de 2 horas deram lugar às retomadas por modelo de atendimento ([plano](modelos-de-atendimento.md#retomadas)). Os itens de nudge abaixo ficam como registro do que foi entregue na época.
+
 - [x] Nudges: o primeiro 2 h depois da última mensagem do lead, no máximo 3, nada entre 22h e 8h no fuso do produto, bloqueio de A12, contagem zerada quando o lead escreve.
 - [x] Nudge com visita marcada (A38): a conversa não recebe nudge, em nenhuma tentativa, enquanto o lead tem visita `agendada` no produto ativo dela. Com a visita em outro produto, ou com a conversa sem produto ativo, o nudge sai: o lead com visita no produto A cuja conversa passou para o produto B recebe o nudge. O nudge volta quando a visita sai de `agendada`, por resultado, cancelamento ou `sem_resultado`, e a remarcação continua bloqueando. Os envios de visita não mudam.
 - [x] Nudge só para conversa real (A45): a conversa só recebe nudge depois que o agente a marca como real, em `conversaReal`. A marca vem na tool `responder`, no turno em que o lead escreveu, e vale o que o agente disse por último; o nudge e os envios de visita não a alteram. Quem só mandou a mensagem pronta do anúncio, um cumprimento, texto sem sentido ou assunto fora do atendimento fica sem nudge. A marca não muda o atendimento do turno, e os outros bloqueios do nudge seguem iguais. Desde a A47, qualificar ou agendar também marca a conversa, e o `false` do agente no mesmo turno não apaga a marca.

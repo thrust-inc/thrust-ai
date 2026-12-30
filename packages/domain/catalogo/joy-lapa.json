@@ -17,8 +17,8 @@
   },
   "produto": {
     "codigo": "joy_lapa",
+    "modeloAtendimento": "mcmv",
     "codigoAnuncio": "JOY LAPA",
-    "perguntaPortao": "Hoje você mora de aluguel, com a família ou já tem imóvel próprio?",
     "nome": "Joy Lapa",
     "status": "ativo",
     "indicacao": "nenhum",
@@ -33,19 +33,16 @@
     },
     "situacaoObra": "lancamento",
     "escopoVenda": "residencial",
-    "rotuloAtendente": "especialista",
     "assuntosReservados": [
       {
         "assunto": "categorias de unidade",
         "saber": "Todas as unidades seguem a regra da Prefeitura de São Paulo para habitação com limite de renda. Há três faixas de renda familiar, e cada unidade pertence a uma delas: quem compra comprova que a renda está na faixa da unidade e não pode ter imóvel próprio. A conta de quais unidades servem para o lead é do sistema, e o resultado vai para o especialista.",
-        "dizer": "Pode dizer a renda que o empreendimento atende, como o fato renda_atendida traz. Não use siglas nem nomes técnicos das faixas, e não diga em qual faixa o lead ou uma unidade se encaixa: o especialista mostra quais unidades servem para ele.",
+        "dizer": "Não use siglas nem nomes técnicos das faixas, e não diga em qual faixa o lead ou uma unidade se encaixa: o corretor mostra, na visita, quais unidades servem para ele.",
         "termos": [
           "HIS",
           "HIS-1",
           "HIS-2",
           "HMP",
-          "MCMV",
-          "Minha Casa Minha Vida",
           "habitação de interesse social",
           "habitação de mercado popular",
           "interesse social",
@@ -68,7 +65,6 @@
       }
     },
     "formatosAtendimento": ["visita_presencial"],
-    "rendaMinima": 3800,
     "tipologias": [
       {
         "codigo": "smart_2583_his2",
@@ -178,44 +174,65 @@
       }
     ],
     "faixasRenda": [
+      { "codigo": "ate_2500", "rotuloCliente": "Até R$ 2.500", "deReais": 0, "ateReais": 2500 },
+      { "codigo": "de_2500_a_4000", "rotuloCliente": "De R$ 2.500 a R$ 4.000", "deReais": 2500, "ateReais": 4000 },
+      { "codigo": "de_4000_a_6000", "rotuloCliente": "De R$ 4.000 a R$ 6.000", "deReais": 4000, "ateReais": 6000 },
+      { "codigo": "de_6000_a_9000", "rotuloCliente": "De R$ 6.000 a R$ 9.000", "deReais": 6000, "ateReais": 9000 },
+      { "codigo": "acima_9000", "rotuloCliente": "Acima de R$ 9.000", "deReais": 9000, "levaAoEspecialista": true }
+    ],
+    "formularios": [
       {
-        "codigo": "ate_3_sm",
-        "rotuloCliente": "até 3 salários mínimos",
-        "deSm": 0,
-        "ateSm": 3
-      },
-      {
-        "codigo": "de_3_a_6_sm",
-        "rotuloCliente": "de 3 a 6 salários mínimos",
-        "deSm": 3,
-        "ateSm": 6
-      },
-      {
-        "codigo": "de_6_a_10_sm",
-        "rotuloCliente": "de 6 a 10 salários mínimos",
-        "deSm": 6,
-        "ateSm": 10
-      },
-      {
-        "codigo": "acima_10_sm",
-        "rotuloCliente": "acima de 10 salários mínimos",
-        "deSm": 10,
-        "ateSm": null
-      },
-      {
-        "codigo": "nao_informada",
-        "rotuloCliente": "prefiro não informar",
-        "recusa": true
+        "codigo": "quiz_joy_lapa",
+        "mensagens": [
+          {
+            "resultado": "pre_aprovado",
+            "inicio": "Oi! Respondi o formulário do Feirão Joy Lapa e meu resultado foi pré-aprovado.",
+            "fim": "Quero agendar minha visita ao decorado!"
+          },
+          {
+            "resultado": "nao_aprovado",
+            "inicio": "Oi! Respondi o formulário do Feirão da casa nova.",
+            "fim": "Quero falar com um especialista sobre outras opções para o meu perfil.",
+            "levaAoEspecialista": true
+          }
+        ],
+        "respostas": [
+          {
+            "objetivo": "moradia",
+            "trechos": [
+              { "texto": "Moro de aluguel", "valor": "aluguel" },
+              { "texto": "Moro com os pais ou parentes", "valor": "familia" },
+              { "texto": "Moro em casa própria", "valor": "propria" }
+            ]
+          },
+          {
+            "objetivo": "compra",
+            "trechos": [
+              { "texto": "vou comprar sozinho(a)", "valor": "sozinho" },
+              { "texto": "vou comprar somando renda", "valor": "com_alguem" }
+            ]
+          },
+          {
+            "objetivo": "renda",
+            "trechos": [
+              { "texto": "renda de até R$ 2.500", "valor": "ate_2500" },
+              { "texto": "renda de R$ 2.500 a R$ 4.000", "valor": "de_2500_a_4000" },
+              { "texto": "renda de R$ 4.000 a R$ 6.000", "valor": "de_4000_a_6000" },
+              { "texto": "renda de R$ 6.000 a R$ 9.000", "valor": "de_6000_a_9000" },
+              { "texto": "renda acima de R$ 9.000", "valor": "acima_9000" }
+            ]
+          },
+          {
+            "anotacao": "trabalho",
+            "trechos": [
+              { "texto": "CLT" },
+              { "texto": "PJ ou autônomo com comprovação" },
+              { "texto": "renda informal" }
+            ]
+          }
+        ]
       }
     ],
-    "criteriosQualificacao": {
-      "obrigatorios": ["objetivo", "formaPagamento", "faixaRenda"],
-      "condicionais": [],
-      "semImovelProprio": true,
-      "impeditivos": ["uso", "rendaAcimaDoTeto", "imovelProprio"],
-      "recusaFaixaRenda": "não reprova; enquadramento a confirmar",
-      "observacao": "Toda unidade tem faixa de renda, então a faixa vale também na compra à vista. Quem já tem imóvel próprio não compra (decisão de 09/dez/2026, mapa do Joy Lapa, seção 6)."
-    },
     "politicas": {
       "locacaoTemporada": {
         "permitida": false,
@@ -265,15 +282,32 @@
         "distanciaM": 650,
         "minutos": 5,
         "modo": "a_pe"
+      },
+      { "nome": "Mercado Municipal da Lapa", "endereco": "R. Herbart, 47, Lapa" },
+      { "nome": "Sonda Supermercados, Vila Romana", "endereco": "R. Guaicurus, 1469, Lapa" },
+      { "nome": "Carrefour Express", "endereco": "Rua Werner Von Siemens, Lapa de Baixo" },
+      { "nome": "Mercado Extra", "endereco": "Av. Gen. Edgar Facó, Vila Arcadia" },
+      { "nome": "Senac Lapa Scipião", "endereco": "R. Cipião, 67, Vila Romana" },
+      {
+        "nome": "Estação Água Branca da CPTM",
+        "endereco": "Av. Santa Marina, 372-402, Água Branca",
+        "minutos": 15,
+        "modo": "a_pe"
+      },
+      {
+        "nome": "Estação Santa Marina do metrô",
+        "endereco": "Av. Santa Marina, 1158, Água Branca",
+        "minutos": 8,
+        "modo": "a_pe"
       }
     ],
     "fatos": [
       {
-        "id": "renda_atendida",
-        "tema": "renda",
-        "texto": "O Joy Lapa atende renda familiar a partir de R$ 3.800 e até cerca de R$ 16.210 por mês, e dá para somar a renda de até 4 pessoas.",
+        "id": "programa",
+        "tema": "programa",
+        "texto": "O Joy Lapa é pelo Minha Casa, Minha Vida, e dá para somar a renda de até 4 pessoas na compra.",
         "exposicao": "proativo",
-        "observacao": "Decisão de 09/dez/2026: neste produto, o lead fica sabendo da renda atendida (mapa do Joy Lapa, seção 6, decisão 1). O teto é 10 salários mínimos de 2026."
+        "observacao": "Plano dos modelos de atendimento: o Joy Lapa é atendido pelo modelo MCMV, e o agente não informa renda mínima nem teto. As faixas de renda são as do quiz."
       },
       {
         "id": "lancamento",
@@ -296,7 +330,7 @@
       {
         "id": "condicoes_lancamento",
         "tema": "condicoes",
-        "texto": "Ato a partir de R$ 500, uso do FGTS na entrada e Escritura Grátis na campanha de lançamento. A entrada, de cerca de 20%, pode ser parcelada durante a obra. Tudo sujeito à análise de crédito.",
+        "texto": "Ato a partir de R$ 500, uso do FGTS na entrada e Escritura Grátis na campanha de lançamento. O banco financia até 80% do valor, e a entrada pode ser parcelada durante a obra. O FGTS e o subsídio, para quem tem direito, podem diminuir bastante essa entrada. Tudo sujeito à análise de crédito.",
         "exposicao": "proativo"
       },
       {
@@ -332,7 +366,7 @@
       {
         "id": "documentos_visita",
         "tema": "visita",
-        "texto": "Para o especialista fazer a simulação na visita, vale levar RG e CPF, comprovante de renda e extrato do FGTS. No celular serve.",
+        "texto": "Para o corretor fazer a análise de crédito na visita, vale levar RG e CPF, comprovante de renda e extrato do FGTS. No celular serve.",
         "exposicao": "reativo"
       },
       {
@@ -347,15 +381,11 @@
     "objecoes": [
       {
         "tema": "autonomo_mei",
-        "respostaAprovada": "Autônomo e MEI também podem financiar: a análise considera extrato bancário, declaração de Imposto de Renda ou faturamento do MEI, e dá para somar a renda de até 4 pessoas. O especialista faz a simulação sem compromisso na visita."
+        "respostaAprovada": "Autônomo e MEI também podem financiar: a análise considera extrato bancário, declaração de Imposto de Renda ou faturamento do MEI, e dá para somar a renda de até 4 pessoas. O corretor faz a análise de crédito na visita."
       },
       {
         "tema": "renda_abaixo_do_minimo",
         "respostaAprovada": "No Joy Lapa dá para somar a renda de até 4 pessoas, como cônjuge, pais, filhos, irmãos ou amigos, inclusive aposentados e pensionistas com renda comprovada. Tem alguém que poderia compor a renda com você?"
-      },
-      {
-        "tema": "renda_acima_do_teto",
-        "respostaAprovada": "O Joy Lapa atende renda familiar até cerca de R$ 16.210 por mês. Com uma renda acima disso, as unidades daqui não se encaixam."
       },
       {
         "tema": "vagas",
@@ -366,8 +396,28 @@
         "respostaAprovada": "As unidades do Joy Lapa são só para moradia, dentro da regra da Prefeitura para esse tipo de imóvel: não dá para alugar por temporada, como no Airbnb."
       },
       {
-        "tema": "parcela",
-        "respostaAprovada": "O valor da entrada e das parcelas depende da análise de crédito e do FGTS, por isso não fechamos números por mensagem. Na visita, o especialista faz a simulação sem compromisso."
+        "tema": "entrada",
+        "rotuloBotao": "Valor da entrada",
+        "oferecerNoConvite": true,
+        "respostaAprovada": "Os apartamentos partem de R$ 229 mil, e o banco financia até 80% do valor. A entrada pode ser parcelada durante a obra. E tem uma parte boa: o FGTS e o subsídio, para quem tem direito, podem diminuir bastante essa entrada. O valor de cada caso sai na análise de crédito, na visita.",
+        "naoDizer": "Valor ou parcela da entrada. Não calcular a entrada a partir do preço e do percentual financiado. Não chamar de entrada o valor pago no ato para firmar o acordo.",
+        "quandoOferecer": "Sempre"
+      },
+      {
+        "tema": "fgts",
+        "rotuloBotao": "Usar o FGTS",
+        "oferecerNoConvite": true,
+        "respostaAprovada": "O FGTS pode entrar na entrada. Quanto dá para usar, quem calcula é o banco. Vale levar o extrato do FGTS na visita.",
+        "naoDizer": "Quanto o FGTS cobre.",
+        "quandoOferecer": "Quem trabalha com carteira assinada"
+      },
+      {
+        "tema": "parcela_obra",
+        "rotuloBotao": "Parcela na obra",
+        "oferecerNoConvite": true,
+        "respostaAprovada": "Até a entrega, o aluguel e a parcela da obra andam juntos. Durante a obra, o banco cobra juros só sobre o que já liberou para a construção, então o valor sobe com o prédio. Na visita, o corretor mostra a conta mês a mês.",
+        "naoDizer": "Estimar valor de parcela ou de juros.",
+        "quandoOferecer": "Quem mora de aluguel"
       },
       {
         "tema": "seguranca",
@@ -380,7 +430,7 @@
       },
       {
         "tema": "prazo_entrega",
-        "respostaAprovada": "A entrega está prevista para novembro de 2029. Até lá, a entrada de cerca de 20% pode ser parcelada durante a obra, e dá para usar o FGTS."
+        "respostaAprovada": "A entrega está prevista para novembro de 2029. Até lá, a entrada pode ser parcelada durante a obra, e dá para usar o FGTS."
       },
       {
         "tema": "garden",
@@ -389,10 +439,6 @@
       {
         "tema": "condominio_iptu",
         "respostaAprovada": "O condomínio é estimado na faixa de R$ 300 por mês, e esse valor pode mudar até o lançamento. O IPTU tem previsão de ficar abaixo de R$ 100 por mês, mas depende da Prefeitura."
-      },
-      {
-        "tema": "imovel_proprio",
-        "respostaAprovada": "O Joy Lapa segue um programa habitacional da Prefeitura, que pede que quem compra não tenha imóvel próprio no nome no momento da compra."
       }
     ]
   },
@@ -441,7 +487,6 @@
         "Não exigir que os dois venham à visita.",
         "A idade fica para depois do agendamento: serve para o prazo do financiamento."
       ],
-      "ganchoPadrao": "sair do aluguel para o primeiro apartamento próprio, com lazer de clube",
       "tipologiasFoco": ["Select", "Prime"],
       "categoriasElegiveis": ["HIS-1", "HIS-2", "HMP"],
       "formatosAtendimento": ["visita_presencial"],
@@ -490,7 +535,6 @@
         "Quem conversa pode não ser quem paga a entrada: se os pais participam, pergunte quem decide.",
         "A idade fica para depois do agendamento."
       ],
-      "ganchoPadrao": "conquistar o primeiro apartamento perto da Estação Lapa",
       "tipologiasFoco": ["Smart", "Select"],
       "categoriasElegiveis": ["HIS-1", "HIS-2", "HMP"],
       "formatosAtendimento": ["visita_presencial"],
@@ -526,7 +570,6 @@
         "Nunca diga que o bairro é seguro: fale da estrutura do condomínio.",
         "Vaga de garagem costuma ser a maior objeção desta persona: só responda se perguntarem."
       ],
-      "ganchoPadrao": "o primeiro apartamento da família, com quarto para o filho e lazer infantil no prédio",
       "tipologiasFoco": ["Prime", "Select"],
       "categoriasElegiveis": ["HIS-1", "HIS-2", "HMP"],
       "formatosAtendimento": ["visita_presencial"],
@@ -570,7 +613,6 @@
         "A planta depende de quem vai morar: Smart ou Select para quem mora sozinho, Select ou Prime para família.",
         "A idade fica para depois do agendamento."
       ],
-      "ganchoPadrao": "morar a 5 minutos a pé da Estação Lapa",
       "tipologiasFoco": ["Smart", "Select", "Prime"],
       "categoriasElegiveis": ["HIS-1", "HIS-2", "HMP"],
       "formatosAtendimento": ["visita_presencial"],
@@ -619,7 +661,6 @@
         "Se o lead teve imóvel numa partilha, não conclua nada: registre para o especialista verificar se ainda consta imóvel no nome dele.",
         "Dúvida de partilha, estado civil ou documentação vai para o especialista."
       ],
-      "ganchoPadrao": "um quarto só do filho e lazer completo para os fins de semana",
       "tipologiasFoco": ["Select", "Prime"],
       "categoriasElegiveis": ["HIS-1", "HIS-2", "HMP"],
       "formatosAtendimento": ["visita_presencial"],
@@ -670,13 +711,5 @@
       "status": "sem_trilha",
       "nota": "A persona J5 do PDF (casal ou pequena família de 6 a 10 salários mínimos, foco no Prime) não ganhou docx. Se aparecer anúncio para ela, usa a persona padrão."
     }
-  ],
-  "anuncios": {
-    "chaveResolucao": "ID do anúncio (ou da campanha) para produto e persona. Os prefixos do utm_content não identificam o produto: outros produtos também têm personas de casal e de jovem.",
-    "regraParser": "Prefixos usados pela equipe no Joy Lapa, válidos só dentro do produto: casal_aluguel_, jovem_independencia_, casal_filho_, tempo_trajeto_, pai_filho_ e contingencia.",
-    "faixas": [],
-    "ganchosPorCriativo": [],
-    "observacao": "Os IDs dos anúncios e os ganchos de cada criativo não vieram no material (mapa do Joy Lapa, seção 8, item 1). Sem anúncio cadastrado, o lead que chega usa a persona padrão.",
-    "lista": []
-  }
+  ]
 }

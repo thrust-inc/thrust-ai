@@ -3,12 +3,13 @@
 // CHAT. O filtro é aplicado na tela, sobre a lista que já chegou.
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import type { EtapaDoLead, LeadEmAberto } from '@thrust/domain';
+import type { EtapaDoLead } from '@thrust/domain';
 import { Ponto } from '@/components/painel/ponto';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { PainelDoLead } from '../conversas/painel-do-lead.tsx';
+import { FILTROS, passa, type Filtro } from './filtros.ts';
 import type { LeadDaTela } from '../conversas/tipos.ts';
 
 export type LinhaDeLead = {
@@ -19,25 +20,15 @@ export type LinhaDeLead = {
   produto: string | null;
   etapa: EtapaDoLead;
   rotuloEtapa: string;
-  intencao: LeadEmAberto['nivelIntencao'];
-  resumo: string | null;
+  /** Qualificado em qualquer etapa: o filtro mostra também quem já tem visita ou já visitou. */
+  qualificado: boolean;
+  /** A conversa está com a equipe, em qualquer etapa. */
+  comEquipe: boolean;
+  /** Por que a conversa foi para o especialista da última vez. */
+  motivo: string | null;
+  quandoPassou: string | null;
   passo: { texto: string; atencao: boolean };
 };
-
-type Filtro = 'todos' | 'equipe' | EtapaDoLead;
-const FILTROS: { id: Filtro; rotulo: string }[] = [
-  { id: 'todos', rotulo: 'Todos' },
-  { id: 'equipe', rotulo: 'Dependem da equipe' },
-  { id: 'em_conversa', rotulo: 'Em conversa' },
-  { id: 'sem_visita', rotulo: 'Sem visita' },
-  { id: 'com_visita', rotulo: 'Com visita' },
-  { id: 'visitou', rotulo: 'Já visitou' },
-  { id: 'para_indicar', rotulo: 'Para indicar' },
-  { id: 'desqualificado', rotulo: 'Não se enquadra' },
-];
-const passa = (l: LinhaDeLead, f: Filtro) => f === 'todos' || (f === 'equipe' ? l.passo.atencao : l.etapa === f);
-
-const INTENCAO: Record<NonNullable<LinhaDeLead['intencao']>, string> = { alto: 'alta', medio: 'média', baixo: 'baixa' };
 
 export function ListaDeLeads({ leads }: { leads: LinhaDeLead[] }) {
   const [filtro, setFiltro] = useState<Filtro>('todos');
@@ -84,7 +75,7 @@ export function ListaDeLeads({ leads }: { leads: LinhaDeLead[] }) {
                   <TableHead className="w-[22%] pl-4 sm:pl-6">Lead</TableHead>
                   <TableHead className="w-[18%]">Etapa</TableHead>
                   <TableHead className="w-[25%]">Próximo passo</TableHead>
-                  <TableHead>Resumo</TableHead>
+                  <TableHead>Motivo da passagem</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -101,10 +92,7 @@ export function ListaDeLeads({ leads }: { leads: LinhaDeLead[] }) {
                       </button>
                       <p className="text-xs text-muted-foreground">{l.produto ?? 'Sem produto'}</p>
                     </TableCell>
-                    <TableCell className="whitespace-normal">
-                      {l.rotuloEtapa}
-                      {l.intencao && <p className="text-xs text-muted-foreground">Intenção {INTENCAO[l.intencao]}</p>}
-                    </TableCell>
+                    <TableCell className="whitespace-normal">{l.rotuloEtapa}</TableCell>
                     <TableCell className="whitespace-normal">
                       <span className="flex gap-2">
                         <Ponto
@@ -115,8 +103,18 @@ export function ListaDeLeads({ leads }: { leads: LinhaDeLead[] }) {
                         {l.passo.texto}
                       </span>
                     </TableCell>
-                    <TableCell className="pr-4 whitespace-normal text-muted-foreground sm:pr-6">
-                      <p className="line-clamp-2">{l.resumo ?? '—'}</p>
+                    <TableCell className="pr-4 whitespace-normal sm:pr-6">
+                      {l.motivo ? (
+                        <>
+                          <p className="line-clamp-2">{l.motivo}</p>
+                          {/* O tempo pode virar o minuto entre o servidor e o navegador. */}
+                          <p className="text-xs text-muted-foreground" suppressHydrationWarning>
+                            {l.quandoPassou}
+                          </p>
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

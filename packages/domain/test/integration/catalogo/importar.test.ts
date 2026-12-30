@@ -32,17 +32,8 @@ async function contagens() {
   return r;
 }
 
-function comAnuncios() {
-  const a = structuredClone(TBV);
-  a.anuncios.lista = [
-    { sourceId: 'ad-servidor-03', nome: 'servidor_c03', persona: 'servidor', gancho: 'a 5 minutos do Fórum' },
-    { sourceId: 'ad-generico', nome: 'generico' },
-  ];
-  return a;
-}
-
 test('importa o produto com tudo o que o arquivo traz', async () => {
-  const r = await importarProduto(db, lerArquivoProduto(comAnuncios()), relogio);
+  const r = await importarProduto(db, lerArquivoProduto(structuredClone(TBV)), relogio);
   assert.deepEqual(await contagens(), {
     Tenants: 1,
     Produtos: 1,
@@ -52,29 +43,17 @@ test('importa o produto com tudo o que o arquivo traz', async () => {
     NotasProduto: 12 + 10 + 3 + 1 + 1 + 1, // fatos, objeções, metrôs, lazer, preço, visita
     JanelasVisita: 7,
     PerfisComprador: 5,
-    AnunciosMeta: 2,
+    AnunciosMeta: 0,
   });
   const { rows: produto } = await pool.query(`SELECT * FROM "Produtos" WHERE id = $1`, [r.produtoId]);
   assert.equal(produto[0].codigo, 'torre_bela_vista');
   assert.equal(produto[0].status, 'ativo');
-  assert.deepEqual(produto[0].criteriosQualificacao.obrigatorios, ['objetivo', 'formaPagamento']);
 
   const { rows: janela } = await pool.query(
     `SELECT "horaInicio"::text AS inicio, "horaFim"::text AS fim FROM "JanelasVisita" WHERE "diaSemana" = 0`,
   );
   assert.deepEqual(janela[0], { inicio: '08:00:00', fim: '20:00:00' });
 
-  const { rows: anuncios } = await pool.query(
-    `SELECT a."sourceId", a.gancho, p.codigo AS persona, a."produtoId"
-     FROM "AnunciosMeta" a LEFT JOIN "PerfisComprador" p ON p.id = a."perfilCompradorId" ORDER BY a."sourceId"`,
-  );
-  assert.deepEqual(
-    anuncios.map((a) => [a.sourceId, a.persona, a.produtoId]),
-    [
-      ['ad-generico', null, r.produtoId],
-      ['ad-servidor-03', 'servidor', r.produtoId],
-    ],
-  );
   const { rows: padrao } = await pool.query(`SELECT codigo FROM "PerfisComprador" WHERE padrao`);
   assert.deepEqual(padrao, [{ codigo: 'padrao' }]);
 
@@ -101,7 +80,7 @@ test('importa o produto com tudo o que o arquivo traz', async () => {
 });
 
 test('rodar de novo não duplica nada e mantém os ids', async () => {
-  const primeira = await importarProduto(db, lerArquivoProduto(comAnuncios()), relogio);
+  const primeira = await importarProduto(db, lerArquivoProduto(structuredClone(TBV)), relogio);
   const ids = async () =>
     (
       await pool.query(
@@ -111,18 +90,17 @@ test('rodar de novo não duplica nada e mantém os ids', async () => {
       )
     ).rows[0];
   const antes = { contagens: await contagens(), ids: await ids() };
-  const segunda = await importarProduto(db, lerArquivoProduto(comAnuncios()), relogio);
+  const segunda = await importarProduto(db, lerArquivoProduto(structuredClone(TBV)), relogio);
   assert.equal(segunda.produtoId, primeira.produtoId);
   assert.deepEqual({ contagens: await contagens(), ids: await ids() }, antes);
 });
 
 test('o import atualiza o que mudou no arquivo', async () => {
-  await importarProduto(db, lerArquivoProduto(comAnuncios()), relogio);
-  const a = comAnuncios();
+  await importarProduto(db, lerArquivoProduto(structuredClone(TBV)), relogio);
+  const a = structuredClone(TBV);
   a.produto.fatos[0].texto = 'Pronto para morar, com habite-se.';
   a.produto.categoriasUnidade[1].rotuloCliente = 'unidades para renda de até 10 salários mínimos';
   a.personas[0].tom = 'formal';
-  a.anuncios.lista[0].persona = 'casal';
   a.produto.janelaVisitas.diasSemana = ['sab', 'dom'];
   await importarProduto(db, lerArquivoProduto(a), relogio);
 
@@ -136,24 +114,7 @@ test('o import atualiza o que mudou no arquivo', async () => {
     /renda de até 10/,
   );
   assert.equal((await um(`SELECT tom FROM "PerfisComprador" WHERE codigo = 'servidor'`)).tom, 'formal');
-  assert.equal(
-    (
-      await um(
-        `SELECT p.codigo FROM "AnunciosMeta" a JOIN "PerfisComprador" p ON p.id = a."perfilCompradorId" WHERE a."sourceId" = 'ad-servidor-03'`,
-      )
-    ).codigo,
-    'casal',
-  );
   assert.equal(Number((await um(`SELECT count(*) FROM "JanelasVisita"`)).count), 2);
-});
-
-test('anúncio desconhecido, criado pela ENTRADA antes do import, ganha produto e persona', async () => {
-  await pool.query(
-    `INSERT INTO "AnunciosMeta" (id, "sourceId", "updatedAt") VALUES (gen_random_uuid(), 'ad-servidor-03', now())`,
-  );
-  const r = await importarProduto(db, lerArquivoProduto(comAnuncios()), relogio);
-  const { rows } = await pool.query(`SELECT "produtoId" FROM "AnunciosMeta" WHERE "sourceId" = 'ad-servidor-03'`);
-  assert.equal(rows[0].produtoId, r.produtoId);
 });
 
 test('dois produtos da mesma incorporadora ficam no mesmo tenant', async () => {
@@ -177,6 +138,20 @@ test('a indicação do arquivo é gravada no produto, e o arquivo sem o campo gr
   delete a.produto.indicacao;
   await importarProduto(db, lerArquivoProduto(a), relogio);
   assert.equal(await indicacaoDe(produtoId), 'nenhum');
+});
+
+test('o modelo de atendimento do arquivo é gravado no produto, e sai quando some do arquivo', async () => {
+  const modeloDe = async (id: string) =>
+    (await pool.query(`SELECT "modeloAtendimento" FROM "Produtos" WHERE id = $1`, [id])).rows[0].modeloAtendimento;
+  const a = structuredClone(TBV);
+  const { produtoId } = await importarProduto(db, lerArquivoProduto(a), relogio);
+  assert.equal(await modeloDe(produtoId), null);
+  a.produto.modeloAtendimento = 'mcmv';
+  await importarProduto(db, lerArquivoProduto(a), relogio);
+  assert.equal(await modeloDe(produtoId), 'mcmv');
+  delete a.produto.modeloAtendimento;
+  await importarProduto(db, lerArquivoProduto(a), relogio);
+  assert.equal(await modeloDe(produtoId), null);
 });
 
 test('o código de anúncio do produto e da persona é gravado, e sai quando some do arquivo (A41)', async () => {
@@ -216,28 +191,4 @@ test('produto incompleto não é gravado como ativo, e nada do arquivo entra (A2
   a.produto.precoAPartirDe = { valor: 321929 };
   await importarProduto(db, lerArquivoProduto(a), relogio);
   assert.equal((await pool.query(`SELECT status FROM "Produtos"`)).rows[0].status, 'ativo');
-});
-
-test('a pergunta do portão e as mensagens prontas vêm do arquivo, e a chave dele não muda no import (A46)', async () => {
-  const a = structuredClone(TBV);
-  a.produto.perguntaPortao = 'Você procura para morar ou para investir?';
-  a.produto.mensagensProntas = ['Quero saber mais'];
-  const { produtoId } = await importarProduto(db, lerArquivoProduto(a), relogio);
-  const produto = async () =>
-    (await pool.query(`SELECT portao, "perguntaPortao", "mensagensProntas" FROM "Produtos" WHERE id = $1`, [produtoId]))
-      .rows[0];
-  const lido = {
-    perguntaPortao: 'Você procura para morar ou para investir?',
-    mensagensProntas: ['Quero saber mais'],
-  };
-  assert.deepEqual(await produto(), { portao: false, ...lido });
-
-  await pool.query(`UPDATE "Produtos" SET portao = true WHERE id = $1`, [produtoId]);
-  await importarProduto(db, lerArquivoProduto(a), relogio);
-  assert.deepEqual(await produto(), { portao: true, ...lido });
-
-  // Tirar do arquivo a pergunta de um portão ligado é recusado, e o produto fica como estava.
-  delete a.produto.perguntaPortao;
-  await assert.rejects(importarProduto(db, lerArquivoProduto(a), relogio), /portao_com_pergunta/);
-  assert.deepEqual(await produto(), { portao: true, ...lido });
 });

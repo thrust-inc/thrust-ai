@@ -10,6 +10,8 @@ import {
   conversaDoLead,
   turnsDa,
   mensagensDa,
+  conduzirConversa,
+  MODELOS_DE_TESTE as MODELOS,
 } from '../../../domain/test/integration/conversa.ts';
 import {
   criarDb,
@@ -44,6 +46,7 @@ const mensagem = (o: Partial<EventoMensagem>): EventoCanal =>
 
 async function receberEPegar(evento: EventoCanal) {
   await receber(db, relogio, evento);
+  await conduzirConversa(pool);
   conversaId = (await conversaDoLead(pool)).id;
   relogio.avancar(5000);
   const pego = await pegarTurnPendente(db, { conversaId, workerId: 'A', relogio });
@@ -77,7 +80,7 @@ test('o áudio é baixado, guardado e transcrito antes de o agente rodar, e o ag
   const { s, guardado } = servicos();
   const baixar = mock.method(s, 'baixarMidia');
   const modelo = responde();
-  const r = await rodarAgente({ db, modelo, relogio, entrada: s }, turno);
+  const r = await rodarAgente({ db, modelos: MODELOS, modelo, relogio, entrada: s }, turno);
   assert.equal(r.status, 'ok');
 
   assert.deepEqual(baixar.mock.calls[0]!.arguments[0].waMediaId, 'media-1');
@@ -93,7 +96,7 @@ test('a imagem vai para a visão, e a descrição entra na mensagem com a legend
   await receberEPegar(mensagem(IMAGEM));
   const { s } = servicos({ baixarMidia: async () => ({ bytes: new Uint8Array([9]), mime: 'image/jpeg' }) });
   const descrever = mock.method(s, 'descreverImagem');
-  await rodarAgente({ db, modelo: responde(), relogio, entrada: s }, turno);
+  await rodarAgente({ db, modelos: MODELOS, modelo: responde(), relogio, entrada: s }, turno);
   assert.deepEqual(descrever.mock.calls[0]!.arguments[1], 'image/jpeg');
   const [m] = await mensagensDa(pool, conversaId, 'entrada');
   assert.equal(m.texto, '[imagem do lead: Fachada de um prédio residencial] olha');
@@ -107,7 +110,7 @@ for (const [nome, parcial] of [
   test(`quando ${nome}, o lead recebe o fallback de mídia e o agente não roda`, async () => {
     await receberEPegar(mensagem(AUDIO));
     const modelo = responde();
-    const r = await rodarAgente({ db, modelo, relogio, entrada: servicos(parcial).s }, turno);
+    const r = await rodarAgente({ db, modelos: MODELOS, modelo, relogio, entrada: servicos(parcial).s }, turno);
     assert.equal(r.status, 'falhou');
     assert.equal(modelo.pedidos.length, 0);
     const saida = await mensagensDa(pool, conversaId, 'saida');
@@ -125,7 +128,7 @@ test('as categorias da Moderation chegam ao agente no contexto, e a mensagem nã
   const { s } = servicos({ moderar: async () => ['self-harm', 'violence'] });
   const moderar = mock.method(s, 'moderar');
   const modelo = responde();
-  const r = await rodarAgente({ db, modelo, relogio, entrada: s }, turno);
+  const r = await rodarAgente({ db, modelos: MODELOS, modelo, relogio, entrada: s }, turno);
   assert.equal(r.status, 'ok');
   assert.deepEqual(moderar.mock.calls[0]!.arguments[0], 'texto do lead');
   const contexto = modelo.pedidos[0]!.entrada.at(-1);
@@ -135,7 +138,7 @@ test('as categorias da Moderation chegam ao agente no contexto, e a mensagem nã
 test('se a Moderation falha, o turno segue sem as categorias', async () => {
   await receberEPegar(eventoMensagem({ texto: 'oi', data: relogio.agora() }));
   const { s } = servicos({ moderar: async () => Promise.reject(new Error('fora do ar')) });
-  const r = await rodarAgente({ db, modelo: responde(), relogio, entrada: s }, turno);
+  const r = await rodarAgente({ db, modelos: MODELOS, modelo: responde(), relogio, entrada: s }, turno);
   assert.equal(r.status, 'ok');
 });
 
@@ -144,7 +147,7 @@ test('turno que a Thrust inicia pula a Moderation', async () => {
   await pool.query(`UPDATE "Turns" SET trigger = 'nudge' WHERE id = $1`, [turno.turnId]);
   const { s } = servicos();
   const moderar = mock.method(s, 'moderar');
-  await rodarAgente({ db, modelo: responde(), relogio, entrada: s }, turno);
+  await rodarAgente({ db, modelos: MODELOS, modelo: responde(), relogio, entrada: s }, turno);
   assert.equal(moderar.mock.callCount(), 0);
 });
 
@@ -163,7 +166,7 @@ test('o arquivo da imagem passa pela Moderation: o resultado fica na mídia e ch
   });
   const moderarImagem = mock.method(s, 'moderarImagem');
   const modelo = responde();
-  await rodarAgente({ db, modelo, relogio, entrada: s }, turno);
+  await rodarAgente({ db, modelos: MODELOS, modelo, relogio, entrada: s }, turno);
 
   assert.deepEqual([...moderarImagem.mock.calls[0]!.arguments[0]], [9, 9]);
   assert.equal(moderarImagem.mock.calls[0]!.arguments[1], 'image/jpeg');
@@ -179,7 +182,7 @@ test('o arquivo da imagem passa pela Moderation: o resultado fica na mídia e ch
 
 test('imagem sem nada marcado fica como classificada, e o áudio não vai para a Moderation de imagem', async () => {
   await receberEPegar(mensagem(IMAGEM));
-  await rodarAgente({ db, modelo: responde(), relogio, entrada: servicos().s }, turno);
+  await rodarAgente({ db, modelos: MODELOS, modelo: responde(), relogio, entrada: servicos().s }, turno);
   const midia = await moderacaoDaMidia();
   assert.deepEqual(midia.moderacao, []);
   assert.ok(midia.moderadaEm);
@@ -189,7 +192,7 @@ test('imagem sem nada marcado fica como classificada, e o áudio não vai para a
   await receberEPegar(mensagem(AUDIO));
   const { s } = servicos();
   const moderarImagem = mock.method(s, 'moderarImagem');
-  await rodarAgente({ db, modelo: responde(), relogio, entrada: s }, turno);
+  await rodarAgente({ db, modelos: MODELOS, modelo: responde(), relogio, entrada: s }, turno);
   assert.equal(moderarImagem.mock.callCount(), 0);
   assert.equal((await moderacaoDaMidia()).moderadaEm, null);
 });
@@ -197,7 +200,7 @@ test('imagem sem nada marcado fica como classificada, e o áudio não vai para a
 test('se a Moderation da imagem falha, o turno segue e a mídia fica sem resultado', async () => {
   await receberEPegar(mensagem(IMAGEM));
   const { s } = servicos({ moderarImagem: async () => Promise.reject(new Error('fora do ar')) });
-  const r = await rodarAgente({ db, modelo: responde(), relogio, entrada: s }, turno);
+  const r = await rodarAgente({ db, modelos: MODELOS, modelo: responde(), relogio, entrada: s }, turno);
   assert.equal(r.status, 'ok');
   const midia = await moderacaoDaMidia();
   assert.deepEqual([midia.moderacao, midia.moderadaEm], [[], null]);
@@ -209,7 +212,10 @@ test('a falha da Moderation da imagem vira aviso, com a mídia, o turno e o moti
   await receberEPegar(mensagem(IMAGEM));
   const { s } = servicos({ moderarImagem: async () => Promise.reject(new Error('fora do ar')) });
   const avisos: string[] = [];
-  await rodarAgente({ db, modelo: responde(), relogio, entrada: s, avisar: (a) => avisos.push(a) }, turno);
+  await rodarAgente(
+    { db, modelos: MODELOS, modelo: responde(), relogio, entrada: s, avisar: (a) => avisos.push(a) },
+    turno,
+  );
   const { id } = (await pool.query(`SELECT id FROM "Midias"`)).rows[0] as { id: string };
   assert.deepEqual(avisos, [`Moderation da imagem falhou: mídia ${id}, turno ${turno.turnId}: fora do ar`]);
 });
@@ -217,6 +223,9 @@ test('a falha da Moderation da imagem vira aviso, com a mídia, o turno e o moti
 test('sem falha da Moderation, o turno não gera aviso', async () => {
   await receberEPegar(mensagem(IMAGEM));
   const avisos: string[] = [];
-  await rodarAgente({ db, modelo: responde(), relogio, entrada: servicos().s, avisar: (a) => avisos.push(a) }, turno);
+  await rodarAgente(
+    { db, modelos: MODELOS, modelo: responde(), relogio, entrada: servicos().s, avisar: (a) => avisos.push(a) },
+    turno,
+  );
   assert.deepEqual(avisos, []);
 });

@@ -17,6 +17,9 @@ export type OpcoesWhatsapp = {
   fetch?: typeof fetch;
 };
 
+/** O botão que abre a lista de opções, no WhatsApp. Até 20 caracteres. */
+export const ROTULO_DA_LISTA = 'Ver opções';
+
 const TIPO_MIDIA: Record<EnvioMidia['tipo'], string> = {
   audio: 'audio',
   imagem: 'image',
@@ -75,6 +78,29 @@ export function criarCanalWhatsapp(opcoes: OpcoesWhatsapp): Canal {
       };
       return enviar(envio, { type: tipo, [tipo]: midia });
     },
+
+    // Até 3 botões de resposta, ou uma lista: o corpo é o texto, e cada opção leva o id e o rótulo.
+    enviarInterativa: (envio) =>
+      enviar(envio, {
+        type: 'interactive',
+        interactive:
+          envio.formato === 'botoes'
+            ? {
+                type: 'button',
+                body: { text: envio.texto },
+                action: {
+                  buttons: envio.itens.map((i) => ({ type: 'reply', reply: { id: i.id, title: i.rotulo } })),
+                },
+              }
+            : {
+                type: 'list',
+                body: { text: envio.texto },
+                action: {
+                  button: ROTULO_DA_LISTA,
+                  sections: [{ rows: envio.itens.map((i) => ({ id: i.id, title: i.rotulo })) }],
+                },
+              },
+      }),
 
     enviarTemplate: (envio) =>
       enviar(envio, {

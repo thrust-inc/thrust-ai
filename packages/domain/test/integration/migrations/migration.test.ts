@@ -9,7 +9,7 @@ test('a migration aplica do zero num banco vazio', async () => {
     const tabelas = await pool.query(
       `SELECT count(*)::int AS n FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`,
     );
-    assert.equal(tabelas.rows[0].n, 39);
+    assert.equal(tabelas.rows[0].n, 40);
 
     const parciais = await pool.query(
       `SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexdef LIKE '%WHERE%' ORDER BY indexname`,
@@ -104,6 +104,38 @@ test('a migration aplica do zero num banco vazio', async () => {
       ['nenhum', 'mesma_incorporadora', 'todos'],
     );
     assert.ok((await colunas('Conversas')).includes('produtoOrigemId'));
+    // DadosLead saiu com os modelos de atendimento: o que o lead conta fica em RespostasObjetivo.
+    assert.deepEqual(await colunas('DadosLead'), []);
+    // A qualificação ficou só com o status, a origem e quem qualificou à mão.
+    assert.deepEqual((await colunas('Qualificacoes')).sort(), [
+      'createdAt',
+      'id',
+      'leadId',
+      'motivoDesqualificacao',
+      'motivoManual',
+      'origem',
+      'produtoId',
+      'qualificadoPor',
+      'status',
+      'updatedAt',
+    ]);
+    // O gancho saiu do anúncio e da persona: ia ao contexto da agente sem orientação de uso.
+    assert.ok(!(await colunas('AnunciosMeta')).includes('gancho'));
+    assert.ok(!(await colunas('PerfisComprador')).includes('ganchoPadrao'));
+    // O rótulo do atendente saiu do produto e da persona: nenhum template usa mais a variável.
+    for (const tabela of ['Produtos', 'PerfisComprador']) {
+      assert.ok(!(await colunas(tabela)).includes('rotuloAtendente'), tabela);
+    }
+    // O portão de triagem saiu: nenhuma coluna nem enum dele fica no banco.
+    for (const tabela of ['Conversas', 'Turns', 'Produtos', 'WaAccounts']) {
+      assert.deepEqual(
+        (await colunas(tabela)).filter((c) => /portao/i.test(c)),
+        [],
+        tabela,
+      );
+    }
+    const enums = await pool.query(`SELECT typname FROM pg_type WHERE typname ILIKE '%portao%'`);
+    assert.deepEqual(enums.rows, []);
     const avisos = await pool.query(`SELECT unnest(enum_range(NULL::"TipoNotificacao"))::text AS v`);
     assert.deepEqual(
       avisos.rows.map((r) => r.v),
