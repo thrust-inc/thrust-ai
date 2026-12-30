@@ -177,6 +177,17 @@ test('o código de anúncio do produto e da persona é gravado, e sai quando som
   assert.deepEqual(await codigos(), { produto: null, personas: [] });
 });
 
+test('os nomes aceitos do produto são gravados, e saem quando somem do arquivo', async () => {
+  const nomes = async () => (await pool.query(`SELECT "nomesAceitos" FROM "Produtos"`)).rows[0].nomesAceitos;
+  const a = structuredClone(TBV);
+  a.produto.nomesAceitos = ['Torre Bela Vista', 'Bela Vista Torre'];
+  await importarProduto(db, lerArquivoProduto(a), relogio);
+  assert.deepEqual(await nomes(), ['Torre Bela Vista', 'Bela Vista Torre']);
+  delete a.produto.nomesAceitos;
+  await importarProduto(db, lerArquivoProduto(a), relogio);
+  assert.deepEqual(await nomes(), []);
+});
+
 test('produto incompleto não é gravado como ativo, e nada do arquivo entra (A24)', async () => {
   const a = structuredClone(TBV);
   a.produto.status = 'ativo';
