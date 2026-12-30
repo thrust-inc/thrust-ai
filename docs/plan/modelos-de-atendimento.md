@@ -116,6 +116,14 @@ Torre Bela Vista está com o atendimento desligado e não precisa ser preservado
 
 O agente só atende a conversa cujo produto tem modelo de atendimento. A conversa sem produto, ou de produto sem modelo, vai para a equipe quando o lead escreve. É o caso de quem chega sem anúncio, como pelo link do quiz: até a etapa 5, que reconhece a mensagem do formulário e sabe de qual produto ela é, esse lead é atendido pela equipe. O sistema não deduz o produto.
 
+O lead sem produto também pode dizer qual é pelo nome (decisão de 30/12/2026). O catálogo de cada produto lista os nomes aceitos, em `nomesAceitos`, e a leitura é por regra, sem a LLM:
+
+- **Quando vale:** em qualquer turno, enquanto a conversa não tem produto, nem pelo anúncio. Quem já tem produto não muda ao citar outro.
+- **O que vincula:** o nome inteiro de um único produto ativo no turno, sem diferença de caixa, acento ou pontuação. Dois produtos citados, ou nenhum, seguem o caminho normal.
+- **O quiz vem antes:** a mensagem reconhecida do formulário segue a regra dela. A que o lead editou continua indo para a equipe, mesmo que cite o produto.
+- **Quem atende depois:** a Laura, se o produto tem modelo de atendimento. Quando a conversa já está com a equipe, a Laura só assume se a passagem foi por falta de produto e ninguém da equipe assumiu nem respondeu. Nos outros casos o produto fica vinculado e a conversa segue com a equipe.
+- **Registro:** o evento `produto_citado`, em Eventos. A origem da conversa fica vazia, porque é a do anúncio.
+
 ## Decisões já tomadas
 
 **Arquitetura**
