@@ -50,3 +50,4 @@ export { validarTextoDoModelo } from './validadores.ts';
 export type { RecusaDoModelo } from './validadores.ts';
 export { lerMensagemDeFormulario, citaFormulario, reconhecerFormularioDoTurno } from './formulario.ts';
 export type { FormularioLido, FormularioDoTurno } from './formulario.ts';
+export { vincularProdutoCitado } from './produto-citado.ts';

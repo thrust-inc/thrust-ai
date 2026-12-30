@@ -3,6 +3,7 @@
 // O catálogo não tem status por item: item preenchido vale, e item em branco não tem resposta.
 // O que falta confirmar fica fora do catálogo (no Torre Bela Vista, no mapa de ingestão).
 import { normalizarCodigoAnuncio } from '../anuncios/index.ts';
+import { normalizarNome } from './nomes.ts';
 import type { AssuntoReservado } from './reservado.ts';
 import {
   EstagioObra,
@@ -58,6 +59,8 @@ export interface CargaProduto {
     indicacao: Indicacao;
     /** A41: como o growth escreve o produto no nome da campanha. Vazio = anúncios sem vínculo automático. */
     codigoAnuncio: string | null;
+    /** Os nomes pelos quais o lead sem produto pode citar este. Vazio = não é reconhecido pelo nome. */
+    nomesAceitos: string[];
     /** Código da definição que conduz o atendimento do produto. Vazio = atendimento sem modelo. */
     modeloAtendimento: string | null;
     descricao: string | null;
@@ -200,6 +203,18 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     const v = texto(o, 'codigoAnuncio', onde);
     return v ? normalizarCodigoAnuncio(v) : null;
   };
+  /** Caixa, acento e pontuação não distinguem um nome do outro, como na leitura da mensagem. */
+  const nomesAceitos = (o: Obj): string[] => {
+    const nomes = textos(o.nomesAceitos, 'produto.nomesAceitos');
+    const vistos = new Set<string>();
+    for (const [i, nome] of nomes.entries()) {
+      const chave = normalizarNome(nome);
+      if (!chave) problemas.push(`produto.nomesAceitos[${i}]: vazio`);
+      else if (vistos.has(chave)) problemas.push(`produto.nomesAceitos[${i}]: ${JSON.stringify(nome)} repetido`);
+      vistos.add(chave);
+    }
+    return nomes;
+  };
   /** Só o formato do código: se a definição existe, quem confere é quem lê os modelos, na subida. */
   const modeloAtendimento = (o: Obj): string | null => {
     const v = texto(o, 'modeloAtendimento', 'produto');
@@ -251,6 +266,7 @@ export function lerArquivoProduto(arquivo: unknown): CargaProduto {
     status: valorDe(StatusProduto, p.status, 'produto.status') ?? 'rascunho',
     indicacao: valorDe(Indicacao, p.indicacao, 'produto.indicacao') ?? 'nenhum',
     codigoAnuncio: codigoAnuncio(p, 'produto'),
+    nomesAceitos: nomesAceitos(p),
     modeloAtendimento: modeloAtendimento(p),
     descricao: texto(p, 'descricao', 'produto'),
     endereco: texto(endereco, 'logradouro', 'produto.endereco'),
