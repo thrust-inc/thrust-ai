@@ -9,8 +9,9 @@ import { lerArquivoProduto } from '../src/catalogo/index.ts';
 import { semearConversasFicticias } from '../src/demonstracao/index.ts';
 
 if (process.env.CONVERSAS_FICTICIAS !== 'true') {
-  console.error('CONVERSAS_FICTICIAS não é true: as conversas fictícias não entram neste banco');
-  process.exit(1);
+  // Sem erro: é assim que se desliga o passo, e o deploy do preview segue.
+  console.log('CONVERSAS_FICTICIAS não é true: as conversas fictícias não entram neste banco');
+  process.exit(0);
 }
 const url = process.env.DATABASE_URL_DIRECT;
 if (!url) throw new Error('DATABASE_URL_DIRECT não definida');
