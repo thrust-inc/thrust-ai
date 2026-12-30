@@ -790,6 +790,7 @@ model Produtos {
   criteriosQualificacao Json? // A19: campos obrigatórios e condicionais da qualificação
   faixasRenda           Json? // A19: [{ codigo, rotuloCliente, deSm, ateSm }]
   formularios           Json? // os formulários cuja mensagem pronta é reconhecida: [{ codigo, mensagens, respostas }]
+  nomesAceitos          String[] // os nomes pelos quais o lead sem produto pode citá-lo; vazio = não é reconhecido pelo nome
   mensagensProntas      String[] // A46: reserva, para o anúncio que a Meta devolve sem a mensagem pronta
   modeloAtendimento     String? // código da definição do modelo de atendimento; vazio = atendimento sem modelo
   createdBy             String?              @db.Uuid

@@ -18,6 +18,7 @@
   "produto": {
     "codigo": "torre_bela_vista",
     "nome": "Torre Bela Vista",
+    "nomesAceitos": ["Torre Bela Vista"],
     "status": "ativo",
     "indicacao": "nenhum",
     "fusoHorario": "America/Sao_Paulo",

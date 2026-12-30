@@ -19,6 +19,7 @@
     "codigo": "joy_lapa",
     "modeloAtendimento": "mcmv",
     "codigoAnuncio": "JOY LAPA",
+    "nomesAceitos": ["Joy Lapa", "Joy da Lapa", "JoyLapa"],
     "nome": "Joy Lapa",
     "status": "ativo",
     "indicacao": "nenhum",

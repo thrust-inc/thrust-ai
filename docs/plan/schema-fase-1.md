@@ -446,6 +446,7 @@ erDiagram
     enum[] formatosAtendimento "A19, visita_presencial, reuniao_online"
     json criteriosQualificacao "A19, obrigatórios e condicionais; semImovelProprio exige não ter imóvel próprio; impeditivos (A36)"
     json faixasRenda "A19, codigo, rotuloCliente, deSm, ateSm"
+    string[] nomesAceitos "os nomes pelos quais o lead sem produto pode citá-lo; vazio = não é reconhecido pelo nome"
     string mensagensProntas "A46, lista; reserva para o anúncio que vem sem a mensagem pronta"
     string modeloAtendimento "código da definição do modelo de atendimento; vazio = sem modelo"
     json formularios "formulários cuja mensagem pronta é reconhecida: codigo, mensagens e respostas"
